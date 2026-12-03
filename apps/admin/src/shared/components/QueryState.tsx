@@ -1,7 +1,7 @@
 import { AlertCircle, RefreshCw, ShieldAlert } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button, Card, Skeleton } from "@zay/ui";
-import { ApiError } from "@/shared/api/client";
+import { ZayApiError } from "@/shared/api/client";
 import { getErrorMessage } from "@/shared/lib/format";
 
 export function QueryErrorCard({
@@ -13,7 +13,7 @@ export function QueryErrorCard({
   onRetry?: () => void;
   title?: string;
 }) {
-  const isForbidden = error instanceof ApiError && error.status === 403;
+  const isForbidden = error instanceof ZayApiError && error.status === 403;
   const heading =
     title ?? (isForbidden ? "Access restricted" : "Unable to load data");
   const message = getErrorMessage(

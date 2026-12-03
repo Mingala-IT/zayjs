@@ -1,0 +1,268 @@
+import { getErrorMessage } from "@zay/utils";
+import {
+  applyAuthToRequest,
+  captureAuthTokenFromResponse,
+  resolveAuthRuntime,
+  type AuthStrategyConfig,
+  type ResolvedAuthRuntime,
+  type TokenStorage,
+} from "./auth-strategy.js";
+import {
+  createIdempotencyKey,
+  IDEMPOTENCY_HEADER,
+  IDEMPOTENCY_REPLAYED_HEADER,
+} from "./idempotency.js";
+
+export type QueryParamValue = string | number | boolean | undefined | null;
+export type QueryParams = Record<string, QueryParamValue>;
+
+export interface ZayRequestOptions {
+  headers?: Record<string, string>;
+  query?: QueryParams;
+  signal?: AbortSignal;
+  cache?: RequestCache;
+  /** Supplies an `Idempotency-Key` header on mutating requests. */
+  idempotencyKey?: string;
+}
+
+export interface ZayIdempotencyConfig {
+  /** Automatically attach a generated `Idempotency-Key` on POST/PUT/PATCH when none is provided. */
+  autoGenerate?: boolean;
+  /** Optional prefix for generated keys (e.g. `"zay_"`). */
+  keyPrefix?: string;
+}
+
+export interface ZaySDKConfig {
+  /** Base URL of the ZayJS server (e.g. `http://localhost:9000` or `https://api.example.com`). */
+  baseUrl: string;
+  /** Authentication strategy (`cookie` for web, `bearer` for React Native, `api-key` for S2S scripts). */
+  auth?: AuthStrategyConfig;
+  /** Optional Storefront publishable key (`pk_zay_*`) automatically sent on `/store/*` routes. */
+  publishableKey?: string;
+  /** Custom `fetch` implementation (defaults to `globalThis.fetch`). */
+  fetch?: typeof globalThis.fetch;
+  /** Default headers merged into every request. */
+  headers?: Record<string, string>;
+  /** Idempotency-Key defaults for mutating requests. */
+  idempotency?: ZayIdempotencyConfig;
+}
+
+export class ZayApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly requestId?: string;
+  readonly details?: unknown;
+
+  constructor(options: {
+    status: number;
+    code: string;
+    message: string;
+    requestId?: string;
+    details?: unknown;
+  }) {
+    super(options.message);
+    this.name = "ZayApiError";
+    this.status = options.status;
+    this.code = options.code;
+    this.requestId = options.requestId;
+    this.details = options.details;
+  }
+
+  get isUnauthorized(): boolean {
+    return this.status === 401;
+  }
+
+  get isForbidden(): boolean {
+    return this.status === 403;
+  }
+
+  get isNotFound(): boolean {
+    return this.status === 404;
+  }
+
+  get isIdempotencyConflict(): boolean {
+    return (
+      this.status === 409 &&
+      (this.code === "IDEMPOTENCY_IN_PROGRESS" ||
+        this.code === "IDEMPOTENCY_KEY_MISMATCH")
+    );
+  }
+}
+
+export function buildQueryString(params?: QueryParams): string {
+  if (!params) return "";
+  const qs = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== "") {
+      qs.set(key, String(value));
+    }
+  }
+  const str = qs.toString();
+  return str ? `?${str}` : "";
+}
+
+const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH"]);
+
+export interface ZayResponseMeta {
+  status: number;
+  headers: Headers;
+  replayed: boolean;
+  requestId?: string;
+}
+
+export class ZayHttpClient {
+  readonly baseUrl: string;
+  readonly authRuntime: ResolvedAuthRuntime;
+  private readonly fetchImpl: typeof globalThis.fetch;
+  private readonly defaultHeaders: Record<string, string>;
+  private readonly idempotencyConfig: ZayIdempotencyConfig;
+
+  constructor(config: ZaySDKConfig) {
+    this.baseUrl = config.baseUrl.replace(/\/+$/, "");
+    this.authRuntime = resolveAuthRuntime(config.auth, config.publishableKey);
+    this.fetchImpl = config.fetch ?? globalThis.fetch.bind(globalThis);
+    this.defaultHeaders = { ...(config.headers ?? {}) };
+    this.idempotencyConfig = config.idempotency ?? {};
+  }
+
+  get tokenStorage(): TokenStorage {
+    return this.authRuntime.tokenStorage;
+  }
+
+  async clearToken(): Promise<void> {
+    await this.authRuntime.tokenStorage.setToken(null);
+  }
+
+  async setToken(token: string | null): Promise<void> {
+    await this.authRuntime.tokenStorage.setToken(token);
+  }
+
+  async getToken(): Promise<string | null> {
+    return this.authRuntime.tokenStorage.getToken();
+  }
+
+  async requestWithMeta<T>(
+    method: string,
+    path: string,
+    body?: unknown,
+    options: ZayRequestOptions = {},
+  ): Promise<{ data: T; meta: ZayResponseMeta }> {
+    const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+    const url = `${this.baseUrl}${normalizedPath}${buildQueryString(options.query)}`;
+
+    const headers = new Headers(this.defaultHeaders);
+    if (options.headers) {
+      for (const [key, value] of Object.entries(options.headers)) {
+        headers.set(key, value);
+      }
+    }
+
+    const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
+    if (body !== undefined && !isFormData && !headers.has("Content-Type")) {
+      headers.set("Content-Type", "application/json");
+    }
+
+    const upperMethod = method.toUpperCase();
+    if (MUTATING_METHODS.has(upperMethod)) {
+      const explicitKey = options.idempotencyKey?.trim();
+      if (explicitKey) {
+        headers.set(IDEMPOTENCY_HEADER, explicitKey);
+      } else if (this.idempotencyConfig.autoGenerate && !headers.has(IDEMPOTENCY_HEADER)) {
+        headers.set(
+          IDEMPOTENCY_HEADER,
+          createIdempotencyKey(this.idempotencyConfig.keyPrefix),
+        );
+      }
+    }
+
+    const { credentials } = await applyAuthToRequest(
+      normalizedPath,
+      headers,
+      this.authRuntime,
+    );
+
+    const init: RequestInit = {
+      method: upperMethod,
+      headers,
+      signal: options.signal,
+      ...(options.cache ? { cache: options.cache } : {}),
+      ...(credentials ? { credentials } : {}),
+      ...(body !== undefined
+        ? { body: isFormData ? (body as FormData) : JSON.stringify(body) }
+        : {}),
+    };
+
+    const res = await this.fetchImpl(url, init);
+    await captureAuthTokenFromResponse(res, this.authRuntime);
+
+    const requestId = res.headers.get("X-Request-Id") ?? undefined;
+    const replayed = res.headers.get(IDEMPOTENCY_REPLAYED_HEADER) === "true";
+
+    if (!res.ok) {
+      const errBody = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        code?: string;
+        message?: string;
+        requestId?: string;
+        details?: unknown;
+      };
+      const code = errBody.error ?? errBody.code ?? `HTTP_${res.status}`;
+      const message =
+        errBody.message ??
+        errBody.error ??
+        getErrorMessage(errBody, `Request failed (${res.status})`);
+      throw new ZayApiError({
+        status: res.status,
+        code,
+        message,
+        requestId: errBody.requestId ?? requestId,
+        details: errBody.details,
+      });
+    }
+
+    const meta: ZayResponseMeta = {
+      status: res.status,
+      headers: res.headers,
+      replayed,
+      requestId,
+    };
+
+    if (res.status === 204) {
+      return { data: undefined as T, meta };
+    }
+
+    const text = await res.text();
+    const data = (text ? JSON.parse(text) : undefined) as T;
+    return { data, meta };
+  }
+
+  async request<T>(
+    method: string,
+    path: string,
+    body?: unknown,
+    options?: ZayRequestOptions,
+  ): Promise<T> {
+    const { data } = await this.requestWithMeta<T>(method, path, body, options);
+    return data;
+  }
+
+  get<T>(path: string, options?: ZayRequestOptions): Promise<T> {
+    return this.request<T>("GET", path, undefined, options);
+  }
+
+  post<T>(path: string, body?: unknown, options?: ZayRequestOptions): Promise<T> {
+    return this.request<T>("POST", path, body, options);
+  }
+
+  put<T>(path: string, body?: unknown, options?: ZayRequestOptions): Promise<T> {
+    return this.request<T>("PUT", path, body, options);
+  }
+
+  patch<T>(path: string, body?: unknown, options?: ZayRequestOptions): Promise<T> {
+    return this.request<T>("PATCH", path, body, options);
+  }
+
+  delete<T>(path: string, options?: ZayRequestOptions): Promise<T> {
+    return this.request<T>("DELETE", path, undefined, options);
+  }
+}

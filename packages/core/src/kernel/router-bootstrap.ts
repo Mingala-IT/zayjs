@@ -81,6 +81,7 @@ import {
 } from "../modules/users/routes.js";
 import {
   createOutboxAdminRouter,
+  createQueuesAdminRouter,
   createWebhooksAdminRouter,
 } from "../modules/webhooks/routes.js";
 import type { ZayHonoEnv } from "../rbac/middleware.js";
@@ -127,11 +128,13 @@ export function createKernelApps(opts: RouterBootstrapOptions): {
     windowMs: rateLimitCfg?.windowMs ?? 60_000,
     maxRequests: rateLimitCfg?.maxRequests ?? 120,
     keyPrefix: "auth",
+    store: container.rateLimitStore,
   });
   const checkoutRateLimiter = createRateLimitMiddleware({
     windowMs: rateLimitCfg?.windowMs ?? 60_000,
     maxRequests: rateLimitCfg?.maxRequests ?? 120,
     keyPrefix: "checkout",
+    store: container.rateLimitStore,
   });
 
   app.use("/auth/*", authRateLimiter);
@@ -722,6 +725,10 @@ export function createKernelApps(opts: RouterBootstrapOptions): {
   adminApp.route(
     "/outbox",
     createOutboxAdminRouter(container.outboxRepo, container.events, rbac),
+  );
+  adminApp.route(
+    "/queues",
+    createQueuesAdminRouter(container.events, container.cron, rbac),
   );
 
   adminApp.get("/rbac/me", (c) => {

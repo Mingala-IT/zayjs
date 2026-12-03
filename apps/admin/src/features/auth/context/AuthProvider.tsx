@@ -12,12 +12,12 @@ import { RbacProvider } from "@zay/admin-sdk";
 import type { PermissionString } from "@zay/types";
 import {
   authApi,
-  type AdminSessionPayload,
-  type AuthSessionUser,
+  type AdminAuthUser,
+  type AdminSessionDTO,
 } from "../api/auth.api";
 
 export interface AuthContextValue {
-  user: AuthSessionUser | null;
+  user: AdminAuthUser | null;
   roles: string[];
   roleLabel: string;
   permissions: PermissionString[];
@@ -34,7 +34,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
-  const [session, setSession] = useState<AdminSessionPayload | null>(null);
+  const [session, setSession] = useState<AdminSessionDTO | null>(null);
   const [hasAdmin, setHasAdmin] = useState<boolean>(true);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 

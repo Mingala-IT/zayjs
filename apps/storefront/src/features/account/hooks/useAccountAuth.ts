@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useToast } from "@zay/ui";
-import { getStoreErrorMessage } from "@/shared/lib/format";
+import { getErrorMessage } from "@/shared/lib/format";
 import { accountApi } from "../api/account.api";
 import {
   authSchema,
@@ -47,7 +47,7 @@ export function useCustomerAuth(mode: AuthMode) {
       toast({
         type: "error",
         title: mode === "signup" ? "Sign up failed" : "Sign in failed",
-        description: getStoreErrorMessage(err),
+        description: getErrorMessage(err),
       }),
   });
 }
@@ -71,7 +71,7 @@ export function useForgotPassword(options: { onSent?: (email: string) => void } 
       toast({
         type: "error",
         title: "Request failed",
-        description: getStoreErrorMessage(err),
+        description: getErrorMessage(err),
       }),
   });
 }
@@ -143,7 +143,7 @@ export function useResetPassword() {
       toast({
         type: "error",
         title: "Reset failed",
-        description: getStoreErrorMessage(err),
+        description: getErrorMessage(err),
       }),
   });
 }

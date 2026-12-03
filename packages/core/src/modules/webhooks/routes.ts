@@ -3,9 +3,12 @@ import type { OutboxRepository, WebhookRepository } from "@zay/db";
 import {
   createWebhookSchema,
   updateWebhookSchema,
+  type OutboxStatus,
   type RbacServiceLike,
   type WebhookEndpointDTO,
 } from "@zay/types";
+import { BullMQCronScheduler } from "../../cron/bullmq-scheduler.js";
+import type { QueueStatsDTO } from "../../events/bullmq-outbox-worker.js";
 import type { DurableEventBus } from "../../events/durable-event-bus.js";
 import { parseJsonBody, ZayHttpError } from "../../http/utils.js";
 import { requirePermission, type ZayHonoEnv } from "../../rbac/middleware.js";
@@ -60,16 +63,80 @@ export function createOutboxAdminRouter(
   const router = new Hono<ZayHonoEnv>();
 
   router.get("/", requirePermission(rbac, "settings:read"), async (c) => {
-    const rawLimit = Number(c.req.query("limit") ?? "50");
-    const limit = Number.isFinite(rawLimit) ? Math.min(200, Math.max(1, rawLimit)) : 50;
-    const events = await outboxRepo.list(limit);
-    return c.json({ events, count: events.length });
+    const rawLimit = Number(c.req.query("limit") ?? "20");
+    const rawOffset = Number(c.req.query("offset") ?? "0");
+    const limit = Number.isFinite(rawLimit) ? Math.min(200, Math.max(1, rawLimit)) : 20;
+    const offset = Number.isFinite(rawOffset) ? Math.max(0, rawOffset) : 0;
+    const rawStatus = c.req.query("status")?.trim();
+    const status: OutboxStatus | undefined =
+      rawStatus === "pending" || rawStatus === "delivered" || rawStatus === "failed"
+        ? rawStatus
+        : undefined;
+
+    const { events, count } = await outboxRepo.listPaginated({ limit, offset, status });
+    return c.json({ events, count, limit, offset });
   });
 
   router.post("/flush", requirePermission(rbac, "settings:manage"), async (c) => {
     const summary = await eventBus.flush();
     return c.json({ flushed: true, ...summary });
   });
+
+  return router;
+}
+
+export function createQueuesAdminRouter(
+  eventBus: DurableEventBus,
+  cron: BullMQCronScheduler,
+  rbac: RbacServiceLike,
+): Hono<ZayHonoEnv> {
+  const router = new Hono<ZayHonoEnv>();
+
+  router.get("/stats", requirePermission(rbac, "settings:read"), async (c) => {
+    const [webhooks, cronStats] = await Promise.all([
+      eventBus.queue.getStats(),
+      cron.getStats(),
+    ]);
+    return c.json({
+      queues: {
+        webhooks,
+        cron: cronStats,
+      },
+    });
+  });
+
+  router.get("/webhooks/failed", requirePermission(rbac, "settings:read"), async (c) => {
+    const rawLimit = Number(c.req.query("limit") ?? "50");
+    const limit = Number.isFinite(rawLimit) ? Math.min(200, Math.max(1, rawLimit)) : 50;
+    const jobs = await eventBus.queue.listFailed(limit);
+    return c.json({ mode: "bullmq", jobs, count: jobs.length });
+  });
+
+  router.post(
+    "/webhooks/failed/:jobId/retry",
+    requirePermission(rbac, "settings:manage"),
+    async (c) => {
+      const jobId = c.req.param("jobId");
+      const retried = await eventBus.queue.retryFailed(jobId);
+      if (!retried) {
+        throw new ZayHttpError(404, "NOT_FOUND", "Failed webhook job not found");
+      }
+      return c.json({ jobId, retried: true });
+    },
+  );
+
+  router.delete(
+    "/webhooks/failed/:jobId",
+    requirePermission(rbac, "settings:manage"),
+    async (c) => {
+      const jobId = c.req.param("jobId");
+      const removed = await eventBus.queue.removeFailed(jobId);
+      if (!removed) {
+        throw new ZayHttpError(404, "NOT_FOUND", "Failed webhook job not found");
+      }
+      return c.json({ jobId, removed: true });
+    },
+  );
 
   return router;
 }

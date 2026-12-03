@@ -13,7 +13,7 @@ import {
 import type { CartDTO } from "@zay/types";
 import { useToast } from "@zay/ui";
 import { storeQueryKeys } from "@/shared/api/query-keys";
-import { getStoreErrorMessage } from "@/shared/lib/format";
+import { getErrorMessage } from "@/shared/lib/format";
 import {
   cartApi,
   CART_STORAGE_KEY,
@@ -105,7 +105,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       toast({
         type: "error",
         title: "Could not add to cart",
-        description: getStoreErrorMessage(err),
+        description: getErrorMessage(err),
       });
     },
   });
@@ -124,7 +124,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       toast({
         type: "error",
         title: "Could not update quantity",
-        description: getStoreErrorMessage(err),
+        description: getErrorMessage(err),
       }),
   });
 
@@ -142,7 +142,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       toast({
         type: "error",
         title: "Invalid promo code",
-        description: getStoreErrorMessage(err),
+        description: getErrorMessage(err),
       }),
   });
 

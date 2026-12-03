@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { and, desc, eq, lte } from "drizzle-orm";
+import { and, desc, eq, lte, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type {
   CreateWebhookInput,
@@ -18,6 +18,12 @@ function generateWebhookSecret(): { secret: string; redactedSecret: string } {
   return { secret, redactedSecret };
 }
 
+export interface OutboxListParams {
+  limit?: number;
+  offset?: number;
+  status?: OutboxStatus;
+}
+
 export interface OutboxRepository {
   enqueue(eventName: string, payload: unknown): Promise<OutboxEventDTO>;
   claimDue(limit?: number): Promise<OutboxEventDTO[]>;
@@ -29,6 +35,9 @@ export interface OutboxRepository {
     maxAttempts?: number,
   ): Promise<void>;
   list(limit?: number): Promise<OutboxEventDTO[]>;
+  listPaginated(
+    params?: OutboxListParams,
+  ): Promise<{ events: OutboxEventDTO[]; count: number }>;
 }
 
 export class InMemoryOutboxRepository implements OutboxRepository {
@@ -87,9 +96,23 @@ export class InMemoryOutboxRepository implements OutboxRepository {
   }
 
   async list(limit = 50): Promise<OutboxEventDTO[]> {
-    return Array.from(this.items.values())
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-      .slice(0, limit);
+    const { events } = await this.listPaginated({ limit, offset: 0 });
+    return events;
+  }
+
+  async listPaginated(
+    params: OutboxListParams = {},
+  ): Promise<{ events: OutboxEventDTO[]; count: number }> {
+    const limit = params.limit ?? 20;
+    const offset = params.offset ?? 0;
+    const filtered = Array.from(this.items.values())
+      .filter((item) => (!params.status ? true : item.status === params.status))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+    return {
+      events: filtered.slice(offset, offset + limit),
+      count: filtered.length,
+    };
   }
 }
 
@@ -164,12 +187,44 @@ export class PostgresOutboxRepository implements OutboxRepository {
   }
 
   async list(limit = 50): Promise<OutboxEventDTO[]> {
-    const rows = await this.db
-      .select()
-      .from(eventOutbox)
-      .orderBy(desc(eventOutbox.createdAt))
-      .limit(limit);
-    return rows.map((r) => this.toDTO(r));
+    const { events } = await this.listPaginated({ limit, offset: 0 });
+    return events;
+  }
+
+  async listPaginated(
+    params: OutboxListParams = {},
+  ): Promise<{ events: OutboxEventDTO[]; count: number }> {
+    const limit = params.limit ?? 20;
+    const offset = params.offset ?? 0;
+    const whereClause = params.status ? eq(eventOutbox.status, params.status) : undefined;
+
+    const [rows, countRows] = await Promise.all([
+      whereClause
+        ? this.db
+            .select()
+            .from(eventOutbox)
+            .where(whereClause)
+            .orderBy(desc(eventOutbox.createdAt))
+            .limit(limit)
+            .offset(offset)
+        : this.db
+            .select()
+            .from(eventOutbox)
+            .orderBy(desc(eventOutbox.createdAt))
+            .limit(limit)
+            .offset(offset),
+      whereClause
+        ? this.db
+            .select({ count: sql<number>`count(*)::int` })
+            .from(eventOutbox)
+            .where(whereClause)
+        : this.db.select({ count: sql<number>`count(*)::int` }).from(eventOutbox),
+    ]);
+
+    return {
+      events: rows.map((r) => this.toDTO(r)),
+      count: Number(countRows[0]?.count ?? 0),
+    };
   }
 }
 

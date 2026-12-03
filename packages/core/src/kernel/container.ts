@@ -64,9 +64,29 @@ import {
   type WorkflowExecutionRepository,
   type ZayDbClient,
 } from "@zay/db";
+import type { WorkerMode } from "@zay/config";
+import type { Redis } from "ioredis";
 import type { ZayConfig } from "@zay/types";
-import { CronScheduler } from "../cron/scheduler.js";
+import {
+  BullMQCronScheduler,
+  type CronQueueAdapter,
+} from "../cron/bullmq-scheduler.js";
+import {
+  BullMQOutboxQueue,
+  type OutboxQueueAdapter,
+} from "../events/bullmq-outbox-worker.js";
 import { DurableEventBus, type WebhookFetchFn } from "../events/durable-event-bus.js";
+import {
+  RedisRateLimitStore,
+  type RateLimitStore,
+} from "../http/middleware/rate-limit.js";
+import { createRedisClient } from "../redis/connection.js";
+import {
+  createTestOnlyCronAdapter,
+  createTestOnlyQueueAdapter,
+  createTestOnlyRateLimitStore,
+  isTestRuntime,
+} from "./test-adapters.js";
 import { CartService } from "../modules/cart/service.js";
 import { CustomerService } from "../modules/customer/service.js";
 import { FulfillmentService } from "../modules/fulfillment/service.js";
@@ -130,6 +150,16 @@ export interface KernelContainerOptions {
   rbacRepo?: RbacRepository;
   silentNotifications?: boolean;
   webhookFetcher?: WebhookFetchFn;
+  /** Optional Redis URL activating BullMQ queues, repeatable jobs, and Redis rate limiting. */
+  redisUrl?: string;
+  /** Replica role: `"all"` (default), `"web"` (HTTP only), or `"worker"` (BullMQ workers). */
+  workerMode?: WorkerMode;
+  /** Optional custom queue adapter (primarily for tests or custom Redis setups). */
+  outboxQueueAdapter?: OutboxQueueAdapter;
+  /** Optional custom cron queue adapter (primarily for tests). */
+  cronAdapter?: CronQueueAdapter;
+  /** Optional custom rate limit store (primarily for tests). */
+  rateLimitStore?: RateLimitStore;
 }
 
 export interface KernelContainer {
@@ -137,7 +167,10 @@ export interface KernelContainer {
   workflows: WorkflowEngine;
   coreWorkflows: ZayCoreWorkflows;
   events: DurableEventBus;
-  cron: CronScheduler;
+  cron: BullMQCronScheduler;
+  redis: Redis | null;
+  rateLimitStore: RateLimitStore;
+  workerMode: WorkerMode;
   rbac: RbacService;
   linkRegistry: LinkRegistry;
   remoteQuery: RemoteQueryEngine;
@@ -184,14 +217,54 @@ export function createKernelContainer(
     ? new PostgresOrderExtRepository(db)
     : new InMemoryOrderExtRepository();
 
+  const workerMode: WorkerMode = options.workerMode ?? "all";
+  const runWorker = workerMode !== "web";
+  const hasExplicitRedis = Boolean(options.redisUrl?.trim());
+  const allowTestStubs = isTestRuntime();
+
+  if (
+    !hasExplicitRedis &&
+    !allowTestStubs &&
+    (!options.outboxQueueAdapter || !options.cronAdapter || !options.rateLimitStore)
+  ) {
+    throw new Error(
+      "[zay:core] REDIS_URL is required. Redis and BullMQ are mandatory for @zay/server.",
+    );
+  }
+
+  const redis = hasExplicitRedis ? createRedisClient(options.redisUrl!) : null;
+
+  const outboxQueueAdapter: OutboxQueueAdapter =
+    options.outboxQueueAdapter ??
+    (hasExplicitRedis
+      ? new BullMQOutboxQueue({ redisUrl: options.redisUrl! })
+      : createTestOnlyQueueAdapter());
+
+  const rateLimitStore: RateLimitStore =
+    options.rateLimitStore ??
+    (redis ? new RedisRateLimitStore(redis) : createTestOnlyRateLimitStore());
+
   const providers = new ProviderRegistry();
   const workflows = new WorkflowEngine(workflowExecutionRepo);
   const events = new DurableEventBus({
     outboxRepo,
     webhookRepo,
     fetcher: options.webhookFetcher,
+    queueAdapter: outboxQueueAdapter,
+    runWorker,
   });
-  const cron = new CronScheduler();
+  const cron = new BullMQCronScheduler({
+    redisUrl: hasExplicitRedis ? options.redisUrl : undefined,
+    adapter:
+      options.cronAdapter ??
+      (hasExplicitRedis ? undefined : createTestOnlyCronAdapter()),
+    runWorker,
+  });
+
+  cron.schedule("zay:outbox-sweep", "* * * * *", async () => {
+    await events.flush(50);
+  });
+
   const rbac = new RbacService(rbacRepo);
 
   const flatTaxFallback = new FlatRateTaxProvider(
@@ -353,6 +426,9 @@ export function createKernelContainer(
     coreWorkflows,
     events,
     cron,
+    redis,
+    rateLimitStore,
+    workerMode,
     rbac,
     linkRegistry,
     remoteQuery,

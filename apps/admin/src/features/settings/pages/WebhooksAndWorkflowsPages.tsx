@@ -60,9 +60,16 @@ export function WebhooksSettingsPage() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [createdSecret, setCreatedSecret] = useState<WebhookEndpointDTO | null>(null);
   const [copiedSecret, setCopiedSecret] = useState(false);
+  const [outboxOffset, setOutboxOffset] = useState(0);
+  const [outboxStatus, setOutboxStatus] = useState<string>("");
+  const outboxLimit = 20;
 
   const webhooksQuery = useWebhooksList();
-  const outboxQuery = useOutboxEvents(50);
+  const outboxQuery = useOutboxEvents({
+    limit: outboxLimit,
+    offset: outboxOffset,
+    status: (outboxStatus || undefined) as "pending" | "delivered" | "failed" | undefined,
+  });
   const { createMutation, toggleMutation, deleteMutation } = useWebhookMutations();
   const flushMutation = useFlushOutbox();
 
@@ -286,6 +293,21 @@ export function WebhooksSettingsPage() {
           loading={outboxQuery.isLoading}
           error={outboxQuery.error}
           onRetry={() => void outboxQuery.refetch()}
+          filters={[
+            { value: "", label: "All" },
+            { value: "pending", label: "Pending" },
+            { value: "delivered", label: "Delivered" },
+            { value: "failed", label: "Failed" },
+          ]}
+          activeFilter={outboxStatus}
+          onFilterChange={(val) => {
+            setOutboxStatus(val);
+            setOutboxOffset(0);
+          }}
+          count={outboxQuery.data?.count ?? 0}
+          limit={outboxLimit}
+          offset={outboxOffset}
+          onPageChange={setOutboxOffset}
           emptyTitle="Outbox is empty"
           emptyDescription="Domain events appear here as orders, payments, and products change."
         />

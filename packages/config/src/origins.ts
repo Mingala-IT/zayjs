@@ -5,7 +5,7 @@ export function normalizeOrigin(origin: string): string {
 }
 
 /**
- * Parses a comma-separated list of origins (e.g. from ZAY_CORS_ORIGINS),
+ * Parses a comma-separated list of origins (e.g. from CORS_ORIGINS),
  * stripping whitespace and trailing slashes and deduplicating entries.
  */
 export function parseOriginList(raw?: string): string[] {
@@ -88,7 +88,7 @@ export function resolveCorsOrigin(
  * Builds a Better Auth `trustedOrigins` callback that trusts all configured
  * origins and (when `allowLan` is enabled in dev) any incoming private LAN origin.
  */
-export function buildTrustedOriginsResolver(
+export function createTrustedOriginsResolver(
   configuredOrigins: readonly string[],
   allowLan: boolean,
 ): (request?: Request) => string[] {

@@ -41,7 +41,7 @@ Authoritative architectural specification and engineering constitution for the *
 - `@zay/config` is the sole home for env loading (`loadEnv`), defaults, CORS/LAN origin matching, and browser-safe URL resolution (`@zay/config/client`).
 - `@zay/utils` is the sole home for zero-dependency isomorphic formatters (`formatCurrencyAmount`, `formatOrderNumber`, `toMinorAmount`, `formatDateTime`, `getErrorMessage`).
 - `@zay/types` contains strictly types, DTOs, interfaces, and Zod schemas.
-- **Zero raw `fetch()` in feature files**: All frontend API calls must route through `adminFetch()` (`apps/admin/src/shared/api/client.ts`) or `storeFetch()` (`apps/storefront/src/shared/api/client.ts`).
+- **Zero raw `fetch()` in apps**: All Admin and Storefront HTTP calls route through `@zay/js-sdk` via `adminSdk` / `adminFetch()` (`apps/admin/src/shared/api/client.ts`) and `getStoreSdk()` / `storeFetch()` (`apps/storefront/src/shared/api/client.ts`). Whenever a new `/store/*`, `/admin/*`, or `/auth/*` route is added in `@zay/core`, add its typed method to `@zay/js-sdk` in the same change.
 - **Feature Layer Rule**: Frontend features live in `features/<domain>/{api,schemas,hooks,components|pages}`. Zod schemas only in `schemas/`, React Query queries/mutations/toasts/redirects only in `hooks/`, HTTP only in `api/`. Components, pages, and Next.js `app/` routes only render and wire hooks — no inline `z.object(...)`, `useQuery`, `useMutation`, or direct API calls.
 - Every Admin and Storefront screen must be mobile-first responsive (`360px` to `1280px+`) using shared `@zay/ui` primitives and `<ZayLogo />`.
 
@@ -57,6 +57,7 @@ zayjs-framework/
 │   ├── config/                # @zay/config — env loader, defaults, CORS/LAN helpers, client URL resolver
 │   ├── utils/                 # @zay/utils — isomorphic currency, order, date, and error utilities
 │   ├── types/                 # @zay/types — DTOs, interfaces, Zod schemas, definePlugin/defineConfig
+│   ├── js-sdk/                # @zay/js-sdk — isomorphic typed client (.auth.*, .store.*, .admin.*), cookie/bearer/API-key auth, Idempotency-Key helpers
 │   ├── ui/                    # @zay/ui — Base UI + Tailwind v4 primitives and ZayLogo
 │   ├── db/                    # @zay/db — 78 isolated Drizzle tables, 9 defineLink pivots, remoteQuery
 │   ├── core/                  # @zay/core — Kernel, Saga WorkflowEngine, RBAC, Admin/Customer Better Auth, Outbox

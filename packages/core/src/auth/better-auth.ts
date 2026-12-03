@@ -1,6 +1,7 @@
-import { buildTrustedOriginsResolver, loadEnv } from "@zay/config";
+import { createTrustedOriginsResolver, loadEnv } from "@zay/config";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { bearer } from "better-auth/plugins";
 import { authTables, customerAuthTables, type ZayDbClient } from "@zay/db";
 
 export interface ResetPasswordCallbackPayload {
@@ -15,7 +16,7 @@ export interface ZayAuthOptions {
   cookiePrefix?: string;
   schema?: Record<string, unknown>;
   defaultRole?: string;
-  baseURL?: string;
+  baseUrl?: string;
   secret?: string;
   trustedOrigins?: string[];
   allowLanOrigins?: boolean;
@@ -40,7 +41,7 @@ export interface ZayAuthInstance {
  */
 export function createZayAuth(options: ZayAuthOptions): ZayAuthInstance {
   const env = loadEnv(process.env);
-  const baseURL = options.baseURL ?? env.authBaseUrl;
+  const baseUrl = options.baseUrl ?? env.authBaseUrl;
   const secret = options.secret ?? env.authSecret;
   const allowLan = options.allowLanOrigins ?? env.allowLanOrigins;
   const basePath = options.basePath ?? "/auth/admin";
@@ -49,17 +50,18 @@ export function createZayAuth(options: ZayAuthOptions): ZayAuthInstance {
   const schema = options.schema ?? authTables;
 
   const configuredOrigins = Array.from(
-    new Set([...(options.trustedOrigins ?? env.trustedOrigins), baseURL]),
+    new Set([...(options.trustedOrigins ?? env.trustedOrigins), baseUrl]),
   );
 
   const auth = betterAuth({
     basePath,
-    baseURL,
+    baseURL: baseUrl,
     secret,
-    trustedOrigins: buildTrustedOriginsResolver(configuredOrigins, allowLan),
+    trustedOrigins: createTrustedOriginsResolver(configuredOrigins, allowLan),
     advanced: {
       cookiePrefix,
     },
+    plugins: [bearer()],
     database: drizzleAdapter(options.dbClient.db, {
       provider: "pg",
       schema,

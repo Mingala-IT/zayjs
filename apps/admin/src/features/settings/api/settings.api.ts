@@ -1,7 +1,7 @@
 import type {
   ApiKeyDTO,
   ApiKeyType,
-  OutboxEventDTO,
+  OutboxStatus,
   RegionDTO,
   RoleDefinition,
   SalesChannelDTO,
@@ -10,7 +10,7 @@ import type {
   WebhookEndpointDTO,
   WorkflowExecutionDTO,
 } from "@zay/types";
-import { adminFetch } from "@/shared/api/client";
+import { adminFetch, adminSdk } from "@/shared/api/client";
 import type { DeleteResponse, KernelMetaResponse } from "@/shared/api/types";
 
 export interface ApiKeyWithChannelsDTO extends ApiKeyDTO {
@@ -223,19 +223,12 @@ export const settingsApi = {
     return adminFetch<DeleteResponse>(`/admin/webhooks/${id}`, { method: "DELETE" });
   },
 
-  listOutbox(limit = 50) {
-    return adminFetch<{ events: OutboxEventDTO[]; count: number }>(
-      `/admin/outbox?limit=${limit}`,
-    );
+  listOutbox(params: { limit?: number; offset?: number; status?: OutboxStatus } = {}) {
+    return adminSdk.admin.outbox.list(params);
   },
 
   flushOutbox() {
-    return adminFetch<{
-      flushed: boolean;
-      processed: number;
-      delivered: number;
-      failed: number;
-    }>("/admin/outbox/flush", { method: "POST" });
+    return adminSdk.admin.outbox.flush();
   },
 
   listWorkflowExecutions(limit = 50) {

@@ -13,11 +13,15 @@ export const DEFAULTS = {
   databaseUrl: "postgres://postgres:password@localhost:5432/zay_dev",
   redisUrl: "redis://localhost:6379",
   storageDir: "./uploads",
-  authDevSecret: "zay-dev-secret-change-in-production-32chars!",
+  authSecret: "zay-dev-secret-change-in-production-32chars!",
 } as const;
 
-export function buildLocalUrl(port: number, protocol: "http" | "https" = "http"): string {
-  return `${protocol}://${DEFAULTS.host}:${port}`;
+export function buildOriginUrl(
+  port: number,
+  host: string = DEFAULTS.host,
+  protocol: "http" | "https" = "http",
+): string {
+  return `${protocol}://${host}:${port}`;
 }
 
 export function getDefaultCorsOrigins(ports?: {
@@ -25,8 +29,8 @@ export function getDefaultCorsOrigins(ports?: {
   storefrontPort?: number;
 }): string[] {
   return [
-    buildLocalUrl(ports?.adminPort ?? PORTS.admin),
-    buildLocalUrl(ports?.storefrontPort ?? PORTS.storefront),
+    buildOriginUrl(ports?.adminPort ?? PORTS.admin),
+    buildOriginUrl(ports?.storefrontPort ?? PORTS.storefront),
   ];
 }
 
@@ -37,6 +41,6 @@ export function getDefaultTrustedOrigins(ports?: {
 }): string[] {
   return [
     ...getDefaultCorsOrigins(ports),
-    buildLocalUrl(ports?.serverPort ?? PORTS.server),
+    buildOriginUrl(ports?.serverPort ?? PORTS.server),
   ];
 }

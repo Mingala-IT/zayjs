@@ -1,6 +1,10 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { OutboxRepository, WebhookRepository } from "@zay/db";
 import type { ZayEventMap } from "@zay/types";
+import type {
+  OutboxQueueAdapter,
+  OutboxWebhookJobData,
+} from "./bullmq-outbox-worker.js";
 import { InMemoryEventBus } from "./event-bus.js";
 
 export type WebhookFetchFn = (
@@ -17,8 +21,11 @@ export interface DurableEventBusOptions {
   outboxRepo: OutboxRepository;
   webhookRepo: WebhookRepository;
   fetcher?: WebhookFetchFn;
-  pollIntervalMs?: number;
   deliveryTimeoutMs?: number;
+  /** Mandatory BullMQ distributed queue adapter for outbound webhook delivery. */
+  queueAdapter: OutboxQueueAdapter;
+  /** Whether this replica should run background workers (false in `WORKER_MODE=web`). */
+  runWorker?: boolean;
 }
 
 export function signWebhookPayload(
@@ -67,9 +74,9 @@ export class DurableEventBus extends InMemoryEventBus {
   private readonly outboxRepo: OutboxRepository;
   private readonly webhookRepo: WebhookRepository;
   private readonly fetcher: WebhookFetchFn;
-  private readonly pollIntervalMs: number;
   private readonly deliveryTimeoutMs: number;
-  private timer: ReturnType<typeof setInterval> | null = null;
+  private readonly queueAdapter: OutboxQueueAdapter;
+  private readonly runWorker: boolean;
   private flushing = false;
 
   constructor(options: DurableEventBusOptions) {
@@ -82,8 +89,13 @@ export class DurableEventBus extends InMemoryEventBus {
         const res = await fetch(url, init);
         return { ok: res.ok, status: res.status };
       });
-    this.pollIntervalMs = options.pollIntervalMs ?? 5_000;
     this.deliveryTimeoutMs = options.deliveryTimeoutMs ?? 10_000;
+    this.queueAdapter = options.queueAdapter;
+    this.runWorker = options.runWorker ?? true;
+  }
+
+  get queue(): OutboxQueueAdapter {
+    return this.queueAdapter;
   }
 
   override async emit<K extends keyof ZayEventMap>(
@@ -95,9 +107,83 @@ export class DurableEventBus extends InMemoryEventBus {
     const eventName = String(event);
     if (eventName === "kernel.booted") return;
 
-    await this.outboxRepo.enqueue(eventName, payload).catch((err) => {
+    try {
+      const record = await this.outboxRepo.enqueue(eventName, payload);
+      if (record) {
+        await this.queueAdapter.enqueue({
+          eventId: record.id,
+          eventName: record.eventName,
+          payload: record.payload,
+          createdAt: record.createdAt,
+        });
+      }
+    } catch (err) {
       console.error(`[zay:outbox] Failed to enqueue "${eventName}":`, err);
+    }
+  }
+
+  /**
+   * Delivers a single outbox event to all matching active webhook endpoints.
+   * Shared by both the in-process poller and the BullMQ distributed worker.
+   */
+  async deliverOutboxItem(
+    item: OutboxWebhookJobData,
+    attemptNumber: number,
+  ): Promise<{ delivered: boolean; errors: string[] }> {
+    const endpoints = await this.webhookRepo.listActiveForEvent(item.eventName);
+    if (endpoints.length === 0) {
+      await this.outboxRepo.markDelivered(item.eventId);
+      return { delivered: true, errors: [] };
+    }
+
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const rawBody = JSON.stringify({
+      id: item.eventId,
+      event: item.eventName,
+      createdAt: item.createdAt,
+      data: item.payload,
     });
+
+    const errors: string[] = [];
+    for (const hook of endpoints) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), this.deliveryTimeoutMs);
+      try {
+        const signature = signWebhookPayload(hook.secret, timestamp, rawBody);
+        const res = await this.fetcher(hook.url, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Zay-Event": item.eventName,
+            "X-Zay-Delivery-Id": item.eventId,
+            "X-Zay-Signature": signature,
+          },
+          body: rawBody,
+          signal: controller.signal,
+        });
+        if (!res.ok) {
+          errors.push(`${hook.url} returned HTTP ${res.status}`);
+        }
+      } catch (err) {
+        errors.push(
+          `${hook.url}: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
+
+    if (errors.length === 0) {
+      await this.outboxRepo.markDelivered(item.eventId);
+      return { delivered: true, errors: [] };
+    }
+
+    await this.outboxRepo.markRetryOrFailed(
+      item.eventId,
+      attemptNumber,
+      errors.join("; "),
+    );
+    return { delivered: false, errors };
   }
 
   async flush(
@@ -115,59 +201,18 @@ export class DurableEventBus extends InMemoryEventBus {
       const due = await this.outboxRepo.claimDue(limit);
       for (const item of due) {
         processed += 1;
-        const endpoints = await this.webhookRepo.listActiveForEvent(item.eventName);
-        if (endpoints.length === 0) {
-          await this.outboxRepo.markDelivered(item.id);
-          delivered += 1;
-          continue;
-        }
-
-        const timestamp = String(Math.floor(Date.now() / 1000));
-        const rawBody = JSON.stringify({
-          id: item.id,
-          event: item.eventName,
-          createdAt: item.createdAt,
-          data: item.payload,
-        });
-
-        const errors: string[] = [];
-        for (const hook of endpoints) {
-          const controller = new AbortController();
-          const timeout = setTimeout(() => controller.abort(), this.deliveryTimeoutMs);
-          try {
-            const signature = signWebhookPayload(hook.secret, timestamp, rawBody);
-            const res = await this.fetcher(hook.url, {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                "X-Zay-Event": item.eventName,
-                "X-Zay-Delivery-Id": item.id,
-                "X-Zay-Signature": signature,
-              },
-              body: rawBody,
-              signal: controller.signal,
-            });
-            if (!res.ok) {
-              errors.push(`${hook.url} returned HTTP ${res.status}`);
-            }
-          } catch (err) {
-            errors.push(
-              `${hook.url}: ${err instanceof Error ? err.message : String(err)}`,
-            );
-          } finally {
-            clearTimeout(timeout);
-          }
-        }
-
-        if (errors.length === 0) {
-          await this.outboxRepo.markDelivered(item.id);
+        const result = await this.deliverOutboxItem(
+          {
+            eventId: item.id,
+            eventName: item.eventName,
+            payload: item.payload,
+            createdAt: item.createdAt,
+          },
+          item.attempts + 1,
+        );
+        if (result.delivered) {
           delivered += 1;
         } else {
-          await this.outboxRepo.markRetryOrFailed(
-            item.id,
-            item.attempts + 1,
-            errors.join("; "),
-          );
           failed += 1;
         }
       }
@@ -178,22 +223,18 @@ export class DurableEventBus extends InMemoryEventBus {
     return { processed, delivered, failed };
   }
 
-  startPoller(): void {
-    if (this.timer) return;
-    this.timer = setInterval(() => {
-      void this.flush().catch((err) => {
-        console.error("[zay:outbox] Poller flush error:", err);
-      });
-    }, this.pollIntervalMs);
-    if (typeof this.timer.unref === "function") {
-      this.timer.unref();
-    }
+  startWorker(): void {
+    if (!this.runWorker) return;
+
+    this.queueAdapter.startWorker(async (jobData, attempt) => {
+      const result = await this.deliverOutboxItem(jobData, attempt);
+      if (!result.delivered) {
+        throw new Error(result.errors.join("; ") || "Webhook delivery failed");
+      }
+    });
   }
 
-  stopPoller(): void {
-    if (this.timer) {
-      clearInterval(this.timer);
-      this.timer = null;
-    }
+  async stopWorker(): Promise<void> {
+    await this.queueAdapter.close();
   }
 }

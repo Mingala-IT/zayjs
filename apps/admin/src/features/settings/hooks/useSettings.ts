@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { OutboxStatus } from "@zay/types";
 import { useToast } from "@zay/ui";
 import { queryKeys } from "@/shared/api/query-keys";
 import { getErrorMessage } from "@/shared/lib/format";
@@ -310,10 +311,12 @@ export function useWebhookMutations() {
   return { createMutation, toggleMutation, deleteMutation };
 }
 
-export function useOutboxEvents(limit = 50) {
+export function useOutboxEvents(
+  params: { limit?: number; offset?: number; status?: OutboxStatus } = {},
+) {
   return useQuery({
-    queryKey: queryKeys.settings.outbox(),
-    queryFn: () => settingsApi.listOutbox(limit),
+    queryKey: [...queryKeys.settings.outbox(), params],
+    queryFn: () => settingsApi.listOutbox(params),
   });
 }
 

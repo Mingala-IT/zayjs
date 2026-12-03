@@ -24,7 +24,9 @@
     "@zay/types": "workspace:*",
     "@zay/utils": "workspace:*",
     "better-auth": "^1.2.5",
+    "bullmq": "^5.34.0",
     "hono": "^4.6.20",
+    "ioredis": "^5.4.2",
     "zod": "^3.24.2"
   },
   "devDependencies": {

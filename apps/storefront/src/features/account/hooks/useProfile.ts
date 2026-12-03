@@ -6,7 +6,7 @@ import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import type { CustomerDTO } from "@zay/types";
 import { useToast } from "@zay/ui";
-import { getStoreErrorMessage } from "@/shared/lib/format";
+import { getErrorMessage } from "@/shared/lib/format";
 import { accountApi } from "../api/account.api";
 import { profileSchema, type ProfileFormValues } from "../schemas/account.schema";
 
@@ -50,7 +50,7 @@ export function useUpdateProfile() {
       toast({
         type: "error",
         title: "Update failed",
-        description: getStoreErrorMessage(err),
+        description: getErrorMessage(err),
       }),
   });
 }

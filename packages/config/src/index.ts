@@ -1,7 +1,7 @@
 export {
   PORTS,
   DEFAULTS,
-  buildLocalUrl,
+  buildOriginUrl,
   getDefaultCorsOrigins,
   getDefaultTrustedOrigins,
 } from "./defaults.js";
@@ -12,14 +12,14 @@ export {
   isPrivateLanHostname,
   isPrivateLanOrigin,
   resolveCorsOrigin,
-  buildTrustedOriginsResolver,
+  createTrustedOriginsResolver,
 } from "./origins.js";
 
 export {
   loadEnv,
   type NodeEnv,
+  type WorkerMode,
   type EnvConfig,
-  type LoadEnvOptions,
 } from "./env.js";
 
 export { resolveClientApiUrl } from "./client.js";

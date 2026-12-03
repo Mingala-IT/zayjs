@@ -1,27 +1,18 @@
+import type { StoreAuthUser } from "@zay/js-sdk";
 import type {
   CreateCustomerAddressInput,
-  CustomerAddressDTO,
   CustomerDTO,
-  OrderDTO,
   UpdateCustomerAddressInput,
   UpdateCustomerInput,
 } from "@zay/types";
-import { storeFetch } from "@/shared/api/client";
+import { getStoreSdk } from "@/shared/api/client";
 
-export interface StoreAuthUser {
-  id: string;
-  email: string;
-  name?: string;
-  role?: string;
-}
+export type { StoreAuthUser };
 
 export const accountApi = {
   async getSession(): Promise<StoreAuthUser | null> {
     try {
-      const data = await storeFetch<{ user?: StoreAuthUser | null }>(
-        "/auth/store/get-session",
-        { credentials: "include" },
-      );
+      const data = await getStoreSdk().auth.store.getSession({ cache: "no-store" });
       return data.user ?? null;
     } catch {
       return null;
@@ -29,51 +20,28 @@ export const accountApi = {
   },
 
   signIn(payload: { email: string; password: string }) {
-    return storeFetch<{ user?: StoreAuthUser }>("/auth/store/sign-in/email", {
-      method: "POST",
-      credentials: "include",
-      body: JSON.stringify(payload),
-    });
+    return getStoreSdk().auth.store.signIn(payload, { cache: "no-store" });
   },
 
   signUp(payload: { name: string; email: string; password: string }) {
-    return storeFetch<{ user?: StoreAuthUser }>("/auth/store/sign-up/email", {
-      method: "POST",
-      credentials: "include",
-      body: JSON.stringify(payload),
-    });
+    return getStoreSdk().auth.store.signUp(payload, { cache: "no-store" });
   },
 
   signOut() {
-    return storeFetch("/auth/store/sign-out", {
-      method: "POST",
-      credentials: "include",
-      body: JSON.stringify({}),
-    });
+    return getStoreSdk().auth.store.signOut({ cache: "no-store" });
   },
 
   requestPasswordReset(payload: { email: string; redirectTo: string }) {
-    return storeFetch("/auth/store/request-password-reset", {
-      method: "POST",
-      credentials: "include",
-      body: JSON.stringify(payload),
-    });
+    return getStoreSdk().auth.store.requestPasswordReset(payload, { cache: "no-store" });
   },
 
   resetPassword(payload: { token: string; newPassword: string }) {
-    return storeFetch("/auth/store/reset-password", {
-      method: "POST",
-      credentials: "include",
-      body: JSON.stringify(payload),
-    });
+    return getStoreSdk().auth.store.resetPassword(payload, { cache: "no-store" });
   },
 
   async getCustomerProfile(): Promise<CustomerDTO | null> {
     try {
-      const data = await storeFetch<{ customer?: CustomerDTO }>(
-        "/store/customers/me",
-        { credentials: "include" },
-      );
+      const data = await getStoreSdk().store.customers.retrieveMe({ cache: "no-store" });
       return data.customer ?? null;
     } catch {
       return null;
@@ -81,48 +49,24 @@ export const accountApi = {
   },
 
   updateCustomerProfile(payload: UpdateCustomerInput) {
-    return storeFetch<{ customer: CustomerDTO }>("/store/customers/me", {
-      method: "PATCH",
-      credentials: "include",
-      body: JSON.stringify(payload),
-    });
+    return getStoreSdk().store.customers.updateMe(payload, { cache: "no-store" });
   },
 
   addAddress(payload: CreateCustomerAddressInput) {
-    return storeFetch<{ address: CustomerAddressDTO }>(
-      "/store/customers/me/addresses",
-      {
-        method: "POST",
-        credentials: "include",
-        body: JSON.stringify(payload),
-      },
-    );
+    return getStoreSdk().store.customers.addAddress(payload, { cache: "no-store" });
   },
 
   updateAddress(addressId: string, payload: UpdateCustomerAddressInput) {
-    return storeFetch<{ address: CustomerAddressDTO }>(
-      `/store/customers/me/addresses/${encodeURIComponent(addressId)}`,
-      {
-        method: "PATCH",
-        credentials: "include",
-        body: JSON.stringify(payload),
-      },
-    );
+    return getStoreSdk().store.customers.updateAddress(addressId, payload, {
+      cache: "no-store",
+    });
   },
 
   deleteAddress(addressId: string) {
-    return storeFetch<{ id: string; deleted: boolean }>(
-      `/store/customers/me/addresses/${encodeURIComponent(addressId)}`,
-      {
-        method: "DELETE",
-        credentials: "include",
-      },
-    );
+    return getStoreSdk().store.customers.deleteAddress(addressId, { cache: "no-store" });
   },
 
   listMyOrders() {
-    return storeFetch<{ orders: OrderDTO[]; count: number }>("/store/orders", {
-      credentials: "include",
-    });
+    return getStoreSdk().store.orders.listMine({ cache: "no-store" });
   },
 };

@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { networkInterfaces } from "node:os";
 import { extname, resolve } from "node:path";
 import { serve } from "@hono/node-server";
-import { buildLocalUrl, loadEnv, resolveCorsOrigin } from "@zay/config";
+import { buildOriginUrl, loadEnv, resolveCorsOrigin } from "@zay/config";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { createZayKernel } from "@zay/core";
@@ -38,7 +38,7 @@ async function bootstrap(): Promise<void> {
   const dbUrl = zayConfig.database?.url ?? env.databaseUrl;
   const useMemory = env.persistence === "memory";
   const port = zayConfig.server?.port ?? env.port;
-  const authBaseURL = process.env.BETTER_AUTH_URL?.trim() || buildLocalUrl(port);
+  const authBaseUrl = env.authBaseUrl;
 
   let dbClient: ZayDbClient<Record<string, unknown>> | undefined;
   if (!useMemory && dbUrl) {
@@ -47,7 +47,9 @@ async function bootstrap(): Promise<void> {
 
   const kernel = await createZayKernel(zayConfig, {
     dbClient,
-    authBaseURL,
+    authBaseUrl,
+    redisUrl: env.redisUrl,
+    workerMode: env.workerMode,
   });
 
   const allowedOrigins = zayConfig.server?.corsOrigins ?? env.corsOrigins;
@@ -71,6 +73,7 @@ async function bootstrap(): Promise<void> {
         "X-RateLimit-Limit",
         "X-RateLimit-Remaining",
         "Retry-After",
+        "set-auth-token",
       ],
       allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     }),
@@ -93,17 +96,24 @@ async function bootstrap(): Promise<void> {
 
   rootApp.route("/", kernel.app);
 
+  // Verify Redis connectivity upfront (Redis + BullMQ are mandatory for @zay/server)
+  await kernel.pingRedis();
   await kernel.start();
 
   const server = serve({ fetch: rootApp.fetch, port }, () => {
-    console.info(`[zay:server] Listening on ${buildLocalUrl(port)}`);
+    console.info(`[zay:server] Listening on ${buildOriginUrl(port)}`);
     if (env.allowLanOrigins) {
       for (const ip of getLanIpv4Addresses()) {
-        console.info(`[zay:server] LAN access:   http://${ip}:${port}`);
+        console.info(`[zay:server] LAN access:   ${buildOriginUrl(port, ip)}`);
       }
     }
     console.info(`[zay:server] Persistence: ${dbClient ? "postgres" : "memory"}`);
-    console.info(`[zay:server] Better Auth: ${kernel.auth ? "enabled (/auth/*)" : "disabled"}`);
+    console.info(
+      `[zay:server] Queue/Scale: Redis + BullMQ (role=${kernel.workerMode})`,
+    );
+    console.info(
+      `[zay:server] Auth:        ${kernel.adminAuth ? "enabled (/auth/*)" : "disabled"}`,
+    );
     console.info(`[zay:server] Loaded plugins: ${kernel.plugins.length}`);
   });
 

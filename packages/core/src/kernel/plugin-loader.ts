@@ -1,12 +1,12 @@
 import type { Hono } from "hono";
 import {
   zayPluginMetadataSchema,
+  type CronSchedulerLike,
   type ModuleLinkDefinition,
   type ZayPlugin,
   type ZayPluginContext,
 } from "@zay/types";
 import type { LinkRegistry, RemoteQueryEngine } from "@zay/db";
-import type { CronScheduler } from "../cron/scheduler.js";
 import type { InMemoryEventBus } from "../events/event-bus.js";
 import type { ProviderRegistry } from "../providers/registry.js";
 import type { ZayHonoEnv } from "../rbac/middleware.js";
@@ -29,7 +29,7 @@ export interface PluginLoaderDeps {
   providers: ProviderRegistry;
   workflows: WorkflowEngine;
   events: InMemoryEventBus;
-  cron: CronScheduler;
+  cron: CronSchedulerLike;
   rbac: RbacService;
   linkRegistry: LinkRegistry;
   remoteQuery: RemoteQueryEngine;

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
   DEFAULTS,
-  buildTrustedOriginsResolver,
+  createTrustedOriginsResolver,
   isPrivateLanOrigin,
   loadEnv,
   resolveClientApiUrl,
@@ -21,26 +21,39 @@ describe("@zay/config", () => {
     expect(env.adminPort).toBe(DEFAULTS.adminPort);
     expect(env.storefrontPort).toBe(DEFAULTS.storefrontPort);
     expect(env.databaseUrl).toBe(DEFAULTS.databaseUrl);
+    expect(env.redisUrl).toBe(DEFAULTS.redisUrl);
+    expect(env.workerMode).toBe("all");
     expect(env.authBaseUrl).toBe("http://localhost:9000");
-    expect(env.authSecret).toBe(DEFAULTS.authDevSecret);
+    expect(env.authSecret).toBe(DEFAULTS.authSecret);
     expect(env.corsOrigins).toEqual(["http://localhost:5173", "http://localhost:3000"]);
     expect(env.allowLanOrigins).toBe(true);
   });
 
-  it("respects custom ports, origins, and production LAN lockdown", () => {
+  it("respects custom ports, origins, REDIS_URL, WORKER_MODE, and production LAN lockdown", () => {
     const env = loadEnv({
       NODE_ENV: "production",
       PORT: "9100",
-      ZAY_CORS_ORIGINS: "https://shop.example.com/, https://admin.example.com",
-      BETTER_AUTH_URL: "https://api.example.com",
-      BETTER_AUTH_SECRET: "super-secure-production-secret-32chars",
+      REDIS_URL: "redis://redis-main:6379",
+      WORKER_MODE: "worker",
+      CORS_ORIGINS: "https://shop.example.com/, https://admin.example.com",
+      AUTH_URL: "https://api.example.com",
+      AUTH_SECRET: "super-secure-production-secret-32chars",
     });
 
     expect(env.isProduction).toBe(true);
     expect(env.port).toBe(9100);
+    expect(env.redisUrl).toBe("redis://redis-main:6379");
+    expect(env.workerMode).toBe("worker");
     expect(env.corsOrigins).toEqual(["https://shop.example.com", "https://admin.example.com"]);
     expect(env.authBaseUrl).toBe("https://api.example.com");
     expect(env.allowLanOrigins).toBe(false);
+
+    expect(() =>
+      loadEnv({
+        NODE_ENV: "production",
+        AUTH_SECRET: "super-secure-production-secret-32chars",
+      }),
+    ).toThrow(/REDIS_URL/);
   });
 
 
@@ -66,13 +79,13 @@ describe("@zay/config", () => {
     expect(resolveCorsOrigin("http://192.168.1.25:3000", configured, false)).toBeNull();
     expect(resolveCorsOrigin("https://evil.example.com", configured, true)).toBeNull();
 
-    const resolver = buildTrustedOriginsResolver(configured, true);
+    const resolver = createTrustedOriginsResolver(configured, true);
     const lanReq = new Request("http://192.168.1.25:9000/auth/sign-in/email", {
       headers: { origin: "http://192.168.1.25:3000" },
     });
     expect(resolver(lanReq)).toContain("http://192.168.1.25:3000");
 
-    const prodResolver = buildTrustedOriginsResolver(configured, false);
+    const prodResolver = createTrustedOriginsResolver(configured, false);
     expect(prodResolver(lanReq)).not.toContain("http://192.168.1.25:3000");
   });
 

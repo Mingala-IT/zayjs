@@ -6,7 +6,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import type { CustomerAddressDTO, CustomerDTO } from "@zay/types";
 import { useToast } from "@zay/ui";
-import { getStoreErrorMessage } from "@/shared/lib/format";
+import { getErrorMessage } from "@/shared/lib/format";
 import { accountApi } from "../api/account.api";
 import { addressSchema, type AddressFormValues } from "../schemas/account.schema";
 
@@ -50,7 +50,7 @@ export function useSaveAddress(options: {
       toast({
         type: "error",
         title: "Could not save address",
-        description: getStoreErrorMessage(err),
+        description: getErrorMessage(err),
       }),
   });
 }
@@ -69,7 +69,7 @@ export function useDeleteAddress() {
       toast({
         type: "error",
         title: "Delete failed",
-        description: getStoreErrorMessage(err),
+        description: getErrorMessage(err),
       }),
   });
 }

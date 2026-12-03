@@ -6,7 +6,7 @@ import { useToast } from "@zay/ui";
 import { formatOrderNumber } from "@zay/utils";
 import { accountApi } from "@/features/account/api/account.api";
 import { useCart } from "@/features/cart/hooks/useCart";
-import { getStoreErrorMessage } from "@/shared/lib/format";
+import { getErrorMessage } from "@/shared/lib/format";
 import { checkoutApi, type StoreShippingOptionDTO } from "../api/checkout.api";
 import type { CheckoutFormValues } from "../schemas/checkout.schema";
 
@@ -62,7 +62,7 @@ export function useSelectShippingOption() {
       toast({
         type: "error",
         title: "Could not update shipping option",
-        description: getStoreErrorMessage(err),
+        description: getErrorMessage(err),
       });
     },
   });
@@ -111,7 +111,7 @@ export function usePlaceOrder() {
       toast({
         type: "error",
         title: "Checkout failed",
-        description: getStoreErrorMessage(err),
+        description: getErrorMessage(err),
       });
     },
   });

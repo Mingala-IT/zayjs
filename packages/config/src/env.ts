@@ -1,12 +1,13 @@
 import {
   DEFAULTS,
-  buildLocalUrl,
+  buildOriginUrl,
   getDefaultCorsOrigins,
   getDefaultTrustedOrigins,
 } from "./defaults.js";
 import { parseOriginList } from "./origins.js";
 
 export type NodeEnv = "development" | "production" | "test";
+export type WorkerMode = "all" | "web" | "worker";
 
 export interface EnvConfig {
   nodeEnv: NodeEnv;
@@ -17,7 +18,8 @@ export interface EnvConfig {
   adminPort: number;
   storefrontPort: number;
   databaseUrl: string;
-  redisUrl?: string;
+  redisUrl: string;
+  workerMode: WorkerMode;
   persistence: "postgres" | "memory";
   storageDir: string;
   authBaseUrl: string;
@@ -26,8 +28,6 @@ export interface EnvConfig {
   trustedOrigins: string[];
   allowLanOrigins: boolean;
 }
-
-export interface LoadEnvOptions {}
 
 function parsePort(value: string | undefined, fallback: number): number {
   if (!value) return fallback;
@@ -48,16 +48,21 @@ function parseNodeEnv(value: string | undefined): NodeEnv {
   return "development";
 }
 
+function parseWorkerMode(value: string | undefined): WorkerMode {
+  const normalized = value?.trim().toLowerCase();
+  if (normalized === "web" || normalized === "worker") return normalized;
+  return "all";
+}
+
 /**
  * Parses and normalizes server/CLI environment variables with centralized defaults.
  */
 export function loadEnv(
   rawEnv: Record<string, string | undefined> = process.env,
-  options: LoadEnvOptions = {},
 ): EnvConfig {
   const nodeEnv = parseNodeEnv(rawEnv.NODE_ENV);
-  const isProduction = nodeEnv === "production";
   const isTest = nodeEnv === "test";
+  const isProduction = nodeEnv === "production";
   const isDevelopment = !isProduction && !isTest;
 
   const port = parsePort(rawEnv.PORT, DEFAULTS.serverPort);
@@ -65,25 +70,32 @@ export function loadEnv(
   const storefrontPort = parsePort(rawEnv.STOREFRONT_PORT, DEFAULTS.storefrontPort);
 
   const databaseUrl = rawEnv.DATABASE_URL?.trim() || DEFAULTS.databaseUrl;
-  const redisUrl = rawEnv.REDIS_URL?.trim() || undefined;
+  const redisUrl = rawEnv.REDIS_URL?.trim() || DEFAULTS.redisUrl;
+  const workerMode = parseWorkerMode(rawEnv.WORKER_MODE);
+
+  if (isProduction && !rawEnv.REDIS_URL?.trim()) {
+    throw new Error(
+      "[zay:config] REDIS_URL must be explicitly set in production (Redis + BullMQ are required).",
+    );
+  }
   const persistence = rawEnv.PERSISTENCE === "memory" ? "memory" : "postgres";
   const storageDir = rawEnv.STORAGE_DIR?.trim() || DEFAULTS.storageDir;
 
-  const authBaseUrl = rawEnv.BETTER_AUTH_URL?.trim() || buildLocalUrl(port);
-  const authSecret = rawEnv.BETTER_AUTH_SECRET?.trim() || DEFAULTS.authDevSecret;
+  const authBaseUrl = rawEnv.AUTH_URL?.trim() || buildOriginUrl(port);
+  const authSecret = rawEnv.AUTH_SECRET?.trim() || DEFAULTS.authSecret;
 
   if (
     isProduction &&
-    (!rawEnv.BETTER_AUTH_SECRET?.trim() ||
-      authSecret === DEFAULTS.authDevSecret ||
+    (!rawEnv.AUTH_SECRET?.trim() ||
+      authSecret === DEFAULTS.authSecret ||
       authSecret.length < 16)
   ) {
     throw new Error(
-      "[zay:config] BETTER_AUTH_SECRET must be set to a strong secret (>= 16 chars) in production.",
+      "[zay:config] AUTH_SECRET must be set to a strong secret (>= 16 chars) in production.",
     );
   }
 
-  const extraOrigins = parseOriginList(rawEnv.ZAY_CORS_ORIGINS);
+  const extraOrigins = parseOriginList(rawEnv.CORS_ORIGINS);
   const corsOrigins =
     extraOrigins.length > 0
       ? extraOrigins
@@ -98,7 +110,7 @@ export function loadEnv(
     new Set([...corsOrigins, authBaseUrl, ...(extraOrigins.length === 0 ? defaultTrusted : [])]),
   );
 
-  const allowLanOrigins = parseBoolean(rawEnv.ZAY_ALLOW_LAN, !isProduction);
+  const allowLanOrigins = parseBoolean(rawEnv.ALLOW_LAN_ORIGINS, !isProduction);
 
   return {
     nodeEnv,
@@ -110,6 +122,7 @@ export function loadEnv(
     storefrontPort,
     databaseUrl,
     redisUrl,
+    workerMode,
     persistence,
     storageDir,
     authBaseUrl,

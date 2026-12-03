@@ -1,4 +1,5 @@
 import { resolveClientApiUrl } from "@zay/config/client";
+import { createZaySDK, ZayApiError, type ZaySDK } from "@zay/js-sdk";
 
 export function getStoreApiUrl(): string {
   return resolveClientApiUrl(process.env.NEXT_PUBLIC_ZAY_SERVER_URL);
@@ -6,14 +7,31 @@ export function getStoreApiUrl(): string {
 
 export const STORE_API_URL = getStoreApiUrl();
 
-export class StoreApiError extends Error {
-  readonly status: number;
+export { ZayApiError };
 
-  constructor(status: number, message: string) {
-    super(message);
-    this.name = "StoreApiError";
-    this.status = status;
+let cachedDefaultUrl: string | null = null;
+let cachedDefaultSdk: ZaySDK | null = null;
+
+/**
+ * Returns a typed `@zay/js-sdk` instance configured for Storefront cookie sessions.
+ * Reuses a cached instance when called with the default API URL.
+ */
+export function getStoreSdk(baseUrl?: string): ZaySDK {
+  const resolvedBaseUrl = baseUrl ?? getStoreApiUrl();
+  if (!baseUrl && cachedDefaultSdk && cachedDefaultUrl === resolvedBaseUrl) {
+    return cachedDefaultSdk;
   }
+
+  const sdk = createZaySDK({
+    baseUrl: resolvedBaseUrl,
+    auth: { mode: "cookie" },
+  });
+
+  if (!baseUrl) {
+    cachedDefaultUrl = resolvedBaseUrl;
+    cachedDefaultSdk = sdk;
+  }
+  return sdk;
 }
 
 export async function storeFetch<T>(
@@ -21,23 +39,29 @@ export async function storeFetch<T>(
   init: RequestInit = {},
   baseUrl?: string,
 ): Promise<T> {
-  const resolvedBaseUrl = baseUrl ?? getStoreApiUrl();
-  const headers = new Headers(init.headers);
-  if (init.body && !headers.has("Content-Type")) {
-    headers.set("Content-Type", "application/json");
+  const sdk = getStoreSdk(baseUrl);
+  const method = (init.method ?? "GET").toUpperCase();
+  const headers: Record<string, string> = {};
+  if (init.headers) {
+    new Headers(init.headers).forEach((value, key) => {
+      headers[key] = value;
+    });
   }
 
-  const res = await fetch(`${resolvedBaseUrl}${path}`, {
-    ...init,
+  let parsedBody: unknown = undefined;
+  if (typeof init.body === "string") {
+    try {
+      parsedBody = JSON.parse(init.body);
+    } catch {
+      parsedBody = init.body;
+    }
+  } else if (init.body !== undefined && init.body !== null) {
+    parsedBody = init.body;
+  }
+
+  return sdk.client.request<T>(method, path, parsedBody, {
     headers,
+    signal: init.signal ?? undefined,
     cache: init.cache ?? "no-store",
-    credentials: typeof window !== "undefined" ? "include" : undefined,
   });
-
-  if (!res.ok) {
-    const body = (await res.json().catch(() => ({}))) as { message?: string };
-    throw new StoreApiError(res.status, body.message ?? `HTTP ${res.status}`);
-  }
-
-  return (await res.json()) as T;
 }
