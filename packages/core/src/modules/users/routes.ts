@@ -1,0 +1,95 @@
+import { Hono } from "hono";
+import type { RbacServiceLike } from "@zay/types";
+import { parseJsonBody, ZayHttpError } from "../../http/utils.js";
+import { requirePermission, type ZayHonoEnv } from "../../rbac/middleware.js";
+import type { UserInviteService } from "./service.js";
+
+export function createUsersAdminRouter(
+  service: UserInviteService,
+  rbac: RbacServiceLike,
+): Hono<ZayHonoEnv> {
+  const router = new Hono<ZayHonoEnv>();
+
+  router.get("/", requirePermission(rbac, "settings:read"), async (c) => {
+    const users = await service.listUsers();
+    return c.json({ users, count: users.length });
+  });
+
+  router.patch("/:id/roles", requirePermission(rbac, "settings:manage"), async (c) => {
+    const body = await parseJsonBody<{ roleIds: string[] }>(c);
+    const user = await service.updateUserRoles(c.req.param("id"), body);
+    if (!user) throw new ZayHttpError(404, "NOT_FOUND", "User not found");
+    return c.json({ user });
+  });
+
+  router.delete("/:id", requirePermission(rbac, "settings:manage"), async (c) => {
+    const id = c.req.param("id");
+    const principal = c.get("principal");
+    if (principal?.id === id) {
+      throw new ZayHttpError(400, "SELF_DELETE", "Cannot remove your own account");
+    }
+    const deleted = await service.deleteUser(id);
+    if (!deleted) throw new ZayHttpError(404, "NOT_FOUND", "User not found");
+    return c.json({ id, deleted: true });
+  });
+
+  return router;
+}
+
+export function createInvitesAdminRouter(
+  service: UserInviteService,
+  rbac: RbacServiceLike,
+): Hono<ZayHonoEnv> {
+  const router = new Hono<ZayHonoEnv>();
+
+  router.get("/", requirePermission(rbac, "settings:read"), async (c) => {
+    const invites = await service.listInvites();
+    return c.json({ invites, count: invites.length });
+  });
+
+  router.post("/", requirePermission(rbac, "settings:manage"), async (c) => {
+    const body = await parseJsonBody<{ email: string; roleId: string }>(c);
+    const principal = c.get("principal");
+    const invite = await service.createInvite(
+      body,
+      principal?.email ?? principal?.id ?? null,
+    );
+    return c.json({ invite }, 201);
+  });
+
+  router.delete("/:id", requirePermission(rbac, "settings:manage"), async (c) => {
+    const id = c.req.param("id");
+    const deleted = await service.deleteInvite(id);
+    if (!deleted) throw new ZayHttpError(404, "NOT_FOUND", "Invite not found");
+    return c.json({ id, deleted: true });
+  });
+
+  return router;
+}
+
+export function createInviteAcceptRouter(
+  service: UserInviteService,
+): Hono<ZayHonoEnv> {
+  const router = new Hono<ZayHonoEnv>();
+
+  router.post("/accept-invite", async (c) => {
+    const body = await parseJsonBody<{
+      token: string;
+      name: string;
+      password: string;
+    }>(c);
+    try {
+      const result = await service.acceptInvite(body);
+      return c.json(result, 201);
+    } catch (err) {
+      if (err instanceof Error && err.name === "ZodError") throw err;
+      throw new ZayHttpError(
+        400,
+        "INVALID_INVITE",
+        err instanceof Error ? err.message : String(err),
+      );
+    }
+  });
+
+  return router;
+}

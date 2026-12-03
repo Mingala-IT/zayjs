@@ -1,0 +1,205 @@
+import {
+  orderFulfillmentLink,
+  type LinkRegistry,
+} from "@zay/db";
+import type {
+  EventBusLike,
+  FulfillmentDTO,
+  FulfillmentItemSnapshot,
+  OrderDTO,
+  PaymentCollectionDTO,
+  PaymentRefundDTO,
+} from "@zay/types";
+import type { FulfillmentService } from "../modules/fulfillment/service.js";
+import type { OrderService } from "../modules/order/service.js";
+import type { PaymentService } from "../modules/payment/service.js";
+import { createStep, createWorkflow, stepResponse } from "../workflow/engine.js";
+
+export interface FulfillmentWorkflowDeps {
+  orderService: OrderService;
+  fulfillmentService: FulfillmentService;
+  linkRegistry: LinkRegistry;
+  events: EventBusLike;
+}
+
+export interface CreateFulfillmentWorkflowInput {
+  orderId: string;
+  locationId?: string | null;
+  providerId?: string;
+  items?: Array<{ orderItemId: string; quantity: number }>;
+}
+
+/**
+ * Saga Workflow (`createFulfillmentWorkflow`) supporting split shipments across warehouses.
+ */
+export function buildCreateFulfillmentWorkflow(deps: FulfillmentWorkflowDeps) {
+  const createShipmentStep = createStep(
+    "create-shipment-step",
+    async (input: {
+      order: OrderDTO;
+      providerId: string;
+      locationId: string | null;
+      snapshots: FulfillmentItemSnapshot[];
+    }) => {
+      const fulfillment = await deps.fulfillmentService.createShipment({
+        orderId: input.order.id,
+        providerId: input.providerId,
+        locationId: input.locationId,
+        items: input.snapshots,
+        shippingAddress: input.order.shippingAddress,
+      });
+      await deps.linkRegistry.createLink(
+        orderFulfillmentLink,
+        input.order.id,
+        fulfillment.id,
+      );
+      return stepResponse(fulfillment, {
+        orderId: input.order.id,
+        fulfillmentId: fulfillment.id,
+      });
+    },
+    async (comp) => {
+      await deps.linkRegistry.dismissLink(
+        orderFulfillmentLink,
+        comp.orderId,
+        comp.fulfillmentId,
+      );
+      await deps.fulfillmentService.cancelFulfillment(comp.fulfillmentId);
+    },
+  );
+
+  return createWorkflow(
+    "createFulfillment",
+    async (
+      input: CreateFulfillmentWorkflowInput,
+      helper,
+    ): Promise<{ order: OrderDTO; fulfillment: FulfillmentDTO }> => {
+      const order = await deps.orderService.retrieve(input.orderId);
+      if (!order) throw new Error(`Order "${input.orderId}" not found`);
+
+      const requested =
+        input.items && input.items.length > 0
+          ? input.items
+          : order.items
+              .filter((i) => i.quantity - i.fulfilledQuantity > 0)
+              .map((i) => ({
+                orderItemId: i.id,
+                quantity: i.quantity - i.fulfilledQuantity,
+              }));
+
+      if (requested.length === 0) {
+        throw new Error("No remaining unfulfilled items on this order");
+      }
+
+      const snapshots: FulfillmentItemSnapshot[] = requested.map((req) => {
+        const line = order.items.find((i) => i.id === req.orderItemId);
+        if (!line) throw new Error(`Order item "${req.orderItemId}" not found`);
+        return {
+          orderItemId: line.id,
+          sku: line.sku,
+          title: line.title,
+          quantity: req.quantity,
+        };
+      });
+
+      const fulfillment = await helper.runStep(createShipmentStep, {
+        order,
+        providerId: input.providerId ?? "flat-rate",
+        locationId: input.locationId ?? null,
+        snapshots,
+      });
+
+      const updatedOrder =
+        (await deps.orderService.incrementFulfilledQuantities(order.id, requested)) ??
+        order;
+
+      await deps.events.emit("fulfillment.created", {
+        shipmentId: fulfillment.id,
+        orderId: order.id,
+      });
+
+      return { order: updatedOrder, fulfillment };
+    },
+  );
+}
+
+export interface RefundWorkflowDeps {
+  orderService: OrderService;
+  paymentService: PaymentService;
+  linkRegistry: LinkRegistry;
+  events: EventBusLike;
+}
+
+export interface RefundPaymentWorkflowInput {
+  orderId: string;
+  paymentId?: string;
+  amount: number;
+  reason?: string;
+}
+
+/**
+ * Saga Workflow (`refundPaymentWorkflow`) supporting partial and full refunds.
+ */
+export function buildRefundPaymentWorkflow(deps: RefundWorkflowDeps) {
+  const executeRefundStep = createStep(
+    "execute-refund-step",
+    async (input: { paymentId: string; amount: number; reason?: string }) => {
+      const result = await deps.paymentService.refundPayment(
+        input.paymentId,
+        input.amount,
+        input.reason,
+      );
+      return stepResponse(result);
+    },
+  );
+
+  return createWorkflow(
+    "refundPayment",
+    async (
+      input: RefundPaymentWorkflowInput,
+      helper,
+    ): Promise<{
+      order: OrderDTO;
+      collection: PaymentCollectionDTO;
+      refund: PaymentRefundDTO;
+    }> => {
+      const order = await deps.orderService.retrieve(input.orderId);
+      if (!order) throw new Error(`Order "${input.orderId}" not found`);
+
+      let targetPaymentId = input.paymentId;
+      if (!targetPaymentId) {
+        const { map } = await deps.linkRegistry.findLinkedIds(
+          "order",
+          "payment_collection",
+          [order.id],
+        );
+        const colIds = map.get(order.id) ?? [];
+        const cols = await deps.paymentService.findCollectionsByIds(colIds);
+        targetPaymentId = cols.flatMap((c) => c.payments)[0]?.id;
+      }
+
+      if (!targetPaymentId) {
+        throw new Error(`No payment found for order "${order.id}"`);
+      }
+
+      const { collection, refund } = await helper.runStep(executeRefundStep, {
+        paymentId: targetPaymentId,
+        amount: input.amount,
+        reason: input.reason,
+      });
+
+      const updatedOrder =
+        (await deps.orderService.updateStatuses(order.id, {
+          paymentStatus: collection.status,
+        })) ?? order;
+
+      await deps.events.emit("order.refunded", {
+        orderId: order.id,
+        paymentId: targetPaymentId,
+        amount: input.amount,
+      });
+
+      return { order: updatedOrder, collection, refund };
+    },
+  );
+}

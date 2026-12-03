@@ -1,0 +1,351 @@
+import { randomBytes } from "node:crypto";
+import { desc, eq, inArray, ne } from "drizzle-orm";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import type {
+  CreateInviteInput,
+  StaffInviteDTO,
+  StaffUserDTO,
+} from "@zay/types";
+import { generateEntityId } from "../id.js";
+import { authUsers } from "../schemas/auth.js";
+import { staffInvites } from "../schemas/platform.js";
+import { zayUserRoles } from "../schemas/rbac.js";
+
+export interface UserInviteRepository {
+  listStaffUsers(): Promise<StaffUserDTO[]>;
+  findStaffUserById(id: string): Promise<StaffUserDTO | null>;
+  createStaffUser(input: {
+    id?: string;
+    name: string;
+    email: string;
+    roleIds: string[];
+  }): Promise<StaffUserDTO>;
+  updateUserRoles(userId: string, roleIds: string[]): Promise<StaffUserDTO | null>;
+  deleteStaffUser(userId: string): Promise<boolean>;
+  listInvites(): Promise<StaffInviteDTO[]>;
+  findInviteByToken(token: string): Promise<StaffInviteDTO | null>;
+  createInvite(
+    input: CreateInviteInput,
+    invitedBy?: string | null,
+  ): Promise<StaffInviteDTO>;
+  markInviteAccepted(id: string): Promise<StaffInviteDTO | null>;
+  deleteInvite(id: string): Promise<boolean>;
+}
+
+const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+export class InMemoryUserInviteRepository implements UserInviteRepository {
+  private readonly users = new Map<string, StaffUserDTO>();
+  private readonly invites = new Map<string, StaffInviteDTO>();
+
+  async listStaffUsers(): Promise<StaffUserDTO[]> {
+    return Array.from(this.users.values()).map((u) => ({
+      ...u,
+      roles: [...u.roles],
+    }));
+  }
+
+  async findStaffUserById(id: string): Promise<StaffUserDTO | null> {
+    const u = this.users.get(id);
+    return u ? { ...u, roles: [...u.roles] } : null;
+  }
+
+  async createStaffUser(input: {
+    id?: string;
+    name: string;
+    email: string;
+    roleIds: string[];
+  }): Promise<StaffUserDTO> {
+    const uniqueRoles = Array.from(new Set(input.roleIds));
+    const dto: StaffUserDTO = {
+      id: input.id ?? generateEntityId("usr"),
+      name: input.name,
+      email: input.email.toLowerCase(),
+      role: uniqueRoles[0] ?? "viewer",
+      roles: uniqueRoles.length > 0 ? uniqueRoles : ["viewer"],
+      createdAt: new Date().toISOString(),
+    };
+    this.users.set(dto.id, dto);
+    return { ...dto, roles: [...dto.roles] };
+  }
+
+  async updateUserRoles(
+    userId: string,
+    roleIds: string[],
+  ): Promise<StaffUserDTO | null> {
+    const existing = this.users.get(userId);
+    if (!existing) return null;
+    const uniqueRoles = Array.from(new Set(roleIds));
+    existing.role = uniqueRoles[0] ?? existing.role;
+    existing.roles = uniqueRoles;
+    return { ...existing, roles: [...existing.roles] };
+  }
+
+  async deleteStaffUser(userId: string): Promise<boolean> {
+    return this.users.delete(userId);
+  }
+
+  async listInvites(): Promise<StaffInviteDTO[]> {
+    return Array.from(this.invites.values()).sort((a, b) =>
+      b.createdAt.localeCompare(a.createdAt),
+    );
+  }
+
+  async findInviteByToken(token: string): Promise<StaffInviteDTO | null> {
+    return (
+      Array.from(this.invites.values()).find((inv) => inv.token === token) ?? null
+    );
+  }
+
+  async createInvite(
+    input: CreateInviteInput,
+    invitedBy?: string | null,
+  ): Promise<StaffInviteDTO> {
+    const now = Date.now();
+    const dto: StaffInviteDTO = {
+      id: generateEntityId("inv"),
+      email: input.email.toLowerCase(),
+      roleId: input.roleId,
+      token: `inv_${randomBytes(18).toString("hex")}`,
+      invitedBy: invitedBy ?? null,
+      acceptedAt: null,
+      expiresAt: new Date(now + INVITE_TTL_MS).toISOString(),
+      createdAt: new Date(now).toISOString(),
+    };
+    this.invites.set(dto.id, dto);
+    return dto;
+  }
+
+  async markInviteAccepted(id: string): Promise<StaffInviteDTO | null> {
+    const inv = this.invites.get(id);
+    if (!inv) return null;
+    inv.acceptedAt = new Date().toISOString();
+    return inv;
+  }
+
+  async deleteInvite(id: string): Promise<boolean> {
+    return this.invites.delete(id);
+  }
+}
+
+export class PostgresUserInviteRepository implements UserInviteRepository {
+  constructor(private readonly db: NodePgDatabase<Record<string, unknown>>) {}
+
+  private toInviteDTO(row: typeof staffInvites.$inferSelect): StaffInviteDTO {
+    return {
+      id: row.id,
+      email: row.email,
+      roleId: row.roleId,
+      token: row.token,
+      invitedBy: row.invitedBy ?? null,
+      acceptedAt: row.acceptedAt ? row.acceptedAt.toISOString() : null,
+      expiresAt: row.expiresAt.toISOString(),
+      createdAt: row.createdAt.toISOString(),
+    };
+  }
+
+  async listStaffUsers(): Promise<StaffUserDTO[]> {
+    const rows = await this.db
+      .select()
+      .from(authUsers)
+      .where(ne(authUsers.role, "customer"))
+      .orderBy(desc(authUsers.createdAt));
+
+    if (rows.length === 0) return [];
+    const ids = rows.map((r) => r.id);
+    const roleRows = await this.db
+      .select()
+      .from(zayUserRoles)
+      .where(inArray(zayUserRoles.userId, ids));
+
+    const rolesByUser = new Map<string, string[]>();
+    for (const rr of roleRows) {
+      const list = rolesByUser.get(rr.userId) ?? [];
+      list.push(rr.roleId);
+      rolesByUser.set(rr.userId, list);
+    }
+
+    return rows.map((r) => {
+      const assigned = rolesByUser.get(r.id);
+      const roles = assigned && assigned.length > 0 ? assigned : [r.role];
+      return {
+        id: r.id,
+        name: r.name,
+        email: r.email,
+        role: r.role,
+        roles,
+        createdAt: r.createdAt.toISOString(),
+      };
+    });
+  }
+
+  async findStaffUserById(id: string): Promise<StaffUserDTO | null> {
+    const [row] = await this.db
+      .select()
+      .from(authUsers)
+      .where(eq(authUsers.id, id))
+      .limit(1);
+    if (!row) return null;
+
+    const roleRows = await this.db
+      .select()
+      .from(zayUserRoles)
+      .where(eq(zayUserRoles.userId, id));
+    const roles =
+      roleRows.length > 0 ? roleRows.map((r) => r.roleId) : [row.role];
+
+    return {
+      id: row.id,
+      name: row.name,
+      email: row.email,
+      role: row.role,
+      roles,
+      createdAt: row.createdAt.toISOString(),
+    };
+  }
+
+  async createStaffUser(input: {
+    id?: string;
+    name: string;
+    email: string;
+    roleIds: string[];
+  }): Promise<StaffUserDTO> {
+    const uniqueRoles = Array.from(new Set(input.roleIds));
+    const primaryRole = uniqueRoles[0] ?? "viewer";
+    const id = input.id ?? generateEntityId("usr");
+    const now = new Date();
+
+    await this.db
+      .insert(authUsers)
+      .values({
+        id,
+        name: input.name,
+        email: input.email.toLowerCase(),
+        role: primaryRole,
+        emailVerified: true,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: authUsers.email,
+        set: { name: input.name, role: primaryRole, updatedAt: now },
+      });
+
+    const [saved] = await this.db
+      .select()
+      .from(authUsers)
+      .where(eq(authUsers.email, input.email.toLowerCase()))
+      .limit(1);
+    const resolvedId = saved?.id ?? id;
+
+    await this.db.delete(zayUserRoles).where(eq(zayUserRoles.userId, resolvedId));
+    if (uniqueRoles.length > 0) {
+      await this.db
+        .insert(zayUserRoles)
+        .values(uniqueRoles.map((roleId) => ({ userId: resolvedId, roleId })))
+        .onConflictDoNothing();
+    }
+
+    return {
+      id: resolvedId,
+      name: saved?.name ?? input.name,
+      email: saved?.email ?? input.email.toLowerCase(),
+      role: primaryRole,
+      roles: uniqueRoles.length > 0 ? uniqueRoles : [primaryRole],
+      createdAt: (saved?.createdAt ?? now).toISOString(),
+    };
+  }
+
+  async updateUserRoles(
+    userId: string,
+    roleIds: string[],
+  ): Promise<StaffUserDTO | null> {
+    const existing = await this.findStaffUserById(userId);
+    if (!existing) return null;
+
+    const uniqueRoles = Array.from(new Set(roleIds));
+    const primaryRole = uniqueRoles[0] ?? existing.role;
+
+    await this.db
+      .update(authUsers)
+      .set({ role: primaryRole, updatedAt: new Date() })
+      .where(eq(authUsers.id, userId));
+
+    await this.db.delete(zayUserRoles).where(eq(zayUserRoles.userId, userId));
+    if (uniqueRoles.length > 0) {
+      await this.db
+        .insert(zayUserRoles)
+        .values(uniqueRoles.map((roleId) => ({ userId, roleId })))
+        .onConflictDoNothing();
+    }
+
+    return {
+      ...existing,
+      role: primaryRole,
+      roles: uniqueRoles,
+    };
+  }
+
+  async deleteStaffUser(userId: string): Promise<boolean> {
+    await this.db.delete(zayUserRoles).where(eq(zayUserRoles.userId, userId));
+    const deleted = await this.db
+      .delete(authUsers)
+      .where(eq(authUsers.id, userId))
+      .returning({ id: authUsers.id });
+    return deleted.length > 0;
+  }
+
+  async listInvites(): Promise<StaffInviteDTO[]> {
+    const rows = await this.db
+      .select()
+      .from(staffInvites)
+      .orderBy(desc(staffInvites.createdAt));
+    return rows.map((r) => this.toInviteDTO(r));
+  }
+
+  async findInviteByToken(token: string): Promise<StaffInviteDTO | null> {
+    const [row] = await this.db
+      .select()
+      .from(staffInvites)
+      .where(eq(staffInvites.token, token))
+      .limit(1);
+    return row ? this.toInviteDTO(row) : null;
+  }
+
+  async createInvite(
+    input: CreateInviteInput,
+    invitedBy?: string | null,
+  ): Promise<StaffInviteDTO> {
+    const now = new Date();
+    const [row] = await this.db
+      .insert(staffInvites)
+      .values({
+        id: generateEntityId("inv"),
+        email: input.email.toLowerCase(),
+        roleId: input.roleId,
+        token: `inv_${randomBytes(18).toString("hex")}`,
+        invitedBy: invitedBy ?? null,
+        expiresAt: new Date(now.getTime() + INVITE_TTL_MS),
+        createdAt: now,
+      })
+      .returning();
+    return this.toInviteDTO(row!);
+  }
+
+  async markInviteAccepted(id: string): Promise<StaffInviteDTO | null> {
+    const [row] = await this.db
+      .update(staffInvites)
+      .set({ acceptedAt: new Date() })
+      .where(eq(staffInvites.id, id))
+      .returning();
+    return row ? this.toInviteDTO(row) : null;
+  }
+
+  async deleteInvite(id: string): Promise<boolean> {
+    const rows = await this.db
+      .delete(staffInvites)
+      .where(eq(staffInvites.id, id))
+      .returning({ id: staffInvites.id });
+    return rows.length > 0;
+  }
+}

@@ -1,0 +1,192 @@
+import type { MiddlewareHandler } from "hono";
+import { describe, expect, it } from "vitest";
+import { createZayKernel, type ZayHonoEnv } from "../src/index.js";
+
+const adminAuth: MiddlewareHandler<ZayHonoEnv> = async (c, next) => {
+  const role = c.req.header("x-test-role");
+  if (role && !c.get("principal")) {
+    c.set("principal", {
+      id: `usr_${role}`,
+      email: `${role}@zay.test`,
+      roles: [role],
+    });
+  }
+  await next();
+};
+
+describe("Milestones M3 & M4 — Catalog Extensions, Campaigns, Draft Orders & Order Edits", () => {
+  it("M3: manages product types, tags, multi-image gallery, CSV import/export, and campaigns", async () => {
+    const kernel = await createZayKernel(
+      {},
+      { silentNotifications: true, authMiddleware: adminAuth },
+    );
+
+    const typeRes = await kernel.app.request("/admin/product-types", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-test-role": "super_admin" },
+      body: JSON.stringify({ value: "Apparel" }),
+    });
+    expect(typeRes.status).toBe(201);
+
+    const tagRes = await kernel.app.request("/admin/product-tags", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-test-role": "super_admin" },
+      body: JSON.stringify({ value: "Organic" }),
+    });
+    expect(tagRes.status).toBe(201);
+    const { product_tag } = (await tagRes.json()) as { product_tag: { id: string } };
+
+    // CSV Import -> Export roundtrip
+    const csvRes = await kernel.app.request("/admin/products/import/csv", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-test-role": "super_admin" },
+      body: JSON.stringify({
+        currencyCode: "usd",
+        csv: [
+          "title,handle,status,variant_title,sku,price",
+          "Linen Shirt,linen-shirt,published,M / White,LIN-M-WHT,4500",
+        ].join("\n"),
+      }),
+    });
+    expect(csvRes.status).toBe(201);
+    const csvBody = (await csvRes.json()) as {
+      importedCount: number;
+      productIds: string[];
+    };
+    expect(csvBody.importedCount).toBe(1);
+    const productId = csvBody.productIds[0]!;
+
+    // Attach gallery image + tag
+    const imgRes = await kernel.app.request(`/admin/products/${productId}/images`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-test-role": "super_admin" },
+      body: JSON.stringify({ url: "https://cdn.zay.test/linen-1.jpg", alt: "Front" }),
+    });
+    expect(imgRes.status).toBe(201);
+
+    const assignTags = await kernel.app.request(`/admin/products/${productId}/tags`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", "x-test-role": "super_admin" },
+      body: JSON.stringify({ tagIds: [product_tag.id] }),
+    });
+    expect(assignTags.status).toBe(200);
+
+    const exportRes = await kernel.app.request("/admin/products/export/csv", {
+      headers: { "x-test-role": "super_admin" },
+    });
+    expect(exportRes.status).toBe(200);
+    const csvText = await exportRes.text();
+    expect(csvText).toContain("Linen Shirt");
+    expect(csvText).toContain("LIN-M-WHT");
+
+    // Campaign + Promotion Rule
+    const campRes = await kernel.app.request("/admin/campaigns", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-test-role": "super_admin" },
+      body: JSON.stringify({
+        name: "Holiday Sale",
+        campaignIdentifier: "holiday-2026",
+        budgetType: "usage",
+        budgetLimit: 100,
+      }),
+    });
+    expect(campRes.status).toBe(201);
+
+    const promo = await kernel.modules.promotion.create({
+      code: "HOLIDAY20",
+      valueType: "percentage",
+      value: 20,
+    });
+    const ruleRes = await kernel.app.request(`/admin/promotions/${promo.id}/rules`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-test-role": "super_admin" },
+      body: JSON.stringify({
+        attribute: "product_id",
+        operator: "in",
+        values: [productId],
+      }),
+    });
+    expect(ruleRes.status).toBe(201);
+  });
+
+  it("M4: manages return/refund reasons, converts draft orders into live orders, and applies order edits", async () => {
+    const kernel = await createZayKernel(
+      {},
+      { silentNotifications: true, authMiddleware: adminAuth },
+    );
+
+    const rrRes = await kernel.app.request("/admin/return-reasons", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-test-role": "super_admin" },
+      body: JSON.stringify({ value: "wrong_size", label: "Wrong Size" }),
+    });
+    expect(rrRes.status).toBe(201);
+
+    const rfrRes = await kernel.app.request("/admin/refund-reasons", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-test-role": "super_admin" },
+      body: JSON.stringify({ label: "Damaged in Transit" }),
+    });
+    expect(rfrRes.status).toBe(201);
+
+    const region = await kernel.modules.region.create({
+      name: "US",
+      currencyCode: "usd",
+      countries: [{ iso2: "us", name: "United States" }],
+    });
+
+    // Create Draft Order -> Convert into real Order
+    const draftRes = await kernel.app.request("/admin/draft-orders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-test-role": "super_admin" },
+      body: JSON.stringify({
+        regionId: region.id,
+        email: "vip@zay.test",
+        currencyCode: "usd",
+        shippingTotal: 500,
+        note: "Phone quote",
+        items: [{ title: "Custom Studio Apron", unitPrice: 6000, quantity: 2 }],
+      }),
+    });
+    expect(draftRes.status).toBe(201);
+    const { draft_order } = (await draftRes.json()) as {
+      draft_order: { id: string; total: number };
+    };
+    expect(draft_order.total).toBe(12500);
+
+    const convertRes = await kernel.app.request(
+      `/admin/draft-orders/${draft_order.id}/convert`,
+      {
+        method: "POST",
+        headers: { "x-test-role": "super_admin" },
+      },
+    );
+    expect(convertRes.status).toBe(201);
+    const converted = (await convertRes.json()) as {
+      draft_order: { status: string; orderId: string };
+      order: { id: string; total: number };
+    };
+    expect(converted.draft_order.status).toBe("completed");
+    expect(converted.draft_order.orderId).toBe(converted.order.id);
+
+    // Apply post-checkout Order Edit
+    const editRes = await kernel.app.request(
+      `/admin/orders/${converted.order.id}/edits`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-test-role": "super_admin" },
+        body: JSON.stringify({
+          actions: [
+            { type: "item_add", title: "Gift Wrap", unitPrice: 500, quantity: 1 },
+          ],
+        }),
+      },
+    );
+    expect(editRes.status).toBe(201);
+    const editBody = (await editRes.json()) as {
+      order_change: { status: string; differenceAmount: number };
+    };
+    expect(editBody.order_change.status).toBe("confirmed");
+    expect(editBody.order_change.differenceAmount).toBe(500);
+  });
+});

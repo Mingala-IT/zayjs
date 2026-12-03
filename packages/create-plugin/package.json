@@ -1,0 +1,17 @@
+{
+  "name": "create-zay-plugin",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Scaffold a standalone, publishable npm plugin for the Zay headless commerce framework",
+  "bin": {
+    "create-zay-plugin": "./dist/cli.js"
+  },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.5"
+  }
+}

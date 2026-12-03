@@ -1,0 +1,166 @@
+export type ProviderKind =
+  | "payment"
+  | "fulfillment"
+  | "tax"
+  | "storage"
+  | "notification";
+
+// --- Payment Provider ---
+
+export type PaymentStatus =
+  | "pending"
+  | "authorized"
+  | "captured"
+  | "canceled"
+  | "refunded"
+  | "error";
+
+export interface PaymentAuthorizeInput {
+  amount: number;
+  currencyCode: string;
+  referenceId: string;
+  metadata?: Record<string, unknown>;
+}
+
+export interface PaymentOperationResult {
+  transactionId: string;
+  status: PaymentStatus;
+  amount: number;
+  currencyCode: string;
+  raw?: Record<string, unknown>;
+}
+
+export interface PaymentProvider {
+  readonly id: string;
+  authorize(input: PaymentAuthorizeInput): Promise<PaymentOperationResult>;
+  capture(transactionId: string, amount?: number): Promise<PaymentOperationResult>;
+  refund(transactionId: string, amount: number, reason?: string): Promise<PaymentOperationResult>;
+  cancel(transactionId: string): Promise<PaymentOperationResult>;
+  getStatus(transactionId: string): Promise<PaymentStatus>;
+}
+
+// --- Fulfillment Provider ---
+
+export interface FulfillmentRateInput {
+  destinationCountry: string;
+  itemCount: number;
+  subtotal: number;
+  currencyCode: string;
+  metadata?: Record<string, unknown>;
+}
+
+export interface FulfillmentRateResult {
+  amount: number;
+  currencyCode: string;
+  estimatedDays?: number;
+}
+
+export interface CreateShipmentInput {
+  orderId: string;
+  items: Array<{ sku: string; quantity: number }>;
+  destinationAddress: Record<string, unknown>;
+  metadata?: Record<string, unknown>;
+}
+
+export interface ShipmentResult {
+  shipmentId: string;
+  trackingNumber?: string;
+  status: "created" | "in_transit" | "delivered" | "canceled";
+  raw?: Record<string, unknown>;
+}
+
+export interface FulfillmentProvider {
+  readonly id: string;
+  calculateRate(input: FulfillmentRateInput): Promise<FulfillmentRateResult>;
+  createShipment(input: CreateShipmentInput): Promise<ShipmentResult>;
+  cancelShipment(shipmentId: string): Promise<ShipmentResult>;
+  getTracking(shipmentId: string): Promise<ShipmentResult>;
+}
+
+// --- Tax Provider ---
+
+export interface TaxLineItemInput {
+  id: string;
+  amount: number;
+  quantity: number;
+  taxCode?: string;
+}
+
+export interface TaxCalculationInput {
+  currencyCode: string;
+  countryCode: string;
+  regionId?: string;
+  taxInclusive?: boolean;
+  items: TaxLineItemInput[];
+  shippingAmount?: number;
+}
+
+export interface TaxLineResult {
+  itemId: string;
+  rate: number;
+  amount: number;
+  name: string;
+}
+
+export interface TaxCalculationResult {
+  lines: TaxLineResult[];
+  shippingTaxAmount: number;
+  totalTaxAmount: number;
+}
+
+export interface TaxProvider {
+  readonly id: string;
+  calculateTaxLines(input: TaxCalculationInput): Promise<TaxCalculationResult>;
+}
+
+// --- Storage Provider ---
+
+export interface StorageUploadInput {
+  filename: string;
+  mimeType: string;
+  content: Uint8Array;
+  folder?: string;
+}
+
+export interface StorageUploadResult {
+  key: string;
+  url: string;
+  size: number;
+  mimeType: string;
+}
+
+export interface StorageProvider {
+  readonly id: string;
+  upload(input: StorageUploadInput): Promise<StorageUploadResult>;
+  delete(key: string): Promise<void>;
+  getUrl(key: string): Promise<string>;
+}
+
+// --- Notification Provider ---
+
+export interface NotificationInput {
+  channel: "email" | "sms" | "push" | "webhook" | string;
+  to: string;
+  template: string;
+  subject?: string;
+  data?: Record<string, unknown>;
+}
+
+export interface NotificationResult {
+  messageId: string;
+  channel: string;
+  delivered: boolean;
+}
+
+export interface NotificationProvider {
+  readonly id: string;
+  send(input: NotificationInput): Promise<NotificationResult>;
+}
+
+export interface ProviderMap {
+  payment: PaymentProvider;
+  fulfillment: FulfillmentProvider;
+  tax: TaxProvider;
+  storage: StorageProvider;
+  notification: NotificationProvider;
+}

@@ -1,0 +1,540 @@
+import { Hono } from "hono";
+import { z } from "zod";
+import {
+  productSalesChannelLink,
+  variantPriceSetLink,
+  type LinkRegistry,
+} from "@zay/db";
+import {
+  priceInputSchema,
+  replaceVariantPricesSchema,
+  type ProductDTO,
+  type ProductStatus,
+  type RbacServiceLike,
+  type WorkflowDefinition,
+} from "@zay/types";
+import {
+  applyPagination,
+  parsePagination,
+  ZayHttpError,
+} from "../../http/utils.js";
+import { projectFields } from "../../http/cache.js";
+import { requirePermission, type ZayHonoEnv } from "../../rbac/middleware.js";
+import type { WorkflowEngine } from "../../workflow/engine.js";
+import type { CreateProductWorkflowResult } from "../../workflows/create-products.workflow.js";
+import type { PricingService } from "../pricing/service.js";
+import type { RegionService } from "../region/service.js";
+import type { SalesChannelService } from "../sales-channel/service.js";
+import type { ProductService } from "./service.js";
+
+export interface ProductRouteDeps {
+  productService: ProductService;
+  pricingService: PricingService;
+  regionService: RegionService;
+  salesChannelService: SalesChannelService;
+  linkRegistry: LinkRegistry;
+  workflows: WorkflowEngine;
+  createProductsWorkflow: WorkflowDefinition<
+    Parameters<ProductService["create"]>[0],
+    CreateProductWorkflowResult
+  >;
+  rbac: RbacServiceLike;
+}
+
+const syncSalesChannelsSchema = z.object({
+  add: z.array(z.string().min(1)).optional().default([]),
+  remove: z.array(z.string().min(1)).optional().default([]),
+});
+
+async function hydrateProducts(
+  products: ProductDTO[],
+  deps: Pick<
+    ProductRouteDeps,
+    "linkRegistry" | "pricingService" | "salesChannelService"
+  >,
+  priceOptions?: { currencyCode?: string; quantity?: number; includePriceSets?: boolean },
+): Promise<ProductDTO[]> {
+  if (products.length === 0) return [];
+
+  const productIds = products.map((p) => p.id);
+  const variantIds = products.flatMap((p) => p.variants.map((v) => v.id));
+
+  const [{ map: productChannelMap }, { map: variantPriceSetMap }] =
+    await Promise.all([
+      deps.linkRegistry.findLinkedIds("product", "sales_channel", productIds),
+      deps.linkRegistry.findLinkedIds("product_variant", "price_set", variantIds),
+    ]);
+
+  const allChannelIds = Array.from(
+    new Set(Array.from(productChannelMap.values()).flat()),
+  );
+  const channels =
+    allChannelIds.length > 0
+      ? await deps.salesChannelService.findByIds(allChannelIds)
+      : [];
+  const channelById = new Map(channels.map((c) => [c.id, c]));
+
+  const allPriceSetIds = Array.from(
+    new Set(Array.from(variantPriceSetMap.values()).flat()),
+  );
+
+  let calculatedByPriceSet = new Map<
+    string,
+    Awaited<ReturnType<PricingService["calculatePrices"]>> extends Map<string, infer V>
+      ? V
+      : never
+  >();
+
+  if (priceOptions?.currencyCode) {
+    calculatedByPriceSet = await deps.pricingService.calculatePrices(
+      allPriceSetIds,
+      {
+        currencyCode: priceOptions.currencyCode,
+        quantity: priceOptions.quantity ?? 1,
+      },
+    );
+  }
+
+  const priceSetsById = new Map<string, Awaited<ReturnType<PricingService["findPriceSetsByIds"]>>[number]>();
+  if (priceOptions?.includePriceSets && allPriceSetIds.length > 0) {
+    const sets = await deps.pricingService.findPriceSetsByIds(allPriceSetIds);
+    for (const s of sets) priceSetsById.set(s.id, s);
+  }
+
+  return products.map((product) => {
+    const linkedChannelIds = productChannelMap.get(product.id) ?? [];
+    const salesChannels = linkedChannelIds
+      .map((id) => channelById.get(id))
+      .filter((c): c is NonNullable<typeof c> => Boolean(c));
+
+    const variants = product.variants.map((variant) => {
+      const priceSetId = variantPriceSetMap.get(variant.id)?.[0];
+      const calculatedPrice = priceSetId
+        ? (calculatedByPriceSet.get(priceSetId) ?? null)
+        : null;
+      const priceSet = priceSetId ? priceSetsById.get(priceSetId) : undefined;
+      return {
+        ...variant,
+        ...(priceOptions?.currencyCode ? { calculatedPrice } : {}),
+        ...(priceOptions?.includePriceSets
+          ? {
+              metadata: {
+                ...(variant.metadata ?? {}),
+                priceSetId: priceSetId ?? null,
+                prices: priceSet?.prices ?? [],
+              },
+            }
+          : {}),
+      };
+    });
+
+    return {
+      ...product,
+      salesChannels,
+      variants,
+    };
+  });
+}
+
+export function createProductAdminRouter(
+  deps: ProductRouteDeps,
+): Hono<ZayHonoEnv> {
+  const router = new Hono<ZayHonoEnv>();
+
+  router.get("/", requirePermission(deps.rbac, "products:read"), async (c) => {
+    const currencyCode = c.req.query("currency_code") ?? "usd";
+    const pagination = parsePagination(c);
+    const items = await deps.productService.list({
+      status: pagination.status as ProductStatus | undefined,
+    });
+    const hydrated = await hydrateProducts(items, deps, { currencyCode });
+    const page = applyPagination(
+      hydrated,
+      pagination,
+      (p) => `${p.title} ${p.handle} ${p.variants.map((v) => v.sku ?? "").join(" ")}`,
+    );
+    const fields = c.req.query("fields");
+    return c.json({
+      products: fields ? projectFields(page.items, fields) : page.items,
+      count: page.count,
+      limit: page.limit,
+      offset: page.offset,
+    });
+  });
+
+  router.get("/:id", requirePermission(deps.rbac, "products:read"), async (c) => {
+    const currencyCode = c.req.query("currency_code") ?? "usd";
+    const product = await deps.productService.retrieve(c.req.param("id"));
+    if (!product) throw new ZayHttpError(404, "NOT_FOUND", "Product not found");
+    const [hydrated] = await hydrateProducts([product], deps, {
+      currencyCode,
+      includePriceSets: true,
+    });
+    return c.json({ product: hydrated });
+  });
+
+  router.post("/", requirePermission(deps.rbac, "products:write"), async (c) => {
+    const body = await c.req.json();
+    const result = await deps.workflows.execute(deps.createProductsWorkflow, body);
+    const [hydrated] = await hydrateProducts([result.output.product], deps, {
+      currencyCode: "usd",
+      includePriceSets: true,
+    });
+    return c.json(
+      {
+        product: hydrated,
+        price_sets: result.output.priceSets,
+        workflow_run_id: result.runId,
+      },
+      201,
+    );
+  });
+
+  router.patch("/:id", requirePermission(deps.rbac, "products:write"), async (c) => {
+    const body = await c.req.json();
+    const product = await deps.productService.update(c.req.param("id"), body);
+    if (!product) throw new ZayHttpError(404, "NOT_FOUND", "Product not found");
+    const [hydrated] = await hydrateProducts([product], deps, {
+      currencyCode: "usd",
+      includePriceSets: true,
+    });
+    return c.json({ product: hydrated });
+  });
+
+  router.post(
+    "/:id/sales-channels",
+    requirePermission(deps.rbac, "products:write"),
+    async (c) => {
+      const productId = c.req.param("id");
+      const product = await deps.productService.retrieve(productId);
+      if (!product) throw new ZayHttpError(404, "NOT_FOUND", "Product not found");
+      const body = syncSalesChannelsSchema.parse(await c.req.json());
+      for (const scId of body.add) {
+        await deps.linkRegistry.createLink(productSalesChannelLink, productId, scId);
+      }
+      for (const scId of body.remove) {
+        await deps.linkRegistry.dismissLink(productSalesChannelLink, productId, scId);
+      }
+      const [hydrated] = await hydrateProducts([product], deps, {
+        currencyCode: "usd",
+        includePriceSets: true,
+      });
+      return c.json({ product: hydrated });
+    },
+  );
+
+  // Variant CRUD & Price Set updates
+  router.post(
+    "/:id/variants",
+    requirePermission(deps.rbac, "products:write"),
+    async (c) => {
+      const productId = c.req.param("id");
+      const body = (await c.req.json()) as {
+        title: string;
+        sku?: string | null;
+        options?: Record<string, string>;
+        prices?: Array<{ currencyCode: string; amount: number }>;
+      };
+      const variant = await deps.productService.addVariant(productId, body);
+      const initialPrices = (body.prices ?? []).map((p) => priceInputSchema.parse(p));
+      const priceSet = await deps.pricingService.createPriceSet(initialPrices);
+      await deps.linkRegistry.createLink(variantPriceSetLink, variant.id, priceSet.id);
+      return c.json({ variant, price_set: priceSet }, 201);
+    },
+  );
+
+  router.patch(
+    "/:id/variants/:variantId",
+    requirePermission(deps.rbac, "products:write"),
+    async (c) => {
+      const body = await c.req.json();
+      const variant = await deps.productService.updateVariant(
+        c.req.param("id"),
+        c.req.param("variantId"),
+        body,
+      );
+      if (!variant) throw new ZayHttpError(404, "NOT_FOUND", "Variant not found");
+      return c.json({ variant });
+    },
+  );
+
+  router.put(
+    "/:id/variants/:variantId/prices",
+    requirePermission(deps.rbac, "products:write"),
+    async (c) => {
+      const variantId = c.req.param("variantId");
+      const { prices } = replaceVariantPricesSchema.parse(await c.req.json());
+      const { map } = await deps.linkRegistry.findLinkedIds(
+        "product_variant",
+        "price_set",
+        [variantId],
+      );
+      let priceSetId = map.get(variantId)?.[0];
+      if (!priceSetId) {
+        const created = await deps.pricingService.createPriceSet(prices);
+        await deps.linkRegistry.createLink(variantPriceSetLink, variantId, created.id);
+        return c.json({ price_set: created });
+      }
+      const updated = await deps.pricingService.replacePriceSetPrices(priceSetId, prices);
+      return c.json({ price_set: updated });
+    },
+  );
+
+  router.delete(
+    "/:id/variants/:variantId",
+    requirePermission(deps.rbac, "products:write"),
+    async (c) => {
+      const deleted = await deps.productService.deleteVariant(
+        c.req.param("id"),
+        c.req.param("variantId"),
+      );
+      if (!deleted) throw new ZayHttpError(404, "NOT_FOUND", "Variant not found");
+      return c.json({ id: c.req.param("variantId"), deleted: true });
+    },
+  );
+
+  router.delete("/:id", requirePermission(deps.rbac, "products:write"), async (c) => {
+    const deleted = await deps.productService.delete(c.req.param("id"));
+    if (!deleted) throw new ZayHttpError(404, "NOT_FOUND", "Product not found");
+    return c.json({ id: c.req.param("id"), deleted: true });
+  });
+
+  return router;
+}
+
+export function createCollectionsAdminRouter(
+  productService: ProductService,
+  rbac: RbacServiceLike,
+): Hono<ZayHonoEnv> {
+  const router = new Hono<ZayHonoEnv>();
+
+  router.get("/", requirePermission(rbac, "products:read"), async (c) => {
+    const pagination = parsePagination(c);
+    const items = await productService.listCollections();
+    const page = applyPagination(items, pagination, (col) => `${col.title} ${col.handle}`);
+    return c.json({
+      collections: page.items,
+      count: page.count,
+      limit: page.limit,
+      offset: page.offset,
+    });
+  });
+
+  router.post("/", requirePermission(rbac, "products:write"), async (c) => {
+    const collection = await productService.createCollection(await c.req.json());
+    return c.json({ collection }, 201);
+  });
+
+  router.patch("/:id", requirePermission(rbac, "products:write"), async (c) => {
+    const collection = await productService.updateCollection(
+      c.req.param("id"),
+      await c.req.json(),
+    );
+    if (!collection) throw new ZayHttpError(404, "NOT_FOUND", "Collection not found");
+    return c.json({ collection });
+  });
+
+  router.delete("/:id", requirePermission(rbac, "products:write"), async (c) => {
+    const deleted = await productService.deleteCollection(c.req.param("id"));
+    if (!deleted) throw new ZayHttpError(404, "NOT_FOUND", "Collection not found");
+    return c.json({ id: c.req.param("id"), deleted: true });
+  });
+
+  return router;
+}
+
+export function createCategoriesAdminRouter(
+  productService: ProductService,
+  rbac: RbacServiceLike,
+): Hono<ZayHonoEnv> {
+  const router = new Hono<ZayHonoEnv>();
+
+  router.get("/", requirePermission(rbac, "products:read"), async (c) => {
+    const pagination = parsePagination(c);
+    const items = await productService.listCategories();
+    const page = applyPagination(items, pagination, (cat) => `${cat.name} ${cat.handle}`);
+    return c.json({
+      product_categories: page.items,
+      count: page.count,
+      limit: page.limit,
+      offset: page.offset,
+    });
+  });
+
+  router.post("/", requirePermission(rbac, "products:write"), async (c) => {
+    const product_category = await productService.createCategory(await c.req.json());
+    return c.json({ product_category }, 201);
+  });
+
+  router.patch("/:id", requirePermission(rbac, "products:write"), async (c) => {
+    const product_category = await productService.updateCategory(
+      c.req.param("id"),
+      await c.req.json(),
+    );
+    if (!product_category) throw new ZayHttpError(404, "NOT_FOUND", "Category not found");
+    return c.json({ product_category });
+  });
+
+  router.delete("/:id", requirePermission(rbac, "products:write"), async (c) => {
+    const deleted = await productService.deleteCategory(c.req.param("id"));
+    if (!deleted) throw new ZayHttpError(404, "NOT_FOUND", "Category not found");
+    return c.json({ id: c.req.param("id"), deleted: true });
+  });
+
+  return router;
+}
+
+export function createProductStoreRouter(
+  deps: ProductRouteDeps,
+): Hono<ZayHonoEnv> {
+  const router = new Hono<ZayHonoEnv>();
+
+  async function resolveCurrencyCode(
+    regionId?: string,
+    currencyCodeParam?: string,
+  ): Promise<string | undefined> {
+    if (currencyCodeParam) return currencyCodeParam.toLowerCase();
+    if (regionId) {
+      const region = await deps.regionService.retrieve(regionId);
+      if (region) return region.currencyCode.toLowerCase();
+    }
+    return undefined;
+  }
+
+  router.get("/", async (c) => {
+    const salesChannelId = c.req.query("sales_channel_id");
+    const regionId = c.req.query("region_id");
+    const quantity = Number(c.req.query("quantity") ?? "1") || 1;
+    const pagination = parsePagination(c);
+    const currencyCode = await resolveCurrencyCode(
+      regionId,
+      c.req.query("currency_code"),
+    );
+
+    let productIdsFilter: string[] | undefined;
+    const scopedChannels = c.get("scopedSalesChannelIds");
+    const effectiveChannelIds = salesChannelId
+      ? [salesChannelId]
+      : scopedChannels && scopedChannels.length > 0
+        ? scopedChannels
+        : null;
+
+    if (effectiveChannelIds) {
+      const { map } = await deps.linkRegistry.findLinkedIds(
+        "sales_channel",
+        "product",
+        effectiveChannelIds,
+      );
+      productIdsFilter = Array.from(
+        new Set(effectiveChannelIds.flatMap((cid) => map.get(cid) ?? [])),
+      );
+    }
+
+    const items = await deps.productService.list({
+      status: "published",
+      ids: productIdsFilter,
+    });
+    const hydrated = await hydrateProducts(items, deps, {
+      currencyCode,
+      quantity,
+    });
+    const page = applyPagination(
+      hydrated,
+      pagination,
+      (p) => `${p.title} ${p.handle} ${p.description ?? ""}`,
+    );
+
+    const fields = c.req.query("fields");
+    return c.json({
+      products: fields ? projectFields(page.items, fields) : page.items,
+      count: page.count,
+      limit: page.limit,
+      offset: page.offset,
+    });
+  });
+
+  router.get("/:id", async (c) => {
+    const regionId = c.req.query("region_id");
+    const quantity = Number(c.req.query("quantity") ?? "1") || 1;
+    const currencyCode = await resolveCurrencyCode(
+      regionId,
+      c.req.query("currency_code"),
+    );
+
+    const product = await deps.productService.retrieve(c.req.param("id"));
+    if (!product || product.status !== "published") {
+      throw new ZayHttpError(404, "NOT_FOUND", "Product not found");
+    }
+
+    const [hydrated] = await hydrateProducts([product], deps, {
+      currencyCode,
+      quantity,
+    });
+    return c.json({ product: hydrated });
+  });
+
+  return router;
+}
+
+export function createCollectionsStoreRouter(
+  productService: ProductService,
+): Hono<ZayHonoEnv> {
+  const router = new Hono<ZayHonoEnv>();
+
+  router.get("/", async (c) => {
+    const pagination = parsePagination(c);
+    const items = await productService.listCollections();
+    const page = applyPagination(items, pagination, (col) => `${col.title} ${col.handle}`);
+    return c.json({
+      collections: page.items,
+      count: page.count,
+      limit: page.limit,
+      offset: page.offset,
+    });
+  });
+
+  router.get("/:id", async (c) => {
+    const idOrHandle = c.req.param("id");
+    const items = await productService.listCollections();
+    const collection = items.find((col) => col.id === idOrHandle || col.handle === idOrHandle);
+    if (!collection) throw new ZayHttpError(404, "NOT_FOUND", "Collection not found");
+    return c.json({ collection });
+  });
+
+  return router;
+}
+
+export function createCategoriesStoreRouter(
+  productService: ProductService,
+): Hono<ZayHonoEnv> {
+  const router = new Hono<ZayHonoEnv>();
+
+  router.get("/", async (c) => {
+    const pagination = parsePagination(c);
+    const items = (await productService.listCategories()).filter(
+      (cat) => cat.isActive && !cat.isInternal,
+    );
+    const page = applyPagination(items, pagination, (cat) => `${cat.name} ${cat.handle}`);
+    return c.json({
+      product_categories: page.items,
+      count: page.count,
+      limit: page.limit,
+      offset: page.offset,
+    });
+  });
+
+  router.get("/:id", async (c) => {
+    const idOrHandle = c.req.param("id");
+    const items = await productService.listCategories();
+    const category = items.find(
+      (cat) =>
+        (cat.id === idOrHandle || cat.handle === idOrHandle) &&
+        cat.isActive &&
+        !cat.isInternal,
+    );
+    if (!category) throw new ZayHttpError(404, "NOT_FOUND", "Category not found");
+    return c.json({ product_category: category });
+  });
+
+  return router;
+}

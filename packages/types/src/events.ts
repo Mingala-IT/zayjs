@@ -1,0 +1,51 @@
+export interface ZayEventMap {
+  "kernel.booted": { pluginCount: number };
+  "region.created": { regionId: string; currencyCode: string };
+  "sales_channel.created": { salesChannelId: string; name: string };
+  "product.created": { productId: string; handle: string };
+  "product.updated": { productId: string };
+  "product.deleted": { productId: string };
+  "stock_location.created": { locationId: string; name: string };
+  "inventory.reserved": { reservationId: string; inventoryItemId: string; quantity: number };
+  "inventory.released": { reservationId: string };
+  "customer.created": { customerId: string; email: string };
+  "cart.updated": { cartId: string };
+  "order.placed": { orderId: string; total?: number; currencyCode?: string };
+  "order.canceled": { orderId: string; reason?: string };
+  "order.refunded": { orderId: string; paymentId: string; amount: number };
+  "payment.captured": { paymentId: string; amount: number };
+  "fulfillment.created": { shipmentId: string; orderId: string };
+  "fulfillment.shipped": { shipmentId: string; orderId: string; trackingNumber?: string | null };
+  "fulfillment.delivered": { shipmentId: string; orderId: string };
+  "fulfillment.canceled": { shipmentId: string; orderId: string };
+  "order.note_added": { orderId: string; eventId: string; actor?: string | null };
+  [eventName: string]: unknown;
+}
+
+export type EventSubscriber<TPayload = unknown> = (
+  payload: TPayload,
+  meta: { event: string; timestamp: string },
+) => Promise<void> | void;
+
+export interface EventBusLike {
+  subscribe<K extends keyof ZayEventMap>(
+    event: K,
+    handler: EventSubscriber<ZayEventMap[K]>,
+  ): () => void;
+  emit<K extends keyof ZayEventMap>(event: K, payload: ZayEventMap[K]): Promise<void>;
+}
+
+export interface CronJobInfo {
+  name: string;
+  expression: string;
+  running: boolean;
+  lastRunAt?: string;
+}
+
+export interface CronSchedulerLike {
+  schedule(name: string, expression: string, handler: () => Promise<void> | void): void;
+  list(): CronJobInfo[];
+  trigger(name: string): Promise<void>;
+  start(): void;
+  stopAll(): void;
+}

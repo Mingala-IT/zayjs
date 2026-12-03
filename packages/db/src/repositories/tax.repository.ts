@@ -1,0 +1,421 @@
+import { desc, eq, inArray } from "drizzle-orm";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import type {
+  CreateTaxRateInput,
+  CreateTaxRegionInput,
+  TaxRateDTO,
+  TaxRateRuleDTO,
+  TaxRegionDTO,
+  TaxRuleReference,
+  UpdateTaxRateInput,
+  UpdateTaxRegionInput,
+} from "@zay/types";
+import { generateEntityId } from "../id.js";
+import { taxRateRules, taxRates, taxRegions } from "../schemas/tax.js";
+
+export interface TaxRepository {
+  listRegions(): Promise<TaxRegionDTO[]>;
+  findRegionById(id: string): Promise<TaxRegionDTO | null>;
+  findRegionByCountry(
+    countryCode: string,
+    provinceCode?: string | null,
+  ): Promise<TaxRegionDTO | null>;
+  createRegion(input: CreateTaxRegionInput): Promise<TaxRegionDTO>;
+  updateRegion(
+    id: string,
+    input: UpdateTaxRegionInput,
+  ): Promise<TaxRegionDTO | null>;
+  deleteRegion(id: string): Promise<boolean>;
+  createRate(regionId: string, input: CreateTaxRateInput): Promise<TaxRateDTO>;
+  updateRate(
+    rateId: string,
+    input: UpdateTaxRateInput,
+  ): Promise<TaxRateDTO | null>;
+  deleteRate(rateId: string): Promise<boolean>;
+}
+
+export class InMemoryTaxRepository implements TaxRepository {
+  private readonly regions = new Map<string, Omit<TaxRegionDTO, "rates">>();
+  private readonly rates = new Map<string, TaxRateDTO>();
+
+  private hydrateRegion(base: Omit<TaxRegionDTO, "rates">): TaxRegionDTO {
+    const rates = Array.from(this.rates.values()).filter(
+      (r) => r.taxRegionId === base.id,
+    );
+    return { ...base, rates };
+  }
+
+  async listRegions(): Promise<TaxRegionDTO[]> {
+    return Array.from(this.regions.values()).map((r) => this.hydrateRegion(r));
+  }
+
+  async findRegionById(id: string): Promise<TaxRegionDTO | null> {
+    const r = this.regions.get(id);
+    return r ? this.hydrateRegion(r) : null;
+  }
+
+  async findRegionByCountry(
+    countryCode: string,
+    provinceCode?: string | null,
+  ): Promise<TaxRegionDTO | null> {
+    const cc = countryCode.toLowerCase();
+    const pc = provinceCode?.toLowerCase() ?? null;
+    const all = Array.from(this.regions.values()).filter(
+      (r) => r.countryCode === cc,
+    );
+    const exact = pc ? all.find((r) => r.provinceCode === pc) : undefined;
+    const fallback = all.find((r) => r.provinceCode === null) ?? all[0];
+    const match = exact ?? fallback;
+    return match ? this.hydrateRegion(match) : null;
+  }
+
+  async createRegion(input: CreateTaxRegionInput): Promise<TaxRegionDTO> {
+    const now = new Date().toISOString();
+    const base: Omit<TaxRegionDTO, "rates"> = {
+      id: generateEntityId("txreg"),
+      countryCode: input.countryCode.toLowerCase(),
+      provinceCode: input.provinceCode ? input.provinceCode.toLowerCase() : null,
+      defaultRate: input.defaultRate ?? 0,
+      isTaxInclusive: input.isTaxInclusive ?? false,
+      providerId: input.providerId ?? "system",
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.regions.set(base.id, base);
+    return this.hydrateRegion(base);
+  }
+
+  async updateRegion(
+    id: string,
+    input: UpdateTaxRegionInput,
+  ): Promise<TaxRegionDTO | null> {
+    const existing = this.regions.get(id);
+    if (!existing) return null;
+    const updated: Omit<TaxRegionDTO, "rates"> = {
+      ...existing,
+      defaultRate: input.defaultRate ?? existing.defaultRate,
+      isTaxInclusive: input.isTaxInclusive ?? existing.isTaxInclusive,
+      providerId: input.providerId ?? existing.providerId,
+      updatedAt: new Date().toISOString(),
+    };
+    this.regions.set(id, updated);
+    return this.hydrateRegion(updated);
+  }
+
+  async deleteRegion(id: string): Promise<boolean> {
+    const existed = this.regions.delete(id);
+    if (existed) {
+      for (const [rateId, rate] of this.rates.entries()) {
+        if (rate.taxRegionId === id) this.rates.delete(rateId);
+      }
+    }
+    return existed;
+  }
+
+  async createRate(
+    regionId: string,
+    input: CreateTaxRateInput,
+  ): Promise<TaxRateDTO> {
+    const rate: TaxRateDTO = {
+      id: generateEntityId("txr"),
+      taxRegionId: regionId,
+      name: input.name,
+      code: input.code ?? null,
+      rate: input.rate,
+      isDefault: input.isDefault ?? false,
+      isCombinable: input.isCombinable ?? false,
+      rules: (input.rules ?? []).map((r) => ({
+        id: generateEntityId("txrr"),
+        reference: r.reference,
+        referenceId: r.referenceId,
+      })),
+      createdAt: new Date().toISOString(),
+    };
+    this.rates.set(rate.id, rate);
+    return rate;
+  }
+
+  async updateRate(
+    rateId: string,
+    input: UpdateTaxRateInput,
+  ): Promise<TaxRateDTO | null> {
+    const existing = this.rates.get(rateId);
+    if (!existing) return null;
+    const updated: TaxRateDTO = {
+      ...existing,
+      name: input.name ?? existing.name,
+      code: input.code !== undefined ? input.code : existing.code,
+      rate: input.rate ?? existing.rate,
+      isDefault: input.isDefault ?? existing.isDefault,
+      isCombinable: input.isCombinable ?? existing.isCombinable,
+      rules: input.rules
+        ? input.rules.map((r) => ({
+            id: generateEntityId("txrr"),
+            reference: r.reference,
+            referenceId: r.referenceId,
+          }))
+        : existing.rules,
+    };
+    this.rates.set(rateId, updated);
+    return updated;
+  }
+
+  async deleteRate(rateId: string): Promise<boolean> {
+    return this.rates.delete(rateId);
+  }
+}
+
+export class PostgresTaxRepository implements TaxRepository {
+  constructor(private readonly db: NodePgDatabase<Record<string, unknown>>) {}
+
+  private async hydrateRegions(
+    regionRows: Array<typeof taxRegions.$inferSelect>,
+  ): Promise<TaxRegionDTO[]> {
+    if (regionRows.length === 0) return [];
+    const regionIds = regionRows.map((r) => r.id);
+    const rateRows = await this.db
+      .select()
+      .from(taxRates)
+      .where(inArray(taxRates.taxRegionId, regionIds));
+
+    const rateIds = rateRows.map((r) => r.id);
+    const ruleRows =
+      rateIds.length > 0
+        ? await this.db
+            .select()
+            .from(taxRateRules)
+            .where(inArray(taxRateRules.taxRateId, rateIds))
+        : [];
+
+    const rulesByRate = new Map<string, TaxRateRuleDTO[]>();
+    for (const rule of ruleRows) {
+      const list = rulesByRate.get(rule.taxRateId) ?? [];
+      list.push({
+        id: rule.id,
+        reference: rule.reference as TaxRuleReference,
+        referenceId: rule.referenceId,
+      });
+      rulesByRate.set(rule.taxRateId, list);
+    }
+
+    const ratesByRegion = new Map<string, TaxRateDTO[]>();
+    for (const rate of rateRows) {
+      const list = ratesByRegion.get(rate.taxRegionId) ?? [];
+      list.push({
+        id: rate.id,
+        taxRegionId: rate.taxRegionId,
+        name: rate.name,
+        code: rate.code ?? null,
+        rate: rate.rate,
+        isDefault: rate.isDefault,
+        isCombinable: rate.isCombinable,
+        rules: rulesByRate.get(rate.id) ?? [],
+        createdAt: rate.createdAt.toISOString(),
+      });
+      ratesByRegion.set(rate.taxRegionId, list);
+    }
+
+    return regionRows.map((r) => ({
+      id: r.id,
+      countryCode: r.countryCode,
+      provinceCode: r.provinceCode ?? null,
+      defaultRate: r.defaultRate,
+      isTaxInclusive: r.isTaxInclusive,
+      providerId: r.providerId,
+      rates: ratesByRegion.get(r.id) ?? [],
+      createdAt: r.createdAt.toISOString(),
+      updatedAt: r.updatedAt.toISOString(),
+    }));
+  }
+
+  async listRegions(): Promise<TaxRegionDTO[]> {
+    const rows = await this.db
+      .select()
+      .from(taxRegions)
+      .orderBy(desc(taxRegions.createdAt));
+    return this.hydrateRegions(rows);
+  }
+
+  async findRegionById(id: string): Promise<TaxRegionDTO | null> {
+    const rows = await this.db
+      .select()
+      .from(taxRegions)
+      .where(eq(taxRegions.id, id))
+      .limit(1);
+    const [hydrated] = await this.hydrateRegions(rows);
+    return hydrated ?? null;
+  }
+
+  async findRegionByCountry(
+    countryCode: string,
+    provinceCode?: string | null,
+  ): Promise<TaxRegionDTO | null> {
+    const cc = countryCode.toLowerCase();
+    const pc = provinceCode?.toLowerCase() ?? null;
+    const rows = await this.db
+      .select()
+      .from(taxRegions)
+      .where(eq(taxRegions.countryCode, cc));
+    if (rows.length === 0) return null;
+    const exact = pc ? rows.find((r) => r.provinceCode === pc) : undefined;
+    const fallback = rows.find((r) => r.provinceCode === null) ?? rows[0]!;
+    const [hydrated] = await this.hydrateRegions([exact ?? fallback]);
+    return hydrated ?? null;
+  }
+
+  async createRegion(input: CreateTaxRegionInput): Promise<TaxRegionDTO> {
+    const now = new Date();
+    const [row] = await this.db
+      .insert(taxRegions)
+      .values({
+        id: generateEntityId("txreg"),
+        countryCode: input.countryCode.toLowerCase(),
+        provinceCode: input.provinceCode ? input.provinceCode.toLowerCase() : null,
+        defaultRate: input.defaultRate ?? 0,
+        isTaxInclusive: input.isTaxInclusive ?? false,
+        providerId: input.providerId ?? "system",
+        createdAt: now,
+        updatedAt: now,
+      })
+      .returning();
+    const [hydrated] = await this.hydrateRegions([row!]);
+    return hydrated!;
+  }
+
+  async updateRegion(
+    id: string,
+    input: UpdateTaxRegionInput,
+  ): Promise<TaxRegionDTO | null> {
+    const [row] = await this.db
+      .update(taxRegions)
+      .set({
+        ...(input.defaultRate !== undefined ? { defaultRate: input.defaultRate } : {}),
+        ...(input.isTaxInclusive !== undefined
+          ? { isTaxInclusive: input.isTaxInclusive }
+          : {}),
+        ...(input.providerId !== undefined ? { providerId: input.providerId } : {}),
+        updatedAt: new Date(),
+      })
+      .where(eq(taxRegions.id, id))
+      .returning();
+    if (!row) return null;
+    const [hydrated] = await this.hydrateRegions([row]);
+    return hydrated ?? null;
+  }
+
+  async deleteRegion(id: string): Promise<boolean> {
+    const rows = await this.db
+      .delete(taxRegions)
+      .where(eq(taxRegions.id, id))
+      .returning({ id: taxRegions.id });
+    return rows.length > 0;
+  }
+
+  async createRate(
+    regionId: string,
+    input: CreateTaxRateInput,
+  ): Promise<TaxRateDTO> {
+    const rateId = generateEntityId("txr");
+    const [row] = await this.db
+      .insert(taxRates)
+      .values({
+        id: rateId,
+        taxRegionId: regionId,
+        name: input.name,
+        code: input.code ?? null,
+        rate: input.rate,
+        isDefault: input.isDefault ?? false,
+        isCombinable: input.isCombinable ?? false,
+      })
+      .returning();
+
+    const rules: TaxRateRuleDTO[] = [];
+    for (const rule of input.rules ?? []) {
+      const ruleId = generateEntityId("txrr");
+      await this.db.insert(taxRateRules).values({
+        id: ruleId,
+        taxRateId: rateId,
+        reference: rule.reference,
+        referenceId: rule.referenceId,
+      });
+      rules.push({
+        id: ruleId,
+        reference: rule.reference,
+        referenceId: rule.referenceId,
+      });
+    }
+
+    return {
+      id: row!.id,
+      taxRegionId: row!.taxRegionId,
+      name: row!.name,
+      code: row!.code ?? null,
+      rate: row!.rate,
+      isDefault: row!.isDefault,
+      isCombinable: row!.isCombinable,
+      rules,
+      createdAt: row!.createdAt.toISOString(),
+    };
+  }
+
+  async updateRate(
+    rateId: string,
+    input: UpdateTaxRateInput,
+  ): Promise<TaxRateDTO | null> {
+    const [row] = await this.db
+      .update(taxRates)
+      .set({
+        ...(input.name !== undefined ? { name: input.name } : {}),
+        ...(input.code !== undefined ? { code: input.code } : {}),
+        ...(input.rate !== undefined ? { rate: input.rate } : {}),
+        ...(input.isDefault !== undefined ? { isDefault: input.isDefault } : {}),
+        ...(input.isCombinable !== undefined ? { isCombinable: input.isCombinable } : {}),
+      })
+      .where(eq(taxRates.id, rateId))
+      .returning();
+    if (!row) return null;
+
+    if (input.rules) {
+      await this.db
+        .delete(taxRateRules)
+        .where(eq(taxRateRules.taxRateId, rateId));
+      for (const rule of input.rules) {
+        await this.db.insert(taxRateRules).values({
+          id: generateEntityId("txrr"),
+          taxRateId: rateId,
+          reference: rule.reference,
+          referenceId: rule.referenceId,
+        });
+      }
+    }
+
+    const ruleRows = await this.db
+      .select()
+      .from(taxRateRules)
+      .where(eq(taxRateRules.taxRateId, rateId));
+
+    return {
+      id: row.id,
+      taxRegionId: row.taxRegionId,
+      name: row.name,
+      code: row.code ?? null,
+      rate: row.rate,
+      isDefault: row.isDefault,
+      isCombinable: row.isCombinable,
+      rules: ruleRows.map((r) => ({
+        id: r.id,
+        reference: r.reference as TaxRuleReference,
+        referenceId: r.referenceId,
+      })),
+      createdAt: row.createdAt.toISOString(),
+    };
+  }
+
+  async deleteRate(rateId: string): Promise<boolean> {
+    const rows = await this.db
+      .delete(taxRates)
+      .where(eq(taxRates.id, rateId))
+      .returning({ id: taxRates.id });
+    return rows.length > 0;
+  }
+}

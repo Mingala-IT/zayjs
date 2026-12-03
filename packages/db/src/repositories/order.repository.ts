@@ -1,0 +1,681 @@
+import { and, count, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import type {
+  CheckoutAddressDTO,
+  OrderDTO,
+  OrderEventDTO,
+  OrderEventType,
+  OrderFulfillmentStatus,
+  OrderItemDTO,
+  OrderReturnDTO,
+  OrderStatus,
+  PaymentCollectionStatus,
+} from "@zay/types";
+import { generateEntityId } from "../id.js";
+import { orderEvents, orderItems, orderReturns, orders } from "../schemas/order.js";
+
+export interface CreateOrderSnapshotInput {
+  regionId: string;
+  salesChannelId?: string | null;
+  customerId?: string | null;
+  email?: string | null;
+  currencyCode: string;
+  subtotal: number;
+  discountTotal: number;
+  shippingTotal: number;
+  taxTotal: number;
+  total: number;
+  shippingAddress?: CheckoutAddressDTO | null;
+  billingAddress?: CheckoutAddressDTO | null;
+  paymentStatus?: PaymentCollectionStatus;
+  items: Array<{
+    productId: string;
+    variantId: string;
+    title: string;
+    variantTitle?: string | null;
+    sku?: string | null;
+    unitPrice: number;
+    quantity: number;
+    subtotal: number;
+  }>;
+  metadata?: Record<string, unknown>;
+}
+
+export interface OrderListFilters {
+  q?: string;
+  paymentStatus?: string;
+  fulfillmentStatus?: string;
+  customerId?: string;
+  email?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export interface AddOrderEventInput {
+  type: OrderEventType;
+  actor?: string | null;
+  message: string;
+  metadata?: Record<string, unknown>;
+}
+
+export interface OrderRepository {
+  list(): Promise<OrderDTO[]>;
+  listPaginated(
+    filters?: OrderListFilters,
+  ): Promise<{ orders: OrderDTO[]; count: number; limit: number; offset: number }>;
+  findById(id: string): Promise<OrderDTO | null>;
+  create(input: CreateOrderSnapshotInput): Promise<OrderDTO>;
+  updateStatuses(
+    id: string,
+    patch: {
+      status?: OrderStatus;
+      paymentStatus?: PaymentCollectionStatus;
+      fulfillmentStatus?: OrderFulfillmentStatus;
+    },
+  ): Promise<OrderDTO | null>;
+  incrementFulfilledQuantities(
+    orderId: string,
+    updates: Array<{ orderItemId: string; quantity: number }>,
+  ): Promise<OrderDTO | null>;
+  decrementFulfilledQuantities(
+    orderId: string,
+    updates: Array<{ orderItemId: string; quantity: number }>,
+  ): Promise<OrderDTO | null>;
+  createReturn(
+    orderId: string,
+    input: {
+      items: Array<{ orderItemId: string; quantity: number }>;
+      refundAmount: number;
+      reason?: string;
+    },
+  ): Promise<OrderReturnDTO>;
+  addEvent(orderId: string, input: AddOrderEventInput): Promise<OrderEventDTO>;
+  listEvents(orderId: string): Promise<OrderEventDTO[]>;
+  hardDelete(id: string): Promise<boolean>;
+}
+
+export class InMemoryOrderRepository implements OrderRepository {
+  private seq = 1000;
+  private readonly orderMap = new Map<string, Omit<OrderDTO, "items" | "returns">>();
+  private readonly itemMap = new Map<string, OrderItemDTO[]>();
+  private readonly returnMap = new Map<string, OrderReturnDTO[]>();
+  private readonly eventMap = new Map<string, OrderEventDTO[]>();
+
+  private hydrate(base: Omit<OrderDTO, "items" | "returns">): OrderDTO {
+    return {
+      ...base,
+      items: (this.itemMap.get(base.id) ?? []).map((i) => ({ ...i })),
+      returns: (this.returnMap.get(base.id) ?? []).map((r) => ({ ...r })),
+    };
+  }
+
+  async list(): Promise<OrderDTO[]> {
+    return Array.from(this.orderMap.values())
+      .sort((a, b) => b.displayId - a.displayId)
+      .map((o) => this.hydrate(o));
+  }
+
+  async listPaginated(
+    filters: OrderListFilters = {},
+  ): Promise<{ orders: OrderDTO[]; count: number; limit: number; offset: number }> {
+    const limit = filters.limit ?? 20;
+    const offset = filters.offset ?? 0;
+    let all = await this.list();
+    if (filters.paymentStatus) {
+      all = all.filter((o) => o.paymentStatus === filters.paymentStatus);
+    }
+    if (filters.fulfillmentStatus) {
+      all = all.filter((o) => o.fulfillmentStatus === filters.fulfillmentStatus);
+    }
+    if (filters.customerId) {
+      all = all.filter((o) => o.customerId === filters.customerId);
+    }
+    if (filters.email) {
+      const needle = filters.email.toLowerCase();
+      all = all.filter((o) => (o.email ?? "").toLowerCase() === needle);
+    }
+    if (filters.q) {
+      const needle = filters.q.toLowerCase();
+      all = all.filter((o) =>
+        `#${o.displayId} ${o.id} ${o.email ?? ""}`.toLowerCase().includes(needle),
+      );
+    }
+    return {
+      orders: all.slice(offset, offset + limit),
+      count: all.length,
+      limit,
+      offset,
+    };
+  }
+
+  async findById(id: string): Promise<OrderDTO | null> {
+    const o = this.orderMap.get(id);
+    return o ? this.hydrate(o) : null;
+  }
+
+  async create(input: CreateOrderSnapshotInput): Promise<OrderDTO> {
+    const id = generateEntityId("ord");
+    const now = new Date().toISOString();
+    const base: Omit<OrderDTO, "items" | "returns"> = {
+      id,
+      displayId: ++this.seq,
+      status: "pending",
+      paymentStatus: input.paymentStatus ?? "authorized",
+      fulfillmentStatus: "not_fulfilled",
+      regionId: input.regionId,
+      salesChannelId: input.salesChannelId ?? null,
+      customerId: input.customerId ?? null,
+      email: input.email ?? null,
+      currencyCode: input.currencyCode.toLowerCase(),
+      subtotal: input.subtotal,
+      discountTotal: input.discountTotal,
+      shippingTotal: input.shippingTotal,
+      taxTotal: input.taxTotal,
+      total: input.total,
+      shippingAddress: input.shippingAddress ?? null,
+      billingAddress: input.billingAddress ?? null,
+      metadata: input.metadata ?? null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.orderMap.set(id, base);
+    this.itemMap.set(
+      id,
+      input.items.map((item) => ({
+        id: generateEntityId("ordli"),
+        orderId: id,
+        productId: item.productId,
+        variantId: item.variantId,
+        title: item.title,
+        variantTitle: item.variantTitle ?? null,
+        sku: item.sku ?? null,
+        unitPrice: item.unitPrice,
+        quantity: item.quantity,
+        fulfilledQuantity: 0,
+        returnedQuantity: 0,
+        subtotal: item.subtotal,
+      })),
+    );
+    this.returnMap.set(id, []);
+    this.eventMap.set(id, []);
+    return this.hydrate(base);
+  }
+
+  async updateStatuses(
+    id: string,
+    patch: {
+      status?: OrderStatus;
+      paymentStatus?: PaymentCollectionStatus;
+      fulfillmentStatus?: OrderFulfillmentStatus;
+    },
+  ): Promise<OrderDTO | null> {
+    const existing = this.orderMap.get(id);
+    if (!existing) return null;
+    if (patch.status) existing.status = patch.status;
+    if (patch.paymentStatus) existing.paymentStatus = patch.paymentStatus;
+    if (patch.fulfillmentStatus) existing.fulfillmentStatus = patch.fulfillmentStatus;
+    existing.updatedAt = new Date().toISOString();
+    return this.hydrate(existing);
+  }
+
+  private recomputeFulfillmentStatus(
+    existing: Omit<OrderDTO, "items" | "returns">,
+    items: OrderItemDTO[],
+  ) {
+    const allFulfilled = items.every((i) => i.fulfilledQuantity >= i.quantity);
+    const anyFulfilled = items.some((i) => i.fulfilledQuantity > 0);
+    existing.fulfillmentStatus = allFulfilled
+      ? "fulfilled"
+      : anyFulfilled
+        ? "partially_fulfilled"
+        : "not_fulfilled";
+    existing.updatedAt = new Date().toISOString();
+  }
+
+  async incrementFulfilledQuantities(
+    orderId: string,
+    updates: Array<{ orderItemId: string; quantity: number }>,
+  ): Promise<OrderDTO | null> {
+    const items = this.itemMap.get(orderId);
+    const existing = this.orderMap.get(orderId);
+    if (!items || !existing) return null;
+
+    for (const u of updates) {
+      const target = items.find((i) => i.id === u.orderItemId);
+      if (target) {
+        target.fulfilledQuantity = Math.min(
+          target.quantity,
+          target.fulfilledQuantity + u.quantity,
+        );
+      }
+    }
+    this.recomputeFulfillmentStatus(existing, items);
+    return this.hydrate(existing);
+  }
+
+  async decrementFulfilledQuantities(
+    orderId: string,
+    updates: Array<{ orderItemId: string; quantity: number }>,
+  ): Promise<OrderDTO | null> {
+    const items = this.itemMap.get(orderId);
+    const existing = this.orderMap.get(orderId);
+    if (!items || !existing) return null;
+
+    for (const u of updates) {
+      const target = items.find((i) => i.id === u.orderItemId);
+      if (target) {
+        target.fulfilledQuantity = Math.max(0, target.fulfilledQuantity - u.quantity);
+      }
+    }
+    this.recomputeFulfillmentStatus(existing, items);
+    return this.hydrate(existing);
+  }
+
+  async createReturn(
+    orderId: string,
+    input: {
+      items: Array<{ orderItemId: string; quantity: number }>;
+      refundAmount: number;
+      reason?: string;
+    },
+  ): Promise<OrderReturnDTO> {
+    const items = this.itemMap.get(orderId) ?? [];
+    for (const ri of input.items) {
+      const target = items.find((i) => i.id === ri.orderItemId);
+      if (target) {
+        target.returnedQuantity = Math.min(
+          target.quantity,
+          target.returnedQuantity + ri.quantity,
+        );
+      }
+    }
+    const dto: OrderReturnDTO = {
+      id: generateEntityId("ret"),
+      orderId,
+      items: input.items,
+      refundAmount: input.refundAmount,
+      reason: input.reason ?? null,
+      status: "requested",
+      createdAt: new Date().toISOString(),
+    };
+    const list = this.returnMap.get(orderId) ?? [];
+    list.push(dto);
+    this.returnMap.set(orderId, list);
+    return dto;
+  }
+
+  async addEvent(orderId: string, input: AddOrderEventInput): Promise<OrderEventDTO> {
+    const dto: OrderEventDTO = {
+      id: generateEntityId("oevt"),
+      orderId,
+      type: input.type,
+      actor: input.actor ?? null,
+      message: input.message,
+      metadata: input.metadata ?? null,
+      createdAt: new Date().toISOString(),
+    };
+    const list = this.eventMap.get(orderId) ?? [];
+    list.push(dto);
+    this.eventMap.set(orderId, list);
+    return dto;
+  }
+
+  async listEvents(orderId: string): Promise<OrderEventDTO[]> {
+    return [...(this.eventMap.get(orderId) ?? [])].sort((a, b) =>
+      b.createdAt.localeCompare(a.createdAt),
+    );
+  }
+
+  async hardDelete(id: string): Promise<boolean> {
+    this.itemMap.delete(id);
+    this.returnMap.delete(id);
+    this.eventMap.delete(id);
+    return this.orderMap.delete(id);
+  }
+}
+
+export class PostgresOrderRepository implements OrderRepository {
+  constructor(private readonly db: NodePgDatabase<Record<string, unknown>>) {}
+
+  private async hydrate(rows: Array<typeof orders.$inferSelect>): Promise<OrderDTO[]> {
+    if (rows.length === 0) return [];
+    const ids = rows.map((r) => r.id);
+
+    const [itemRows, retRows] = await Promise.all([
+      this.db.select().from(orderItems).where(inArray(orderItems.orderId, ids)),
+      this.db.select().from(orderReturns).where(inArray(orderReturns.orderId, ids)),
+    ]);
+
+    const itemsByOrder = new Map<string, OrderItemDTO[]>();
+    for (const i of itemRows) {
+      const list = itemsByOrder.get(i.orderId) ?? [];
+      list.push({
+        id: i.id,
+        orderId: i.orderId,
+        productId: i.productId,
+        variantId: i.variantId,
+        title: i.title,
+        variantTitle: i.variantTitle ?? null,
+        sku: i.sku ?? null,
+        unitPrice: i.unitPrice,
+        quantity: i.quantity,
+        fulfilledQuantity: i.fulfilledQuantity,
+        returnedQuantity: i.returnedQuantity,
+        subtotal: i.subtotal,
+      });
+      itemsByOrder.set(i.orderId, list);
+    }
+
+    const returnsByOrder = new Map<string, OrderReturnDTO[]>();
+    for (const r of retRows) {
+      const list = returnsByOrder.get(r.orderId) ?? [];
+      list.push({
+        id: r.id,
+        orderId: r.orderId,
+        items: r.items ?? [],
+        refundAmount: r.refundAmount,
+        reason: r.reason ?? null,
+        status: r.status as OrderReturnDTO["status"],
+        createdAt: r.createdAt.toISOString(),
+      });
+      returnsByOrder.set(r.orderId, list);
+    }
+
+    return rows.map((o) => ({
+      id: o.id,
+      displayId: o.displayId,
+      status: o.status as OrderStatus,
+      paymentStatus: o.paymentStatus as PaymentCollectionStatus,
+      fulfillmentStatus: o.fulfillmentStatus as OrderFulfillmentStatus,
+      regionId: o.regionId,
+      salesChannelId: o.salesChannelId ?? null,
+      customerId: o.customerId ?? null,
+      email: o.email ?? null,
+      currencyCode: o.currencyCode,
+      subtotal: o.subtotal,
+      discountTotal: o.discountTotal,
+      shippingTotal: o.shippingTotal,
+      taxTotal: o.taxTotal,
+      total: o.total,
+      shippingAddress: o.shippingAddress ?? null,
+      billingAddress: o.billingAddress ?? null,
+      items: itemsByOrder.get(o.id) ?? [],
+      returns: returnsByOrder.get(o.id) ?? [],
+      metadata: o.metadata ?? null,
+      createdAt: o.createdAt.toISOString(),
+      updatedAt: o.updatedAt.toISOString(),
+    }));
+  }
+
+  async list(): Promise<OrderDTO[]> {
+    const rows = await this.db
+      .select()
+      .from(orders)
+      .where(isNull(orders.deletedAt))
+      .orderBy(desc(orders.displayId));
+    return this.hydrate(rows);
+  }
+
+  async listPaginated(
+    filters: OrderListFilters = {},
+  ): Promise<{ orders: OrderDTO[]; count: number; limit: number; offset: number }> {
+    const limit = filters.limit ?? 20;
+    const offset = filters.offset ?? 0;
+    const conditions: SQL[] = [isNull(orders.deletedAt)];
+
+    if (filters.paymentStatus) {
+      conditions.push(eq(orders.paymentStatus, filters.paymentStatus));
+    }
+    if (filters.fulfillmentStatus) {
+      conditions.push(eq(orders.fulfillmentStatus, filters.fulfillmentStatus));
+    }
+    if (filters.customerId) {
+      conditions.push(eq(orders.customerId, filters.customerId));
+    }
+    if (filters.email) {
+      conditions.push(ilike(orders.email, filters.email));
+    }
+    if (filters.q) {
+      const stripped = filters.q.replace(/^#/, "");
+      const asNum = Number.parseInt(stripped, 10);
+      const pattern = `%${filters.q}%`;
+      const searchCond = Number.isFinite(asNum) && String(asNum) === stripped
+        ? or(
+            eq(orders.displayId, asNum),
+            ilike(orders.id, pattern),
+            ilike(orders.email, pattern),
+          )
+        : or(ilike(orders.id, pattern), ilike(orders.email, pattern));
+      if (searchCond) conditions.push(searchCond);
+    }
+
+    const whereClause = and(...conditions);
+
+    const [totalRows, pageRows] = await Promise.all([
+      this.db.select({ value: count() }).from(orders).where(whereClause),
+      this.db
+        .select()
+        .from(orders)
+        .where(whereClause)
+        .orderBy(desc(orders.displayId))
+        .limit(limit)
+        .offset(offset),
+    ]);
+
+    return {
+      orders: await this.hydrate(pageRows),
+      count: Number(totalRows[0]?.value ?? 0),
+      limit,
+      offset,
+    };
+  }
+
+  async findById(id: string): Promise<OrderDTO | null> {
+    const rows = await this.db
+      .select()
+      .from(orders)
+      .where(and(eq(orders.id, id), isNull(orders.deletedAt)))
+      .limit(1);
+    const hydrated = await this.hydrate(rows);
+    return hydrated[0] ?? null;
+  }
+
+  async create(input: CreateOrderSnapshotInput): Promise<OrderDTO> {
+    const id = generateEntityId("ord");
+    const [inserted] = await this.db
+      .insert(orders)
+      .values({
+        id,
+        status: "pending",
+        paymentStatus: input.paymentStatus ?? "authorized",
+        fulfillmentStatus: "not_fulfilled",
+        regionId: input.regionId,
+        salesChannelId: input.salesChannelId ?? null,
+        customerId: input.customerId ?? null,
+        email: input.email ?? null,
+        currencyCode: input.currencyCode.toLowerCase(),
+        subtotal: input.subtotal,
+        discountTotal: input.discountTotal,
+        shippingTotal: input.shippingTotal,
+        taxTotal: input.taxTotal,
+        total: input.total,
+        shippingAddress: input.shippingAddress ?? null,
+        billingAddress: input.billingAddress ?? null,
+        metadata: input.metadata ?? null,
+      })
+      .returning();
+
+    for (const item of input.items) {
+      await this.db.insert(orderItems).values({
+        id: generateEntityId("ordli"),
+        orderId: id,
+        productId: item.productId,
+        variantId: item.variantId,
+        title: item.title,
+        variantTitle: item.variantTitle ?? null,
+        sku: item.sku ?? null,
+        unitPrice: item.unitPrice,
+        quantity: item.quantity,
+        subtotal: item.subtotal,
+      });
+    }
+
+    const hydrated = await this.hydrate(inserted ? [inserted] : []);
+    return hydrated[0]!;
+  }
+
+  async updateStatuses(
+    id: string,
+    patch: {
+      status?: OrderStatus;
+      paymentStatus?: PaymentCollectionStatus;
+      fulfillmentStatus?: OrderFulfillmentStatus;
+    },
+  ): Promise<OrderDTO | null> {
+    const values: Partial<typeof orders.$inferInsert> = { updatedAt: new Date() };
+    if (patch.status) values.status = patch.status;
+    if (patch.paymentStatus) values.paymentStatus = patch.paymentStatus;
+    if (patch.fulfillmentStatus) values.fulfillmentStatus = patch.fulfillmentStatus;
+
+    const rows = await this.db
+      .update(orders)
+      .set(values)
+      .where(and(eq(orders.id, id), isNull(orders.deletedAt)))
+      .returning();
+    const hydrated = await this.hydrate(rows);
+    return hydrated[0] ?? null;
+  }
+
+  private async recalculateFulfillmentStatus(orderId: string): Promise<OrderDTO | null> {
+    const current = await this.findById(orderId);
+    if (!current) return null;
+
+    const allFulfilled = current.items.every((i) => i.fulfilledQuantity >= i.quantity);
+    const anyFulfilled = current.items.some((i) => i.fulfilledQuantity > 0);
+    const fulfillmentStatus: OrderFulfillmentStatus = allFulfilled
+      ? "fulfilled"
+      : anyFulfilled
+        ? "partially_fulfilled"
+        : "not_fulfilled";
+
+    return this.updateStatuses(orderId, { fulfillmentStatus });
+  }
+
+  async incrementFulfilledQuantities(
+    orderId: string,
+    updates: Array<{ orderItemId: string; quantity: number }>,
+  ): Promise<OrderDTO | null> {
+    for (const u of updates) {
+      await this.db
+        .update(orderItems)
+        .set({
+          fulfilledQuantity: sql`LEAST(${orderItems.quantity}, ${orderItems.fulfilledQuantity} + ${u.quantity})`,
+        })
+        .where(and(eq(orderItems.id, u.orderItemId), eq(orderItems.orderId, orderId)));
+    }
+    return this.recalculateFulfillmentStatus(orderId);
+  }
+
+  async decrementFulfilledQuantities(
+    orderId: string,
+    updates: Array<{ orderItemId: string; quantity: number }>,
+  ): Promise<OrderDTO | null> {
+    for (const u of updates) {
+      await this.db
+        .update(orderItems)
+        .set({
+          fulfilledQuantity: sql`GREATEST(0, ${orderItems.fulfilledQuantity} - ${u.quantity})`,
+        })
+        .where(and(eq(orderItems.id, u.orderItemId), eq(orderItems.orderId, orderId)));
+    }
+    return this.recalculateFulfillmentStatus(orderId);
+  }
+
+  async createReturn(
+    orderId: string,
+    input: {
+      items: Array<{ orderItemId: string; quantity: number }>;
+      refundAmount: number;
+      reason?: string;
+    },
+  ): Promise<OrderReturnDTO> {
+    for (const ri of input.items) {
+      await this.db
+        .update(orderItems)
+        .set({
+          returnedQuantity: sql`LEAST(${orderItems.quantity}, ${orderItems.returnedQuantity} + ${ri.quantity})`,
+        })
+        .where(and(eq(orderItems.id, ri.orderItemId), eq(orderItems.orderId, orderId)));
+    }
+
+    const [row] = await this.db
+      .insert(orderReturns)
+      .values({
+        id: generateEntityId("ret"),
+        orderId,
+        items: input.items,
+        refundAmount: input.refundAmount,
+        reason: input.reason ?? null,
+        status: "requested",
+      })
+      .returning();
+
+    return {
+      id: row!.id,
+      orderId: row!.orderId,
+      items: row!.items ?? [],
+      refundAmount: row!.refundAmount,
+      reason: row!.reason ?? null,
+      status: row!.status as OrderReturnDTO["status"],
+      createdAt: row!.createdAt.toISOString(),
+    };
+  }
+
+  async addEvent(orderId: string, input: AddOrderEventInput): Promise<OrderEventDTO> {
+    const [row] = await this.db
+      .insert(orderEvents)
+      .values({
+        id: generateEntityId("oevt"),
+        orderId,
+        type: input.type,
+        actor: input.actor ?? null,
+        message: input.message,
+        metadata: input.metadata ?? null,
+      })
+      .returning();
+    return {
+      id: row!.id,
+      orderId: row!.orderId,
+      type: row!.type as OrderEventType,
+      actor: row!.actor ?? null,
+      message: row!.message,
+      metadata: row!.metadata ?? null,
+      createdAt: row!.createdAt.toISOString(),
+    };
+  }
+
+  async listEvents(orderId: string): Promise<OrderEventDTO[]> {
+    const rows = await this.db
+      .select()
+      .from(orderEvents)
+      .where(eq(orderEvents.orderId, orderId))
+      .orderBy(desc(orderEvents.createdAt));
+    return rows.map((row) => ({
+      id: row.id,
+      orderId: row.orderId,
+      type: row.type as OrderEventType,
+      actor: row.actor ?? null,
+      message: row.message,
+      metadata: row.metadata ?? null,
+      createdAt: row.createdAt.toISOString(),
+    }));
+  }
+
+  async hardDelete(id: string): Promise<boolean> {
+    const rows = await this.db
+      .delete(orders)
+      .where(eq(orders.id, id))
+      .returning({ id: orders.id });
+    return rows.length > 0;
+  }
+}

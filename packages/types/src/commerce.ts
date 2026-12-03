@@ -1,0 +1,294 @@
+import { z } from "zod";
+
+// ============================================================================
+// 1. Region & Currency Module
+// ============================================================================
+
+export interface CurrencyDTO {
+  code: string;
+  symbol: string;
+  symbolNative: string;
+  name: string;
+  decimalDigits: number;
+}
+
+export interface RegionCountryDTO {
+  iso2: string;
+  iso3: string;
+  name: string;
+  displayName: string;
+  regionId: string | null;
+}
+
+export interface RegionDTO {
+  id: string;
+  name: string;
+  currencyCode: string;
+  taxInclusive: boolean;
+  automaticTaxes: boolean;
+  paymentProviderIds: string[];
+  fulfillmentProviderIds: string[];
+  countries: RegionCountryDTO[];
+  metadata: Record<string, unknown> | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const createRegionSchema = z.object({
+  name: z.string().min(1),
+  currencyCode: z.string().min(3).max(3).transform((v) => v.toLowerCase()),
+  taxInclusive: z.boolean().optional().default(false),
+  automaticTaxes: z.boolean().optional().default(true),
+  paymentProviderIds: z.array(z.string()).optional().default(["manual"]),
+  fulfillmentProviderIds: z.array(z.string()).optional().default(["flat-rate"]),
+  countries: z
+    .array(
+      z.object({
+        iso2: z.string().length(2).transform((v) => v.toLowerCase()),
+        iso3: z.string().length(3).transform((v) => v.toLowerCase()).optional(),
+        name: z.string().min(1),
+        displayName: z.string().min(1).optional(),
+      }),
+    )
+    .optional()
+    .default([]),
+  metadata: z.record(z.unknown()).optional(),
+});
+
+export const updateRegionSchema = createRegionSchema.partial();
+
+export type CreateRegionInput = z.input<typeof createRegionSchema>;
+export type UpdateRegionInput = z.input<typeof updateRegionSchema>;
+
+// ============================================================================
+// 2. Sales Channel Module
+// ============================================================================
+
+export interface SalesChannelDTO {
+  id: string;
+  name: string;
+  description: string | null;
+  isDisabled: boolean;
+  isDefault: boolean;
+  metadata: Record<string, unknown> | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const createSalesChannelSchema = z.object({
+  name: z.string().min(1),
+  description: z.string().nullable().optional(),
+  isDisabled: z.boolean().optional().default(false),
+  isDefault: z.boolean().optional().default(false),
+  metadata: z.record(z.unknown()).optional(),
+});
+
+export const updateSalesChannelSchema = createSalesChannelSchema.partial();
+
+export type CreateSalesChannelInput = z.input<typeof createSalesChannelSchema>;
+export type UpdateSalesChannelInput = z.input<typeof updateSalesChannelSchema>;
+
+// ============================================================================
+// 3. Pricing Module (PriceSet, Price, PriceList)
+// ============================================================================
+
+export type PriceListType = "sale" | "override";
+export type PriceListStatus = "active" | "draft";
+
+export interface PriceDTO {
+  id: string;
+  priceSetId: string;
+  priceListId: string | null;
+  currencyCode: string;
+  /** Amount in minor currency units (e.g. 1999 = $19.99) */
+  amount: number;
+  minQuantity: number | null;
+  maxQuantity: number | null;
+  rules: Record<string, unknown> | null;
+}
+
+export interface PriceSetDTO {
+  id: string;
+  prices: PriceDTO[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PriceListDTO {
+  id: string;
+  title: string;
+  description: string | null;
+  type: PriceListType;
+  status: PriceListStatus;
+  startsAt: string | null;
+  endsAt: string | null;
+  rules: Record<string, unknown> | null;
+  prices: PriceDTO[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PriceContext {
+  currencyCode: string;
+  quantity?: number;
+  now?: Date;
+}
+
+export interface CalculatedPriceDTO {
+  priceSetId: string;
+  currencyCode: string;
+  calculatedAmount: number | null;
+  originalAmount: number | null;
+  priceListId: string | null;
+  priceListType: PriceListType | null;
+}
+
+export const priceInputSchema = z.object({
+  currencyCode: z.string().min(3).max(3).transform((v) => v.toLowerCase()),
+  amount: z.number().int().nonnegative(),
+  minQuantity: z.number().int().positive().nullable().optional(),
+  maxQuantity: z.number().int().positive().nullable().optional(),
+  rules: z.record(z.unknown()).optional(),
+});
+
+export const createPriceListSchema = z.object({
+  title: z.string().min(1),
+  description: z.string().nullable().optional(),
+  type: z.enum(["sale", "override"]).optional().default("sale"),
+  status: z.enum(["active", "draft"]).optional().default("active"),
+  startsAt: z.string().datetime().nullable().optional(),
+  endsAt: z.string().datetime().nullable().optional(),
+  rules: z.record(z.unknown()).optional(),
+  prices: z
+    .array(
+      priceInputSchema.extend({
+        priceSetId: z.string().min(1),
+      }),
+    )
+    .optional()
+    .default([]),
+});
+
+export const updatePriceListSchema = createPriceListSchema.partial();
+
+export type PriceInput = z.input<typeof priceInputSchema>;
+export type CreatePriceListInput = z.input<typeof createPriceListSchema>;
+export type UpdatePriceListInput = z.input<typeof updatePriceListSchema>;
+
+// ============================================================================
+// 4. Product Module (Products, Options, Variants, Collections, Categories)
+// ============================================================================
+
+export type ProductStatus = "draft" | "proposed" | "published" | "rejected";
+
+export interface ProductCollectionDTO {
+  id: string;
+  title: string;
+  handle: string;
+  metadata: Record<string, unknown> | null;
+}
+
+export interface ProductCategoryDTO {
+  id: string;
+  name: string;
+  handle: string;
+  parentCategoryId: string | null;
+  rank: number;
+  isActive: boolean;
+  isInternal: boolean;
+  metadata: Record<string, unknown> | null;
+}
+
+export interface ProductOptionDTO {
+  id: string;
+  productId: string;
+  title: string;
+  values: string[];
+}
+
+export interface ProductVariantDTO {
+  id: string;
+  productId: string;
+  title: string;
+  sku: string | null;
+  barcode: string | null;
+  options: Record<string, string>;
+  manageInventory: boolean;
+  allowBackorder: boolean;
+  variantRank: number;
+  metadata: Record<string, unknown> | null;
+  calculatedPrice?: CalculatedPriceDTO | null;
+}
+
+export interface ProductDTO {
+  id: string;
+  title: string;
+  subtitle: string | null;
+  handle: string;
+  description: string | null;
+  status: ProductStatus;
+  thumbnail: string | null;
+  collectionId: string | null;
+  options: ProductOptionDTO[];
+  variants: ProductVariantDTO[];
+  salesChannels?: SalesChannelDTO[];
+  metadata: Record<string, unknown> | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const createProductVariantSchema = z.object({
+  title: z.string().min(1),
+  sku: z.string().nullable().optional(),
+  barcode: z.string().nullable().optional(),
+  options: z.record(z.string()).optional().default({}),
+  manageInventory: z.boolean().optional().default(true),
+  allowBackorder: z.boolean().optional().default(false),
+  variantRank: z.number().int().nonnegative().optional().default(0),
+  prices: z.array(priceInputSchema).optional().default([]),
+  metadata: z.record(z.unknown()).optional(),
+});
+
+export const createProductSchema = z.object({
+  title: z.string().min(1),
+  subtitle: z.string().nullable().optional(),
+  handle: z
+    .string()
+    .min(1)
+    .regex(/^[a-z0-9-]+$/, "Handle must be lowercase kebab-case")
+    .optional(),
+  description: z.string().nullable().optional(),
+  status: z.enum(["draft", "proposed", "published", "rejected"]).optional().default("draft"),
+  thumbnail: z.string().nullable().optional(),
+  collectionId: z.string().nullable().optional(),
+  options: z
+    .array(
+      z.object({
+        title: z.string().min(1),
+        values: z.array(z.string().min(1)).default([]),
+      }),
+    )
+    .optional()
+    .default([]),
+  variants: z.array(createProductVariantSchema).min(1).optional(),
+  salesChannelIds: z.array(z.string()).optional().default([]),
+  metadata: z.record(z.unknown()).optional(),
+});
+
+export const updateProductSchema = z.object({
+  title: z.string().min(1).optional(),
+  subtitle: z.string().nullable().optional(),
+  handle: z
+    .string()
+    .min(1)
+    .regex(/^[a-z0-9-]+$/)
+    .optional(),
+  description: z.string().nullable().optional(),
+  status: z.enum(["draft", "proposed", "published", "rejected"]).optional(),
+  thumbnail: z.string().nullable().optional(),
+  collectionId: z.string().nullable().optional(),
+  metadata: z.record(z.unknown()).optional(),
+});
+
+export type CreateProductInput = z.input<typeof createProductSchema>;
+export type UpdateProductInput = z.input<typeof updateProductSchema>;

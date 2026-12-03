@@ -1,0 +1,68 @@
+import { Search } from "lucide-react";
+import { useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { DialogModal } from "@zay/ui";
+import { COMMAND_PALETTE_ITEMS } from "./layout/navigation";
+
+export function CommandPalette({
+  open,
+  onClose,
+}: {
+  open: boolean;
+  onClose: () => void;
+}) {
+  const navigate = useNavigate();
+  const [query, setQuery] = useState("");
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return COMMAND_PALETTE_ITEMS;
+    return COMMAND_PALETTE_ITEMS.filter((item) =>
+      `${item.label} ${item.group}`.toLowerCase().includes(q),
+    );
+  }, [query]);
+
+  function handleSelect(path: string) {
+    navigate(path);
+    setQuery("");
+    onClose();
+  }
+
+  return (
+    <DialogModal open={open} onClose={onClose} ariaLabel="Quick jump command palette">
+      <div className="flex items-center gap-2.5 border-b border-slate-100 px-4 py-3.5">
+        <Search className="h-4 w-4 text-slate-400" />
+        <input
+          autoFocus
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Jump to page or setting..."
+          className="w-full text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
+        />
+        <kbd className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">
+          ESC
+        </kbd>
+      </div>
+
+      <div className="max-h-80 overflow-y-auto p-2">
+        {filtered.length === 0 ? (
+          <p className="px-3 py-6 text-center text-xs text-slate-400">
+            No matching pages
+          </p>
+        ) : (
+          filtered.map((cmd) => (
+            <button
+              key={cmd.path}
+              type="button"
+              onClick={() => handleSelect(cmd.path)}
+              className="flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-left text-sm text-slate-700 transition hover:bg-slate-100 hover:text-slate-900"
+            >
+              <span>{cmd.label}</span>
+              <span className="text-xs text-slate-400">{cmd.group}</span>
+            </button>
+          ))
+        )}
+      </div>
+    </DialogModal>
+  );
+}

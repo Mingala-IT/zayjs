@@ -1,0 +1,61 @@
+import { z } from "zod";
+
+const kebabOptional = z
+  .string()
+  .trim()
+  .refine((v) => v === "" || /^[a-z0-9-]+$/.test(v), {
+    message: "Handle must be lowercase letters, numbers, and hyphens",
+  });
+
+export const createProductFormSchema = z.object({
+  title: z.string().trim().min(1, "Product title is required"),
+  subtitle: z.string().trim().optional(),
+  description: z.string().trim().optional(),
+  thumbnail: z.string().trim().optional(),
+  status: z.enum(["published", "draft"]),
+  collectionId: z.string().optional(),
+  salesChannelIds: z.array(z.string()),
+  variantTitle: z.string().trim().min(1, "Variant title is required"),
+  sku: z.string().trim().optional(),
+  usdCents: z.coerce.number().int().min(0, "Must be 0 or more"),
+  mmkAmount: z.coerce.number().int().min(0, "Must be 0 or more"),
+});
+
+export const editProductFormSchema = z.object({
+  title: z.string().trim().min(1, "Title is required"),
+  subtitle: z.string().trim().optional(),
+  description: z.string().trim().optional(),
+  status: z.enum(["draft", "proposed", "published", "rejected"]),
+});
+
+export const addVariantFormSchema = z.object({
+  title: z.string().trim().min(1, "Variant title is required"),
+  sku: z.string().trim().optional(),
+  usdCents: z.coerce.number().int().min(0, "Must be 0 or more"),
+  mmkAmount: z.coerce.number().int().min(0, "Must be 0 or more"),
+});
+
+export const variantPricesFormSchema = z.object({
+  usdCents: z.coerce.number().int().min(0, "Must be 0 or more"),
+  mmkAmount: z.coerce.number().int().min(0, "Must be 0 or more"),
+});
+
+export const collectionFormSchema = z.object({
+  title: z.string().trim().min(1, "Collection title is required"),
+  handle: kebabOptional,
+});
+
+export const categoryFormSchema = z.object({
+  name: z.string().trim().min(1, "Category name is required"),
+  handle: kebabOptional,
+  parentCategoryId: z.string(),
+  isActive: z.boolean(),
+  isInternal: z.boolean(),
+});
+
+export type CreateProductFormValues = z.infer<typeof createProductFormSchema>;
+export type EditProductFormValues = z.infer<typeof editProductFormSchema>;
+export type AddVariantFormValues = z.infer<typeof addVariantFormSchema>;
+export type VariantPricesFormValues = z.infer<typeof variantPricesFormSchema>;
+export type CollectionFormValues = z.infer<typeof collectionFormSchema>;
+export type CategoryFormValues = z.infer<typeof categoryFormSchema>;

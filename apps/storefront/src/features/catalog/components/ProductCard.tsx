@@ -1,0 +1,114 @@
+"use client";
+
+import { Plus } from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
+import type { ProductDTO } from "@zay/types";
+import { useCart } from "@/features/cart/hooks/useCart";
+import { formatStorePrice } from "@/shared/lib/format";
+
+function getInitials(title: string): string {
+  const words = title.trim().split(/\s+/);
+  if (words.length >= 2) {
+    return `${words[0]?.[0] ?? ""}${words[1]?.[0] ?? ""}`.toUpperCase();
+  }
+  return title.slice(0, 2).toUpperCase();
+}
+
+export function ProductCard({
+  product,
+  activeCurrency,
+  activeRegionId,
+}: {
+  product: ProductDTO;
+  activeCurrency: string;
+  activeRegionId?: string;
+}) {
+  const { addToCart } = useCart();
+  const [adding, setAdding] = useState(false);
+
+  const firstVariant = product.variants[0];
+  const price = firstVariant?.calculatedPrice;
+  const variantCount = product.variants.length;
+
+  async function handleQuickAdd() {
+    if (!firstVariant || !activeRegionId || adding) return;
+    setAdding(true);
+    try {
+      await addToCart({
+        variantId: firstVariant.id,
+        regionId: activeRegionId,
+        quantity: 1,
+      });
+    } finally {
+      setAdding(false);
+    }
+  }
+
+  return (
+    <article className="group flex flex-col">
+      <div className="relative aspect-[4/5] w-full overflow-hidden rounded-2xl bg-stone-100 transition-colors">
+        <Link
+          href={`/products/${product.id}`}
+          className="flex h-full w-full items-center justify-center"
+        >
+          {product.thumbnail ? (
+            <img
+              src={product.thumbnail}
+              alt={product.title}
+              className="h-full w-full object-cover transition duration-500 ease-out group-hover:scale-[1.04]"
+            />
+          ) : (
+            <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-stone-100 via-neutral-100 to-stone-200/70 p-6 text-center transition duration-500 group-hover:scale-[1.02]">
+              <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-white/80 text-lg font-semibold tracking-wider text-neutral-700 shadow-xs">
+                {getInitials(product.title)}
+              </span>
+              <span className="mt-4 text-[11px] font-medium uppercase tracking-[0.16em] text-neutral-400">
+                {product.handle}
+              </span>
+            </div>
+          )}
+        </Link>
+
+        {firstVariant && activeRegionId && (
+          <div className="pointer-events-none absolute inset-x-3 bottom-3 translate-y-1 opacity-100 transition duration-200 sm:opacity-0 sm:group-hover:translate-y-0 sm:group-hover:opacity-100">
+            <button
+              type="button"
+              disabled={adding}
+              onClick={() => void handleQuickAdd()}
+              className="pointer-events-auto inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-neutral-950/92 px-3.5 py-2.5 text-xs font-medium text-white shadow-sm backdrop-blur-sm transition hover:bg-neutral-900 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              {adding ? "Adding..." : "Quick add"}
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div className="mt-3.5 flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <Link
+            href={`/products/${product.id}`}
+            className="block truncate text-sm font-medium text-neutral-950 transition hover:text-neutral-600"
+          >
+            {product.title}
+          </Link>
+          <p className="mt-0.5 truncate text-xs text-neutral-500">
+            {product.subtitle || firstVariant?.title || "Standard"}
+          </p>
+        </div>
+
+        <div className="shrink-0 text-right">
+          <p className="text-sm font-medium tabular-nums text-neutral-950">
+            {formatStorePrice(price?.calculatedAmount, activeCurrency)}
+          </p>
+          {variantCount > 1 && (
+            <p className="mt-0.5 text-[11px] text-neutral-400">
+              {variantCount} options
+            </p>
+          )}
+        </div>
+      </div>
+    </article>
+  );
+}

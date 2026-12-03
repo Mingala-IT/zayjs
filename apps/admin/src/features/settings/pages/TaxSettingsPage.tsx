@@ -1,0 +1,417 @@
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Percent, Plus, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Controller, useForm } from "react-hook-form";
+import { z } from "zod";
+import { PermissionGate } from "@zay/admin-sdk";
+import type { TaxRegionDTO } from "@zay/types";
+import {
+  Badge,
+  Button,
+  Checkbox,
+  Drawer,
+  Field,
+  Input,
+  PageHeader,
+  Select,
+} from "@zay/ui";
+import { DataTable, type DataTableColumn } from "@/shared/components/DataTable";
+import { useTaxMutations, useTaxRegions } from "../hooks/useOperations";
+
+const taxRegionFormSchema = z.object({
+  countryCode: z.string().trim().length(2, "Use 2-letter ISO code"),
+  provinceCode: z.string().trim().max(16).optional(),
+  defaultRate: z.coerce.number().min(0).max(100),
+  isTaxInclusive: z.boolean(),
+});
+
+const taxRateFormSchema = z.object({
+  name: z.string().trim().min(1, "Name is required"),
+  code: z.string().trim().max(32).optional(),
+  rate: z.coerce.number().min(0).max(100),
+  isDefault: z.boolean(),
+  ruleReference: z.enum(["none", "product", "product_category", "product_type"]),
+  ruleReferenceId: z.string().trim().optional(),
+});
+
+type TaxRegionFormValues = z.infer<typeof taxRegionFormSchema>;
+type TaxRateFormValues = z.infer<typeof taxRateFormSchema>;
+
+export function TaxSettingsPage() {
+  const [regionDrawerOpen, setRegionDrawerOpen] = useState(false);
+  const [ratesTarget, setRatesTarget] = useState<TaxRegionDTO | null>(null);
+
+  const query = useTaxRegions();
+  const {
+    createRegionMutation,
+    deleteRegionMutation,
+    createRateMutation,
+    deleteRateMutation,
+  } = useTaxMutations();
+
+  const regionForm = useForm<TaxRegionFormValues>({
+    resolver: zodResolver(taxRegionFormSchema),
+    defaultValues: {
+      countryCode: "US",
+      provinceCode: "",
+      defaultRate: 5,
+      isTaxInclusive: false,
+    },
+  });
+
+  const rateForm = useForm<TaxRateFormValues>({
+    resolver: zodResolver(taxRateFormSchema),
+    defaultValues: {
+      name: "",
+      code: "",
+      rate: 0,
+      isDefault: false,
+      ruleReference: "none",
+      ruleReferenceId: "",
+    },
+  });
+
+  useEffect(() => {
+    if (regionDrawerOpen) {
+      regionForm.reset({
+        countryCode: "US",
+        provinceCode: "",
+        defaultRate: 5,
+        isTaxInclusive: false,
+      });
+    }
+  }, [regionDrawerOpen, regionForm]);
+
+  const activeRegion =
+    ratesTarget
+      ? (query.data?.tax_regions.find((r) => r.id === ratesTarget.id) ?? ratesTarget)
+      : null;
+
+  async function onCreateRegion(vals: TaxRegionFormValues) {
+    await createRegionMutation.mutateAsync({
+      countryCode: vals.countryCode.toLowerCase(),
+      provinceCode: vals.provinceCode?.trim() || null,
+      defaultRate: vals.defaultRate,
+      isTaxInclusive: vals.isTaxInclusive,
+    });
+    setRegionDrawerOpen(false);
+  }
+
+  async function onCreateRate(vals: TaxRateFormValues) {
+    if (!activeRegion) return;
+    const rules =
+      vals.ruleReference !== "none" && vals.ruleReferenceId?.trim()
+        ? [
+            {
+              reference: vals.ruleReference,
+              referenceId: vals.ruleReferenceId.trim(),
+            },
+          ]
+        : [];
+    await createRateMutation.mutateAsync({
+      regionId: activeRegion.id,
+      payload: {
+        name: vals.name,
+        code: vals.code || null,
+        rate: vals.rate,
+        isDefault: vals.isDefault,
+        rules,
+      },
+    });
+    rateForm.reset({
+      name: "",
+      code: "",
+      rate: 0,
+      isDefault: false,
+      ruleReference: "none",
+      ruleReferenceId: "",
+    });
+  }
+
+  const columns: DataTableColumn<TaxRegionDTO>[] = [
+    {
+      key: "country",
+      header: "Tax Region",
+      render: (r) => (
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-xs font-bold uppercase text-slate-700">
+            {r.countryCode}
+          </div>
+          <div>
+            <p className="font-medium uppercase text-slate-900">
+              {r.countryCode}
+              {r.provinceCode ? ` · ${r.provinceCode}` : ""}
+            </p>
+            <p className="font-mono text-xs text-slate-400">{r.id}</p>
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: "defaultRate",
+      header: "Default Rate",
+      render: (r) => <Badge variant="accent">{r.defaultRate}%</Badge>,
+    },
+    {
+      key: "inclusive",
+      header: "Pricing Mode",
+      render: (r) => (
+        <Badge variant="neutral">
+          {r.isTaxInclusive ? "Tax Inclusive" : "Tax Exclusive"}
+        </Badge>
+      ),
+    },
+    {
+      key: "rates",
+      header: "Override Rates",
+      render: (r) => (
+        <span className="text-xs text-slate-600">{r.rates.length} rate(s)</span>
+      ),
+    },
+    {
+      key: "actions",
+      header: "",
+      align: "right",
+      render: (r) => (
+        <div className="flex items-center justify-end gap-1.5">
+          <Button size="sm" variant="secondary" onClick={() => setRatesTarget(r)}>
+            <Percent className="h-3.5 w-3.5" />
+            Rates
+          </Button>
+          <PermissionGate permission="settings:manage">
+            <Button
+              size="sm"
+              variant="danger"
+              onClick={() => deleteRegionMutation.mutate(r.id)}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
+          </PermissionGate>
+        </div>
+      ),
+    },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Tax Regions"
+        description="Configure country tax rates and product override rules."
+        actions={
+          <PermissionGate permission="settings:manage">
+            <Button onClick={() => setRegionDrawerOpen(true)}>
+              <Plus className="h-4 w-4" />
+              Add Tax Region
+            </Button>
+          </PermissionGate>
+        }
+      />
+
+      <DataTable
+        rows={query.data?.tax_regions ?? []}
+        columns={columns}
+        rowKey={(r) => r.id}
+        loading={query.isLoading}
+        error={query.error}
+        onRetry={() => void query.refetch()}
+        emptyTitle="No tax regions configured"
+        emptyDescription="Add a country tax region to replace the default flat rate."
+      />
+
+      <Drawer
+        open={regionDrawerOpen}
+        onClose={() => setRegionDrawerOpen(false)}
+        title="Create Tax Region"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setRegionDrawerOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="tax-region-form"
+              disabled={createRegionMutation.isPending}
+            >
+              {createRegionMutation.isPending ? "Creating..." : "Create Region"}
+            </Button>
+          </>
+        }
+      >
+        <form
+          id="tax-region-form"
+          onSubmit={regionForm.handleSubmit(onCreateRegion)}
+          className="space-y-4"
+          noValidate
+        >
+          <div className="grid grid-cols-2 gap-3">
+            <Field
+              label="Country (ISO2)"
+              required
+              error={regionForm.formState.errors.countryCode?.message}
+            >
+              <Input
+                maxLength={2}
+                {...regionForm.register("countryCode")}
+                className="uppercase"
+                placeholder="MM"
+              />
+            </Field>
+            <Field label="Province / State" hint="Optional">
+              <Input {...regionForm.register("provinceCode")} placeholder="CA" />
+            </Field>
+          </div>
+
+          <Field
+            label="Default Tax Rate (%)"
+            required
+            error={regionForm.formState.errors.defaultRate?.message}
+          >
+            <Input
+              type="number"
+              step="0.01"
+              {...regionForm.register("defaultRate")}
+            />
+          </Field>
+
+          <Controller
+            control={regionForm.control}
+            name="isTaxInclusive"
+            render={({ field }) => (
+              <Checkbox
+                label="Prices include tax"
+                description="Calculate tax inclusively from product prices"
+                checked={field.value}
+                onCheckedChange={(v) => field.onChange(Boolean(v))}
+              />
+            )}
+          />
+        </form>
+      </Drawer>
+
+      <Drawer
+        open={Boolean(activeRegion)}
+        onClose={() => setRatesTarget(null)}
+        title={`Tax Rates · ${activeRegion?.countryCode.toUpperCase() ?? ""}`}
+        description={`Default rate: ${activeRegion?.defaultRate ?? 0}%`}
+      >
+        {activeRegion && (
+          <div className="space-y-6">
+            <div className="space-y-2">
+              <p className="text-xs font-semibold text-slate-900">Configured Rates</p>
+              {activeRegion.rates.length === 0 ? (
+                <p className="text-xs text-slate-400">
+                  No override rates — using default {activeRegion.defaultRate}%.
+                </p>
+              ) : (
+                activeRegion.rates.map((rate) => (
+                  <div
+                    key={rate.id}
+                    className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs"
+                  >
+                    <div>
+                      <p className="font-medium text-slate-900">
+                        {rate.name}{" "}
+                        <Badge variant="accent" className="ml-1">
+                          {rate.rate}%
+                        </Badge>
+                      </p>
+                      <p className="mt-0.5 text-slate-500">
+                        {rate.rules.length > 0
+                          ? rate.rules
+                              .map((rl) => `${rl.reference}: ${rl.referenceId}`)
+                              .join(", ")
+                          : rate.isDefault
+                            ? "Default rate"
+                            : "General rate"}
+                      </p>
+                    </div>
+                    <PermissionGate permission="settings:manage">
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        onClick={() =>
+                          deleteRateMutation.mutate({
+                            regionId: activeRegion.id,
+                            rateId: rate.id,
+                          })
+                        }
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </PermissionGate>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <PermissionGate permission="settings:manage">
+              <form
+                onSubmit={rateForm.handleSubmit(onCreateRate)}
+                className="space-y-3 border-t border-slate-100 pt-4"
+                noValidate
+              >
+                <p className="text-xs font-semibold text-slate-900">Add Override Rate</p>
+                <div className="grid grid-cols-2 gap-3">
+                  <Field
+                    label="Rate Name"
+                    required
+                    error={rateForm.formState.errors.name?.message}
+                  >
+                    <Input {...rateForm.register("name")} placeholder="Reduced VAT" />
+                  </Field>
+                  <Field
+                    label="Rate (%)"
+                    required
+                    error={rateForm.formState.errors.rate?.message}
+                  >
+                    <Input
+                      type="number"
+                      step="0.01"
+                      {...rateForm.register("rate")}
+                    />
+                  </Field>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="Target Rule">
+                    <Controller
+                      control={rateForm.control}
+                      name="ruleReference"
+                      render={({ field }) => (
+                        <Select
+                          value={field.value}
+                          onValueChange={(v) => field.onChange(v)}
+                          options={[
+                            { value: "none", label: "None (All)" },
+                            { value: "product", label: "Product ID" },
+                            { value: "product_category", label: "Category ID" },
+                            { value: "product_type", label: "Product Type" },
+                          ]}
+                        />
+                      )}
+                    />
+                  </Field>
+                  <Field label="Target ID">
+                    <Input
+                      {...rateForm.register("ruleReferenceId")}
+                      placeholder="prod_..."
+                    />
+                  </Field>
+                </div>
+
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={createRateMutation.isPending}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Add Rate
+                </Button>
+              </form>
+            </PermissionGate>
+          </div>
+        )}
+      </Drawer>
+    </div>
+  );
+}

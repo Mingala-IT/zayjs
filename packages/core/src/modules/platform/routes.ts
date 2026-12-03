@@ -1,0 +1,281 @@
+import { Hono } from "hono";
+import { z } from "zod";
+import {
+  apiKeySalesChannelLink,
+  type LinkRegistry,
+  type WorkflowExecutionRepository,
+} from "@zay/db";
+import {
+  createRoleSchema,
+  updateRoleSchema,
+  type PermissionString,
+  type ProviderRegistryLike,
+  type RbacServiceLike,
+} from "@zay/types";
+import { parseJsonBody, ZayHttpError } from "../../http/utils.js";
+import { requirePermission, type ZayHonoEnv } from "../../rbac/middleware.js";
+import type { RbacService } from "../../rbac/rbac-service.js";
+import type { PlatformService } from "./service.js";
+
+const base64UploadSchema = z.object({
+  filename: z.string().min(1),
+  mimeType: z.string().min(1).default("application/octet-stream"),
+  contentBase64: z.string().min(1),
+  folder: z.string().optional(),
+});
+
+const syncApiKeyChannelsSchema = z.object({
+  add: z.array(z.string().min(1)).optional().default([]),
+  remove: z.array(z.string().min(1)).optional().default([]),
+});
+
+export function createStoreConfigStoreRouter(
+  platformService: PlatformService,
+): Hono<ZayHonoEnv> {
+  const router = new Hono<ZayHonoEnv>();
+
+  router.get("/", async (c) => {
+    const full = await platformService.getStore();
+    return c.json({
+      store: {
+        id: full.id,
+        name: full.name,
+        defaultCurrencyCode: full.defaultCurrencyCode,
+        supportedCurrencyCodes: full.supportedCurrencyCodes,
+        defaultRegionId: full.defaultRegionId,
+        defaultSalesChannelId: full.defaultSalesChannelId,
+      },
+    });
+  });
+
+  return router;
+}
+
+export function createStoreSettingsAdminRouter(
+  platformService: PlatformService,
+  rbac: RbacServiceLike,
+): Hono<ZayHonoEnv> {
+  const router = new Hono<ZayHonoEnv>();
+
+  router.get("/", requirePermission(rbac, "settings:read"), async (c) => {
+    const store = await platformService.getStore();
+    return c.json({ store });
+  });
+
+  router.patch("/", requirePermission(rbac, "settings:manage"), async (c) => {
+    const body = await parseJsonBody(c);
+    const store = await platformService.updateStore(body);
+    return c.json({ store });
+  });
+
+  return router;
+}
+
+export function createApiKeysAdminRouter(
+  platformService: PlatformService,
+  rbac: RbacServiceLike,
+  linkRegistry?: LinkRegistry,
+): Hono<ZayHonoEnv> {
+  const router = new Hono<ZayHonoEnv>();
+
+  router.get("/", requirePermission(rbac, "settings:read"), async (c) => {
+    const rawKeys = await platformService.listApiKeys();
+    if (!linkRegistry || rawKeys.length === 0) {
+      return c.json({ api_keys: rawKeys, count: rawKeys.length });
+    }
+    const { map } = await linkRegistry.findLinkedIds(
+      "api_key",
+      "sales_channel",
+      rawKeys.map((k) => k.id),
+    );
+    const api_keys = rawKeys.map((k) => ({
+      ...k,
+      salesChannelIds: map.get(k.id) ?? [],
+    }));
+    return c.json({ api_keys, count: api_keys.length });
+  });
+
+  router.post("/", requirePermission(rbac, "settings:manage"), async (c) => {
+    const body = await parseJsonBody<{ title: string; type: "publishable" | "secret" }>(c);
+    const principal = c.get("principal");
+    const api_key = await platformService.createApiKey(
+      body,
+      principal?.email ?? principal?.id,
+    );
+    return c.json({ api_key }, 201);
+  });
+
+  router.post("/:id/revoke", requirePermission(rbac, "settings:manage"), async (c) => {
+    const api_key = await platformService.revokeApiKey(c.req.param("id"));
+    if (!api_key) throw new ZayHttpError(404, "NOT_FOUND", "API key not found");
+    return c.json({ api_key });
+  });
+
+  router.post(
+    "/:id/sales-channels",
+    requirePermission(rbac, "settings:manage"),
+    async (c) => {
+      if (!linkRegistry) {
+        throw new ZayHttpError(
+          500,
+          "LINK_REGISTRY_UNAVAILABLE",
+          "Link registry not configured",
+        );
+      }
+      const keyId = c.req.param("id");
+      const allKeys = await platformService.listApiKeys();
+      const apiKey = allKeys.find((k) => k.id === keyId);
+      if (!apiKey) throw new ZayHttpError(404, "NOT_FOUND", "API key not found");
+
+      const body = await parseJsonBody(c, syncApiKeyChannelsSchema);
+      for (const scId of body.add) {
+        await linkRegistry.createLink(apiKeySalesChannelLink, keyId, scId);
+      }
+      for (const scId of body.remove) {
+        await linkRegistry.dismissLink(apiKeySalesChannelLink, keyId, scId);
+      }
+
+      const { map } = await linkRegistry.findLinkedIds("api_key", "sales_channel", [
+        keyId,
+      ]);
+      return c.json({
+        api_key: {
+          ...apiKey,
+          salesChannelIds: map.get(keyId) ?? [],
+        },
+      });
+    },
+  );
+
+  return router;
+}
+
+export function createUploadsAdminRouter(
+  providers: ProviderRegistryLike,
+  rbac: RbacServiceLike,
+): Hono<ZayHonoEnv> {
+  const router = new Hono<ZayHonoEnv>();
+
+  router.post("/", requirePermission(rbac, "products:write"), async (c) => {
+    const storage = providers.get("storage");
+    const contentType = c.req.header("content-type") ?? "";
+
+    if (contentType.includes("multipart/form-data")) {
+      const formData = await c.req.formData();
+      const file = formData.get("file");
+      if (!(file instanceof File)) {
+        throw new ZayHttpError(
+          400,
+          "VALIDATION_ERROR",
+          'Expected multipart field "file"',
+        );
+      }
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const uploaded = await storage.upload({
+        filename: file.name || "upload.bin",
+        mimeType: file.type || "application/octet-stream",
+        content: bytes,
+        folder: String(formData.get("folder") ?? "products"),
+      });
+      return c.json({ file: uploaded }, 201);
+    }
+
+    const parsed = await parseJsonBody(c, base64UploadSchema);
+    const cleanB64 = parsed.contentBase64.replace(/^data:[^;]+;base64,/, "");
+    const bytes = new Uint8Array(Buffer.from(cleanB64, "base64"));
+    const uploaded = await storage.upload({
+      filename: parsed.filename,
+      mimeType: parsed.mimeType,
+      content: bytes,
+      folder: parsed.folder ?? "products",
+    });
+    return c.json({ file: uploaded }, 201);
+  });
+
+  return router;
+}
+
+export function createRbacAdminRouter(rbac: RbacService): Hono<ZayHonoEnv> {
+  const router = new Hono<ZayHonoEnv>();
+
+  router.get("/permissions", requirePermission(rbac, "settings:read"), (c) => {
+    const permissions = rbac.listPermissions();
+    return c.json({ permissions, count: permissions.length });
+  });
+
+  router.get("/roles", requirePermission(rbac, "settings:read"), (c) => {
+    const roles = rbac.listRoles();
+    return c.json({ roles, count: roles.length });
+  });
+
+  router.post("/roles", requirePermission(rbac, "settings:manage"), async (c) => {
+    const parsed = await parseJsonBody(c, createRoleSchema);
+    const id =
+      parsed.id ??
+      parsed.name
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "_")
+        .replace(/^_+|_+$/g, "");
+    const role = await rbac.saveRole({
+      id,
+      name: parsed.name,
+      description: parsed.description,
+      permissions: parsed.permissions as PermissionString[],
+      isSystem: false,
+    });
+    return c.json({ role }, 201);
+  });
+
+  router.patch("/roles/:id", requirePermission(rbac, "settings:manage"), async (c) => {
+    const id = c.req.param("id");
+    const existing = rbac.listRoles().find((r) => r.id === id);
+    if (!existing) throw new ZayHttpError(404, "NOT_FOUND", "Role not found");
+    const parsed = await parseJsonBody(c, updateRoleSchema);
+    const updated = await rbac.saveRole({
+      ...existing,
+      name: parsed.name ?? existing.name,
+      description: parsed.description ?? existing.description,
+      permissions:
+        (parsed.permissions as PermissionString[] | undefined) ?? existing.permissions,
+    });
+    return c.json({ role: updated });
+  });
+
+  router.delete("/roles/:id", requirePermission(rbac, "settings:manage"), async (c) => {
+    const id = c.req.param("id");
+    const existing = rbac.listRoles().find((r) => r.id === id);
+    if (!existing) throw new ZayHttpError(404, "NOT_FOUND", "Role not found");
+    if (existing.isSystem) {
+      throw new ZayHttpError(400, "SYSTEM_ROLE", "Cannot delete built-in system role");
+    }
+    await rbac.removeRole(id);
+    return c.json({ id, deleted: true });
+  });
+
+  return router;
+}
+
+export function createWorkflowExecutionsAdminRouter(
+  workflowRepo: WorkflowExecutionRepository,
+  rbac: RbacServiceLike,
+): Hono<ZayHonoEnv> {
+  const router = new Hono<ZayHonoEnv>();
+
+  router.get("/", requirePermission(rbac, "settings:read"), async (c) => {
+    const rawLimit = Number(c.req.query("limit") ?? "50");
+    const limit = Number.isFinite(rawLimit) ? Math.min(200, Math.max(1, rawLimit)) : 50;
+    const executions = await workflowRepo.list(limit);
+    return c.json({ executions, count: executions.length });
+  });
+
+  router.get("/:id", requirePermission(rbac, "settings:read"), async (c) => {
+    const execution = await workflowRepo.findById(c.req.param("id"));
+    if (!execution) {
+      throw new ZayHttpError(404, "NOT_FOUND", "Workflow execution not found");
+    }
+    return c.json({ execution });
+  });
+
+  return router;
+}

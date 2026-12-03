@@ -1,0 +1,75 @@
+import type { UserInviteRepository } from "@zay/db";
+import {
+  acceptInviteSchema,
+  createInviteSchema,
+  updateUserRolesSchema,
+  type AcceptInviteInput,
+  type CreateInviteInput,
+  type StaffInviteDTO,
+  type StaffUserDTO,
+  type UpdateUserRolesInput,
+} from "@zay/types";
+
+export class UserInviteService {
+  constructor(private readonly repo: UserInviteRepository) {}
+
+  listUsers(): Promise<StaffUserDTO[]> {
+    return this.repo.listStaffUsers();
+  }
+
+  retrieveUser(id: string): Promise<StaffUserDTO | null> {
+    return this.repo.findStaffUserById(id);
+  }
+
+  updateUserRoles(
+    userId: string,
+    rawInput: UpdateUserRolesInput,
+  ): Promise<StaffUserDTO | null> {
+    const parsed = updateUserRolesSchema.parse(rawInput);
+    return this.repo.updateUserRoles(userId, parsed.roleIds);
+  }
+
+  deleteUser(userId: string): Promise<boolean> {
+    return this.repo.deleteStaffUser(userId);
+  }
+
+  listInvites(): Promise<StaffInviteDTO[]> {
+    return this.repo.listInvites();
+  }
+
+  createInvite(
+    rawInput: CreateInviteInput,
+    invitedBy?: string | null,
+  ): Promise<StaffInviteDTO> {
+    const parsed = createInviteSchema.parse(rawInput);
+    return this.repo.createInvite(parsed, invitedBy);
+  }
+
+  deleteInvite(id: string): Promise<boolean> {
+    return this.repo.deleteInvite(id);
+  }
+
+  async acceptInvite(
+    rawInput: AcceptInviteInput,
+  ): Promise<{ user: StaffUserDTO; invite: StaffInviteDTO }> {
+    const parsed = acceptInviteSchema.parse(rawInput);
+    const invite = await this.repo.findInviteByToken(parsed.token);
+    if (!invite) {
+      throw new Error("Invalid invite token");
+    }
+    if (invite.acceptedAt) {
+      throw new Error("Invite has already been accepted");
+    }
+    if (new Date(invite.expiresAt).getTime() < Date.now()) {
+      throw new Error("Invite token has expired");
+    }
+
+    const user = await this.repo.createStaffUser({
+      name: parsed.name,
+      email: invite.email,
+      roleIds: [invite.roleId],
+    });
+    const accepted = (await this.repo.markInviteAccepted(invite.id)) ?? invite;
+    return { user, invite: accepted };
+  }
+}

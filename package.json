@@ -1,0 +1,30 @@
+{
+  "name": "zay-framework",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Clean-room, open-source, modular, plugin-enabled headless commerce framework built with Hono, Drizzle ORM, React 19, and Next.js",
+  "packageManager": "pnpm@8.15.9",
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=8.0.0"
+  },
+  "scripts": {
+    "build": "pnpm --filter @zay/types build && pnpm --filter @zay/db build && pnpm --filter @zay/core build && pnpm --filter @zay/admin-sdk build && pnpm --filter @zay/ui build && pnpm --filter create-zay-plugin build && pnpm --filter @zay/server build && pnpm --filter @zay/admin build && pnpm --filter @zay/storefront build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm --filter @zay/core test && pnpm --filter @zay/admin-sdk test",
+    "dev:server": "pnpm --filter @zay/server dev",
+    "dev:admin": "pnpm --filter @zay/admin dev",
+    "dev:storefront": "pnpm --filter @zay/storefront dev",
+    "db:generate": "pnpm --filter @zay/db db:generate",
+    "db:migrate": "pnpm --filter @zay/db db:migrate",
+    "db:seed": "pnpm --filter @zay/db db:seed"
+  },
+  "devDependencies": {
+    "@zay/types": "workspace:*",
+    "tsup": "^8.3.5",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.5"
+  }
+}

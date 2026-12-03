@@ -1,0 +1,306 @@
+import { zodResolver } from "@hookform/resolvers/zod";
+import { ArrowRight, CheckCircle2, FileText, Plus, Trash2, XCircle } from "lucide-react";
+import { useState } from "react";
+import { Controller, useForm } from "react-hook-form";
+import { Link, useNavigate } from "react-router-dom";
+import { z } from "zod";
+import { PermissionGate } from "@zay/admin-sdk";
+import type { DraftOrderDTO } from "@zay/types";
+import {
+  Badge,
+  Button,
+  Drawer,
+  Field,
+  Input,
+  PageHeader,
+  Select,
+  StatusBadge,
+} from "@zay/ui";
+import { useDraftOrderMutations, useDraftOrders } from "@/features/settings/hooks/useParity";
+import { useRegionsList } from "@/features/settings/hooks/useSettings";
+import { DataTable, type DataTableColumn } from "@/shared/components/DataTable";
+import { formatDateTime, formatMinorAmount } from "@/shared/lib/format";
+
+const draftFormSchema = z.object({
+  regionId: z.string().min(1, "Select a region"),
+  email: z.string().trim().email("Enter customer email"),
+  itemTitle: z.string().trim().min(1, "Enter item title"),
+  unitPrice: z.coerce.number().int().min(0),
+  quantity: z.coerce.number().int().positive(),
+  shippingTotal: z.coerce.number().int().min(0),
+  note: z.string().trim().max(400).optional(),
+});
+
+type DraftFormValues = z.infer<typeof draftFormSchema>;
+
+export function DraftOrdersPage() {
+  const navigate = useNavigate();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  const draftsQuery = useDraftOrders();
+  const regionsQuery = useRegionsList();
+  const { createMutation, convertMutation, cancelMutation } = useDraftOrderMutations();
+
+  const regions = regionsQuery.data?.regions ?? [];
+  const regionOptions = regions.map((r) => ({
+    value: r.id,
+    label: `${r.name} (${r.currencyCode.toUpperCase()})`,
+  }));
+
+  const form = useForm<DraftFormValues>({
+    resolver: zodResolver(draftFormSchema),
+    defaultValues: {
+      regionId: regions[0]?.id ?? "",
+      email: "",
+      itemTitle: "",
+      unitPrice: 2500,
+      quantity: 1,
+      shippingTotal: 0,
+      note: "",
+    },
+  });
+
+  async function onCreate(vals: DraftFormValues) {
+    const region = regions.find((r) => r.id === vals.regionId) ?? regions[0];
+    await createMutation.mutateAsync({
+      regionId: vals.regionId,
+      email: vals.email,
+      currencyCode: region?.currencyCode ?? "usd",
+      shippingTotal: vals.shippingTotal,
+      note: vals.note || null,
+      items: [
+        {
+          title: vals.itemTitle,
+          unitPrice: vals.unitPrice,
+          quantity: vals.quantity,
+        },
+      ],
+    });
+    setDrawerOpen(false);
+    form.reset();
+  }
+
+  async function handleConvert(draft: DraftOrderDTO) {
+    const res = await convertMutation.mutateAsync(draft.id);
+    navigate(`/orders/${res.order.id}`);
+  }
+
+  const columns: DataTableColumn<DraftOrderDTO>[] = [
+    {
+      key: "displayId",
+      header: "Draft",
+      render: (d) => (
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
+            <FileText className="h-4 w-4" />
+          </div>
+          <div>
+            <p className="font-medium text-slate-900">Draft #{d.displayId}</p>
+            <p className="text-xs text-slate-500">{d.email ?? "No email"}</p>
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      render: (d) => (
+        <StatusBadge
+          status={
+            d.status === "completed"
+              ? "completed"
+              : d.status === "canceled"
+                ? "canceled"
+                : "pending"
+          }
+        />
+      ),
+    },
+    {
+      key: "items",
+      header: "Items",
+      render: (d) => (
+        <span className="text-xs text-slate-600">
+          {d.items.length} line(s) · {d.note || "—"}
+        </span>
+      ),
+    },
+    {
+      key: "total",
+      header: "Total",
+      render: (d) => (
+        <span className="font-semibold text-slate-900">
+          {formatMinorAmount(d.total, d.currencyCode)}
+        </span>
+      ),
+    },
+    {
+      key: "createdAt",
+      header: "Created",
+      render: (d) => (
+        <span className="text-xs text-slate-500">{formatDateTime(d.createdAt)}</span>
+      ),
+    },
+    {
+      key: "actions",
+      header: "",
+      align: "right",
+      render: (d) =>
+        d.status === "open" ? (
+          <PermissionGate permission="orders:write">
+            <div className="flex items-center justify-end gap-1.5">
+              <Button
+                size="sm"
+                disabled={convertMutation.isPending}
+                onClick={() => void handleConvert(d)}
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                Convert to Order
+              </Button>
+              <Button
+                size="sm"
+                variant="danger"
+                onClick={() => cancelMutation.mutate(d.id)}
+              >
+                <XCircle className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+          </PermissionGate>
+        ) : d.orderId ? (
+          <Link to={`/orders/${d.orderId}`}>
+            <Button size="sm" variant="secondary">
+              View Order
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Button>
+          </Link>
+        ) : (
+          <Badge variant="neutral">Closed</Badge>
+        ),
+    },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Draft Orders"
+        description="Create merchant quotes and convert them into live orders."
+        actions={
+          <PermissionGate permission="orders:write">
+            <Button
+              onClick={() => {
+                form.setValue("regionId", regions[0]?.id ?? "");
+                setDrawerOpen(true);
+              }}
+            >
+              <Plus className="h-4 w-4" />
+              Create Draft Order
+            </Button>
+          </PermissionGate>
+        }
+      />
+
+      <DataTable
+        rows={draftsQuery.data?.draft_orders ?? []}
+        columns={columns}
+        rowKey={(d) => d.id}
+        loading={draftsQuery.isLoading}
+        error={draftsQuery.error}
+        onRetry={() => void draftsQuery.refetch()}
+        emptyTitle="No draft orders yet"
+        emptyDescription="Create a draft order for phone, wholesale, or custom invoice quotes."
+      />
+
+      <Drawer
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        title="Create Draft Order"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setDrawerOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="draft-order-form"
+              disabled={createMutation.isPending}
+            >
+              {createMutation.isPending ? "Creating..." : "Create Draft"}
+            </Button>
+          </>
+        }
+      >
+        <form
+          id="draft-order-form"
+          onSubmit={form.handleSubmit(onCreate)}
+          className="space-y-4"
+          noValidate
+        >
+          <Field
+            label="Region"
+            required
+            error={form.formState.errors.regionId?.message}
+          >
+            <Controller
+              control={form.control}
+              name="regionId"
+              render={({ field }) => (
+                <Select
+                  value={field.value}
+                  onValueChange={(v) => field.onChange(v)}
+                  options={regionOptions}
+                />
+              )}
+            />
+          </Field>
+
+          <Field
+            label="Customer Email"
+            required
+            error={form.formState.errors.email?.message}
+          >
+            <Input
+              type="email"
+              {...form.register("email")}
+              placeholder="vip@company.com"
+            />
+          </Field>
+
+          <Field
+            label="Line Item Title"
+            required
+            error={form.formState.errors.itemTitle?.message}
+          >
+            <Input
+              {...form.register("itemTitle")}
+              placeholder="e.g. Custom Cotton Tee Pack"
+            />
+          </Field>
+
+          <div className="grid grid-cols-3 gap-3">
+            <Field
+              label="Unit Price"
+              required
+              error={form.formState.errors.unitPrice?.message}
+            >
+              <Input type="number" {...form.register("unitPrice")} />
+            </Field>
+            <Field
+              label="Qty"
+              required
+              error={form.formState.errors.quantity?.message}
+            >
+              <Input type="number" {...form.register("quantity")} />
+            </Field>
+            <Field label="Shipping">
+              <Input type="number" {...form.register("shippingTotal")} />
+            </Field>
+          </div>
+
+          <Field label="Note" hint="Optional">
+            <Input {...form.register("note")} placeholder="Wholesale invoice quote" />
+          </Field>
+        </form>
+      </Drawer>
+    </div>
+  );
+}

@@ -1,0 +1,537 @@
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Globe, MapPin, Plus, Trash2, Truck } from "lucide-react";
+import { useState } from "react";
+import { Controller, useForm } from "react-hook-form";
+import { z } from "zod";
+import { PermissionGate } from "@zay/admin-sdk";
+import type { FulfillmentSetDTO, ServiceZoneDTO } from "@zay/types";
+import {
+  Badge,
+  Button,
+  Card,
+  Drawer,
+  EmptyState,
+  Field,
+  Input,
+  PageHeader,
+  Select,
+  Skeleton,
+} from "@zay/ui";
+import { formatMinorAmount } from "@/shared/lib/format";
+import {
+  useFulfillmentSets,
+  useShippingMutations,
+  useShippingProfiles,
+} from "../hooks/useOperations";
+import { useStockLocationsList } from "../hooks/useSettings";
+
+const profileSchema = z.object({
+  name: z.string().trim().min(1, "Name is required"),
+  type: z.enum(["default", "custom", "digital"]),
+});
+
+const fsetSchema = z.object({
+  name: z.string().trim().min(1, "Name is required"),
+  type: z.enum(["shipping", "pickup"]),
+  stockLocationId: z.string().optional(),
+});
+
+const zoneSchema = z.object({
+  name: z.string().trim().min(1, "Zone name is required"),
+  countriesCsv: z.string().trim().min(2, "Enter ISO2 codes (e.g. mm, th, us)"),
+});
+
+const optionSchema = z.object({
+  name: z.string().trim().min(1, "Option name is required"),
+  amount: z.coerce.number().int().min(0),
+  currencyCode: z.string().trim().length(3, "3-letter currency"),
+  shippingProfileId: z.string().optional(),
+});
+
+export function ShippingSettingsPage() {
+  const [setDrawerOpen, setSetDrawerOpen] = useState(false);
+  const [zoneTarget, setZoneTarget] = useState<FulfillmentSetDTO | null>(null);
+  const [optionTarget, setOptionTarget] = useState<ServiceZoneDTO | null>(null);
+
+  const profilesQuery = useShippingProfiles();
+  const setsQuery = useFulfillmentSets();
+  const locationsQuery = useStockLocationsList();
+  const {
+    createProfileMutation,
+    deleteProfileMutation,
+    createSetMutation,
+    deleteSetMutation,
+    createZoneMutation,
+    deleteZoneMutation,
+    createOptionMutation,
+    deleteOptionMutation,
+  } = useShippingMutations();
+
+  const profileForm = useForm<z.infer<typeof profileSchema>>({
+    resolver: zodResolver(profileSchema),
+    defaultValues: { name: "", type: "custom" },
+  });
+
+  const fsetForm = useForm<z.infer<typeof fsetSchema>>({
+    resolver: zodResolver(fsetSchema),
+    defaultValues: { name: "", type: "shipping", stockLocationId: "" },
+  });
+
+  const zoneForm = useForm<z.infer<typeof zoneSchema>>({
+    resolver: zodResolver(zoneSchema),
+    defaultValues: { name: "", countriesCsv: "mm, us" },
+  });
+
+  const optionForm = useForm<z.infer<typeof optionSchema>>({
+    resolver: zodResolver(optionSchema),
+    defaultValues: { name: "Standard Delivery", amount: 500, currencyCode: "usd" },
+  });
+
+  const profiles = profilesQuery.data?.shipping_profiles ?? [];
+  const sets = setsQuery.data?.fulfillment_sets ?? [];
+  const locations = locationsQuery.data?.stock_locations ?? [];
+
+  async function onCreateProfile(vals: z.infer<typeof profileSchema>) {
+    await createProfileMutation.mutateAsync(vals);
+    profileForm.reset({ name: "", type: "custom" });
+  }
+
+  async function onCreateSet(vals: z.infer<typeof fsetSchema>) {
+    await createSetMutation.mutateAsync({
+      name: vals.name,
+      type: vals.type,
+      stockLocationId: vals.stockLocationId || undefined,
+    });
+    setSetDrawerOpen(false);
+    fsetForm.reset({ name: "", type: "shipping", stockLocationId: "" });
+  }
+
+  async function onCreateZone(vals: z.infer<typeof zoneSchema>) {
+    if (!zoneTarget) return;
+    const codes = vals.countriesCsv
+      .split(",")
+      .map((s) => s.trim().toLowerCase())
+      .filter((s) => s.length === 2);
+    if (codes.length === 0) return;
+
+    await createZoneMutation.mutateAsync({
+      fulfillmentSetId: zoneTarget.id,
+      payload: {
+        name: vals.name,
+        geoZones: codes.map((countryCode) => ({ type: "country", countryCode })),
+      },
+    });
+    setZoneTarget(null);
+    zoneForm.reset({ name: "", countriesCsv: "mm, us" });
+  }
+
+  async function onCreateOption(vals: z.infer<typeof optionSchema>) {
+    if (!optionTarget) return;
+    await createOptionMutation.mutateAsync({
+      serviceZoneId: optionTarget.id,
+      name: vals.name,
+      amount: vals.amount,
+      currencyCode: vals.currencyCode.toLowerCase(),
+      shippingProfileId: vals.shippingProfileId || null,
+    });
+    setOptionTarget(null);
+    optionForm.reset({ name: "Standard Delivery", amount: 500, currencyCode: "usd" });
+  }
+
+  return (
+    <div className="space-y-8">
+      <PageHeader
+        title="Shipping & Service Zones"
+        description="Configure shipping profiles, fulfillment sets, geo zones, and delivery options."
+        actions={
+          <PermissionGate permission="settings:manage">
+            <Button onClick={() => setSetDrawerOpen(true)}>
+              <Plus className="h-4 w-4" />
+              New Fulfillment Set
+            </Button>
+          </PermissionGate>
+        }
+      />
+
+      <Card className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-semibold text-slate-900">Shipping Profiles</h2>
+            <p className="text-xs text-slate-500">
+              Group products by fulfillment handling requirements.
+            </p>
+          </div>
+          <PermissionGate permission="settings:manage">
+            <form
+              onSubmit={profileForm.handleSubmit(onCreateProfile)}
+              className="flex flex-wrap items-center gap-2"
+              noValidate
+            >
+              <Input
+                {...profileForm.register("name")}
+                placeholder="e.g. Fragile Goods"
+                className="h-8 w-44 text-xs"
+              />
+              <Button
+                type="submit"
+                size="sm"
+                variant="secondary"
+                disabled={createProfileMutation.isPending}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Add Profile
+              </Button>
+            </form>
+          </PermissionGate>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {profiles.length === 0 ? (
+            <span className="text-xs text-slate-400">No shipping profiles yet.</span>
+          ) : (
+            profiles.map((p) => (
+              <div
+                key={p.id}
+                className="inline-flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-1.5 text-xs ring-1 ring-slate-200/70"
+              >
+                <span className="font-medium text-slate-800">{p.name}</span>
+                <Badge variant="neutral">{p.type}</Badge>
+                <PermissionGate permission="settings:manage">
+                  <button
+                    type="button"
+                    aria-label="Delete profile"
+                    onClick={() => deleteProfileMutation.mutate(p.id)}
+                    className="cursor-pointer text-slate-400 hover:text-rose-600"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </button>
+                </PermissionGate>
+              </div>
+            ))
+          )}
+        </div>
+      </Card>
+
+      {setsQuery.isLoading ? (
+        <Card className="space-y-3">
+          <Skeleton className="h-5 w-44" />
+          <Skeleton className="h-24 w-full" />
+        </Card>
+      ) : sets.length === 0 ? (
+        <Card>
+          <EmptyState
+            title="No fulfillment sets configured"
+            description="Create a fulfillment set with service zones and shipping options to customize checkout delivery rates."
+            action={
+              <PermissionGate permission="settings:manage">
+                <Button onClick={() => setSetDrawerOpen(true)}>
+                  <Plus className="h-4 w-4" />
+                  New Fulfillment Set
+                </Button>
+              </PermissionGate>
+            }
+          />
+        </Card>
+      ) : (
+        <div className="space-y-4">
+          {sets.map((fset) => (
+            <Card key={fset.id} className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-700">
+                    <Truck className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-sm font-semibold text-slate-900">
+                        {fset.name}
+                      </h3>
+                      <Badge variant="accent">{fset.type}</Badge>
+                    </div>
+                    <p className="font-mono text-[11px] text-slate-400">{fset.id}</p>
+                  </div>
+                </div>
+
+                <PermissionGate permission="settings:manage">
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => setZoneTarget(fset)}
+                    >
+                      <Globe className="h-3.5 w-3.5" />
+                      Add Service Zone
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      onClick={() => deleteSetMutation.mutate(fset.id)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </PermissionGate>
+              </div>
+
+              {fset.serviceZones.length === 0 ? (
+                <p className="text-xs text-slate-400">
+                  No service zones yet. Add a zone to define supported countries and shipping rates.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {fset.serviceZones.map((zone) => (
+                    <div
+                      key={zone.id}
+                      className="space-y-3 rounded-xl bg-slate-50/80 p-4 ring-1 ring-slate-200/70"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <MapPin className="h-3.5 w-3.5 text-slate-500" />
+                          <span className="text-xs font-semibold text-slate-900">
+                            {zone.name}
+                          </span>
+                          {zone.geoZones.map((gz, i) => (
+                            <Badge key={`${gz.countryCode}-${i}`} variant="neutral">
+                              {gz.countryCode.toUpperCase()}
+                            </Badge>
+                          ))}
+                        </div>
+                        <PermissionGate permission="settings:manage">
+                          <div className="flex items-center gap-1.5">
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => setOptionTarget(zone)}
+                            >
+                              <Plus className="h-3.5 w-3.5" />
+                              Add Option
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="danger"
+                              onClick={() =>
+                                deleteZoneMutation.mutate({
+                                  fulfillmentSetId: fset.id,
+                                  zoneId: zone.id,
+                                })
+                              }
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                        </PermissionGate>
+                      </div>
+
+                      {zone.shippingOptions.length > 0 && (
+                        <div className="divide-y divide-slate-200/60 rounded-lg bg-white px-3.5">
+                          {zone.shippingOptions.map((opt) => (
+                            <div
+                              key={opt.id}
+                              className="flex items-center justify-between py-2.5 text-xs"
+                            >
+                              <div>
+                                <p className="font-medium text-slate-900">{opt.name}</p>
+                                <p className="text-slate-500">
+                                  Provider: {opt.providerId} · {opt.priceType}
+                                </p>
+                              </div>
+                              <div className="flex items-center gap-2.5">
+                                <span className="font-semibold text-slate-900">
+                                  {formatMinorAmount(opt.amount, opt.currencyCode)}
+                                </span>
+                                <PermissionGate permission="settings:manage">
+                                  <button
+                                    type="button"
+                                    aria-label="Delete option"
+                                    onClick={() => deleteOptionMutation.mutate(opt.id)}
+                                    className="cursor-pointer text-slate-400 hover:text-rose-600"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                </PermissionGate>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+          ))}
+        </div>
+      )}
+
+      <Drawer
+        open={setDrawerOpen}
+        onClose={() => setSetDrawerOpen(false)}
+        title="New Fulfillment Set"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setSetDrawerOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="fset-form"
+              disabled={createSetMutation.isPending}
+            >
+              Create Set
+            </Button>
+          </>
+        }
+      >
+        <form
+          id="fset-form"
+          onSubmit={fsetForm.handleSubmit(onCreateSet)}
+          className="space-y-4"
+          noValidate
+        >
+          <Field
+            label="Name"
+            required
+            error={fsetForm.formState.errors.name?.message}
+          >
+            <Input {...fsetForm.register("name")} placeholder="e.g. Yangon Delivery" />
+          </Field>
+          <Field label="Type">
+            <Controller
+              control={fsetForm.control}
+              name="type"
+              render={({ field }) => (
+                <Select
+                  value={field.value}
+                  onValueChange={(v) => field.onChange(v)}
+                  options={[
+                    { value: "shipping", label: "Shipping" },
+                    { value: "pickup", label: "Local Pickup" },
+                  ]}
+                />
+              )}
+            />
+          </Field>
+          {locations.length > 0 && (
+            <Field label="Link Stock Location" hint="Optional">
+              <Controller
+                control={fsetForm.control}
+                name="stockLocationId"
+                render={({ field }) => (
+                  <Select
+                    value={field.value ?? ""}
+                    onValueChange={(v) => field.onChange(v)}
+                    options={[
+                      { value: "", label: "None" },
+                      ...locations.map((l) => ({ value: l.id, label: l.name })),
+                    ]}
+                  />
+                )}
+              />
+            </Field>
+          )}
+        </form>
+      </Drawer>
+
+      <Drawer
+        open={Boolean(zoneTarget)}
+        onClose={() => setZoneTarget(null)}
+        title={`Add Service Zone · ${zoneTarget?.name ?? ""}`}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setZoneTarget(null)}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="zone-form"
+              disabled={createZoneMutation.isPending}
+            >
+              Add Zone
+            </Button>
+          </>
+        }
+      >
+        <form
+          id="zone-form"
+          onSubmit={zoneForm.handleSubmit(onCreateZone)}
+          className="space-y-4"
+          noValidate
+        >
+          <Field
+            label="Zone Name"
+            required
+            error={zoneForm.formState.errors.name?.message}
+          >
+            <Input {...zoneForm.register("name")} placeholder="e.g. Southeast Asia" />
+          </Field>
+          <Field
+            label="Country Codes (comma-separated ISO2)"
+            required
+            error={zoneForm.formState.errors.countriesCsv?.message}
+          >
+            <Input {...zoneForm.register("countriesCsv")} placeholder="mm, th, sg" />
+          </Field>
+        </form>
+      </Drawer>
+
+      <Drawer
+        open={Boolean(optionTarget)}
+        onClose={() => setOptionTarget(null)}
+        title={`Add Shipping Option · ${optionTarget?.name ?? ""}`}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setOptionTarget(null)}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="option-form"
+              disabled={createOptionMutation.isPending}
+            >
+              Create Option
+            </Button>
+          </>
+        }
+      >
+        <form
+          id="option-form"
+          onSubmit={optionForm.handleSubmit(onCreateOption)}
+          className="space-y-4"
+          noValidate
+        >
+          <Field
+            label="Option Name"
+            required
+            error={optionForm.formState.errors.name?.message}
+          >
+            <Input
+              {...optionForm.register("name")}
+              placeholder="e.g. Express Courier"
+            />
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field
+              label="Amount (minor units)"
+              required
+              hint="500 = $5.00 or 3000 = 3,000 MMK"
+              error={optionForm.formState.errors.amount?.message}
+            >
+              <Input type="number" {...optionForm.register("amount")} />
+            </Field>
+            <Field
+              label="Currency"
+              required
+              error={optionForm.formState.errors.currencyCode?.message}
+            >
+              <Input
+                maxLength={3}
+                {...optionForm.register("currencyCode")}
+                className="uppercase"
+              />
+            </Field>
+          </div>
+        </form>
+      </Drawer>
+    </div>
+  );
+}

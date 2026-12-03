@@ -1,0 +1,514 @@
+import { Hono } from "hono";
+import type { LinkRegistry } from "@zay/db";
+import {
+  createOrderFulfillmentSchema,
+  createOrderNoteSchema,
+  createOrderReturnSchema,
+  refundOrderSchema,
+  shipFulfillmentSchema,
+  WorkflowExecutionError,
+  type FulfillmentDTO,
+  type OrderDTO,
+  type PaymentCollectionDTO,
+  type PaymentRefundDTO,
+  type RbacServiceLike,
+  type WorkflowDefinition,
+} from "@zay/types";
+import { parseJsonBody, parsePagination, ZayHttpError } from "../../http/utils.js";
+import { requirePermission, type ZayHonoEnv } from "../../rbac/middleware.js";
+import type { WorkflowEngine } from "../../workflow/engine.js";
+import type {
+  CreateFulfillmentWorkflowInput,
+  RefundPaymentWorkflowInput,
+} from "../../workflows/fulfill-and-refund.workflows.js";
+import type { FulfillmentService } from "../fulfillment/service.js";
+import type { PaymentService } from "../payment/service.js";
+import type { OrderService } from "./service.js";
+
+export interface OrderRouteDeps {
+  orderService: OrderService;
+  paymentService: PaymentService;
+  fulfillmentService: FulfillmentService;
+  linkRegistry: LinkRegistry;
+  workflows: WorkflowEngine;
+  createFulfillmentWorkflow: WorkflowDefinition<
+    CreateFulfillmentWorkflowInput,
+    { order: OrderDTO; fulfillment: FulfillmentDTO }
+  >;
+  refundPaymentWorkflow: WorkflowDefinition<
+    RefundPaymentWorkflowInput,
+    { order: OrderDTO; collection: PaymentCollectionDTO; refund: PaymentRefundDTO }
+  >;
+  rbac: RbacServiceLike;
+}
+
+/**
+ * Batched order hydration: eliminates N+1 queries by performing 2 link lookups
+ * and 2 IN-clause entity queries for the entire page.
+ */
+async function hydrateOrders(
+  orders: OrderDTO[],
+  deps: Pick<OrderRouteDeps, "linkRegistry" | "paymentService" | "fulfillmentService">,
+): Promise<OrderDTO[]> {
+  if (orders.length === 0) return [];
+  const orderIds = orders.map((o) => o.id);
+
+  const [{ map: payMap }, { map: fulMap }] = await Promise.all([
+    deps.linkRegistry.findLinkedIds("order", "payment_collection", orderIds),
+    deps.linkRegistry.findLinkedIds("order", "fulfillment", orderIds),
+  ]);
+
+  const allPayIds = Array.from(new Set(Array.from(payMap.values()).flat()));
+  const allFulIds = Array.from(new Set(Array.from(fulMap.values()).flat()));
+
+  const [allCollections, allFulfillments] = await Promise.all([
+    allPayIds.length > 0 ? deps.paymentService.findCollectionsByIds(allPayIds) : [],
+    allFulIds.length > 0 ? deps.fulfillmentService.findByIds(allFulIds) : [],
+  ]);
+
+  const payById = new Map(allCollections.map((col) => [col.id, col]));
+  const fulById = new Map(allFulfillments.map((f) => [f.id, f]));
+
+  return orders.map((order) => ({
+    ...order,
+    paymentCollections: (payMap.get(order.id) ?? [])
+      .map((id) => payById.get(id))
+      .filter((col): col is PaymentCollectionDTO => Boolean(col)),
+    fulfillments: (fulMap.get(order.id) ?? [])
+      .map((id) => fulById.get(id))
+      .filter((f): f is FulfillmentDTO => Boolean(f)),
+  }));
+}
+
+async function hydrateOrder(order: OrderDTO, deps: OrderRouteDeps): Promise<OrderDTO> {
+  const [hydrated] = await hydrateOrders([order], deps);
+  return hydrated ?? order;
+}
+
+async function assertOrderFulfillmentLinked(
+  orderId: string,
+  fulfillmentId: string,
+  deps: OrderRouteDeps,
+): Promise<OrderDTO> {
+  const order = await deps.orderService.retrieve(orderId);
+  if (!order) throw new ZayHttpError(404, "NOT_FOUND", "Order not found");
+
+  const { map } = await deps.linkRegistry.findLinkedIds("order", "fulfillment", [
+    orderId,
+  ]);
+  const linkedIds = map.get(orderId) ?? [];
+  if (!linkedIds.includes(fulfillmentId)) {
+    throw new ZayHttpError(
+      404,
+      "NOT_FOUND",
+      "Fulfillment not found for this order",
+    );
+  }
+  return order;
+}
+
+export function createOrderAdminRouter(deps: OrderRouteDeps): Hono<ZayHonoEnv> {
+  const router = new Hono<ZayHonoEnv>();
+
+  router.get("/", requirePermission(deps.rbac, "orders:read"), async (c) => {
+    const pagination = parsePagination(c);
+    const paymentStatus = c.req.query("payment_status")?.trim() || undefined;
+    const fulfillmentStatus = c.req.query("fulfillment_status")?.trim() || undefined;
+
+    const page = await deps.orderService.listPaginated({
+      q: pagination.q,
+      paymentStatus,
+      fulfillmentStatus,
+      limit: pagination.limit,
+      offset: pagination.offset,
+    });
+
+    const hydrated = await hydrateOrders(page.orders, deps);
+
+    return c.json({
+      orders: hydrated,
+      count: page.count,
+      limit: page.limit,
+      offset: page.offset,
+    });
+  });
+
+  router.get("/:id", requirePermission(deps.rbac, "orders:read"), async (c) => {
+    const order = await deps.orderService.retrieve(c.req.param("id"));
+    if (!order) throw new ZayHttpError(404, "NOT_FOUND", "Order not found");
+    return c.json({ order: await hydrateOrder(order, deps) });
+  });
+
+  router.get("/:id/events", requirePermission(deps.rbac, "orders:read"), async (c) => {
+    const orderId = c.req.param("id");
+    const order = await deps.orderService.retrieve(orderId);
+    if (!order) throw new ZayHttpError(404, "NOT_FOUND", "Order not found");
+    const events = await deps.orderService.listEvents(orderId);
+    return c.json({ events, count: events.length });
+  });
+
+  router.post("/:id/notes", requirePermission(deps.rbac, "orders:write"), async (c) => {
+    const orderId = c.req.param("id");
+    const order = await deps.orderService.retrieve(orderId);
+    if (!order) throw new ZayHttpError(404, "NOT_FOUND", "Order not found");
+    const body = await parseJsonBody(c, createOrderNoteSchema);
+    const actor = c.get("principal")?.email ?? c.get("principal")?.id ?? null;
+    const event = await deps.orderService.addNote(orderId, body.message, actor);
+    return c.json({ event }, 201);
+  });
+
+  router.post("/:id/capture", requirePermission(deps.rbac, "orders:write"), async (c) => {
+    const orderId = c.req.param("id");
+    const order = await deps.orderService.retrieve(orderId);
+    if (!order) throw new ZayHttpError(404, "NOT_FOUND", "Order not found");
+
+    const body = await parseJsonBody<{ paymentId?: string; amount?: number }>(
+      c,
+      undefined,
+      { allowEmpty: true },
+    );
+    const hydrated = await hydrateOrder(order, deps);
+    const targetPaymentId =
+      body.paymentId ??
+      hydrated.paymentCollections?.flatMap((col) => col.payments)[0]?.id;
+
+    if (!targetPaymentId) {
+      throw new ZayHttpError(400, "BAD_REQUEST", "No payment to capture");
+    }
+
+    let collection: PaymentCollectionDTO;
+    try {
+      collection = await deps.paymentService.capturePayment(
+        targetPaymentId,
+        body.amount,
+      );
+    } catch (err) {
+      throw new ZayHttpError(
+        400,
+        "BAD_REQUEST",
+        err instanceof Error ? err.message : String(err),
+      );
+    }
+
+    const updated =
+      (await deps.orderService.updateStatuses(orderId, {
+        paymentStatus: collection.status,
+      })) ?? order;
+
+    const actor = c.get("principal")?.email ?? c.get("principal")?.id ?? null;
+    await deps.orderService
+      .addEvent(orderId, {
+        type: "payment.captured",
+        actor,
+        message: "Payment captured",
+        metadata: {
+          paymentId: targetPaymentId,
+          amount: body.amount ?? collection.capturedAmount,
+        },
+      })
+      .catch(() => {});
+
+    return c.json({
+      order: await hydrateOrder(updated, deps),
+      payment_collection: collection,
+    });
+  });
+
+  router.post("/:id/refund", requirePermission(deps.rbac, "orders:write"), async (c) => {
+    const orderId = c.req.param("id");
+    const body = await parseJsonBody(c, refundOrderSchema);
+    try {
+      const res = await deps.workflows.execute(deps.refundPaymentWorkflow, {
+        orderId,
+        paymentId: body.paymentId,
+        amount: body.amount,
+        reason: body.reason,
+      });
+
+      const actor = c.get("principal")?.email ?? c.get("principal")?.id ?? null;
+      await deps.orderService
+        .addEvent(orderId, {
+          type: "payment.refunded",
+          actor,
+          message: body.reason
+            ? `Payment refunded: ${body.reason}`
+            : "Payment refunded",
+          metadata: { refundId: res.output.refund.id, amount: body.amount },
+        })
+        .catch(() => {});
+
+      return c.json({
+        order: await hydrateOrder(res.output.order, deps),
+        refund: res.output.refund,
+        payment_collection: res.output.collection,
+      });
+    } catch (err) {
+      if (err instanceof WorkflowExecutionError) {
+        throw new ZayHttpError(400, "REFUND_FAILED", err.message);
+      }
+      throw err;
+    }
+  });
+
+  router.post(
+    "/:id/fulfillments",
+    requirePermission(deps.rbac, "fulfillment:write"),
+    async (c) => {
+      const orderId = c.req.param("id");
+      const body = await parseJsonBody(c, createOrderFulfillmentSchema, {
+        allowEmpty: true,
+      });
+      try {
+        const res = await deps.workflows.execute(deps.createFulfillmentWorkflow, {
+          orderId,
+          locationId: body.locationId,
+          providerId: body.providerId,
+          items: body.items,
+        });
+
+        const actor = c.get("principal")?.email ?? c.get("principal")?.id ?? null;
+        await deps.orderService
+          .addEvent(orderId, {
+            type: "fulfillment.created",
+            actor,
+            message: `Fulfillment ${res.output.fulfillment.id} created`,
+            metadata: {
+              fulfillmentId: res.output.fulfillment.id,
+              trackingNumber: res.output.fulfillment.trackingNumber,
+            },
+          })
+          .catch(() => {});
+
+        return c.json(
+          {
+            order: await hydrateOrder(res.output.order, deps),
+            fulfillment: res.output.fulfillment,
+          },
+          201,
+        );
+      } catch (err) {
+        if (err instanceof WorkflowExecutionError) {
+          throw new ZayHttpError(400, "FULFILLMENT_FAILED", err.message);
+        }
+        throw err;
+      }
+    },
+  );
+
+  router.post(
+    "/:id/fulfillments/:fulfillmentId/ship",
+    requirePermission(deps.rbac, "fulfillment:write"),
+    async (c) => {
+      const orderId = c.req.param("id");
+      const fulfillmentId = c.req.param("fulfillmentId");
+      await assertOrderFulfillmentLinked(orderId, fulfillmentId, deps);
+      const body = await parseJsonBody(c, shipFulfillmentSchema, {
+        allowEmpty: true,
+      });
+
+      let fulfillment: FulfillmentDTO | null;
+      try {
+        fulfillment = await deps.fulfillmentService.markShipped(
+          fulfillmentId,
+          body.trackingNumber,
+          orderId,
+        );
+      } catch (err) {
+        throw new ZayHttpError(
+          400,
+          "INVALID_FULFILLMENT_STATE",
+          err instanceof Error ? err.message : String(err),
+        );
+      }
+      if (!fulfillment) {
+        throw new ZayHttpError(404, "NOT_FOUND", "Fulfillment not found");
+      }
+
+      const actor = c.get("principal")?.email ?? c.get("principal")?.id ?? null;
+      await deps.orderService
+        .addEvent(orderId, {
+          type: "fulfillment.shipped",
+          actor,
+          message: fulfillment.trackingNumber
+            ? `Shipment dispatched (${fulfillment.trackingNumber})`
+            : "Shipment dispatched",
+          metadata: {
+            fulfillmentId: fulfillment.id,
+            trackingNumber: fulfillment.trackingNumber,
+          },
+        })
+        .catch(() => {});
+
+      const order = await deps.orderService.retrieve(orderId);
+      return c.json({
+        order: order ? await hydrateOrder(order, deps) : null,
+        fulfillment,
+      });
+    },
+  );
+
+  router.post(
+    "/:id/fulfillments/:fulfillmentId/deliver",
+    requirePermission(deps.rbac, "fulfillment:write"),
+    async (c) => {
+      const orderId = c.req.param("id");
+      const fulfillmentId = c.req.param("fulfillmentId");
+      await assertOrderFulfillmentLinked(orderId, fulfillmentId, deps);
+
+      let fulfillment: FulfillmentDTO | null;
+      try {
+        fulfillment = await deps.fulfillmentService.markDelivered(
+          fulfillmentId,
+          orderId,
+        );
+      } catch (err) {
+        throw new ZayHttpError(
+          400,
+          "INVALID_FULFILLMENT_STATE",
+          err instanceof Error ? err.message : String(err),
+        );
+      }
+      if (!fulfillment) {
+        throw new ZayHttpError(404, "NOT_FOUND", "Fulfillment not found");
+      }
+
+      const actor = c.get("principal")?.email ?? c.get("principal")?.id ?? null;
+      await deps.orderService
+        .addEvent(orderId, {
+          type: "fulfillment.delivered",
+          actor,
+          message: `Shipment ${fulfillment.id} delivered`,
+          metadata: { fulfillmentId: fulfillment.id },
+        })
+        .catch(() => {});
+
+      const order = await deps.orderService.retrieve(orderId);
+      return c.json({
+        order: order ? await hydrateOrder(order, deps) : null,
+        fulfillment,
+      });
+    },
+  );
+
+  router.post(
+    "/:id/fulfillments/:fulfillmentId/cancel",
+    requirePermission(deps.rbac, "fulfillment:write"),
+    async (c) => {
+      const orderId = c.req.param("id");
+      const fulfillmentId = c.req.param("fulfillmentId");
+      await assertOrderFulfillmentLinked(orderId, fulfillmentId, deps);
+
+      const existing = await deps.fulfillmentService.retrieve(fulfillmentId);
+      if (!existing) {
+        throw new ZayHttpError(404, "NOT_FOUND", "Fulfillment not found");
+      }
+      if (existing.status === "canceled") {
+        throw new ZayHttpError(
+          400,
+          "ALREADY_CANCELED",
+          "Fulfillment is already canceled",
+        );
+      }
+
+      const fulfillment = await deps.fulfillmentService.cancelFulfillment(
+        fulfillmentId,
+        orderId,
+      );
+      const updatedOrder = await deps.orderService.decrementFulfilledQuantities(
+        orderId,
+        existing.items.map((i) => ({
+          orderItemId: i.orderItemId,
+          quantity: i.quantity,
+        })),
+      );
+
+      const actor = c.get("principal")?.email ?? c.get("principal")?.id ?? null;
+      await deps.orderService
+        .addEvent(orderId, {
+          type: "fulfillment.canceled",
+          actor,
+          message: `Fulfillment ${fulfillmentId} canceled`,
+          metadata: { fulfillmentId },
+        })
+        .catch(() => {});
+
+      return c.json({
+        order: updatedOrder ? await hydrateOrder(updatedOrder, deps) : null,
+        fulfillment,
+      });
+    },
+  );
+
+  router.post("/:id/returns", requirePermission(deps.rbac, "orders:write"), async (c) => {
+    const orderId = c.req.param("id");
+    const body = await parseJsonBody(c, createOrderReturnSchema);
+    const actor = c.get("principal")?.email ?? c.get("principal")?.id ?? null;
+
+    let orderReturn;
+    try {
+      orderReturn = await deps.orderService.createReturn(orderId, body, actor);
+    } catch (err) {
+      throw new ZayHttpError(
+        400,
+        "BAD_REQUEST",
+        err instanceof Error ? err.message : String(err),
+      );
+    }
+    const order = await deps.orderService.retrieve(orderId);
+    return c.json(
+      {
+        return: orderReturn,
+        order: order ? await hydrateOrder(order, deps) : null,
+      },
+      201,
+    );
+  });
+
+  router.post("/:id/cancel", requirePermission(deps.rbac, "orders:write"), async (c) => {
+    const body = await parseJsonBody<{ reason?: string }>(c, undefined, {
+      allowEmpty: true,
+    });
+    const actor = c.get("principal")?.email ?? c.get("principal")?.id ?? null;
+    const order = await deps.orderService.cancel(c.req.param("id"), body.reason, actor);
+    if (!order) throw new ZayHttpError(404, "NOT_FOUND", "Order not found");
+    return c.json({ order: await hydrateOrder(order, deps) });
+  });
+
+  return router;
+}
+
+export function createOrderStoreRouter(deps: OrderRouteDeps): Hono<ZayHonoEnv> {
+  const router = new Hono<ZayHonoEnv>();
+
+  router.get("/", async (c) => {
+    const authUser = c.get("authUser");
+    if (!authUser) {
+      throw new ZayHttpError(
+        401,
+        "UNAUTHORIZED",
+        "Customer authentication required to list orders",
+      );
+    }
+    const pagination = parsePagination(c);
+    const page = await deps.orderService.listPaginated({
+      email: authUser.email,
+      limit: pagination.limit,
+      offset: pagination.offset,
+    });
+    const hydrated = await hydrateOrders(page.orders, deps);
+    return c.json({
+      orders: hydrated,
+      count: page.count,
+      limit: page.limit,
+      offset: page.offset,
+    });
+  });
+
+  router.get("/:id", async (c) => {
+    const order = await deps.orderService.retrieve(c.req.param("id"));
+    if (!order) throw new ZayHttpError(404, "NOT_FOUND", "Order not found");
+    return c.json({ order: await hydrateOrder(order, deps) });
+  });
+
+  return router;
+}

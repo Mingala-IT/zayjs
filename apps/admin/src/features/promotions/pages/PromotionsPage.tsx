@@ -1,0 +1,308 @@
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Plus, Tag, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Controller, useForm } from "react-hook-form";
+import { PermissionGate } from "@zay/admin-sdk";
+import type { PromotionDTO } from "@zay/types";
+import {
+  Badge,
+  Button,
+  Drawer,
+  Field,
+  Input,
+  PageHeader,
+  Select,
+  StatusBadge,
+} from "@zay/ui";
+import { DataTable, type DataTableColumn } from "@/shared/components/DataTable";
+import { formatMinorAmount } from "@/shared/lib/format";
+import { usePromotionMutations, usePromotionsList } from "../hooks/usePromotions";
+import {
+  promotionFormSchema,
+  type PromotionFormValues,
+} from "../schemas/promotion.schema";
+
+const VALUE_TYPE_OPTIONS = [
+  { value: "percentage", label: "Percentage (%)" },
+  { value: "fixed", label: "Fixed Amount (minor units)" },
+];
+
+const STATUS_OPTIONS = [
+  { value: "active", label: "Active" },
+  { value: "draft", label: "Draft" },
+  { value: "inactive", label: "Inactive" },
+];
+
+export function PromotionsPage() {
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [editing, setEditing] = useState<PromotionDTO | null>(null);
+
+  const { data, isLoading, error, refetch } = usePromotionsList();
+  const { saveMutation, toggleMutation, deleteMutation } = usePromotionMutations();
+
+  const form = useForm<PromotionFormValues>({
+    resolver: zodResolver(promotionFormSchema),
+    defaultValues: {
+      code: "",
+      valueType: "percentage",
+      value: 15,
+      currencyCode: "usd",
+      status: "active",
+      usageLimit: "",
+    },
+  });
+
+  useEffect(() => {
+    if (!drawerOpen) return;
+    form.reset({
+      code: editing?.code ?? "",
+      valueType: editing?.valueType ?? "percentage",
+      value: editing?.value ?? 15,
+      currencyCode: editing?.currencyCode ?? "usd",
+      status: editing?.status ?? "active",
+      usageLimit: editing?.usageLimit ? String(editing.usageLimit) : "",
+    });
+  }, [drawerOpen, editing, form]);
+
+  const rows = useMemo(() => {
+    const all = data?.promotions ?? [];
+    const q = search.trim().toLowerCase();
+    return all.filter((p) => {
+      if (statusFilter !== "all" && p.status !== statusFilter) return false;
+      if (q && !p.code.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [data, search, statusFilter]);
+
+  async function onSubmit(vals: PromotionFormValues) {
+    const parsedLimit = vals.usageLimit
+      ? Math.max(1, Number.parseInt(vals.usageLimit, 10) || 1)
+      : null;
+    await saveMutation.mutateAsync({
+      id: editing?.id,
+      payload: {
+        code: vals.code,
+        valueType: vals.valueType,
+        value: vals.value,
+        currencyCode:
+          vals.valueType === "fixed" ? vals.currencyCode.toLowerCase() || "usd" : null,
+        status: vals.status,
+        usageLimit: parsedLimit,
+      },
+    });
+    setDrawerOpen(false);
+    setEditing(null);
+  }
+
+  const watchValueType = form.watch("valueType");
+
+  const columns: DataTableColumn<PromotionDTO>[] = [
+    {
+      key: "code",
+      header: "Code",
+      render: (p) => (
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+            <Tag className="h-4 w-4" />
+          </div>
+          <span className="font-mono font-semibold text-slate-900">{p.code}</span>
+        </div>
+      ),
+    },
+    {
+      key: "discount",
+      header: "Discount",
+      render: (p) => (
+        <Badge variant="accent">
+          {p.valueType === "percentage"
+            ? `${p.value}% OFF`
+            : `${formatMinorAmount(p.value, p.currencyCode ?? "usd")} OFF`}
+        </Badge>
+      ),
+    },
+    {
+      key: "usage",
+      header: "Usage",
+      render: (p) => (
+        <span className="text-xs text-slate-600">
+          {p.usageCount} / {p.usageLimit ?? "∞"}
+        </span>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      render: (p) => <StatusBadge status={p.status} />,
+    },
+    {
+      key: "actions",
+      header: "",
+      align: "right",
+      render: (p) => (
+        <PermissionGate permission="products:write">
+          <div className="flex items-center justify-end gap-1.5">
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => toggleMutation.mutate(p)}
+            >
+              {p.status === "active" ? "Pause" : "Activate"}
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                setEditing(p);
+                setDrawerOpen(true);
+              }}
+            >
+              Edit
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => deleteMutation.mutate(p.id)}
+            >
+              <Trash2 className="h-3.5 w-3.5 text-rose-500" />
+            </Button>
+          </div>
+        </PermissionGate>
+      ),
+    },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Promotions"
+        description="Create and manage discount codes."
+        actions={
+          <PermissionGate permission="products:write">
+            <Button
+              onClick={() => {
+                setEditing(null);
+                setDrawerOpen(true);
+              }}
+            >
+              <Plus className="h-4 w-4" />
+              Create Promotion
+            </Button>
+          </PermissionGate>
+        }
+      />
+
+      <DataTable
+        rows={rows}
+        columns={columns}
+        rowKey={(p) => p.id}
+        loading={isLoading}
+        error={error}
+        onRetry={() => void refetch()}
+        searchValue={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Search promo code..."
+        filters={[
+          { value: "all", label: "All" },
+          { value: "active", label: "Active" },
+          { value: "draft", label: "Draft" },
+          { value: "inactive", label: "Inactive" },
+        ]}
+        activeFilter={statusFilter}
+        onFilterChange={setStatusFilter}
+        emptyTitle="No promotions found"
+        emptyDescription="Create a promo code like WELCOME15."
+      />
+
+      <Drawer
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        title={editing ? "Edit Promotion" : "Create Promotion"}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setDrawerOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="promotion-form"
+              disabled={saveMutation.isPending}
+            >
+              {saveMutation.isPending ? "Saving..." : editing ? "Save Changes" : "Create"}
+            </Button>
+          </>
+        }
+      >
+        <form
+          id="promotion-form"
+          onSubmit={form.handleSubmit(onSubmit)}
+          className="space-y-4"
+          noValidate
+        >
+          <Field
+            label="Promo Code"
+            required
+            error={form.formState.errors.code?.message}
+          >
+            <Input
+              {...form.register("code")}
+              placeholder="WELCOME15"
+              className="uppercase"
+            />
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Discount Type">
+              <Controller
+                control={form.control}
+                name="valueType"
+                render={({ field }) => (
+                  <Select
+                    value={field.value}
+                    onValueChange={(v) => field.onChange(v)}
+                    options={VALUE_TYPE_OPTIONS}
+                  />
+                )}
+              />
+            </Field>
+            <Field
+              label={watchValueType === "percentage" ? "Percent (%)" : "Amount (cents)"}
+              required
+              error={form.formState.errors.value?.message}
+            >
+              <Input type="number" min={1} {...form.register("value")} />
+            </Field>
+          </div>
+          {watchValueType === "fixed" && (
+            <Field label="Currency Code">
+              <Input maxLength={3} {...form.register("currencyCode")} placeholder="usd" />
+            </Field>
+          )}
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Status">
+              <Controller
+                control={form.control}
+                name="status"
+                render={({ field }) => (
+                  <Select
+                    value={field.value}
+                    onValueChange={(v) => field.onChange(v)}
+                    options={STATUS_OPTIONS}
+                  />
+                )}
+              />
+            </Field>
+            <Field label="Usage Limit" hint="Leave empty for unlimited">
+              <Input
+                type="number"
+                min={1}
+                {...form.register("usageLimit")}
+                placeholder="100"
+              />
+            </Field>
+          </div>
+        </form>
+      </Drawer>
+    </div>
+  );
+}

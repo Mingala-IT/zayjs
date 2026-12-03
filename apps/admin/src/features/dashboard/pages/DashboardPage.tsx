@@ -1,0 +1,140 @@
+import { ArrowRight } from "lucide-react";
+import { Link } from "react-router-dom";
+import { PluginSlot, useCanPermission } from "@zay/admin-sdk";
+import { Card, PageHeader, Skeleton, StatusBadge } from "@zay/ui";
+import { QueryErrorCard } from "@/shared/components/QueryState";
+import { formatDateTime, formatMinorAmount } from "@/shared/lib/format";
+import { useDashboardData } from "../hooks/useDashboard";
+
+export function DashboardPage() {
+  const canOrders = useCanPermission("orders:read");
+  const canProducts = useCanPermission("products:read");
+  const canSettings = useCanPermission("settings:read");
+
+  const { metaQuery, ordersQuery, productsQuery, regionsQuery, channelsQuery } =
+    useDashboardData({ canOrders, canProducts, canSettings });
+
+  const orders = ordersQuery.data?.orders ?? [];
+  const grossUsd = orders
+    .filter((o) => o.currencyCode === "usd")
+    .reduce((sum, o) => sum + o.total, 0);
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Dashboard"
+        description="Store overview and recent activity."
+      />
+
+      <PluginSlot name="dashboard.before" className="space-y-4" />
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Card>
+          <p className="text-xs font-medium text-slate-500">Orders</p>
+          {ordersQuery.isLoading ? (
+            <Skeleton className="mt-2 h-7 w-16" />
+          ) : (
+            <p className="mt-1 text-2xl font-semibold text-slate-900">
+              {ordersQuery.data?.count ?? 0}
+            </p>
+          )}
+          <p className="mt-1 text-xs text-slate-500">
+            Recent USD: {formatMinorAmount(grossUsd, "usd")}
+          </p>
+        </Card>
+
+        <Card>
+          <p className="text-xs font-medium text-slate-500">Products</p>
+          {productsQuery.isLoading ? (
+            <Skeleton className="mt-2 h-7 w-16" />
+          ) : (
+            <p className="mt-1 text-2xl font-semibold text-slate-900">
+              {productsQuery.data?.count ?? 0}
+            </p>
+          )}
+          <p className="mt-1 text-xs text-slate-500">
+            {channelsQuery.data?.sales_channels.length ?? 0} sales channel(s)
+          </p>
+        </Card>
+
+        <Card>
+          <p className="text-xs font-medium text-slate-500">Regions</p>
+          {regionsQuery.isLoading ? (
+            <Skeleton className="mt-2 h-7 w-16" />
+          ) : (
+            <p className="mt-1 text-2xl font-semibold text-slate-900">
+              {regionsQuery.data?.regions.length ?? 0}
+            </p>
+          )}
+          <p className="mt-1 text-xs text-slate-500">Multi-currency &amp; tax rules</p>
+        </Card>
+
+        <Card>
+          <p className="text-xs font-medium text-slate-500">Module Links</p>
+          <p className="mt-1 text-2xl font-semibold text-slate-900">
+            {metaQuery.data?.links.length ?? 7}
+          </p>
+          <p className="mt-1 text-xs text-slate-500">
+            {metaQuery.data?.plugins.length ?? 0} external plugin(s)
+          </p>
+        </Card>
+      </div>
+
+      {canOrders &&
+        (ordersQuery.error ? (
+          <QueryErrorCard
+            error={ordersQuery.error}
+            onRetry={() => void ordersQuery.refetch()}
+            title="Could not load recent orders"
+          />
+        ) : (
+          <Card>
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-slate-900">Recent Orders</h2>
+              <Link
+                to="/orders"
+                className="flex items-center gap-1 text-xs font-medium text-indigo-600 hover:underline"
+              >
+                View all
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+            {orders.length === 0 ? (
+              <p className="py-6 text-center text-xs text-slate-400">
+                No orders placed yet. Complete a checkout on the Storefront to see orders
+                live.
+              </p>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {orders.map((order) => (
+                  <Link
+                    key={order.id}
+                    to={`/orders/${order.id}`}
+                    className="flex items-center justify-between py-3 text-sm transition hover:bg-slate-50/60"
+                  >
+                    <div>
+                      <p className="font-medium text-slate-900">
+                        #{order.displayId} · {order.email ?? "Guest"}
+                      </p>
+                      <p className="text-xs text-slate-400">
+                        {formatDateTime(order.createdAt)}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <StatusBadge status={order.paymentStatus} />
+                      <StatusBadge status={order.fulfillmentStatus} />
+                      <span className="font-semibold text-slate-900">
+                        {formatMinorAmount(order.total, order.currencyCode)}
+                      </span>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </Card>
+        ))}
+
+      <PluginSlot name="dashboard.after" className="space-y-4" />
+    </div>
+  );
+}

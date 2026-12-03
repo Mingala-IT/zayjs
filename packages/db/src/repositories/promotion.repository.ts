@@ -1,0 +1,215 @@
+import { and, eq, isNull, sql } from "drizzle-orm";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import type {
+  CreatePromotionInput,
+  PromotionDTO,
+  PromotionStatus,
+  PromotionType,
+  PromotionValueType,
+  UpdatePromotionInput,
+} from "@zay/types";
+import { generateEntityId } from "../id.js";
+import { promotions } from "../schemas/promotion.js";
+
+export interface PromotionRepository {
+  list(): Promise<PromotionDTO[]>;
+  findById(id: string): Promise<PromotionDTO | null>;
+  findByCode(code: string): Promise<PromotionDTO | null>;
+  create(input: CreatePromotionInput): Promise<PromotionDTO>;
+  update(id: string, input: UpdatePromotionInput): Promise<PromotionDTO | null>;
+  incrementUsage(id: string): Promise<void>;
+  softDelete(id: string): Promise<boolean>;
+}
+
+function toDTO(row: typeof promotions.$inferSelect): PromotionDTO {
+  return {
+    id: row.id,
+    code: row.code,
+    type: row.type as PromotionType,
+    valueType: row.valueType as PromotionValueType,
+    value: row.value,
+    currencyCode: row.currencyCode ?? null,
+    status: row.status as PromotionStatus,
+    usageLimit: row.usageLimit ?? null,
+    usageCount: row.usageCount,
+    startsAt: row.startsAt ? row.startsAt.toISOString() : null,
+    endsAt: row.endsAt ? row.endsAt.toISOString() : null,
+    metadata: row.metadata ?? null,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+export class InMemoryPromotionRepository implements PromotionRepository {
+  private readonly items = new Map<string, PromotionDTO>();
+
+  async list(): Promise<PromotionDTO[]> {
+    return Array.from(this.items.values());
+  }
+
+  async findById(id: string): Promise<PromotionDTO | null> {
+    return this.items.get(id) ?? null;
+  }
+
+  async findByCode(code: string): Promise<PromotionDTO | null> {
+    const upper = code.trim().toUpperCase();
+    return Array.from(this.items.values()).find((p) => p.code === upper) ?? null;
+  }
+
+  async create(input: CreatePromotionInput): Promise<PromotionDTO> {
+    const id = generateEntityId("promo");
+    const now = new Date().toISOString();
+    const dto: PromotionDTO = {
+      id,
+      code: input.code.trim().toUpperCase(),
+      type: input.type ?? "standard",
+      valueType: input.valueType,
+      value: input.value,
+      currencyCode: input.currencyCode?.toLowerCase() ?? null,
+      status: input.status ?? "active",
+      usageLimit: input.usageLimit ?? null,
+      usageCount: 0,
+      startsAt: input.startsAt ?? null,
+      endsAt: input.endsAt ?? null,
+      metadata: input.metadata ?? null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.items.set(id, dto);
+    return dto;
+  }
+
+  async update(id: string, input: UpdatePromotionInput): Promise<PromotionDTO | null> {
+    const existing = this.items.get(id);
+    if (!existing) return null;
+    const updated: PromotionDTO = {
+      ...existing,
+      code: input.code ? input.code.trim().toUpperCase() : existing.code,
+      type: input.type ?? existing.type,
+      valueType: input.valueType ?? existing.valueType,
+      value: input.value ?? existing.value,
+      currencyCode:
+        input.currencyCode !== undefined
+          ? input.currencyCode?.toLowerCase() ?? null
+          : existing.currencyCode,
+      status: input.status ?? existing.status,
+      usageLimit: input.usageLimit !== undefined ? input.usageLimit : existing.usageLimit,
+      startsAt: input.startsAt !== undefined ? input.startsAt : existing.startsAt,
+      endsAt: input.endsAt !== undefined ? input.endsAt : existing.endsAt,
+      metadata: input.metadata !== undefined ? input.metadata : existing.metadata,
+      updatedAt: new Date().toISOString(),
+    };
+    this.items.set(id, updated);
+    return updated;
+  }
+
+  async incrementUsage(id: string): Promise<void> {
+    const existing = this.items.get(id);
+    if (existing) existing.usageCount += 1;
+  }
+
+  async softDelete(id: string): Promise<boolean> {
+    return this.items.delete(id);
+  }
+}
+
+export class PostgresPromotionRepository implements PromotionRepository {
+  constructor(private readonly db: NodePgDatabase<Record<string, unknown>>) {}
+
+  async list(): Promise<PromotionDTO[]> {
+    const rows = await this.db
+      .select()
+      .from(promotions)
+      .where(isNull(promotions.deletedAt));
+    return rows.map(toDTO);
+  }
+
+  async findById(id: string): Promise<PromotionDTO | null> {
+    const rows = await this.db
+      .select()
+      .from(promotions)
+      .where(and(eq(promotions.id, id), isNull(promotions.deletedAt)))
+      .limit(1);
+    return rows[0] ? toDTO(rows[0]) : null;
+  }
+
+  async findByCode(code: string): Promise<PromotionDTO | null> {
+    const rows = await this.db
+      .select()
+      .from(promotions)
+      .where(
+        and(eq(promotions.code, code.trim().toUpperCase()), isNull(promotions.deletedAt)),
+      )
+      .limit(1);
+    return rows[0] ? toDTO(rows[0]) : null;
+  }
+
+  async create(input: CreatePromotionInput): Promise<PromotionDTO> {
+    const id = generateEntityId("promo");
+    const [inserted] = await this.db
+      .insert(promotions)
+      .values({
+        id,
+        code: input.code.trim().toUpperCase(),
+        type: input.type ?? "standard",
+        valueType: input.valueType,
+        value: input.value,
+        currencyCode: input.currencyCode?.toLowerCase() ?? null,
+        status: input.status ?? "active",
+        usageLimit: input.usageLimit ?? null,
+        startsAt: input.startsAt ? new Date(input.startsAt) : null,
+        endsAt: input.endsAt ? new Date(input.endsAt) : null,
+        metadata: input.metadata ?? null,
+      })
+      .returning();
+    return toDTO(inserted!);
+  }
+
+  async update(id: string, input: UpdatePromotionInput): Promise<PromotionDTO | null> {
+    const values: Partial<typeof promotions.$inferInsert> = {
+      updatedAt: new Date(),
+    };
+    if (input.code !== undefined) values.code = input.code.trim().toUpperCase();
+    if (input.type !== undefined) values.type = input.type;
+    if (input.valueType !== undefined) values.valueType = input.valueType;
+    if (input.value !== undefined) values.value = input.value;
+    if (input.currencyCode !== undefined) {
+      values.currencyCode = input.currencyCode?.toLowerCase() ?? null;
+    }
+    if (input.status !== undefined) values.status = input.status;
+    if (input.usageLimit !== undefined) values.usageLimit = input.usageLimit;
+    if (input.startsAt !== undefined) {
+      values.startsAt = input.startsAt ? new Date(input.startsAt) : null;
+    }
+    if (input.endsAt !== undefined) {
+      values.endsAt = input.endsAt ? new Date(input.endsAt) : null;
+    }
+    if (input.metadata !== undefined) values.metadata = input.metadata;
+
+    const rows = await this.db
+      .update(promotions)
+      .set(values)
+      .where(and(eq(promotions.id, id), isNull(promotions.deletedAt)))
+      .returning();
+    return rows[0] ? toDTO(rows[0]) : null;
+  }
+
+  async incrementUsage(id: string): Promise<void> {
+    await this.db
+      .update(promotions)
+      .set({
+        usageCount: sql`${promotions.usageCount} + 1`,
+        updatedAt: new Date(),
+      })
+      .where(eq(promotions.id, id));
+  }
+
+  async softDelete(id: string): Promise<boolean> {
+    const rows = await this.db
+      .update(promotions)
+      .set({ deletedAt: new Date(), updatedAt: new Date() })
+      .where(and(eq(promotions.id, id), isNull(promotions.deletedAt)))
+      .returning({ id: promotions.id });
+    return rows.length > 0;
+  }
+}

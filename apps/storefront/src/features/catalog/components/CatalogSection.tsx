@@ -1,0 +1,152 @@
+"use client";
+
+import { Search, X } from "lucide-react";
+import { useMemo, useState } from "react";
+import type {
+  ProductCategoryDTO,
+  ProductCollectionDTO,
+  ProductDTO,
+} from "@zay/types";
+import { EmptyState } from "@zay/ui";
+import { ProductCard } from "./ProductCard";
+
+export function CatalogSection({
+  products,
+  collections,
+  categories,
+  activeCurrency,
+  activeRegionId,
+  offline,
+}: {
+  products: ProductDTO[];
+  collections: ProductCollectionDTO[];
+  categories: ProductCategoryDTO[];
+  activeCurrency: string;
+  activeRegionId?: string;
+  offline: boolean;
+}) {
+  const [query, setQuery] = useState("");
+  const [selectedCollectionId, setSelectedCollectionId] = useState<string>("all");
+
+  const filteredProducts = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return products.filter((p) => {
+      if (
+        selectedCollectionId !== "all" &&
+        p.collectionId !== selectedCollectionId
+      ) {
+        return false;
+      }
+      if (!needle) return true;
+      const haystack = `${p.title} ${p.subtitle ?? ""} ${p.description ?? ""} ${p.handle}`.toLowerCase();
+      return haystack.includes(needle);
+    });
+  }, [products, query, selectedCollectionId]);
+
+  const activeFilters = collections.length > 0;
+
+  return (
+    <section id="catalog" className="mx-auto max-w-6xl px-6 py-10">
+      <div className="flex flex-col gap-5 border-b border-neutral-200/70 pb-6 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h2 className="text-2xl font-semibold tracking-tight text-neutral-950">
+            Latest arrivals
+          </h2>
+          <p className="mt-1 text-sm text-neutral-500">
+            {filteredProducts.length}{" "}
+            {filteredProducts.length === 1 ? "product" : "products"} available
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="relative w-full sm:w-64">
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-neutral-400" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search products..."
+              className="w-full rounded-full border border-neutral-200 bg-neutral-50/70 py-2 pr-8 pl-9 text-xs text-neutral-900 placeholder:text-neutral-400 outline-none transition focus:border-neutral-900 focus:bg-white"
+            />
+            {query && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => setQuery("")}
+                className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer rounded-full p-0.5 text-neutral-400 hover:text-neutral-700"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {(activeFilters || categories.length > 0) && (
+        <div className="mt-5 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setSelectedCollectionId("all")}
+            className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+              selectedCollectionId === "all"
+                ? "bg-neutral-950 text-white"
+                : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200/70 hover:text-neutral-950"
+            }`}
+          >
+            All
+          </button>
+          {collections.map((col) => {
+            const active = selectedCollectionId === col.id;
+            return (
+              <button
+                key={col.id}
+                type="button"
+                onClick={() => setSelectedCollectionId(col.id)}
+                className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+                  active
+                    ? "bg-neutral-950 text-white"
+                    : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200/70 hover:text-neutral-950"
+                }`}
+              >
+                {col.title}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      <div className="mt-8">
+        {offline ? (
+          <div className="rounded-2xl bg-neutral-50 py-6">
+            <EmptyState
+              title="Storefront is temporarily unavailable"
+              description="Start the store server to load products."
+            />
+          </div>
+        ) : filteredProducts.length === 0 ? (
+          <div className="rounded-2xl bg-neutral-50 py-6">
+            <EmptyState
+              title={query || selectedCollectionId !== "all" ? "No matching products" : "No published products yet"}
+              description={
+                query || selectedCollectionId !== "all"
+                  ? "Try clearing your search or choosing another collection."
+                  : "Publish a product in Admin to display it here."
+              }
+            />
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+            {filteredProducts.map((product) => (
+              <ProductCard
+                key={product.id}
+                product={product}
+                activeCurrency={activeCurrency}
+                activeRegionId={activeRegionId}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

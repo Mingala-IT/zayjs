@@ -1,0 +1,470 @@
+import { and, eq, inArray, isNull } from "drizzle-orm";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import type {
+  CreateCustomerAddressInput,
+  CreateCustomerGroupInput,
+  CreateCustomerInput,
+  CustomerAddressDTO,
+  CustomerDTO,
+  CustomerGroupDTO,
+  UpdateCustomerInput,
+} from "@zay/types";
+import { generateEntityId } from "../id.js";
+import {
+  customerAddresses,
+  customerGroupCustomers,
+  customerGroups,
+  customers,
+} from "../schemas/customer.js";
+
+export interface CustomerRepository {
+  list(): Promise<CustomerDTO[]>;
+  findById(id: string): Promise<CustomerDTO | null>;
+  findByIds(ids: string[]): Promise<CustomerDTO[]>;
+  findByAuthUserId(authUserId: string): Promise<CustomerDTO | null>;
+  findByEmail(email: string): Promise<CustomerDTO | null>;
+  create(input: CreateCustomerInput): Promise<CustomerDTO>;
+  update(id: string, input: UpdateCustomerInput): Promise<CustomerDTO | null>;
+  softDelete(id: string): Promise<boolean>;
+  addAddress(customerId: string, input: CreateCustomerAddressInput): Promise<CustomerAddressDTO>;
+  deleteAddress(customerId: string, addressId: string): Promise<boolean>;
+  listGroups(): Promise<CustomerGroupDTO[]>;
+  createGroup(input: CreateCustomerGroupInput): Promise<CustomerGroupDTO>;
+  addCustomerToGroup(customerId: string, groupId: string): Promise<void>;
+}
+
+export class InMemoryCustomerRepository implements CustomerRepository {
+  private readonly customersMap = new Map<string, Omit<CustomerDTO, "addresses" | "groups">>();
+  private readonly addressesMap = new Map<string, CustomerAddressDTO>();
+  private readonly groupsMap = new Map<string, CustomerGroupDTO>();
+  private readonly memberships = new Set<string>();
+
+  private hydrate(base: Omit<CustomerDTO, "addresses" | "groups">): CustomerDTO {
+    const addresses = Array.from(this.addressesMap.values()).filter(
+      (a) => a.customerId === base.id,
+    );
+    const groups = Array.from(this.groupsMap.values()).filter((g) =>
+      this.memberships.has(`${base.id}::${g.id}`),
+    );
+    return { ...base, addresses, groups };
+  }
+
+  async list(): Promise<CustomerDTO[]> {
+    return Array.from(this.customersMap.values()).map((c) => this.hydrate(c));
+  }
+
+  async findById(id: string): Promise<CustomerDTO | null> {
+    const c = this.customersMap.get(id);
+    return c ? this.hydrate(c) : null;
+  }
+
+  async findByIds(ids: string[]): Promise<CustomerDTO[]> {
+    return ids
+      .map((id) => this.customersMap.get(id))
+      .filter((c): c is Omit<CustomerDTO, "addresses" | "groups"> => Boolean(c))
+      .map((c) => this.hydrate(c));
+  }
+
+  async findByAuthUserId(authUserId: string): Promise<CustomerDTO | null> {
+    const found = Array.from(this.customersMap.values()).find(
+      (c) => c.authUserId === authUserId,
+    );
+    return found ? this.hydrate(found) : null;
+  }
+
+  async findByEmail(email: string): Promise<CustomerDTO | null> {
+    const lower = email.toLowerCase();
+    const found = Array.from(this.customersMap.values()).find(
+      (c) => c.email.toLowerCase() === lower,
+    );
+    return found ? this.hydrate(found) : null;
+  }
+
+  async create(input: CreateCustomerInput): Promise<CustomerDTO> {
+    const id = generateEntityId("cus");
+    const now = new Date().toISOString();
+    const base: Omit<CustomerDTO, "addresses" | "groups"> = {
+      id,
+      email: input.email.toLowerCase(),
+      firstName: input.firstName ?? null,
+      lastName: input.lastName ?? null,
+      phone: input.phone ?? null,
+      companyName: input.companyName ?? null,
+      hasAccount: input.hasAccount ?? false,
+      authUserId: input.authUserId ?? null,
+      metadata: input.metadata ?? null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.customersMap.set(id, base);
+    return this.hydrate(base);
+  }
+
+  async update(id: string, input: UpdateCustomerInput): Promise<CustomerDTO | null> {
+    const existing = this.customersMap.get(id);
+    if (!existing) return null;
+    const updated: Omit<CustomerDTO, "addresses" | "groups"> = {
+      ...existing,
+      email: input.email?.toLowerCase() ?? existing.email,
+      firstName: input.firstName !== undefined ? input.firstName : existing.firstName,
+      lastName: input.lastName !== undefined ? input.lastName : existing.lastName,
+      phone: input.phone !== undefined ? input.phone : existing.phone,
+      companyName: input.companyName !== undefined ? input.companyName : existing.companyName,
+      hasAccount: input.hasAccount ?? existing.hasAccount,
+      authUserId: input.authUserId !== undefined ? input.authUserId : existing.authUserId,
+      metadata: input.metadata !== undefined ? input.metadata : existing.metadata,
+      updatedAt: new Date().toISOString(),
+    };
+    this.customersMap.set(id, updated);
+    return this.hydrate(updated);
+  }
+
+  async softDelete(id: string): Promise<boolean> {
+    return this.customersMap.delete(id);
+  }
+
+  async addAddress(
+    customerId: string,
+    input: CreateCustomerAddressInput,
+  ): Promise<CustomerAddressDTO> {
+    if (input.isDefaultShipping) {
+      for (const a of this.addressesMap.values()) {
+        if (a.customerId === customerId) a.isDefaultShipping = false;
+      }
+    }
+    if (input.isDefaultBilling) {
+      for (const a of this.addressesMap.values()) {
+        if (a.customerId === customerId) a.isDefaultBilling = false;
+      }
+    }
+
+    const dto: CustomerAddressDTO = {
+      id: generateEntityId("cuaddr"),
+      customerId,
+      addressName: input.addressName ?? null,
+      isDefaultShipping: input.isDefaultShipping ?? false,
+      isDefaultBilling: input.isDefaultBilling ?? false,
+      firstName: input.firstName ?? null,
+      lastName: input.lastName ?? null,
+      company: input.company ?? null,
+      address1: input.address1,
+      address2: input.address2 ?? null,
+      city: input.city,
+      countryCode: input.countryCode.toLowerCase(),
+      province: input.province ?? null,
+      postalCode: input.postalCode ?? null,
+      phone: input.phone ?? null,
+      metadata: input.metadata ?? null,
+    };
+    this.addressesMap.set(dto.id, dto);
+    return dto;
+  }
+
+  async deleteAddress(customerId: string, addressId: string): Promise<boolean> {
+    const addr = this.addressesMap.get(addressId);
+    if (!addr || addr.customerId !== customerId) return false;
+    return this.addressesMap.delete(addressId);
+  }
+
+  async listGroups(): Promise<CustomerGroupDTO[]> {
+    return Array.from(this.groupsMap.values());
+  }
+
+  async createGroup(input: CreateCustomerGroupInput): Promise<CustomerGroupDTO> {
+    const now = new Date().toISOString();
+    const dto: CustomerGroupDTO = {
+      id: generateEntityId("cusgroup"),
+      name: input.name,
+      metadata: input.metadata ?? null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.groupsMap.set(dto.id, dto);
+    return dto;
+  }
+
+  async addCustomerToGroup(customerId: string, groupId: string): Promise<void> {
+    this.memberships.add(`${customerId}::${groupId}`);
+  }
+}
+
+export class PostgresCustomerRepository implements CustomerRepository {
+  constructor(private readonly db: NodePgDatabase<Record<string, unknown>>) {}
+
+  private toAddressDTO(row: typeof customerAddresses.$inferSelect): CustomerAddressDTO {
+    return {
+      id: row.id,
+      customerId: row.customerId,
+      addressName: row.addressName ?? null,
+      isDefaultShipping: row.isDefaultShipping,
+      isDefaultBilling: row.isDefaultBilling,
+      firstName: row.firstName ?? null,
+      lastName: row.lastName ?? null,
+      company: row.company ?? null,
+      address1: row.address1,
+      address2: row.address2 ?? null,
+      city: row.city,
+      countryCode: row.countryCode,
+      province: row.province ?? null,
+      postalCode: row.postalCode ?? null,
+      phone: row.phone ?? null,
+      metadata: row.metadata ?? null,
+    };
+  }
+
+  private toGroupDTO(row: typeof customerGroups.$inferSelect): CustomerGroupDTO {
+    return {
+      id: row.id,
+      name: row.name,
+      metadata: row.metadata ?? null,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+    };
+  }
+
+  private async hydrate(
+    rows: Array<typeof customers.$inferSelect>,
+  ): Promise<CustomerDTO[]> {
+    if (rows.length === 0) return [];
+    const ids = rows.map((r) => r.id);
+
+    const [addrRows, linkRows] = await Promise.all([
+      this.db
+        .select()
+        .from(customerAddresses)
+        .where(
+          and(
+            inArray(customerAddresses.customerId, ids),
+            isNull(customerAddresses.deletedAt),
+          ),
+        ),
+      this.db
+        .select()
+        .from(customerGroupCustomers)
+        .where(inArray(customerGroupCustomers.customerId, ids)),
+    ]);
+
+    const groupIds = Array.from(new Set(linkRows.map((l) => l.customerGroupId)));
+    const groupRows =
+      groupIds.length > 0
+        ? await this.db
+            .select()
+            .from(customerGroups)
+            .where(and(inArray(customerGroups.id, groupIds), isNull(customerGroups.deletedAt)))
+        : [];
+    const groupById = new Map(groupRows.map((g) => [g.id, this.toGroupDTO(g)]));
+
+    const addrByCus = new Map<string, CustomerAddressDTO[]>();
+    for (const a of addrRows) {
+      const list = addrByCus.get(a.customerId) ?? [];
+      list.push(this.toAddressDTO(a));
+      addrByCus.set(a.customerId, list);
+    }
+
+    const groupsByCus = new Map<string, CustomerGroupDTO[]>();
+    for (const l of linkRows) {
+      const grp = groupById.get(l.customerGroupId);
+      if (!grp) continue;
+      const list = groupsByCus.get(l.customerId) ?? [];
+      list.push(grp);
+      groupsByCus.set(l.customerId, list);
+    }
+
+    return rows.map((c) => ({
+      id: c.id,
+      email: c.email,
+      firstName: c.firstName ?? null,
+      lastName: c.lastName ?? null,
+      phone: c.phone ?? null,
+      companyName: c.companyName ?? null,
+      hasAccount: c.hasAccount,
+      authUserId: c.authUserId ?? null,
+      addresses: addrByCus.get(c.id) ?? [],
+      groups: groupsByCus.get(c.id) ?? [],
+      metadata: c.metadata ?? null,
+      createdAt: c.createdAt.toISOString(),
+      updatedAt: c.updatedAt.toISOString(),
+    }));
+  }
+
+  async list(): Promise<CustomerDTO[]> {
+    const rows = await this.db
+      .select()
+      .from(customers)
+      .where(isNull(customers.deletedAt));
+    return this.hydrate(rows);
+  }
+
+  async findById(id: string): Promise<CustomerDTO | null> {
+    const rows = await this.db
+      .select()
+      .from(customers)
+      .where(and(eq(customers.id, id), isNull(customers.deletedAt)))
+      .limit(1);
+    const hydrated = await this.hydrate(rows);
+    return hydrated[0] ?? null;
+  }
+
+  async findByIds(ids: string[]): Promise<CustomerDTO[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.db
+      .select()
+      .from(customers)
+      .where(and(inArray(customers.id, ids), isNull(customers.deletedAt)));
+    return this.hydrate(rows);
+  }
+
+  async findByAuthUserId(authUserId: string): Promise<CustomerDTO | null> {
+    const rows = await this.db
+      .select()
+      .from(customers)
+      .where(and(eq(customers.authUserId, authUserId), isNull(customers.deletedAt)))
+      .limit(1);
+    const hydrated = await this.hydrate(rows);
+    return hydrated[0] ?? null;
+  }
+
+  async findByEmail(email: string): Promise<CustomerDTO | null> {
+    const rows = await this.db
+      .select()
+      .from(customers)
+      .where(and(eq(customers.email, email.toLowerCase()), isNull(customers.deletedAt)))
+      .limit(1);
+    const hydrated = await this.hydrate(rows);
+    return hydrated[0] ?? null;
+  }
+
+  async create(input: CreateCustomerInput): Promise<CustomerDTO> {
+    const id = generateEntityId("cus");
+    const [inserted] = await this.db
+      .insert(customers)
+      .values({
+        id,
+        email: input.email.toLowerCase(),
+        firstName: input.firstName ?? null,
+        lastName: input.lastName ?? null,
+        phone: input.phone ?? null,
+        companyName: input.companyName ?? null,
+        hasAccount: input.hasAccount ?? false,
+        authUserId: input.authUserId ?? null,
+        metadata: input.metadata ?? null,
+      })
+      .returning();
+    const hydrated = await this.hydrate(inserted ? [inserted] : []);
+    return hydrated[0]!;
+  }
+
+  async update(id: string, input: UpdateCustomerInput): Promise<CustomerDTO | null> {
+    const values: Partial<typeof customers.$inferInsert> = {
+      updatedAt: new Date(),
+    };
+    if (input.email !== undefined) values.email = input.email.toLowerCase();
+    if (input.firstName !== undefined) values.firstName = input.firstName;
+    if (input.lastName !== undefined) values.lastName = input.lastName;
+    if (input.phone !== undefined) values.phone = input.phone;
+    if (input.companyName !== undefined) values.companyName = input.companyName;
+    if (input.hasAccount !== undefined) values.hasAccount = input.hasAccount;
+    if (input.authUserId !== undefined) values.authUserId = input.authUserId;
+    if (input.metadata !== undefined) values.metadata = input.metadata;
+
+    const rows = await this.db
+      .update(customers)
+      .set(values)
+      .where(and(eq(customers.id, id), isNull(customers.deletedAt)))
+      .returning();
+    const hydrated = await this.hydrate(rows);
+    return hydrated[0] ?? null;
+  }
+
+  async softDelete(id: string): Promise<boolean> {
+    const rows = await this.db
+      .update(customers)
+      .set({ deletedAt: new Date(), updatedAt: new Date() })
+      .where(and(eq(customers.id, id), isNull(customers.deletedAt)))
+      .returning({ id: customers.id });
+    return rows.length > 0;
+  }
+
+  async addAddress(
+    customerId: string,
+    input: CreateCustomerAddressInput,
+  ): Promise<CustomerAddressDTO> {
+    if (input.isDefaultShipping) {
+      await this.db
+        .update(customerAddresses)
+        .set({ isDefaultShipping: false })
+        .where(eq(customerAddresses.customerId, customerId));
+    }
+    if (input.isDefaultBilling) {
+      await this.db
+        .update(customerAddresses)
+        .set({ isDefaultBilling: false })
+        .where(eq(customerAddresses.customerId, customerId));
+    }
+
+    const [inserted] = await this.db
+      .insert(customerAddresses)
+      .values({
+        id: generateEntityId("cuaddr"),
+        customerId,
+        addressName: input.addressName ?? null,
+        isDefaultShipping: input.isDefaultShipping ?? false,
+        isDefaultBilling: input.isDefaultBilling ?? false,
+        firstName: input.firstName ?? null,
+        lastName: input.lastName ?? null,
+        company: input.company ?? null,
+        address1: input.address1,
+        address2: input.address2 ?? null,
+        city: input.city,
+        countryCode: input.countryCode.toLowerCase(),
+        province: input.province ?? null,
+        postalCode: input.postalCode ?? null,
+        phone: input.phone ?? null,
+        metadata: input.metadata ?? null,
+      })
+      .returning();
+    return this.toAddressDTO(inserted!);
+  }
+
+  async deleteAddress(customerId: string, addressId: string): Promise<boolean> {
+    const rows = await this.db
+      .update(customerAddresses)
+      .set({ deletedAt: new Date(), updatedAt: new Date() })
+      .where(
+        and(
+          eq(customerAddresses.id, addressId),
+          eq(customerAddresses.customerId, customerId),
+          isNull(customerAddresses.deletedAt),
+        ),
+      )
+      .returning({ id: customerAddresses.id });
+    return rows.length > 0;
+  }
+
+  async listGroups(): Promise<CustomerGroupDTO[]> {
+    const rows = await this.db
+      .select()
+      .from(customerGroups)
+      .where(isNull(customerGroups.deletedAt));
+    return rows.map((g) => this.toGroupDTO(g));
+  }
+
+  async createGroup(input: CreateCustomerGroupInput): Promise<CustomerGroupDTO> {
+    const [inserted] = await this.db
+      .insert(customerGroups)
+      .values({
+        id: generateEntityId("cusgroup"),
+        name: input.name,
+        metadata: input.metadata ?? null,
+      })
+      .returning();
+    return this.toGroupDTO(inserted!);
+  }
+
+  async addCustomerToGroup(customerId: string, groupId: string): Promise<void> {
+    await this.db
+      .insert(customerGroupCustomers)
+      .values({ customerId, customerGroupId: groupId })
+      .onConflictDoNothing();
+  }
+}
