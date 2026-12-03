@@ -7,21 +7,26 @@ const TABS = [
   {
     id: "config",
     label: "zay.config.ts",
-    hint: "Plug in S3, Stripe, or Redis in seconds",
-    code: `import { defineConfig } from "@zay/types";
+    hint: "Server, database, and built-in provider defaults in one file",
+    code: `import { loadEnv } from "@zay/config";
+import { defineConfig } from "@zay/types";
+
+const env = loadEnv();
 
 export default defineConfig({
-  providers: { storage: "s3" },
-  plugins: [
-    {
-      resolve: "@zay/storage-s3",
-      options: { bucket: "zay-media", region: "ap-southeast-1" },
-    },
-    {
-      resolve: "@zay/queue-bullmq",
-      options: { redisUrl: process.env.REDIS_URL! },
-    },
-  ],
+  server: { port: env.port, corsOrigins: env.corsOrigins },
+  database: { url: env.databaseUrl },
+  providers: {
+    payment: "manual",
+    fulfillment: "flat-rate",
+    tax: "flat-rate-tax",
+    storage: "local-disk",
+    notification: "console",
+  },
+  providerOptions: {
+    flatRateShippingAmount: 500,
+    flatRateTaxRate: 0.05,
+  },
 });`,
   },
   {

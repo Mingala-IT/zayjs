@@ -15,10 +15,10 @@ import { HeroPreview } from "@/components/hero-preview";
 import { HeroShowcase } from "@/components/hero-showcase";
 
 const STATS = [
-  { value: "TypeScript", label: "End-to-end typed" },
-  { value: "Modular", label: "Isolated DB schemas" },
-  { value: "Zero Config", label: "Sensible local defaults" },
-  { value: "MIT", label: "Zero vendor lock-in" },
+  { value: "TypeScript", label: "End-to-end type safety" },
+  { value: "Modular", label: "Isolated database schemas" },
+  { value: "Lightweight", label: "Minimal dependencies, maximum flexibility" },
+  { value: "MIT Licensed", label: "Open source, zero vendor lock-in" },
 ];
 
 const CAPABILITIES = [
