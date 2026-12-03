@@ -72,7 +72,7 @@ export function HeroPreview() {
   };
 
   return (
-    <div className="mx-auto mt-12 w-full max-w-3xl overflow-hidden rounded-2xl border border-fd-border bg-neutral-950 text-left shadow-xl">
+    <div className="mx-auto mt-8 w-full max-w-3xl overflow-hidden rounded-2xl border border-fd-border bg-neutral-950 text-left shadow-xl">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-neutral-900/90 px-4 py-2.5">
         <div className="flex items-center gap-1.5">
           {TABS.map((tab) => {

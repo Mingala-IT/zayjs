@@ -47,7 +47,7 @@ export function ProductCard({
 
   return (
     <article className="group flex flex-col">
-      <div className="relative aspect-[4/5] w-full overflow-hidden rounded-2xl bg-stone-100 transition-colors">
+      <div className="relative aspect-square w-full overflow-hidden rounded-2xl bg-stone-100 transition-colors">
         <Link
           href={`/products/${product.id}`}
           className="flex h-full w-full items-center justify-center"
@@ -63,23 +63,21 @@ export function ProductCard({
               <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-white/80 text-lg font-semibold tracking-wider text-neutral-700 shadow-xs">
                 {getInitials(product.title)}
               </span>
-              <span className="mt-4 text-[11px] font-medium uppercase tracking-[0.16em] text-neutral-400">
-                {product.handle}
-              </span>
+            
             </div>
           )}
         </Link>
 
         {firstVariant && activeRegionId && (
-          <div className="pointer-events-none absolute inset-x-2 bottom-2 translate-y-0 opacity-100 transition duration-200 sm:inset-x-3 sm:bottom-3 sm:translate-y-1 sm:opacity-0 sm:group-hover:translate-y-0 sm:group-hover:opacity-100">
+          <div className="absolute right-2.5 bottom-2.5 sm:right-3 sm:bottom-3">
             <button
               type="button"
               disabled={adding}
               onClick={() => void handleQuickAdd()}
-              className="pointer-events-auto inline-flex w-full cursor-pointer items-center justify-center gap-1 rounded-xl bg-neutral-950/92 px-2.5 py-2 text-[11px] font-medium text-white shadow-sm backdrop-blur-sm transition hover:bg-neutral-900 disabled:cursor-not-allowed disabled:opacity-60 sm:gap-1.5 sm:px-3.5 sm:py-2.5 sm:text-xs"
+              className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-full bg-neutral-950/92 px-3 py-1.5 text-[11px] font-medium text-white shadow-sm backdrop-blur-sm transition hover:bg-neutral-900 disabled:cursor-not-allowed disabled:opacity-60 sm:gap-1.5 sm:px-3.5 sm:py-2 sm:text-xs"
             >
-              <Plus className="h-3.5 w-3.5" />
-              {adding ? "Adding..." : "Quick add"}
+              <Plus className="h-3.5 w-3.5 shrink-0" />
+              {adding ? "Adding..." : "Add"}
             </button>
           </div>
         )}

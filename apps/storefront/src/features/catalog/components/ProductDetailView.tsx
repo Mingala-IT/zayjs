@@ -62,7 +62,7 @@ export function ProductDetailView({
 
       <div className="mt-6 grid items-start gap-8 sm:mt-8 lg:grid-cols-12 lg:gap-12">
         <div className="overflow-hidden rounded-3xl bg-stone-100 lg:col-span-7">
-          <div className="flex aspect-[4/5] w-full items-center justify-center">
+          <div className="flex aspect-square w-full items-center justify-center">
             {product.thumbnail ? (
               <img
                 src={product.thumbnail}

@@ -2,6 +2,7 @@ import { HomeLayout } from "fumadocs-ui/layouts/home";
 import {
   ArrowRight,
   Blocks,
+  Code2,
   Cpu,
   Globe,
   Layers,
@@ -9,14 +10,14 @@ import {
   Smartphone,
 } from "lucide-react";
 import Link from "next/link";
-import { ZayLogo } from "@zay/ui";
 import { baseOptions } from "@/app/layout.config";
 import { HeroPreview } from "@/components/hero-preview";
+import { HeroShowcase } from "@/components/hero-showcase";
 
 const STATS = [
   { value: "TypeScript", label: "End-to-end typed" },
   { value: "Modular", label: "Isolated DB schemas" },
-  { value: "Zero Redis", label: "Single-node ready" },
+  { value: "Zero Config", label: "Sensible local defaults" },
   { value: "MIT", label: "Zero vendor lock-in" },
 ];
 
@@ -62,47 +63,48 @@ const CAPABILITIES = [
 export default function HomePage() {
   return (
     <HomeLayout {...baseOptions}>
-      <main className="flex flex-1 flex-col">
-        {/* Hero with subtle dot-grid backdrop */}
-        <section className="zay-hero-grid border-b border-fd-border px-6 py-16 sm:py-24">
-          <div className="mx-auto flex max-w-4xl flex-col items-center text-center">
-            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-fd-border bg-fd-card px-3.5 py-1.5 text-xs font-medium text-fd-muted-foreground shadow-xs">
-              <ZayLogo size={16} />
+      <main className="flex flex-1 flex-col overflow-x-hidden">
+        {/* Hero with subtle dot-grid backdrop & Admin + Mobile showcase */}
+        <section className="zay-hero-grid border-b border-fd-border px-4 pt-12 pb-14 sm:px-6 sm:pt-20 sm:pb-20">
+          <div className="mx-auto flex max-w-6xl flex-col items-center text-center">
+            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-fd-border bg-fd-card px-3.5 py-1.5 text-xs font-medium text-fd-muted-foreground shadow-xs">
+              <Code2 className="h-3.5 w-3.5 text-fd-foreground" />
               <span>Open-Source TypeScript Commerce</span>
             </div>
 
-            <h1 className="max-w-3xl text-4xl font-semibold tracking-tight text-fd-foreground sm:text-6xl">
+            <h1 className="max-w-3xl text-3xl font-bold tracking-tight text-fd-foreground sm:text-5xl lg:text-6xl">
               Build commerce without framework lock-in.
             </h1>
 
-            <p className="mt-5 max-w-xl text-base leading-relaxed text-fd-muted-foreground sm:text-lg">
+            <p className="mt-4 max-w-xl text-sm leading-relaxed text-fd-muted-foreground sm:text-lg">
               Headless commerce API, Admin Console, Next.js Storefront, plugin system, and
               typed SDK for web and mobile.
             </p>
 
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+            {/* Stacked full-width buttons on mobile, inline row on desktop */}
+            <div className="mt-7 flex w-full max-w-sm flex-col items-stretch justify-center gap-2.5 sm:max-w-none sm:flex-row sm:items-center sm:gap-3">
               <Link
                 href="/docs/getting-started/installation"
-                className="inline-flex items-center gap-2 rounded-lg bg-fd-primary px-5 py-2.5 text-sm font-medium text-fd-primary-foreground transition hover:opacity-90"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-fd-primary px-5 py-2.5 text-sm font-medium text-fd-primary-foreground transition hover:opacity-90"
               >
                 Get Started
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
                 href="/docs/why-zayjs"
-                className="inline-flex items-center gap-2 rounded-lg border border-fd-border bg-fd-card px-5 py-2.5 text-sm font-medium text-fd-foreground transition hover:bg-fd-accent"
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-fd-border bg-fd-card px-5 py-2.5 text-sm font-medium text-fd-foreground transition hover:bg-fd-accent"
               >
                 Why ZayJS
               </Link>
               <Link
                 href="/docs/plugins"
-                className="inline-flex items-center gap-2 rounded-lg border border-fd-border bg-fd-card px-5 py-2.5 text-sm font-medium text-fd-foreground transition hover:bg-fd-accent"
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-fd-border bg-fd-card px-5 py-2.5 text-sm font-medium text-fd-foreground transition hover:bg-fd-accent"
               >
                 Explore Plugins
               </Link>
             </div>
 
-            <HeroPreview />
+            <HeroShowcase />
           </div>
         </section>
 
@@ -120,8 +122,21 @@ export default function HomePage() {
           </div>
         </section>
 
+        {/* Interactive Code Preview */}
+        <section className="mx-auto w-full max-w-5xl px-4 pt-16 sm:px-6">
+          <div className="text-center">
+            <h2 className="text-2xl font-semibold tracking-tight text-fd-foreground sm:text-3xl">
+              Configure, query, and extend in TypeScript.
+            </h2>
+            <p className="mx-auto mt-2.5 max-w-lg text-sm text-fd-muted-foreground">
+              Clean declarative config, isomorphic SDK calls, and event-driven plugins.
+            </p>
+          </div>
+          <HeroPreview />
+        </section>
+
         {/* Capabilities Grid */}
-        <section className="mx-auto w-full max-w-6xl px-6 py-16 sm:py-20">
+        <section className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {CAPABILITIES.map(({ icon: Icon, title, description }) => (
               <div
