@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { PluginSlot } from "@zay/admin-sdk";
-import type { OrderDTO } from "@zay/types";
+import { formatOrderNumber, type OrderDTO } from "@zay/types";
 import { PageHeader, StatusBadge } from "@zay/ui";
 import { DataTable, type DataTableColumn } from "@/shared/components/DataTable";
 import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
@@ -22,7 +22,11 @@ const ORDER_COLUMNS: DataTableColumn<OrderDTO>[] = [
   {
     key: "displayId",
     header: "Order",
-    render: (o) => <span className="font-semibold text-slate-900">#{o.displayId}</span>,
+    render: (o) => (
+      <span className="font-semibold tabular-nums text-slate-900">
+        {formatOrderNumber(o.displayId)}
+      </span>
+    ),
   },
   {
     key: "date",

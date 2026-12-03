@@ -196,7 +196,7 @@ export function PriceListsPage() {
           <Field label="Description">
             <Textarea rows={2} {...form.register("description")} />
           </Field>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Type">
               <Controller
                 control={form.control}
@@ -224,7 +224,7 @@ export function PriceListsPage() {
               />
             </Field>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Starts At">
               <Input type="datetime-local" {...form.register("startsAt")} />
             </Field>
@@ -442,7 +442,7 @@ export function PriceListDetailPage() {
             </Field>
           )}
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field
               label="Currency Code"
               required

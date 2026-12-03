@@ -1,9 +1,11 @@
 import { readFile } from "node:fs/promises";
+import { networkInterfaces } from "node:os";
 import { extname, resolve } from "node:path";
 import { serve } from "@hono/node-server";
-import { Hono, type MiddlewareHandler } from "hono";
+import { buildLocalUrl, loadEnv, resolveCorsOrigin } from "@zay/config";
+import { Hono } from "hono";
 import { cors } from "hono/cors";
-import { createZayKernel, type ZayHonoEnv } from "@zay/core";
+import { createZayKernel } from "@zay/core";
 import { createDbClient, type ZayDbClient } from "@zay/db";
 import zayConfig from "../../../zay.config.js";
 
@@ -18,28 +20,25 @@ const MIME_BY_EXT: Record<string, string> = {
   ".json": "application/json",
 };
 
-/**
- * Non-production dev role-header fallback when no Better Auth session cookie is present.
- * In production, Better Auth sessions govern all admin & customer authentication.
- */
-const devAuthMiddleware: MiddlewareHandler<ZayHonoEnv> = async (c, next) => {
-  if (!c.get("principal") && process.env.NODE_ENV !== "production") {
-    const roleHeader = c.req.header("x-zay-role");
-    if (roleHeader) {
-      c.set("principal", {
-        id: "usr_dev_operator",
-        email: `${roleHeader}@zay.local`,
-        roles: [roleHeader],
-      });
+function getLanIpv4Addresses(): string[] {
+  const nets = networkInterfaces();
+  const addresses: string[] = [];
+  for (const group of Object.values(nets)) {
+    for (const iface of group ?? []) {
+      if (iface.family === "IPv4" && !iface.internal) {
+        addresses.push(iface.address);
+      }
     }
   }
-  await next();
-};
+  return addresses;
+}
 
 async function bootstrap(): Promise<void> {
-  const dbUrl = process.env.DATABASE_URL ?? zayConfig.database?.url;
-  const useMemory = process.env.ZAY_PERSISTENCE === "memory";
-  const port = Number(process.env.PORT ?? zayConfig.server?.port ?? 9000);
+  const env = loadEnv();
+  const dbUrl = zayConfig.database?.url ?? env.databaseUrl;
+  const useMemory = env.persistence === "memory";
+  const port = zayConfig.server?.port ?? env.port;
+  const authBaseURL = process.env.BETTER_AUTH_URL?.trim() || buildLocalUrl(port);
 
   let dbClient: ZayDbClient<Record<string, unknown>> | undefined;
   if (!useMemory && dbUrl) {
@@ -48,25 +47,20 @@ async function bootstrap(): Promise<void> {
 
   const kernel = await createZayKernel(zayConfig, {
     dbClient,
-    authBaseURL: process.env.BETTER_AUTH_URL ?? `http://localhost:${port}`,
-    authMiddleware: devAuthMiddleware,
+    authBaseURL,
   });
 
-  const allowedOrigins = zayConfig.server?.corsOrigins ?? [
-    "http://localhost:5173",
-    "http://localhost:3000",
-  ];
+  const allowedOrigins = zayConfig.server?.corsOrigins ?? env.corsOrigins;
 
   const rootApp = new Hono();
   rootApp.use(
     "*",
     cors({
-      origin: allowedOrigins,
+      origin: (origin) => resolveCorsOrigin(origin, allowedOrigins, env.allowLanOrigins),
       credentials: true,
       allowHeaders: [
         "Content-Type",
         "Authorization",
-        "x-zay-role",
         "x-publishable-api-key",
         "Idempotency-Key",
         "X-Request-Id",
@@ -81,7 +75,7 @@ async function bootstrap(): Promise<void> {
       allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     }),
   );
-  const uploadsRoot = resolve(zayConfig.providerOptions?.localStorageDir ?? "./uploads");
+  const uploadsRoot = resolve(zayConfig.providerOptions?.localStorageDir ?? env.storageDir);
   rootApp.get("/uploads/*", async (c) => {
     const rel = c.req.path.replace(/^\/uploads\/+/, "");
     const abs = resolve(uploadsRoot, rel);
@@ -102,7 +96,12 @@ async function bootstrap(): Promise<void> {
   await kernel.start();
 
   const server = serve({ fetch: rootApp.fetch, port }, () => {
-    console.info(`[zay:server] Listening on http://localhost:${port}`);
+    console.info(`[zay:server] Listening on ${buildLocalUrl(port)}`);
+    if (env.allowLanOrigins) {
+      for (const ip of getLanIpv4Addresses()) {
+        console.info(`[zay:server] LAN access:   http://${ip}:${port}`);
+      }
+    }
     console.info(`[zay:server] Persistence: ${dbClient ? "postgres" : "memory"}`);
     console.info(`[zay:server] Better Auth: ${kernel.auth ? "enabled (/auth/*)" : "disabled"}`);
     console.info(`[zay:server] Loaded plugins: ${kernel.plugins.length}`);

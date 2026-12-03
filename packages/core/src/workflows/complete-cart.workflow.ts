@@ -3,13 +3,14 @@ import {
   orderPaymentCollectionLink,
   type LinkRegistry,
 } from "@zay/db";
-import type {
-  CartDTO,
-  CreateReservationInput,
-  EventBusLike,
-  OrderDTO,
-  PaymentCollectionDTO,
-  ProviderRegistryLike,
+import {
+  formatOrderNumber,
+  type CartDTO,
+  type CreateReservationInput,
+  type EventBusLike,
+  type OrderDTO,
+  type PaymentCollectionDTO,
+  type ProviderRegistryLike,
 } from "@zay/types";
 import type { CartService } from "../modules/cart/service.js";
 import {
@@ -239,7 +240,7 @@ export function buildCompleteCartWorkflow(deps: CompleteCartWorkflowDeps) {
             channel: "email",
             to: order.email,
             template: "order.placed",
-            subject: `Order #${order.displayId} confirmed`,
+            subject: `Order ${formatOrderNumber(order.displayId)} confirmed`,
             data: { orderId: order.id, total: order.total, currencyCode: order.currencyCode },
           })
           .catch(() => {});

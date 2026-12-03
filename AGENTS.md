@@ -47,7 +47,7 @@ Authoritative architectural specification and engineering constitution for the *
 ## Monorepo Layout
 
 ```text
-zay-framework/
+zayjs-framework/
 ├── AGENTS.md                  # Architectural constitution (this file)
 ├── zay.config.ts              # Runtime configuration & plugin registry
 ├── packages/

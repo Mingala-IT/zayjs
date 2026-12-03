@@ -46,10 +46,10 @@ export function CatalogSection({
   const activeFilters = collections.length > 0;
 
   return (
-    <section id="catalog" className="mx-auto max-w-6xl px-6 py-10">
-      <div className="flex flex-col gap-5 border-b border-neutral-200/70 pb-6 sm:flex-row sm:items-end sm:justify-between">
+    <section id="catalog" className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
+      <div className="flex flex-col gap-4 border-b border-neutral-200/70 pb-5 sm:flex-row sm:items-end sm:justify-between sm:gap-5 sm:pb-6">
         <div>
-          <h2 className="text-2xl font-semibold tracking-tight text-neutral-950">
+          <h2 className="text-xl font-semibold tracking-tight text-neutral-950 sm:text-2xl">
             Latest arrivals
           </h2>
           <p className="mt-1 text-sm text-neutral-500">
@@ -135,7 +135,7 @@ export function CatalogSection({
             />
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-6 sm:gap-x-6 sm:gap-y-10 lg:grid-cols-3">
             {filteredProducts.map((product) => (
               <ProductCard
                 key={product.id}

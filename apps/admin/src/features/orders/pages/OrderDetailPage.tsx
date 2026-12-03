@@ -10,7 +10,7 @@ import {
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { PluginSlot, useCanPermission } from "@zay/admin-sdk";
-import type { FulfillmentDTO } from "@zay/types";
+import { formatOrderNumber, type FulfillmentDTO } from "@zay/types";
 import { Badge, Button, Card, StatusBadge } from "@zay/ui";
 import {
   DetailLoadingSkeleton,
@@ -83,7 +83,7 @@ export function OrderDetailPage() {
           </Link>
           <div className="mt-1 flex flex-wrap items-center gap-3">
             <h1 className="text-2xl font-semibold text-slate-900">
-              Order #{order.displayId}
+              Order {formatOrderNumber(order.displayId)}
             </h1>
             <StatusBadge status={order.status} />
             <StatusBadge status={order.paymentStatus} />
@@ -166,12 +166,12 @@ export function OrderDetailPage() {
           </Card>
 
           <Card className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-sm font-semibold text-slate-900">Payments</h2>
                 <StatusBadge status={order.paymentStatus} />
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {canWrite && order.paymentStatus === "authorized" && (
                   <Button
                     size="sm"
@@ -233,8 +233,8 @@ export function OrderDetailPage() {
           </Card>
 
           <Card className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-sm font-semibold text-slate-900">Fulfillments</h2>
                 <StatusBadge status={order.fulfillmentStatus} />
               </div>

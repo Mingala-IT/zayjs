@@ -210,7 +210,7 @@ export function CustomersPage() {
               placeholder="alex@example.com"
             />
           </Field>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="First Name">
               <Input {...form.register("firstName")} />
             </Field>
@@ -518,7 +518,7 @@ export function CustomerDetailPage() {
           >
             <Input {...addrForm.register("address1")} placeholder="123 Main St" />
           </Field>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="City" required error={addrForm.formState.errors.city?.message}>
               <Input {...addrForm.register("city")} />
             </Field>

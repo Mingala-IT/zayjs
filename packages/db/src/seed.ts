@@ -1,3 +1,4 @@
+import { loadEnv } from "@zay/config";
 import { eq } from "drizzle-orm";
 import { createDbClient } from "./client.js";
 import { generateEntityId } from "./id.js";
@@ -36,9 +37,7 @@ import {
  * Safe to run multiple times without duplicating or overwriting existing records.
  */
 async function seed(): Promise<void> {
-  const url =
-    process.env.DATABASE_URL ??
-    "postgres://postgres:password@localhost:5432/zay_dev";
+  const url = loadEnv().databaseUrl;
   const client = createDbClient(url, allCoreTables);
   const { db } = client;
   const linkStore = new PostgresLinkStore(db as never);

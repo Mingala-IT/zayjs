@@ -32,8 +32,8 @@ export function Drawer({
             width,
           )}
         >
-          <div className="flex items-start justify-between border-b border-slate-100 px-6 py-5">
-            <div>
+          <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-4 sm:px-6 sm:py-5">
+            <div className="min-w-0">
               <BaseDialog.Title className="text-base font-semibold text-slate-900">
                 {title}
               </BaseDialog.Title>
@@ -50,9 +50,9 @@ export function Drawer({
               <X className="h-4 w-4" />
             </BaseDialog.Close>
           </div>
-          <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
+          <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">{children}</div>
           {footer && (
-            <div className="flex items-center justify-end gap-2 border-t border-slate-100 bg-slate-50/70 px-6 py-4">
+            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 bg-slate-50/70 px-4 py-3.5 sm:px-6 sm:py-4">
               {footer}
             </div>
           )}

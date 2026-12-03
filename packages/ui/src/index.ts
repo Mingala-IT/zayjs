@@ -4,6 +4,7 @@ export { DialogModal, BaseDialog, type DialogModalProps } from "./dialog.js";
 export { Drawer, type DrawerProps } from "./drawer.js";
 export { Field, BaseField, type FormFieldProps } from "./field.js";
 export { Input, Textarea, type InputProps, type TextareaProps } from "./input.js";
+export { ZayLogo, type ZayLogoProps } from "./logo.js";
 export { Select, BaseSelect, type SelectOption, type SelectProps } from "./select.js";
 export {
   Badge,

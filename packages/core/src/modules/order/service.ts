@@ -4,14 +4,15 @@ import type {
   OrderListFilters,
   OrderRepository,
 } from "@zay/db";
-import type {
-  EventBusLike,
-  OrderDTO,
-  OrderEventDTO,
-  OrderFulfillmentStatus,
-  OrderReturnDTO,
-  OrderStatus,
-  PaymentCollectionStatus,
+import {
+  formatOrderNumber,
+  type EventBusLike,
+  type OrderDTO,
+  type OrderEventDTO,
+  type OrderFulfillmentStatus,
+  type OrderReturnDTO,
+  type OrderStatus,
+  type PaymentCollectionStatus,
 } from "@zay/types";
 
 export class OrderService {
@@ -40,7 +41,7 @@ export class OrderService {
       .addEvent(order.id, {
         type: "order.placed",
         actor: input.email ?? null,
-        message: `Order #${order.displayId} placed`,
+        message: `Order ${formatOrderNumber(order.displayId)} placed`,
         metadata: { total: order.total, currencyCode: order.currencyCode },
       })
       .catch(() => {});

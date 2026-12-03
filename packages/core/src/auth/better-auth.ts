@@ -1,12 +1,18 @@
+import { buildTrustedOriginsResolver, loadEnv } from "@zay/config";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { authTables, type ZayDbClient } from "@zay/db";
+import { authTables, customerAuthTables, type ZayDbClient } from "@zay/db";
 
 export interface ZayAuthOptions {
   dbClient: ZayDbClient<Record<string, unknown>>;
+  basePath?: string;
+  cookiePrefix?: string;
+  schema?: Record<string, unknown>;
+  defaultRole?: string;
   baseURL?: string;
   secret?: string;
   trustedOrigins?: string[];
+  allowLanOrigins?: boolean;
 }
 
 export interface ZaySessionUser {
@@ -22,24 +28,34 @@ export interface ZayAuthInstance {
 }
 
 /**
- * Configures Better Auth against Zay's PostgreSQL Drizzle client with email/password auth.
+ * Configures an isolated Better Auth instance against Zay's PostgreSQL Drizzle client
+ * with its own route prefix, cookie prefix, and user/session tables.
  */
 export function createZayAuth(options: ZayAuthOptions): ZayAuthInstance {
+  const env = loadEnv(process.env);
+  const baseURL = options.baseURL ?? env.authBaseUrl;
+  const secret = options.secret ?? env.authSecret;
+  const allowLan = options.allowLanOrigins ?? env.allowLanOrigins;
+  const basePath = options.basePath ?? "/auth/admin";
+  const cookiePrefix = options.cookiePrefix ?? "zay_admin";
+  const defaultRole = options.defaultRole ?? "viewer";
+  const schema = options.schema ?? authTables;
+
+  const configuredOrigins = Array.from(
+    new Set([...(options.trustedOrigins ?? env.trustedOrigins), baseURL]),
+  );
+
   const auth = betterAuth({
-    basePath: "/auth",
-    baseURL: options.baseURL ?? process.env.BETTER_AUTH_URL ?? "http://localhost:9000",
-    secret:
-      options.secret ??
-      process.env.BETTER_AUTH_SECRET ??
-      "zay-dev-secret-change-in-production-32chars!",
-    trustedOrigins: options.trustedOrigins ?? [
-      "http://localhost:5173",
-      "http://localhost:3000",
-      "http://localhost:9000",
-    ],
+    basePath,
+    baseURL,
+    secret,
+    trustedOrigins: buildTrustedOriginsResolver(configuredOrigins, allowLan),
+    advanced: {
+      cookiePrefix,
+    },
     database: drizzleAdapter(options.dbClient.db, {
       provider: "pg",
-      schema: authTables,
+      schema,
     }),
     emailAndPassword: {
       enabled: true,
@@ -50,7 +66,7 @@ export function createZayAuth(options: ZayAuthOptions): ZayAuthInstance {
         role: {
           type: "string",
           required: false,
-          defaultValue: "customer",
+          defaultValue: defaultRole,
         },
       },
     },
@@ -74,11 +90,41 @@ export function createZayAuth(options: ZayAuthOptions): ZayAuthInstance {
           id: rawUser.id,
           email: rawUser.email,
           name: rawUser.name,
-          role: rawUser.role ?? "customer",
+          role: rawUser.role ?? defaultRole,
         };
       } catch {
         return null;
       }
     },
   };
+}
+
+/**
+ * Admin Staff auth instance: `/auth/admin/*`, `zay_admin` cookie, `auth_*` tables.
+ */
+export function createAdminAuth(
+  options: Omit<ZayAuthOptions, "basePath" | "cookiePrefix" | "schema" | "defaultRole">,
+): ZayAuthInstance {
+  return createZayAuth({
+    ...options,
+    basePath: "/auth/admin",
+    cookiePrefix: "zay_admin",
+    schema: authTables,
+    defaultRole: "viewer",
+  });
+}
+
+/**
+ * Storefront Customer auth instance: `/auth/store/*`, `zay_store` cookie, `customer_auth_*` tables.
+ */
+export function createCustomerAuth(
+  options: Omit<ZayAuthOptions, "basePath" | "cookiePrefix" | "schema" | "defaultRole">,
+): ZayAuthInstance {
+  return createZayAuth({
+    ...options,
+    basePath: "/auth/store",
+    cookiePrefix: "zay_store",
+    schema: customerAuthTables,
+    defaultRole: "customer",
+  });
 }

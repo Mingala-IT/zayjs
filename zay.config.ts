@@ -1,15 +1,15 @@
+import { loadEnv } from "@zay/config";
 import { defineConfig } from "@zay/types";
+
+const env = loadEnv();
 
 export default defineConfig({
   server: {
-    port: Number(process.env.PORT ?? 9000),
-    corsOrigins: [
-      "http://localhost:5173",
-      "http://localhost:3000",
-    ],
+    port: env.port,
+    corsOrigins: env.corsOrigins,
   },
   database: {
-    url: process.env.DATABASE_URL ?? "postgres://postgres:password@localhost:5432/zay_dev",
+    url: env.databaseUrl,
   },
   providers: {
     payment: "manual",
@@ -21,7 +21,7 @@ export default defineConfig({
   providerOptions: {
     flatRateShippingAmount: 500,
     flatRateTaxRate: 0.05,
-    localStorageDir: process.env.ZAY_STORAGE_DIR ?? "./uploads",
+    localStorageDir: env.storageDir,
   },
   plugins: [
     // Register external npm plugins here:

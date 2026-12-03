@@ -1,7 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
-import type { OrderDTO } from "@zay/types";
+import { formatOrderNumber, type OrderDTO } from "@zay/types";
 import { Button, Drawer, Field, Input } from "@zay/ui";
 import {
   refundOrderFormSchema,
@@ -48,7 +48,7 @@ export function RefundDrawer({
       open={open}
       onClose={onClose}
       title="Issue Refund"
-      description={`Order #${order.displayId} · Amount in ${order.currencyCode.toUpperCase()}`}
+      description={`Order ${formatOrderNumber(order.displayId)} · Amount in ${order.currencyCode.toUpperCase()}`}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>

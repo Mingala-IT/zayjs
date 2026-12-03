@@ -1,5 +1,10 @@
-export const ADMIN_API_URL =
-  (import.meta.env.VITE_ZAY_SERVER_URL as string | undefined) ?? "http://localhost:9000";
+import { resolveClientApiUrl } from "@zay/config/client";
+
+export function getAdminApiUrl(): string {
+  return resolveClientApiUrl(import.meta.env.VITE_ZAY_SERVER_URL as string | undefined);
+}
+
+export const ADMIN_API_URL = getAdminApiUrl();
 
 export class ApiError extends Error {
   readonly status: number;
@@ -11,16 +16,6 @@ export class ApiError extends Error {
     this.status = status;
     this.code = code;
   }
-}
-
-let activeDevRole = "super_admin";
-
-export function setApiDevRole(role: string): void {
-  activeDevRole = role;
-}
-
-export function getApiDevRole(): string {
-  return activeDevRole;
 }
 
 export function buildQueryString(
@@ -39,11 +34,8 @@ export function buildQueryString(
 export async function adminFetch<T>(
   path: string,
   init: RequestInit = {},
-  roleOverride?: string,
 ): Promise<T> {
   const headers = new Headers(init.headers);
-  const role = roleOverride ?? activeDevRole;
-  if (role) headers.set("x-zay-role", role);
   if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }

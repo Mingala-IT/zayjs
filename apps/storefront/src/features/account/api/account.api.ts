@@ -12,7 +12,7 @@ export const accountApi = {
   async getSession(): Promise<StoreAuthUser | null> {
     try {
       const data = await storeFetch<{ user?: StoreAuthUser | null }>(
-        "/auth/get-session",
+        "/auth/store/get-session",
         { credentials: "include" },
       );
       return data.user ?? null;
@@ -22,7 +22,7 @@ export const accountApi = {
   },
 
   signIn(payload: { email: string; password: string }) {
-    return storeFetch<{ user?: StoreAuthUser }>("/auth/sign-in/email", {
+    return storeFetch<{ user?: StoreAuthUser }>("/auth/store/sign-in/email", {
       method: "POST",
       credentials: "include",
       body: JSON.stringify(payload),
@@ -30,7 +30,7 @@ export const accountApi = {
   },
 
   signUp(payload: { name: string; email: string; password: string }) {
-    return storeFetch<{ user?: StoreAuthUser }>("/auth/sign-up/email", {
+    return storeFetch<{ user?: StoreAuthUser }>("/auth/store/sign-up/email", {
       method: "POST",
       credentials: "include",
       body: JSON.stringify(payload),
@@ -38,7 +38,7 @@ export const accountApi = {
   },
 
   signOut() {
-    return storeFetch("/auth/sign-out", {
+    return storeFetch("/auth/store/sign-out", {
       method: "POST",
       credentials: "include",
       body: JSON.stringify({}),

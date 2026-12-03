@@ -41,7 +41,7 @@ export function CheckoutView() {
 
   if (isLoading) {
     return (
-      <main className="mx-auto max-w-6xl px-6 py-12">
+      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
         <div className="grid gap-10 lg:grid-cols-12">
           <Card className="space-y-4 lg:col-span-7">
             <Skeleton className="h-6 w-48" />
@@ -59,7 +59,7 @@ export function CheckoutView() {
 
   if (!cart || cart.items.length === 0) {
     return (
-      <main className="mx-auto max-w-3xl px-6 py-20">
+      <main className="mx-auto max-w-3xl px-4 py-12 sm:px-6 sm:py-20">
         <Card>
           <EmptyState
             title="Your bag is empty"
@@ -76,7 +76,7 @@ export function CheckoutView() {
   }
 
   return (
-    <main className="mx-auto max-w-6xl px-6 py-12">
+    <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
       <Link
         href="/#catalog"
         className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-500 transition hover:text-neutral-950"
@@ -86,7 +86,7 @@ export function CheckoutView() {
       </Link>
 
       <div className="mt-4 flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-3xl font-semibold tracking-tight text-neutral-950">
+        <h1 className="text-2xl font-semibold tracking-tight text-neutral-950 sm:text-3xl">
           Checkout
         </h1>
         <span className="text-xs text-neutral-500">
@@ -94,7 +94,7 @@ export function CheckoutView() {
         </span>
       </div>
 
-      <div className="mt-8 grid items-start gap-10 lg:grid-cols-12">
+      <div className="mt-6 grid items-start gap-6 sm:mt-8 lg:grid-cols-12 lg:gap-10">
         <form
           onSubmit={checkoutForm.handleSubmit((vals) =>
             placeOrderMutation.mutate(vals),

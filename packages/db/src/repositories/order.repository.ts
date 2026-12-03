@@ -1,15 +1,16 @@
 import { and, count, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import type {
-  CheckoutAddressDTO,
-  OrderDTO,
-  OrderEventDTO,
-  OrderEventType,
-  OrderFulfillmentStatus,
-  OrderItemDTO,
-  OrderReturnDTO,
-  OrderStatus,
-  PaymentCollectionStatus,
+import {
+  formatOrderNumber,
+  type CheckoutAddressDTO,
+  type OrderDTO,
+  type OrderEventDTO,
+  type OrderEventType,
+  type OrderFulfillmentStatus,
+  type OrderItemDTO,
+  type OrderReturnDTO,
+  type OrderStatus,
+  type PaymentCollectionStatus,
 } from "@zay/types";
 import { generateEntityId } from "../id.js";
 import { orderEvents, orderItems, orderReturns, orders } from "../schemas/order.js";
@@ -137,7 +138,9 @@ export class InMemoryOrderRepository implements OrderRepository {
     if (filters.q) {
       const needle = filters.q.toLowerCase();
       all = all.filter((o) =>
-        `#${o.displayId} ${o.id} ${o.email ?? ""}`.toLowerCase().includes(needle),
+        `${formatOrderNumber(o.displayId)} #${o.displayId} ${o.id} ${o.email ?? ""}`
+          .toLowerCase()
+          .includes(needle),
       );
     }
     return {
@@ -436,10 +439,10 @@ export class PostgresOrderRepository implements OrderRepository {
       conditions.push(ilike(orders.email, filters.email));
     }
     if (filters.q) {
-      const stripped = filters.q.replace(/^#/, "");
+      const stripped = filters.q.trim().replace(/^#/, "");
       const asNum = Number.parseInt(stripped, 10);
       const pattern = `%${filters.q}%`;
-      const searchCond = Number.isFinite(asNum) && String(asNum) === stripped
+      const searchCond = /^\d+$/.test(stripped) && Number.isSafeInteger(asNum)
         ? or(
             eq(orders.displayId, asNum),
             ilike(orders.id, pattern),

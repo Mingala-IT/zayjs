@@ -8,6 +8,9 @@ importers:
 
   .:
     devDependencies:
+      '@zay/config':
+        specifier: workspace:*
+        version: link:packages/config
       '@zay/types':
         specifier: workspace:*
         version: link:packages/types
@@ -35,6 +38,9 @@ importers:
       '@zay/admin-sdk':
         specifier: workspace:*
         version: link:../../packages/admin-sdk
+      '@zay/config':
+        specifier: workspace:*
+        version: link:../../packages/config
       '@zay/types':
         specifier: workspace:*
         version: link:../../packages/types
@@ -87,6 +93,9 @@ importers:
       '@hono/node-server':
         specifier: ^1.13.7
         version: 1.19.19(hono@4.13.23)
+      '@zay/config':
+        specifier: workspace:*
+        version: link:../../packages/config
       '@zay/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -112,6 +121,9 @@ importers:
       '@tanstack/react-query':
         specifier: ^5.66.0
         version: 5.108.4(@types/react@19.3.3)(react@19.3.1)
+      '@zay/config':
+        specifier: workspace:*
+        version: link:../../packages/config
       '@zay/types':
         specifier: workspace:*
         version: link:../../packages/types
@@ -169,8 +181,20 @@ importers:
         specifier: ^3.0.5
         version: 3.2.7(@types/node@22.20.7)(tsx@4.23.15)
 
+  packages/config:
+    devDependencies:
+      '@types/node':
+        specifier: ^22.10.5
+        version: 22.20.7
+      vitest:
+        specifier: ^3.0.5
+        version: 3.2.7(@types/node@22.20.7)(tsx@4.23.15)
+
   packages/core:
     dependencies:
+      '@zay/config':
+        specifier: workspace:*
+        version: link:../config
       '@zay/db':
         specifier: workspace:*
         version: link:../db
@@ -202,6 +226,9 @@ importers:
 
   packages/db:
     dependencies:
+      '@zay/config':
+        specifier: workspace:*
+        version: link:../config
       '@zay/types':
         specifier: workspace:*
         version: link:../types

@@ -1,3 +1,7 @@
+<p align="center">
+  <img src=".github/cover.png" alt="ZayJS Commerce Framework" width="100%" />
+</p>
+
 # ZayJS Commerce Framework
 
 Modular, headless TypeScript commerce framework built with isolated domain modules, decoupled link pivots, Saga workflows, role-based access control, and unified Base UI apps.
@@ -33,7 +37,8 @@ flowchart LR
 
 | Package | Role | Key Stack |
 |---|---|---|
-| `@zay/types` | Shared DTOs, Zod schemas, currency formatter | TypeScript, Zod, Intl |
+| `@zay/config` | Centralized env loader, defaults, LAN & CORS helpers | TypeScript, Node ESM |
+| `@zay/types` | Shared DTOs, Zod schemas, currency & order formatters | TypeScript, Zod, Intl |
 | `@zay/db` | Drizzle ORM schemas, decoupled links, repositories | Drizzle ORM, PostgreSQL |
 | `@zay/core` | Commerce kernel, Saga workflows, RBAC, webhooks | Hono, Better Auth, Vitest |
 | `@zay/ui` | Shared accessible UI primitives | Base UI, Tailwind CSS v4 |
@@ -57,7 +62,7 @@ flowchart LR
 
 - Node.js 22+
 - pnpm 8+
-- PostgreSQL 16+ (optional; falls back cleanly to in-memory mode with `ZAY_PERSISTENCE=memory`)
+- PostgreSQL 16+ (optional; falls back cleanly to in-memory mode with `PERSISTENCE=memory`)
 
 ### Installation
 
@@ -88,7 +93,7 @@ pnpm --filter @zay/storefront dev
 ### Verification Commands
 
 ```bash
-pnpm build      # Build all 9 workspace packages and apps
-pnpm typecheck  # Strict TypeScript check across all 9 projects
-pnpm test       # Run Vitest suite (@zay/core + @zay/admin-sdk)
+pnpm build      # Build all 10 workspace packages and apps
+pnpm typecheck  # Strict TypeScript check across all 10 projects
+pnpm test       # Run Vitest suite (@zay/config + @zay/core + @zay/admin-sdk)
 ```

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   formatCurrencyAmount,
+  formatOrderNumber,
   getCurrencyDecimals,
   toMajorAmount,
 } from "@zay/types";
@@ -31,5 +32,14 @@ describe("Multi-currency Intl formatter", () => {
     expect(getCurrencyDecimals("usd")).toBe(2);
     expect(getCurrencyDecimals("kwd")).toBe(3);
     expect(toMajorAmount(12500, "kwd")).toBe(12.5);
+  });
+
+  it("formats order numbers with 4-digit zero padding", () => {
+    expect(formatOrderNumber(1)).toBe("#0001");
+    expect(formatOrderNumber(5)).toBe("#0005");
+    expect(formatOrderNumber(42)).toBe("#0042");
+    expect(formatOrderNumber(9999)).toBe("#9999");
+    expect(formatOrderNumber(12345)).toBe("#12345");
+    expect(formatOrderNumber(5, 6)).toBe("#000005");
   });
 });

@@ -24,8 +24,8 @@ export function StorefrontFooter({
   }
 
   return (
-    <footer className="mt-20 border-t border-neutral-200/70 bg-neutral-50/70">
-      <div className="mx-auto max-w-6xl px-6 py-12">
+    <footer className="mt-14 border-t border-neutral-200/70 bg-neutral-50/70 sm:mt-20">
+      <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-12">
         <div className="grid gap-10 sm:grid-cols-3">
           <div className="space-y-2.5">
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-neutral-950">

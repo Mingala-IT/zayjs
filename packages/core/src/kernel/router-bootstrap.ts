@@ -1,4 +1,5 @@
 import { Hono, type MiddlewareHandler } from "hono";
+import { z } from "zod";
 import type { ZayDbClient } from "@zay/db";
 import type { RbacPrincipal, ZayConfig } from "@zay/types";
 import type { ZayAuthInstance } from "../auth/better-auth.js";
@@ -12,7 +13,7 @@ import {
   securityHeadersMiddleware,
 } from "../http/middleware/index.js";
 import { buildOpenApiSpec } from "../http/openapi.js";
-import { handleKernelError } from "../http/utils.js";
+import { handleKernelError, parseJsonBody, ZayHttpError } from "../http/utils.js";
 import {
   createCartStoreRouter,
   createShippingOptionsStoreRouter,
@@ -91,7 +92,8 @@ export const ZAY_KERNEL_VERSION = "0.4.0";
 export interface RouterBootstrapOptions {
   config: ZayConfig;
   container: KernelContainer;
-  auth: ZayAuthInstance | null;
+  adminAuth: ZayAuthInstance | null;
+  customerAuth: ZayAuthInstance | null;
   dbClient?: ZayDbClient<Record<string, unknown>>;
   authMiddleware?: MiddlewareHandler<ZayHonoEnv>;
 }
@@ -101,7 +103,7 @@ export function createKernelApps(opts: RouterBootstrapOptions): {
   storeApp: Hono<ZayHonoEnv>;
   adminApp: Hono<ZayHonoEnv>;
 } {
-  const { config, container, auth, dbClient, authMiddleware } = opts;
+  const { config, container, adminAuth, customerAuth, dbClient, authMiddleware } = opts;
   const { modules, workflows, coreWorkflows, providers, rbac, linkRegistry } = container;
 
   const app = new Hono<ZayHonoEnv>();
@@ -136,24 +138,59 @@ export function createKernelApps(opts: RouterBootstrapOptions): {
   app.use("/auth/*", authRateLimiter);
   storeApp.use("/carts/:id/complete", checkoutRateLimiter);
 
-  // Session resolution
+  async function resolveAdminRoles(
+    userId: string,
+    fallbackRole?: string | null,
+  ): Promise<string[]> {
+    const assigned = await container.rbacRepo.getUserRoleIds(userId).catch(() => []);
+    if (assigned.length > 0) return assigned;
+    if (fallbackRole && fallbackRole !== "customer") return [fallbackRole];
+    return [];
+  }
+
+  function resolveRoleLabel(roles: string[]): string {
+    const primaryId = roles[0];
+    if (!primaryId) return "Operator";
+    const found = rbac.listRoles().find((r) => r.id === primaryId);
+    if (found) return found.name;
+    return primaryId
+      .split("_")
+      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+      .join(" ");
+  }
+
+  // Isolated session resolution per actor surface:
+  // - /admin/* resolves ONLY adminAuth (zay_admin cookie -> principal)
+  // - /store/* resolves ONLY customerAuth (zay_store cookie -> authUser)
   app.use("*", async (c, next) => {
     c.set("principal", null);
     c.set("authUser", null);
-    if (auth && !c.req.path.startsWith("/auth/")) {
-      const sessionUser = await auth.resolveUser(c.req.raw.headers);
+    await next();
+  });
+
+  adminApp.use("*", async (c, next) => {
+    if (adminAuth) {
+      const sessionUser = await adminAuth.resolveUser(c.req.raw.headers);
       if (sessionUser) {
         c.set("authUser", sessionUser);
-        if (sessionUser.role && sessionUser.role !== "customer") {
-          const assignedRoles = await container.rbacRepo
-            .getUserRoleIds(sessionUser.id)
-            .catch(() => []);
+        const roles = await resolveAdminRoles(sessionUser.id, sessionUser.role);
+        if (roles.length > 0) {
           c.set("principal", {
             id: sessionUser.id,
             email: sessionUser.email,
-            roles: assignedRoles.length > 0 ? assignedRoles : [sessionUser.role],
+            roles,
           });
         }
+      }
+    }
+    await next();
+  });
+
+  storeApp.use("*", async (c, next) => {
+    if (customerAuth) {
+      const customerUser = await customerAuth.resolveUser(c.req.raw.headers);
+      if (customerUser) {
+        c.set("authUser", customerUser);
       }
     }
     await next();
@@ -181,8 +218,152 @@ export function createKernelApps(opts: RouterBootstrapOptions): {
   // Staff invite acceptance endpoint
   app.route("/auth", createInviteAcceptRouter(modules.users));
 
-  if (auth) {
-    app.on(["GET", "POST"], "/auth/*", (c) => auth.handler(c.req.raw));
+  // Admin auth status, first-admin setup bootstrap, and live RBAC session inspection
+  const adminSetupSchema = z.object({
+    name: z.string().trim().min(1, "Name is required"),
+    email: z.string().trim().email("Enter a valid email"),
+    password: z.string().min(8, "Password must be at least 8 characters"),
+  });
+
+  app.get("/auth/admin/status", async (c) => {
+    const staff = await modules.users.listUsers();
+    return c.json({
+      hasAdmin: staff.length > 0,
+      authEnabled: Boolean(adminAuth),
+    });
+  });
+
+  app.get("/auth/admin/me", async (c) => {
+    if (!adminAuth) {
+      return c.json(
+        { error: "AUTH_DISABLED", message: "Authentication is not enabled." },
+        503,
+      );
+    }
+    const sessionUser = await adminAuth.resolveUser(c.req.raw.headers);
+    if (!sessionUser) {
+      return c.json(
+        { error: "UNAUTHORIZED", message: "Authentication required." },
+        401,
+      );
+    }
+    const roles = await resolveAdminRoles(sessionUser.id, sessionUser.role);
+    if (roles.length === 0) {
+      return c.json(
+        { error: "FORBIDDEN", message: "This account does not have admin access." },
+        403,
+      );
+    }
+    const permissions = rbac.resolvePermissions({
+      id: sessionUser.id,
+      email: sessionUser.email,
+      roles,
+    });
+    return c.json({
+      user: { ...sessionUser, role: roles[0], roles },
+      roles,
+      roleLabel: resolveRoleLabel(roles),
+      permissions,
+    });
+  });
+
+  app.post("/auth/admin/setup", async (c) => {
+    if (!adminAuth) {
+      throw new ZayHttpError(
+        503,
+        "AUTH_DISABLED",
+        "Authentication requires PostgreSQL persistence.",
+      );
+    }
+    const existingStaff = await modules.users.listUsers();
+    if (existingStaff.length > 0) {
+      throw new ZayHttpError(
+        403,
+        "ADMIN_EXISTS",
+        "An admin account already exists. Please sign in.",
+      );
+    }
+
+    const input = await parseJsonBody(c, adminSetupSchema);
+    const reqUrl = new URL(c.req.url);
+    const forwardHeaders = new Headers({
+      "Content-Type": "application/json",
+    });
+    const incomingOrigin = c.req.header("origin");
+    if (incomingOrigin) forwardHeaders.set("origin", incomingOrigin);
+    const incomingUa = c.req.header("user-agent");
+    if (incomingUa) forwardHeaders.set("user-agent", incomingUa);
+
+    const signUpReq = new Request(`${reqUrl.origin}/auth/admin/sign-up/email`, {
+      method: "POST",
+      headers: forwardHeaders,
+      body: JSON.stringify({
+        name: input.name,
+        email: input.email,
+        password: input.password,
+      }),
+    });
+
+    const signUpRes = await adminAuth.handler(signUpReq);
+    const signUpBody = (await signUpRes.json().catch(() => ({}))) as {
+      user?: { id: string; email: string; name?: string };
+      message?: string;
+    };
+
+    if (!signUpRes.ok || !signUpBody.user?.id) {
+      const errStatus =
+        signUpRes.status === 409
+          ? 409
+          : signUpRes.status === 422
+            ? 422
+            : signUpRes.status >= 500
+              ? 500
+              : 400;
+      throw new ZayHttpError(
+        errStatus,
+        "SETUP_FAILED",
+        signUpBody.message ?? "Could not create initial admin account.",
+      );
+    }
+
+    await modules.users.updateUserRoles(signUpBody.user.id, {
+      roleIds: ["super_admin"],
+    });
+
+    const roles = ["super_admin"];
+    const permissions = rbac.resolvePermissions({
+      id: signUpBody.user.id,
+      email: signUpBody.user.email,
+      roles,
+    });
+
+    const outHeaders = new Headers({ "Content-Type": "application/json" });
+    const setCookies =
+      typeof signUpRes.headers.getSetCookie === "function"
+        ? signUpRes.headers.getSetCookie()
+        : signUpRes.headers.get("set-cookie")
+          ? [signUpRes.headers.get("set-cookie")!]
+          : [];
+    for (const cookie of setCookies) {
+      outHeaders.append("set-cookie", cookie);
+    }
+
+    return new Response(
+      JSON.stringify({
+        user: { ...signUpBody.user, role: "super_admin", roles },
+        roles,
+        roleLabel: resolveRoleLabel(roles),
+        permissions,
+      }),
+      { status: 201, headers: outHeaders },
+    );
+  });
+
+  if (adminAuth) {
+    app.on(["GET", "POST"], "/auth/admin/*", (c) => adminAuth.handler(c.req.raw));
+  }
+  if (customerAuth) {
+    app.on(["GET", "POST"], "/auth/store/*", (c) => customerAuth.handler(c.req.raw));
   }
 
   // Liveness, readiness, and OpenAPI 3.1 contract
@@ -192,7 +373,7 @@ export function createKernelApps(opts: RouterBootstrapOptions): {
       framework: "zay",
       version: ZAY_KERNEL_VERSION,
       persistence: dbClient ? "postgres" : "memory",
-      authEnabled: Boolean(auth),
+      authEnabled: Boolean(adminAuth && customerAuth),
       timestamp: new Date().toISOString(),
     }),
   );

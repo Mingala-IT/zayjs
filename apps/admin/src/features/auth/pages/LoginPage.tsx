@@ -1,8 +1,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState } from "react";
+import { Sparkles } from "lucide-react";
 import { useForm } from "react-hook-form";
-import { useNavigate } from "react-router-dom";
-import { Button, Card, Field, Input, useToast } from "@zay/ui";
+import { useLocation, useNavigate } from "react-router-dom";
+import { Button, Card, Field, Input, useToast, ZayLogo } from "@zay/ui";
 import { getErrorMessage } from "@/shared/lib/format";
 import { useAuth } from "../context/AuthProvider";
 import {
@@ -13,72 +13,81 @@ import {
 
 export function LoginPage() {
   const navigate = useNavigate();
-  const { signInEmail, signUpEmail, setRoleKey } = useAuth();
+  const location = useLocation();
+  const { hasAdmin, signInEmail, setupFirstAdmin } = useAuth();
   const { toast } = useToast();
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+
+  const isInitialSetup = !hasAdmin;
 
   const {
     register,
     handleSubmit,
-    reset,
     formState: { errors, isSubmitting },
   } = useForm<SignUpFormValues>({
-    resolver: zodResolver(mode === "signin" ? signInSchema : signUpSchema),
+    resolver: zodResolver(isInitialSetup ? signUpSchema : signInSchema),
     defaultValues: { name: "", email: "", password: "" },
   });
 
   async function onSubmit(values: SignUpFormValues) {
     try {
-      if (mode === "signin") {
+      if (isInitialSetup) {
+        await setupFirstAdmin(values.name, values.email, values.password);
+        toast({ type: "success", title: "Super Admin account created" });
+        navigate("/onboarding", { replace: true });
+      } else {
         await signInEmail(values.email, values.password);
         toast({ type: "success", title: "Signed in" });
-      } else {
-        await signUpEmail(values.name, values.email, values.password);
-        toast({ type: "success", title: "Account created" });
+        const from =
+          (location.state as { from?: string } | null)?.from ?? "/";
+        navigate(from === "/login" ? "/" : from, { replace: true });
       }
-      navigate("/");
     } catch (err) {
       toast({
         type: "error",
-        title: "Authentication failed",
-        description: getErrorMessage(err, "Check credentials"),
+        title: isInitialSetup ? "Setup failed" : "Sign in failed",
+        description: getErrorMessage(err, "Check your credentials"),
       });
     }
   }
 
-  function toggleMode() {
-    setMode((prev) => (prev === "signin" ? "signup" : "signin"));
-    reset();
-  }
-
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
+    <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4 sm:p-6">
       <Card className="w-full max-w-md space-y-6">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 text-sm font-bold text-white">
-            Z
-          </div>
-          <div>
-            <h1 className="text-lg font-semibold text-slate-900">Zay Admin</h1>
+          <ZayLogo size={40} />
+          <div className="min-w-0">
+            <h1 className="text-lg font-semibold text-slate-900">Zay Commerce</h1>
             <p className="text-xs text-slate-500">
-              {mode === "signin"
-                ? "Sign in to your account"
-                : "Create operator account"}
+              {isInitialSetup
+                ? "Create your Super Admin account to get started"
+                : "Sign in to manage your store"}
             </p>
           </div>
         </div>
 
+        {isInitialSetup && (
+          <div className="flex items-start gap-2.5 rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
+            <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" />
+            <p>
+              First-time setup: this account will be assigned the{" "}
+              <span className="font-semibold text-slate-900">Super Admin</span> role,
+              followed by store onboarding.
+            </p>
+          </div>
+        )}
+
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-          {mode === "signup" && (
+          {isInitialSetup && (
             <Field label="Full Name" required error={errors.name?.message}>
-              <Input {...register("name")} placeholder="Jane Doe" />
+              <Input {...register("name")} placeholder="Jane Doe" autoComplete="name" />
             </Field>
           )}
           <Field label="Email" required error={errors.email?.message}>
             <Input
               type="email"
               {...register("email")}
-              placeholder="admin@zay.local"
+              placeholder="admin@store.com"
+              autoComplete="email"
             />
           </Field>
           <Field label="Password" required error={errors.password?.message}>
@@ -86,38 +95,25 @@ export function LoginPage() {
               type="password"
               {...register("password")}
               placeholder="Minimum 8 characters"
+              autoComplete={isInitialSetup ? "new-password" : "current-password"}
             />
           </Field>
           <Button type="submit" disabled={isSubmitting} className="w-full">
             {isSubmitting
-              ? "Authenticating..."
-              : mode === "signin"
-                ? "Sign In"
-                : "Create Account"}
+              ? isInitialSetup
+                ? "Creating account..."
+                : "Signing in..."
+              : isInitialSetup
+                ? "Create Super Admin & Continue"
+                : "Sign In"}
           </Button>
         </form>
 
-        <div className="flex items-center justify-between border-t border-slate-100 pt-4 text-xs">
-          <button
-            type="button"
-            onClick={toggleMode}
-            className="cursor-pointer text-indigo-600 hover:underline"
-          >
-            {mode === "signin"
-              ? "Need an account? Sign up"
-              : "Have an account? Sign in"}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setRoleKey("super_admin");
-              navigate("/");
-            }}
-            className="cursor-pointer font-medium text-slate-600 hover:text-slate-900"
-          >
-            Continue as Dev Admin →
-          </button>
-        </div>
+        {!isInitialSetup && (
+          <p className="border-t border-slate-100 pt-4 text-center text-xs text-slate-400">
+            Need access? Ask an admin to invite you in Settings → Users.
+          </p>
+        )}
       </Card>
     </div>
   );

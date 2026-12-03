@@ -7,9 +7,11 @@ import Link from "next/link";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import { formatOrderNumber } from "@zay/types";
 import {
   Button,
   Card,
+  DialogModal,
   EmptyState,
   Field,
   Input,
@@ -32,6 +34,7 @@ export function AccountView() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
 
   const sessionQuery = useQuery({
     queryKey: ["storefront", "session"],
@@ -81,6 +84,7 @@ export function AccountView() {
   const signOutMutation = useMutation({
     mutationFn: accountApi.signOut,
     onSuccess: () => {
+      setSignOutConfirmOpen(false);
       toast({ type: "info", title: "Signed out" });
       void queryClient.invalidateQueries({ queryKey: ["storefront", "session"] });
       void queryClient.removeQueries({ queryKey: ["storefront", "orders"] });
@@ -89,7 +93,7 @@ export function AccountView() {
 
   if (sessionQuery.isLoading) {
     return (
-      <main className="mx-auto max-w-4xl px-6 py-12">
+      <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
         <Card className="space-y-4">
           <Skeleton className="h-7 w-48" />
           <Skeleton className="h-24 w-full" />
@@ -100,8 +104,8 @@ export function AccountView() {
 
   if (!user) {
     return (
-      <main className="mx-auto max-w-md px-6 py-16">
-        <Card className="space-y-6 p-8">
+      <main className="mx-auto max-w-md px-4 py-10 sm:px-6 sm:py-16">
+        <Card className="space-y-6 p-5 sm:p-8">
           <div className="space-y-1">
             <h1 className="text-2xl font-semibold tracking-tight text-neutral-950">
               {mode === "signin" ? "Sign in" : "Create account"}
@@ -193,7 +197,7 @@ export function AccountView() {
   const orders = ordersQuery.data?.orders ?? [];
 
   return (
-    <main className="mx-auto max-w-5xl space-y-8 px-6 py-12">
+    <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:space-y-8 sm:px-6 sm:py-12">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-neutral-200/70 pb-6">
         <div className="flex items-center gap-3.5">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-neutral-950 text-white">
@@ -211,7 +215,7 @@ export function AccountView() {
           size="sm"
           variant="secondary"
           disabled={signOutMutation.isPending}
-          onClick={() => signOutMutation.mutate()}
+          onClick={() => setSignOutConfirmOpen(true)}
         >
           <LogOut className="h-3.5 w-3.5" />
           Sign out
@@ -246,7 +250,7 @@ export function AccountView() {
             {orders.map((order) => (
               <Card
                 key={order.id}
-                className="flex flex-wrap items-center justify-between gap-4 p-5"
+                className="flex flex-wrap items-center justify-between gap-4 p-4 sm:p-5"
               >
                 <div className="flex items-center gap-3.5">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-stone-100 text-neutral-700">
@@ -255,7 +259,7 @@ export function AccountView() {
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="text-sm font-semibold text-neutral-950">
-                        Order #{order.displayId}
+                        Order {formatOrderNumber(order.displayId)}
                       </p>
                       <StatusBadge status={order.paymentStatus} />
                       <StatusBadge status={order.fulfillmentStatus} />
@@ -283,6 +287,44 @@ export function AccountView() {
           </div>
         )}
       </section>
+
+      <DialogModal
+        open={signOutConfirmOpen}
+        onClose={() => !signOutMutation.isPending && setSignOutConfirmOpen(false)}
+        ariaLabel="Confirm sign out"
+        className="max-w-sm"
+      >
+        <div className="space-y-4 p-5 sm:p-6">
+          <div className="space-y-1">
+            <h2 className="text-base font-semibold text-neutral-950">
+              Sign out of your account?
+            </h2>
+            <p className="text-xs text-neutral-500">
+              You can sign back in anytime to view your orders and shipment updates.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              disabled={signOutMutation.isPending}
+              onClick={() => setSignOutConfirmOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="danger"
+              disabled={signOutMutation.isPending}
+              onClick={() => signOutMutation.mutate()}
+            >
+              {signOutMutation.isPending ? "Signing out..." : "Sign out"}
+            </Button>
+          </div>
+        </div>
+      </DialogModal>
     </main>
   );
 }

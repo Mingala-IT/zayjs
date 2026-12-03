@@ -1,5 +1,10 @@
-export const STORE_API_URL =
-  process.env.NEXT_PUBLIC_ZAY_SERVER_URL ?? "http://localhost:9000";
+import { resolveClientApiUrl } from "@zay/config/client";
+
+export function getStoreApiUrl(): string {
+  return resolveClientApiUrl(process.env.NEXT_PUBLIC_ZAY_SERVER_URL);
+}
+
+export const STORE_API_URL = getStoreApiUrl();
 
 export class StoreApiError extends Error {
   readonly status: number;
@@ -14,14 +19,15 @@ export class StoreApiError extends Error {
 export async function storeFetch<T>(
   path: string,
   init: RequestInit = {},
-  baseUrl = STORE_API_URL,
+  baseUrl?: string,
 ): Promise<T> {
+  const resolvedBaseUrl = baseUrl ?? getStoreApiUrl();
   const headers = new Headers(init.headers);
   if (init.body && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
 
-  const res = await fetch(`${baseUrl}${path}`, {
+  const res = await fetch(`${resolvedBaseUrl}${path}`, {
     ...init,
     headers,
     cache: init.cache ?? "no-store",

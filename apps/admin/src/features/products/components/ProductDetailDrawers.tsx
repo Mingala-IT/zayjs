@@ -193,7 +193,7 @@ export function AddVariantDrawer({
         <Field label="SKU">
           <Input {...register("sku")} />
         </Field>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="USD (cents)" error={errors.usdCents?.message}>
             <Input type="number" min={0} {...register("usdCents")} />
           </Field>

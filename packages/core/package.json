@@ -19,6 +19,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@zay/config": "workspace:*",
     "@zay/db": "workspace:*",
     "@zay/types": "workspace:*",
     "better-auth": "^1.2.5",

@@ -11,7 +11,11 @@ import type {
   ZayDbClient,
 } from "@zay/db";
 import type { ProviderKind, ZayConfig } from "@zay/types";
-import { createZayAuth, type ZayAuthInstance } from "../auth/better-auth.js";
+import {
+  createAdminAuth,
+  createCustomerAuth,
+  type ZayAuthInstance,
+} from "../auth/better-auth.js";
 import type { CronScheduler } from "../cron/scheduler.js";
 import type { DurableEventBus, WebhookFetchFn } from "../events/durable-event-bus.js";
 import type { ProviderRegistry } from "../providers/registry.js";
@@ -46,6 +50,7 @@ export interface ZayKernel {
   readonly storeApp: Hono<ZayHonoEnv>;
   readonly adminApp: Hono<ZayHonoEnv>;
   readonly auth: ZayAuthInstance | null;
+  readonly customerAuth: ZayAuthInstance | null;
   readonly providers: ProviderRegistry;
   readonly workflows: WorkflowEngine;
   readonly coreWorkflows: ZayCoreWorkflows;
@@ -80,8 +85,16 @@ export async function createZayKernel(
 
   registerRemoteQueryAdapters(container.remoteQuery, container.modules);
 
-  const auth = options.dbClient
-    ? createZayAuth({
+  const adminAuth = options.dbClient
+    ? createAdminAuth({
+        dbClient: options.dbClient,
+        baseURL: options.authBaseURL,
+        trustedOrigins: config.server?.corsOrigins,
+      })
+    : null;
+
+  const customerAuth = options.dbClient
+    ? createCustomerAuth({
         dbClient: options.dbClient,
         baseURL: options.authBaseURL,
         trustedOrigins: config.server?.corsOrigins,
@@ -91,7 +104,8 @@ export async function createZayKernel(
   const { app, storeApp, adminApp } = createKernelApps({
     config,
     container,
-    auth,
+    adminAuth,
+    customerAuth,
     dbClient: options.dbClient,
     authMiddleware: options.authMiddleware,
   });
@@ -130,7 +144,7 @@ export async function createZayKernel(
         framework: "zay",
         version: ZAY_KERNEL_VERSION,
         persistence: options.dbClient ? "postgres" : "memory",
-        authEnabled: Boolean(auth),
+        authEnabled: Boolean(adminAuth && customerAuth),
         plugins: loadedPlugins,
         providers: container.providers.list(),
         permissions: container.rbac.listPermissions(),
@@ -153,7 +167,8 @@ export async function createZayKernel(
     app,
     storeApp,
     adminApp,
-    auth,
+    auth: adminAuth,
+    customerAuth,
     providers: container.providers,
     workflows: container.workflows,
     coreWorkflows: container.coreWorkflows,

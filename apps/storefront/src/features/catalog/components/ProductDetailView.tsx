@@ -51,7 +51,7 @@ export function ProductDetailView({
   }
 
   return (
-    <main className="mx-auto max-w-6xl px-6 py-10">
+    <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
       <Link
         href="/#catalog"
         className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-500 transition hover:text-neutral-950"
@@ -60,7 +60,7 @@ export function ProductDetailView({
         Back to shop
       </Link>
 
-      <div className="mt-8 grid items-start gap-12 lg:grid-cols-12">
+      <div className="mt-6 grid items-start gap-8 sm:mt-8 lg:grid-cols-12 lg:gap-12">
         <div className="overflow-hidden rounded-3xl bg-stone-100 lg:col-span-7">
           <div className="flex aspect-[4/5] w-full items-center justify-center">
             {product.thumbnail ? (
@@ -89,10 +89,10 @@ export function ProductDetailView({
                 {product.subtitle}
               </p>
             )}
-            <h1 className="text-3xl font-semibold tracking-tight text-neutral-950">
+            <h1 className="text-2xl font-semibold tracking-tight text-neutral-950 sm:text-3xl">
               {product.title}
             </h1>
-            <p className="pt-1 text-xl font-semibold tabular-nums text-neutral-950">
+            <p className="pt-1 text-lg font-semibold tabular-nums text-neutral-950 sm:text-xl">
               {formatStorePrice(priceAmount, activeCurrency)}
             </p>
           </div>

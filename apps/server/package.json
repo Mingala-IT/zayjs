@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@hono/node-server": "^1.13.7",
+    "@zay/config": "workspace:*",
     "@zay/core": "workspace:*",
     "@zay/db": "workspace:*",
     "@zay/types": "workspace:*",

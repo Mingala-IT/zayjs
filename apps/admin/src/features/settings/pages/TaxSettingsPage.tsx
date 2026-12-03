@@ -243,7 +243,7 @@ export function TaxSettingsPage() {
           className="space-y-4"
           noValidate
         >
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field
               label="Country (ISO2)"
               required
@@ -351,7 +351,7 @@ export function TaxSettingsPage() {
                 noValidate
               >
                 <p className="text-xs font-semibold text-slate-900">Add Override Rate</p>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <Field
                     label="Rate Name"
                     required
@@ -372,7 +372,7 @@ export function TaxSettingsPage() {
                   </Field>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <Field label="Target Rule">
                     <Controller
                       control={rateForm.control}

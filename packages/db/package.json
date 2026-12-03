@@ -21,6 +21,7 @@
     "db:seed": "tsx src/seed.ts"
   },
   "dependencies": {
+    "@zay/config": "workspace:*",
     "@zay/types": "workspace:*",
     "drizzle-orm": "^0.38.4",
     "pg": "^8.13.1"

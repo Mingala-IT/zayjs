@@ -2,6 +2,7 @@
 
 import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
+import { formatOrderNumber } from "@zay/types";
 import { useToast } from "@zay/ui";
 import { useCart } from "@/features/cart/hooks/useCart";
 import { getStoreErrorMessage } from "@/shared/lib/format";
@@ -31,7 +32,7 @@ export function usePlaceOrder() {
     },
     onSuccess: (completed) => {
       clearCart();
-      toast({ type: "success", title: `Order #${completed.order.displayId} placed` });
+      toast({ type: "success", title: `Order ${formatOrderNumber(completed.order.displayId)} placed` });
       router.push(`/orders/${completed.order.id}`);
     },
     onError: (err) => {

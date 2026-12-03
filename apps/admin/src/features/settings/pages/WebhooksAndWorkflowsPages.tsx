@@ -350,7 +350,7 @@ export function WebhooksSettingsPage() {
                 {form.formState.errors.events.message}
               </p>
             )}
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {WEBHOOK_EVENT_PRESETS.map((ev) => {
                 const checked = selectedEvents.includes(ev);
                 return (

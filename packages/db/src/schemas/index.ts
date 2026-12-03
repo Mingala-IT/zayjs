@@ -34,7 +34,13 @@ import { pricingTables } from "./pricing";
 import { stockLocationTables } from "./stock-location";
 import { inventoryTables } from "./inventory";
 import { customerTables } from "./customer";
-import { authTables } from "./auth";
+import {
+  authTables,
+  customerAuthAccounts,
+  customerAuthSessions,
+  customerAuthUsers,
+  customerAuthVerifications,
+} from "./auth";
 import { promotionTables } from "./promotion";
 import { cartTables } from "./cart";
 import { paymentTables } from "./payment";
@@ -54,6 +60,10 @@ export const allCoreTables = {
   ...inventoryTables,
   ...customerTables,
   ...authTables,
+  customerAuthUsers,
+  customerAuthSessions,
+  customerAuthAccounts,
+  customerAuthVerifications,
   ...promotionTables,
   ...cartTables,
   ...paymentTables,

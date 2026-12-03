@@ -24,7 +24,7 @@ export function DialogModal({
         <BaseDialog.Popup
           aria-label={ariaLabel}
           className={cn(
-            "fixed top-24 left-1/2 z-50 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-slate-900/10 outline-none",
+            "fixed top-10 left-1/2 z-50 max-h-[calc(100dvh-5rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 overflow-y-auto rounded-2xl bg-white shadow-2xl ring-1 ring-slate-900/10 outline-none sm:top-24",
             className,
           )}
         >

@@ -67,7 +67,7 @@ export function DataTable<T>({
   return (
     <Card className="overflow-hidden p-0">
       {(onSearchChange || (filters && filters.length > 0)) && (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-3.5 py-3 sm:px-5 sm:py-3.5">
           <div className="flex flex-wrap items-center gap-1.5">
             {filters?.map((f) => (
               <button
@@ -125,7 +125,7 @@ export function DataTable<T>({
                   <th
                     key={col.key}
                     className={cn(
-                      "whitespace-nowrap px-5 py-3",
+                      "whitespace-nowrap px-3.5 py-3 sm:px-5",
                       col.align === "right" && "text-right",
                     )}
                   >
@@ -139,7 +139,7 @@ export function DataTable<T>({
                 Array.from({ length: 4 }).map((_, idx) => (
                   <tr key={idx}>
                     {columns.map((col) => (
-                      <td key={col.key} className="px-5 py-4">
+                      <td key={col.key} className="px-3.5 py-4 sm:px-5">
                         <Skeleton className="h-4 w-24" />
                       </td>
                     ))}
@@ -169,7 +169,7 @@ export function DataTable<T>({
                       <td
                         key={col.key}
                         className={cn(
-                          "px-5 py-3.5",
+                          "px-3.5 py-3.5 sm:px-5",
                           col.align === "right" && "whitespace-nowrap text-right",
                         )}
                       >
@@ -185,7 +185,7 @@ export function DataTable<T>({
       )}
 
       {!error && onPageChange && totalCount > 0 && (
-        <div className="flex items-center justify-between border-t border-slate-100 px-5 py-3 text-xs text-slate-500">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-3.5 py-3 text-xs text-slate-500 sm:px-5">
           <span>
             {start}–{end} of {totalCount}
           </span>

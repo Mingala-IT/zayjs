@@ -1,7 +1,9 @@
 import { ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { PluginSlot, useCanPermission } from "@zay/admin-sdk";
+import { formatOrderNumber } from "@zay/types";
 import { Card, PageHeader, Skeleton, StatusBadge } from "@zay/ui";
+import { OnboardingChecklistCard } from "@/features/onboarding/components/OnboardingChecklistCard";
 import { QueryErrorCard } from "@/shared/components/QueryState";
 import { formatDateTime, formatMinorAmount } from "@/shared/lib/format";
 import { useDashboardData } from "../hooks/useDashboard";
@@ -28,7 +30,14 @@ export function DashboardPage() {
 
       <PluginSlot name="dashboard.before" className="space-y-4" />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <OnboardingChecklistCard
+        storeConfigured={Boolean(channelsQuery.data?.sales_channels.length)}
+        regionsCount={regionsQuery.data?.regions.length ?? 0}
+        productsCount={productsQuery.data?.count ?? 0}
+        ordersCount={ordersQuery.data?.count ?? 0}
+      />
+
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Card>
           <p className="text-xs font-medium text-slate-500">Orders</p>
           {ordersQuery.isLoading ? (
@@ -110,20 +119,22 @@ export function DashboardPage() {
                   <Link
                     key={order.id}
                     to={`/orders/${order.id}`}
-                    className="flex items-center justify-between py-3 text-sm transition hover:bg-slate-50/60"
+                    className="flex flex-col gap-2 py-3 text-sm transition hover:bg-slate-50/60 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
                   >
-                    <div>
-                      <p className="font-medium text-slate-900">
-                        #{order.displayId} · {order.email ?? "Guest"}
+                    <div className="min-w-0">
+                      <p className="truncate font-medium text-slate-900">
+                        {formatOrderNumber(order.displayId)} · {order.email ?? "Guest"}
                       </p>
                       <p className="text-xs text-slate-400">
                         {formatDateTime(order.createdAt)}
                       </p>
                     </div>
-                    <div className="flex items-center gap-3">
-                      <StatusBadge status={order.paymentStatus} />
-                      <StatusBadge status={order.fulfillmentStatus} />
-                      <span className="font-semibold text-slate-900">
+                    <div className="flex flex-wrap items-center justify-between gap-2 sm:shrink-0 sm:justify-end sm:gap-3">
+                      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                        <StatusBadge status={order.paymentStatus} />
+                        <StatusBadge status={order.fulfillmentStatus} />
+                      </div>
+                      <span className="whitespace-nowrap font-semibold tabular-nums text-slate-900">
                         {formatMinorAmount(order.total, order.currencyCode)}
                       </span>
                     </div>

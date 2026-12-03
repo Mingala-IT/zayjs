@@ -71,12 +71,12 @@ export function ProductCard({
         </Link>
 
         {firstVariant && activeRegionId && (
-          <div className="pointer-events-none absolute inset-x-3 bottom-3 translate-y-1 opacity-100 transition duration-200 sm:opacity-0 sm:group-hover:translate-y-0 sm:group-hover:opacity-100">
+          <div className="pointer-events-none absolute inset-x-2 bottom-2 translate-y-0 opacity-100 transition duration-200 sm:inset-x-3 sm:bottom-3 sm:translate-y-1 sm:opacity-0 sm:group-hover:translate-y-0 sm:group-hover:opacity-100">
             <button
               type="button"
               disabled={adding}
               onClick={() => void handleQuickAdd()}
-              className="pointer-events-auto inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-neutral-950/92 px-3.5 py-2.5 text-xs font-medium text-white shadow-sm backdrop-blur-sm transition hover:bg-neutral-900 disabled:cursor-not-allowed disabled:opacity-60"
+              className="pointer-events-auto inline-flex w-full cursor-pointer items-center justify-center gap-1 rounded-xl bg-neutral-950/92 px-2.5 py-2 text-[11px] font-medium text-white shadow-sm backdrop-blur-sm transition hover:bg-neutral-900 disabled:cursor-not-allowed disabled:opacity-60 sm:gap-1.5 sm:px-3.5 sm:py-2.5 sm:text-xs"
             >
               <Plus className="h-3.5 w-3.5" />
               {adding ? "Adding..." : "Quick add"}
@@ -85,21 +85,21 @@ export function ProductCard({
         )}
       </div>
 
-      <div className="mt-3.5 flex items-start justify-between gap-3">
+      <div className="mt-2.5 flex flex-col gap-1 sm:mt-3.5 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
         <div className="min-w-0">
           <Link
             href={`/products/${product.id}`}
-            className="block truncate text-sm font-medium text-neutral-950 transition hover:text-neutral-600"
+            className="block truncate text-xs font-medium text-neutral-950 transition hover:text-neutral-600 sm:text-sm"
           >
             {product.title}
           </Link>
-          <p className="mt-0.5 truncate text-xs text-neutral-500">
+          <p className="mt-0.5 truncate text-[11px] text-neutral-500 sm:text-xs">
             {product.subtitle || firstVariant?.title || "Standard"}
           </p>
         </div>
 
-        <div className="shrink-0 text-right">
-          <p className="text-sm font-medium tabular-nums text-neutral-950">
+        <div className="shrink-0 sm:text-right">
+          <p className="text-xs font-medium tabular-nums text-neutral-950 sm:text-sm">
             {formatStorePrice(price?.calculatedAmount, activeCurrency)}
           </p>
           {variantCount > 1 && (

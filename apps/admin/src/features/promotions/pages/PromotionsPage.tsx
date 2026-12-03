@@ -251,7 +251,7 @@ export function PromotionsPage() {
               className="uppercase"
             />
           </Field>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Discount Type">
               <Controller
                 control={form.control}
@@ -278,7 +278,7 @@ export function PromotionsPage() {
               <Input maxLength={3} {...form.register("currencyCode")} placeholder="usd" />
             </Field>
           )}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Status">
               <Controller
                 control={form.control}

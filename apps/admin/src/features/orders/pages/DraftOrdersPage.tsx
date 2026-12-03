@@ -5,7 +5,7 @@ import { Controller, useForm } from "react-hook-form";
 import { Link, useNavigate } from "react-router-dom";
 import { z } from "zod";
 import { PermissionGate } from "@zay/admin-sdk";
-import type { DraftOrderDTO } from "@zay/types";
+import { formatOrderNumber, type DraftOrderDTO } from "@zay/types";
 import {
   Badge,
   Button,
@@ -95,7 +95,7 @@ export function DraftOrdersPage() {
             <FileText className="h-4 w-4" />
           </div>
           <div>
-            <p className="font-medium text-slate-900">Draft #{d.displayId}</p>
+            <p className="font-medium text-slate-900">Draft {formatOrderNumber(d.displayId)}</p>
             <p className="text-xs text-slate-500">{d.email ?? "No email"}</p>
           </div>
         </div>
@@ -276,7 +276,7 @@ export function DraftOrdersPage() {
             />
           </Field>
 
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <Field
               label="Unit Price"
               required
