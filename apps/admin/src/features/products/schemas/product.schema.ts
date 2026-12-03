@@ -1,10 +1,11 @@
+import { isValidHandle } from "@zay/utils";
 import { z } from "zod";
 
 const kebabOptional = z
   .string()
   .trim()
-  .refine((v) => v === "" || /^[a-z0-9-]+$/.test(v), {
-    message: "Handle must be lowercase letters, numbers, and hyphens",
+  .refine((v) => v === "" || isValidHandle(v), {
+    message: "Handle must contain letters, numbers, and single hyphens",
   });
 
 export const createProductFormSchema = z.object({

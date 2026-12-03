@@ -25,21 +25,47 @@ import {
   type UpdateProductInput,
   type UpdateProductVariantInput,
 } from "@zay/types";
+import { slugifyHandle } from "@zay/utils";
 
-function slugifyHandle(title: string): string {
-  const base = title
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-  return base.length > 0 ? base : `item-${Date.now()}`;
-}
+const HANDLE_COLLISION_ATTEMPTS = 25;
 
 export class ProductService {
   constructor(
     private readonly repo: ProductRepository,
     private readonly events?: EventBusLike,
   ) {}
+
+  private async resolveUniqueHandle(
+    kind: "product" | "collection" | "category",
+    explicitHandle: string | undefined,
+    fallbackTitle: string,
+    excludeId?: string,
+  ): Promise<string> {
+    if (explicitHandle !== undefined) {
+      const normalized = explicitHandle.trim().normalize("NFKC").toLowerCase();
+      const taken = await this.repo.hasHandle(kind, normalized, excludeId);
+      if (taken) {
+        throw new Error(`${kind} handle "${normalized}" is already in use`);
+      }
+      return normalized;
+    }
+
+    const prefix =
+      kind === "product" ? "item" : kind === "collection" ? "collection" : "category";
+    const base = slugifyHandle(fallbackTitle, prefix);
+    if (!(await this.repo.hasHandle(kind, base, excludeId))) {
+      return base;
+    }
+
+    for (let suffix = 2; suffix <= HANDLE_COLLISION_ATTEMPTS + 1; suffix++) {
+      const candidate = `${base}-${suffix}`;
+      if (!(await this.repo.hasHandle(kind, candidate, excludeId))) {
+        return candidate;
+      }
+    }
+
+    return `${base}-${Date.now().toString(36)}`;
+  }
 
   list(filters?: ProductListFilters): Promise<ProductDTO[]> {
     return this.repo.list(filters);
@@ -59,13 +85,20 @@ export class ProductService {
 
   async create(rawInput: CreateProductInput): Promise<ProductDTO> {
     const parsed = createProductSchema.parse(rawInput);
-    const handle = parsed.handle ?? slugifyHandle(parsed.title);
+    const handle = await this.resolveUniqueHandle("product", parsed.handle, parsed.title);
     return this.repo.create({ ...parsed, handle });
   }
 
   async update(id: string, rawInput: UpdateProductInput): Promise<ProductDTO | null> {
     const parsed = updateProductSchema.parse(rawInput);
-    const updated = await this.repo.update(id, parsed);
+    const handle =
+      parsed.handle !== undefined
+        ? await this.resolveUniqueHandle("product", parsed.handle, parsed.title ?? parsed.handle, id)
+        : undefined;
+    const updated = await this.repo.update(id, {
+      ...parsed,
+      ...(handle !== undefined ? { handle } : {}),
+    });
     if (updated) {
       await this.events?.emit("product.updated", { productId: updated.id });
     }
@@ -111,20 +144,32 @@ export class ProductService {
     return this.repo.listCollections();
   }
 
-  createCollection(
+  async createCollection(
     rawInput: CreateProductCollectionInput,
   ): Promise<ProductCollectionDTO> {
     const parsed = createProductCollectionSchema.parse(rawInput);
-    const handle = parsed.handle ?? slugifyHandle(parsed.title);
+    const handle = await this.resolveUniqueHandle("collection", parsed.handle, parsed.title);
     return this.repo.createCollection({ ...parsed, handle });
   }
 
-  updateCollection(
+  async updateCollection(
     id: string,
     rawInput: UpdateProductCollectionInput,
   ): Promise<ProductCollectionDTO | null> {
     const parsed = updateProductCollectionSchema.parse(rawInput);
-    return this.repo.updateCollection(id, parsed);
+    const handle =
+      parsed.handle !== undefined
+        ? await this.resolveUniqueHandle(
+            "collection",
+            parsed.handle,
+            parsed.title ?? parsed.handle,
+            id,
+          )
+        : undefined;
+    return this.repo.updateCollection(id, {
+      ...parsed,
+      ...(handle !== undefined ? { handle } : {}),
+    });
   }
 
   deleteCollection(id: string): Promise<boolean> {
@@ -136,20 +181,32 @@ export class ProductService {
     return this.repo.listCategories();
   }
 
-  createCategory(
+  async createCategory(
     rawInput: CreateProductCategoryInput,
   ): Promise<ProductCategoryDTO> {
     const parsed = createProductCategorySchema.parse(rawInput);
-    const handle = parsed.handle ?? slugifyHandle(parsed.name);
+    const handle = await this.resolveUniqueHandle("category", parsed.handle, parsed.name);
     return this.repo.createCategory({ ...parsed, handle });
   }
 
-  updateCategory(
+  async updateCategory(
     id: string,
     rawInput: UpdateProductCategoryInput,
   ): Promise<ProductCategoryDTO | null> {
     const parsed = updateProductCategorySchema.parse(rawInput);
-    return this.repo.updateCategory(id, parsed);
+    const handle =
+      parsed.handle !== undefined
+        ? await this.resolveUniqueHandle(
+            "category",
+            parsed.handle,
+            parsed.name ?? parsed.handle,
+            id,
+          )
+        : undefined;
+    return this.repo.updateCategory(id, {
+      ...parsed,
+      ...(handle !== undefined ? { handle } : {}),
+    });
   }
 
   deleteCategory(id: string): Promise<boolean> {

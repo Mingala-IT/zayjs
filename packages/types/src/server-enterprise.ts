@@ -25,20 +25,47 @@ export interface IdempotencyRecordDTO {
 
 export type WorkflowExecutionStatus =
   | "running"
+  | "compensating"
   | "completed"
   | "compensated"
   | "failed";
+
+export type WorkflowStepStatus =
+  | "running"
+  | "completed"
+  | "failed"
+  | "compensating"
+  | "compensated"
+  | "comp_failed";
+
+export interface WorkflowStepExecutionDTO {
+  id: string;
+  executionId: string;
+  stepName: string;
+  stepIndex: number;
+  status: WorkflowStepStatus;
+  inputSnapshot: unknown;
+  outputSnapshot: unknown;
+  compensateInput: unknown;
+  attempt: number;
+  errorMessage: string | null;
+  startedAt: string;
+  finishedAt: string | null;
+}
 
 export interface WorkflowExecutionDTO {
   id: string;
   workflowName: string;
   status: WorkflowExecutionStatus;
+  activeStep?: string | null;
+  lastHeartbeatAt?: string | null;
   executedSteps: string[];
   compensations: Array<{
     stepName: string;
     status: CompensationOutcome["status"];
     error?: string;
   }>;
+  steps?: WorkflowStepExecutionDTO[];
   errorMessage: string | null;
   durationMs: number | null;
   metadata: Record<string, unknown> | null;
@@ -52,6 +79,7 @@ export interface WorkflowExecutionDTO {
 
 export type OrderEventType =
   | "order.placed"
+  | "order.payment_failed"
   | "payment.captured"
   | "payment.refunded"
   | "fulfillment.created"

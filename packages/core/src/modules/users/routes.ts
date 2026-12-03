@@ -40,7 +40,7 @@ export function createInvitesAdminRouter(
   service: UserInviteService,
   rbac: RbacServiceLike,
   providers?: ProviderRegistryLike,
-  notificationProviderId = "console",
+  notificationProviderId?: string,
 ): Hono<ZayHonoEnv> {
   const router = new Hono<ZayHonoEnv>();
 
@@ -59,7 +59,9 @@ export function createInvitesAdminRouter(
     if (providers) {
       try {
         const origin = c.req.header("origin")?.replace(/\/+$/, "") ?? "http://localhost:5173";
-        const notifier = providers.get("notification", notificationProviderId);
+        const notifier = notificationProviderId
+          ? providers.get("notification", notificationProviderId)
+          : providers.getNotificationByChannel("email");
         await notifier.send({
           to: invite.email,
           channel: "email",

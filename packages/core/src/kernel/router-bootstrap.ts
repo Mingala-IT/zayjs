@@ -632,6 +632,84 @@ export function createKernelApps(opts: RouterBootstrapOptions): {
       201,
     );
   });
+  storeApp.post("/webhooks/payments/:providerId", async (c) => {
+    const providerId = c.req.param("providerId");
+    const rawBody = await c.req.text();
+    const headers: Record<string, string | undefined> = {};
+    c.req.raw.headers.forEach((value, key) => {
+      headers[key.toLowerCase()] = value;
+    });
+
+    const result = await modules.payment.reconcileWebhookEvent(
+      providerId,
+      rawBody,
+      headers,
+    );
+
+    if (result.handled && result.paymentCollectionId && result.collection) {
+      const { map } = await linkRegistry.findLinkedIds(
+        "payment_collection",
+        "order",
+        [result.paymentCollectionId],
+      );
+      const orderIds = map.get(result.paymentCollectionId) ?? [];
+
+      for (const orderId of orderIds) {
+        const order = await modules.order.retrieve(orderId);
+        if (!order) continue;
+
+        if (result.event === "failed" || result.event === "canceled") {
+          if (order.status !== "canceled") {
+            await modules.order.updateStatuses(orderId, {
+              status: "canceled",
+              paymentStatus: result.collection.status,
+            });
+            await modules.order
+              .addEvent(orderId, {
+                type: "order.payment_failed",
+                message: `Payment ${result.event} via ${providerId} webhook`,
+                metadata: { paymentId: result.paymentId },
+              })
+              .catch(() => {});
+
+            const resIds = Array.isArray(order.metadata?.reservationIds)
+              ? (order.metadata.reservationIds as string[])
+              : [];
+            for (const resId of resIds) {
+              await modules.inventory.deleteReservation(resId).catch(() => {});
+            }
+
+            await container.events.emit("order.payment_failed", {
+              orderId,
+              paymentId: result.paymentId,
+              reason: `webhook:${result.event}`,
+            });
+          }
+        } else {
+          await modules.order.updateStatuses(orderId, {
+            paymentStatus: result.collection.status,
+          });
+          if (result.event === "captured") {
+            await modules.order
+              .addEvent(orderId, {
+                type: "payment.captured",
+                message: `Payment captured via ${providerId} webhook`,
+                metadata: { paymentId: result.paymentId },
+              })
+              .catch(() => {});
+          }
+        }
+      }
+    }
+
+    return c.json({
+      received: true,
+      handled: result.handled,
+      event: result.event ?? null,
+      paymentId: result.paymentId ?? null,
+      reason: result.reason ?? null,
+    });
+  });
   storeApp.get("/search", async (c) => {
     const q = c.req.query("q")?.trim() ?? "";
     const categoryId = c.req.query("category_id")?.trim() || undefined;
@@ -793,7 +871,7 @@ export function createKernelApps(opts: RouterBootstrapOptions): {
   );
   adminApp.route(
     "/workflows/executions",
-    createWorkflowExecutionsAdminRouter(container.workflowExecutionRepo, rbac),
+    createWorkflowExecutionsAdminRouter(container.workflowExecutionRepo, rbac, workflows),
   );
   adminApp.route("/webhooks", createWebhooksAdminRouter(container.webhookRepo, rbac));
   adminApp.route(

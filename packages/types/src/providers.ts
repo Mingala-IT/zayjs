@@ -47,6 +47,20 @@ export interface PaymentSessionResult {
   data: Record<string, unknown>;
 }
 
+export type PaymentWebhookEvent =
+  | "authorized"
+  | "captured"
+  | "failed"
+  | "canceled"
+  | "refunded";
+
+export interface PaymentWebhookResult {
+  event: PaymentWebhookEvent;
+  externalTransactionId: string;
+  amount?: number;
+  raw?: Record<string, unknown>;
+}
+
 export interface PaymentProvider {
   readonly id: string;
   readonly displayName?: string;
@@ -56,6 +70,10 @@ export interface PaymentProvider {
   refund(transactionId: string, amount: number, reason?: string): Promise<PaymentOperationResult>;
   cancel(transactionId: string): Promise<PaymentOperationResult>;
   getStatus(transactionId: string): Promise<PaymentStatus>;
+  handleWebhook?(
+    rawBody: string,
+    headers: Record<string, string | undefined>,
+  ): Promise<PaymentWebhookResult | null>;
 }
 
 // --- Fulfillment Provider ---

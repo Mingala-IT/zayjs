@@ -3,37 +3,57 @@ title: Domain Isolation
 description: Decouple commerce modules with defineLink pivots and remoteQuery.graph().
 ---
 
-In a monolithic backend, tables quickly tangle together with foreign keys across unrelated domains. ZayJS prevents coupling by enforcing **strict domain isolation**.
+In a monolithic backend, tables tangle with foreign keys across unrelated domains. ZayJS prevents coupling by enforcing **strict domain isolation**.
 
 ## Isolation Rules
 
-- Each domain owns its own Drizzle schema file (`packages/db/src/schemas/<module>.ts`) and core service (`packages/core/src/modules/<module>/`).
-- A domain service **never** imports another module's Drizzle tables or runs cross-module SQL joins directly, keeping every module decoupled and replaceable.
-- Cross-module relationships are declared with **`defineLink(...)`** in `@zay/db` (creating a lightweight pivot table without cross-module SQL `FOREIGN KEY` constraints).
+- Each domain owns its own Drizzle schema (`packages/db/src/schemas/<module>.ts`) and service (`packages/core/src/modules/<module>/`).
+- Domain services **never** import another module's tables or run cross-module SQL joins directly.
+- Cross-module relationships route through **`defineLink(...)`** pivot tables with zero cross-module SQL `FOREIGN KEY` constraints.
 
-## Cross-Module Queries
+## RemoteQuery v2 Graphs
 
-When you need data spanning multiple modules (for example, products with their linked sales channels, or orders with their payment collections), query through `remoteQuery.graph(...)`:
+Query across modules with nested dot paths (`variants.price_set`), operator filters, dot-path projections, sorting, and pagination via `graphWithCount()`:
 
 ```ts
-const products = await kernel.remoteQuery.graph({
+const page = await kernel.remoteQuery.graphWithCount({
   entity: "product",
-  fields: ["id", "title", "handle", "sales_channel.*"],
-  filters: { status: "published" },
+  filters: {
+    status: "published",
+    "sales_channel.id": "sc_web",
+    title: { $contains: "Tea" },
+  },
+  fields: ["id", "title", "variants.sku", "variants.price_set.*"],
+  links: [
+    "sales_channel",
+    { path: "variants", sort: { sku: "asc" } },
+    "variants.price_set",
+  ],
+  sort: { title: "asc" },
+  pagination: { limit: 20, offset: 0 },
 });
 ```
 
+## Supported Filter Operators
+
+| Operator | Behavior | Example |
+|---|---|---|
+| `$eq` / `$ne` | Exact equality or inequality | `{ status: { $ne: "rejected" } }` |
+| `$in` / `$nin` | Match any or none in an array | `{ "sales_channel.id": { $in: ["sc_web", "sc_app"] } }` |
+| `$gt` / `$gte` / `$lt` / `$lte` | Numeric, Date, or lexical comparisons | `{ "metadata.rank": { $gte: 10 } }` |
+| `$contains` | Case-insensitive substring or array check | `{ title: { $contains: "coffee" } }` |
+
 ## Plugin Module Links
 
-Plugins can link their own custom tables to any core ZayJS entity inside `setup(ctx)`:
+Plugins link custom tables to any core ZayJS entity inside `setup(ctx)`:
 
 ```ts
 import { defineLink } from "@zay/db";
 import { definePlugin } from "@zay/types";
 
 const productReviewLink = defineLink(
-  { module: "product", entity: "product", column: "product_id" },
-  { module: "reviews", entity: "review", column: "review_id" },
+  { module: "product", entity: "product", linkKey: "product_id" },
+  { module: "reviews", entity: "review", linkKey: "review_id" },
 );
 
 export default definePlugin({

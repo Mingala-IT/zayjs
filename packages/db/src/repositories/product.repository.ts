@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type {
   CreateProductCategoryInput,
@@ -23,6 +23,7 @@ import {
   products,
   productVariants,
 } from "../schemas/product.js";
+import { SoftDeletableMemoryMap } from "./in-memory-helpers.js";
 
 export interface ProductListFilters {
   status?: ProductStatus;
@@ -51,6 +52,11 @@ export interface ProductRepository {
   update(id: string, input: UpdateProductInput): Promise<ProductDTO | null>;
   hardDelete(id: string): Promise<boolean>;
   softDelete(id: string): Promise<boolean>;
+  hasHandle(
+    kind: "product" | "collection" | "category",
+    handle: string,
+    excludeId?: string,
+  ): Promise<boolean>;
   // Variant CRUD
   addVariant(productId: string, input: AddVariantRecordInput): Promise<ProductVariantDTO>;
   updateVariant(
@@ -71,32 +77,61 @@ export interface ProductRepository {
   deleteCategory(id: string): Promise<boolean>;
 }
 
+interface StoredProductRecord {
+  product: Omit<ProductDTO, "variants">;
+  variants: SoftDeletableMemoryMap<ProductVariantDTO>;
+}
+
 export class InMemoryProductRepository implements ProductRepository {
-  private readonly productsMap = new Map<string, ProductDTO>();
-  private readonly collectionsMap = new Map<string, ProductCollectionDTO>();
-  private readonly categoriesMap = new Map<string, ProductCategoryDTO>();
+  private readonly productsMap = new SoftDeletableMemoryMap<StoredProductRecord>();
+  private readonly collectionsMap = new SoftDeletableMemoryMap<ProductCollectionDTO>();
+  private readonly categoriesMap = new SoftDeletableMemoryMap<ProductCategoryDTO>();
+
+  private toProductDTO(entry: StoredProductRecord): ProductDTO {
+    return {
+      ...entry.product,
+      options: [...entry.product.options],
+      variants: entry.variants.values().map((v) => ({ ...v, options: { ...v.options } })),
+    };
+  }
+
+  async hasHandle(
+    kind: "product" | "collection" | "category",
+    handle: string,
+    excludeId?: string,
+  ): Promise<boolean> {
+    if (kind === "product") {
+      return this.productsMap
+        .allValues()
+        .some((p) => p.product.handle === handle && p.product.id !== excludeId);
+    }
+    if (kind === "collection") {
+      return this.collectionsMap
+        .allValues()
+        .some((c) => c.handle === handle && c.id !== excludeId);
+    }
+    return this.categoriesMap
+      .allValues()
+      .some((c) => c.handle === handle && c.id !== excludeId);
+  }
 
   async list(filters?: ProductListFilters): Promise<ProductDTO[]> {
-    let items = Array.from(this.productsMap.values());
-    if (filters?.status) items = items.filter((p) => p.status === filters.status);
-    if (filters?.handle) items = items.filter((p) => p.handle === filters.handle);
-    if (filters?.collectionId) items = items.filter((p) => p.collectionId === filters.collectionId);
+    let items = this.productsMap.values();
+    if (filters?.status) items = items.filter((p) => p.product.status === filters.status);
+    if (filters?.handle) items = items.filter((p) => p.product.handle === filters.handle);
+    if (filters?.collectionId) {
+      items = items.filter((p) => p.product.collectionId === filters.collectionId);
+    }
     if (filters?.ids) {
       const idSet = new Set(filters.ids);
-      items = items.filter((p) => idSet.has(p.id));
+      items = items.filter((p) => idSet.has(p.product.id));
     }
-    return items.map((p) => ({
-      ...p,
-      options: [...p.options],
-      variants: p.variants.map((v) => ({ ...v })),
-    }));
+    return items.map((p) => this.toProductDTO(p));
   }
 
   async findById(id: string): Promise<ProductDTO | null> {
     const p = this.productsMap.get(id);
-    return p
-      ? { ...p, options: [...p.options], variants: p.variants.map((v) => ({ ...v })) }
-      : null;
+    return p ? this.toProductDTO(p) : null;
   }
 
   async findByIds(ids: string[]): Promise<ProductDTO[]> {
@@ -107,8 +142,8 @@ export class InMemoryProductRepository implements ProductRepository {
     const idSet = new Set(variantIds);
     const out: ProductVariantDTO[] = [];
     for (const p of this.productsMap.values()) {
-      for (const v of p.variants) {
-        if (idSet.has(v.id)) out.push({ ...v });
+      for (const v of p.variants.values()) {
+        if (idSet.has(v.id)) out.push({ ...v, options: { ...v.options } });
       }
     }
     return out;
@@ -130,64 +165,76 @@ export class InMemoryProductRepository implements ProductRepository {
         ? input.variants
         : [{ title: "Default Variant" }];
 
-    const variants: ProductVariantDTO[] = variantInputs.map((v, idx) => ({
-      id: generateEntityId("var"),
-      productId,
-      title: v.title,
-      sku: v.sku ?? null,
-      barcode: v.barcode ?? null,
-      options: { ...(v.options ?? {}) },
-      manageInventory: v.manageInventory ?? true,
-      allowBackorder: v.allowBackorder ?? false,
-      variantRank: v.variantRank ?? idx,
-      metadata: v.metadata ?? null,
-    }));
+    const variantStore = new SoftDeletableMemoryMap<ProductVariantDTO>();
+    variantInputs.forEach((v, idx) => {
+      const variantDto: ProductVariantDTO = {
+        id: generateEntityId("var"),
+        productId,
+        title: v.title,
+        sku: v.sku ?? null,
+        barcode: v.barcode ?? null,
+        options: { ...(v.options ?? {}) },
+        manageInventory: v.manageInventory ?? true,
+        allowBackorder: v.allowBackorder ?? false,
+        variantRank: v.variantRank ?? idx,
+        metadata: v.metadata ?? null,
+      };
+      variantStore.set(variantDto.id, variantDto);
+    });
 
-    const dto: ProductDTO = {
-      id: productId,
-      title: input.title,
-      subtitle: input.subtitle ?? null,
-      handle: input.handle,
-      description: input.description ?? null,
-      status: input.status ?? "draft",
-      thumbnail: input.thumbnail ?? null,
-      collectionId: input.collectionId ?? null,
-      options,
-      variants,
-      metadata: input.metadata ?? null,
-      createdAt: now,
-      updatedAt: now,
+    const record: StoredProductRecord = {
+      product: {
+        id: productId,
+        title: input.title,
+        subtitle: input.subtitle ?? null,
+        handle: input.handle,
+        description: input.description ?? null,
+        status: input.status ?? "draft",
+        thumbnail: input.thumbnail ?? null,
+        collectionId: input.collectionId ?? null,
+        options,
+        metadata: input.metadata ?? null,
+        createdAt: now,
+        updatedAt: now,
+      },
+      variants: variantStore,
     };
 
-    this.productsMap.set(productId, dto);
-    return dto;
+    this.productsMap.set(productId, record);
+    return this.toProductDTO(record);
   }
 
   async update(id: string, input: UpdateProductInput): Promise<ProductDTO | null> {
     const existing = this.productsMap.get(id);
     if (!existing) return null;
-    const updated: ProductDTO = {
-      ...existing,
-      title: input.title ?? existing.title,
-      subtitle: input.subtitle !== undefined ? input.subtitle : existing.subtitle,
-      handle: input.handle ?? existing.handle,
-      description: input.description !== undefined ? input.description : existing.description,
-      status: input.status ?? existing.status,
-      thumbnail: input.thumbnail !== undefined ? input.thumbnail : existing.thumbnail,
-      collectionId: input.collectionId !== undefined ? input.collectionId : existing.collectionId,
-      metadata: input.metadata !== undefined ? input.metadata : existing.metadata,
+    const updatedProduct: Omit<ProductDTO, "variants"> = {
+      ...existing.product,
+      title: input.title ?? existing.product.title,
+      subtitle: input.subtitle !== undefined ? input.subtitle : existing.product.subtitle,
+      handle: input.handle ?? existing.product.handle,
+      description:
+        input.description !== undefined ? input.description : existing.product.description,
+      status: input.status ?? existing.product.status,
+      thumbnail: input.thumbnail !== undefined ? input.thumbnail : existing.product.thumbnail,
+      collectionId:
+        input.collectionId !== undefined ? input.collectionId : existing.product.collectionId,
+      metadata: input.metadata !== undefined ? input.metadata : existing.product.metadata,
       updatedAt: new Date().toISOString(),
     };
-    this.productsMap.set(id, updated);
-    return updated;
+    const nextRecord: StoredProductRecord = {
+      product: updatedProduct,
+      variants: existing.variants,
+    };
+    this.productsMap.set(id, nextRecord);
+    return this.toProductDTO(nextRecord);
   }
 
   async hardDelete(id: string): Promise<boolean> {
-    return this.productsMap.delete(id);
+    return this.productsMap.hardDelete(id);
   }
 
   async softDelete(id: string): Promise<boolean> {
-    return this.productsMap.delete(id);
+    return this.productsMap.softDelete(id);
   }
 
   async addVariant(
@@ -205,11 +252,11 @@ export class InMemoryProductRepository implements ProductRepository {
       options: { ...(input.options ?? {}) },
       manageInventory: input.manageInventory ?? true,
       allowBackorder: input.allowBackorder ?? false,
-      variantRank: input.variantRank ?? prod.variants.length,
+      variantRank: input.variantRank ?? prod.variants.size,
       metadata: input.metadata ?? null,
     };
-    prod.variants.push(dto);
-    return { ...dto };
+    prod.variants.set(dto.id, dto);
+    return { ...dto, options: { ...dto.options } };
   }
 
   async updateVariant(
@@ -219,29 +266,33 @@ export class InMemoryProductRepository implements ProductRepository {
   ): Promise<ProductVariantDTO | null> {
     const prod = this.productsMap.get(productId);
     if (!prod) return null;
-    const target = prod.variants.find((v) => v.id === variantId);
+    const target = prod.variants.get(variantId);
     if (!target) return null;
-    if (input.title !== undefined) target.title = input.title;
-    if (input.sku !== undefined) target.sku = input.sku;
-    if (input.barcode !== undefined) target.barcode = input.barcode;
-    if (input.options !== undefined) target.options = { ...input.options };
-    if (input.manageInventory !== undefined) target.manageInventory = input.manageInventory;
-    if (input.allowBackorder !== undefined) target.allowBackorder = input.allowBackorder;
-    if (input.variantRank !== undefined) target.variantRank = input.variantRank;
-    if (input.metadata !== undefined) target.metadata = input.metadata;
-    return { ...target };
+    const updated: ProductVariantDTO = {
+      ...target,
+      title: input.title !== undefined ? input.title : target.title,
+      sku: input.sku !== undefined ? input.sku : target.sku,
+      barcode: input.barcode !== undefined ? input.barcode : target.barcode,
+      options: input.options !== undefined ? { ...input.options } : { ...target.options },
+      manageInventory:
+        input.manageInventory !== undefined ? input.manageInventory : target.manageInventory,
+      allowBackorder:
+        input.allowBackorder !== undefined ? input.allowBackorder : target.allowBackorder,
+      variantRank: input.variantRank !== undefined ? input.variantRank : target.variantRank,
+      metadata: input.metadata !== undefined ? input.metadata : target.metadata,
+    };
+    prod.variants.set(variantId, updated);
+    return { ...updated, options: { ...updated.options } };
   }
 
   async deleteVariant(productId: string, variantId: string): Promise<boolean> {
     const prod = this.productsMap.get(productId);
     if (!prod) return false;
-    const before = prod.variants.length;
-    prod.variants = prod.variants.filter((v) => v.id !== variantId);
-    return prod.variants.length < before;
+    return prod.variants.softDelete(variantId);
   }
 
   async listCollections(): Promise<ProductCollectionDTO[]> {
-    return Array.from(this.collectionsMap.values());
+    return this.collectionsMap.values();
   }
 
   async createCollection(
@@ -274,11 +325,11 @@ export class InMemoryProductRepository implements ProductRepository {
   }
 
   async deleteCollection(id: string): Promise<boolean> {
-    return this.collectionsMap.delete(id);
+    return this.collectionsMap.softDelete(id);
   }
 
   async listCategories(): Promise<ProductCategoryDTO[]> {
-    return Array.from(this.categoriesMap.values()).sort((a, b) => a.rank - b.rank);
+    return this.categoriesMap.values().sort((a, b) => a.rank - b.rank);
   }
 
   async createCategory(
@@ -322,12 +373,30 @@ export class InMemoryProductRepository implements ProductRepository {
   }
 
   async deleteCategory(id: string): Promise<boolean> {
-    return this.categoriesMap.delete(id);
+    return this.categoriesMap.softDelete(id);
   }
 }
 
 export class PostgresProductRepository implements ProductRepository {
   constructor(private readonly db: NodePgDatabase<Record<string, unknown>>) {}
+
+  async hasHandle(
+    kind: "product" | "collection" | "category",
+    handle: string,
+    excludeId?: string,
+  ): Promise<boolean> {
+    const tbl =
+      kind === "product"
+        ? products
+        : kind === "collection"
+          ? productCollections
+          : productCategories;
+    const condition = excludeId
+      ? and(eq(tbl.handle, handle), ne(tbl.id, excludeId))
+      : eq(tbl.handle, handle);
+    const rows = await this.db.select({ id: tbl.id }).from(tbl).where(condition).limit(1);
+    return rows.length > 0;
+  }
 
   private toVariantDTO(v: typeof productVariants.$inferSelect): ProductVariantDTO {
     return {

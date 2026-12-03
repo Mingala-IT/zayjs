@@ -23,6 +23,14 @@ export default defineConfig({
       resolve: "@zay/queue-bullmq",
       options: { redisUrl: process.env.REDIS_URL! },
     },
+    {
+      resolve: "@zay/notify-email",
+      options: {
+        transport: "resend",
+        apiKey: process.env.RESEND_API_KEY!,
+        from: "Zay Store <orders@example.com>",
+      },
+    },
   ],
 });
 ```
@@ -33,7 +41,7 @@ export default defineConfig({
 |---|---|---|---|
 | `storage` | `StorageProvider` | `local-disk` | `@zay/storage-s3`, R2, MinIO, GCS |
 | `payment` | `PaymentProvider` | `manual` | Stripe, KBZPay, WavePay, 2C2P |
-| `notification` | `NotificationProvider` | `console` | Resend, SMTP, Twilio, SMSPoh, FCM |
+| `notification` | `NotificationProvider` | `console` | `@zay/notify-email`, Resend, SendGrid, SMTP, SMSPoh |
 | `search` | `SearchProvider` | `basic-search` | Meilisearch, Algolia, Typesense |
 | `fulfillment` | `FulfillmentProvider` | `flat-rate` | Shippo, EasyPost, DHL, local couriers |
 | `tax` | `TaxProvider` | `flat-rate-tax` | Avalara, TaxJar, Stripe Tax |
@@ -59,6 +67,8 @@ Plugins can extend core infrastructure, run multiple notification channels side 
   </Tab>
   <Tab value="Multi-Channel Notify">
     **What it does**: Tag each provider with `channels` (`"email"`, `"sms"`, or `"push"`) so separate Resend, SMSPoh, and FCM plugins run together instead of overwriting each other.
+
+    Async order alerts, staff invites, and password resets route through `@zay/notify-email` alongside custom SMS or push plugins:
 
     ```ts
     ctx.providers.register("notification", {
@@ -97,6 +107,23 @@ Plugins can extend core infrastructure, run multiple notification channels side 
   </Tab>
 </Tabs>
 
+## Plugin Contracts
+
+Plugins declare `@zay/core` SemVer compatibility, peer dependencies, and capabilities on `definePlugin`:
+
+```ts
+export default definePlugin({
+  name: "@acme/loyalty",
+  version: "1.0.0",
+  compatibility: { core: ">=0.4.0 <1.0.0" },
+  dependencies: { "@zay/notify-email": "^0.1.0" },
+  capabilities: ["loyalty", "points"],
+  setup(ctx) {},
+});
+```
+
+`PluginLoader` validates version ranges on boot, initializes plugins in topological dependency order, and runs `teardown()` in reverse order.
+
 ## Official Plugins
 
 <Cards>
@@ -109,5 +136,10 @@ Plugins can extend core infrastructure, run multiple notification channels side 
     title="BullMQ Plugin"
     description="Redis queues, DLQ retries, repeatable cron, and shared rate limits."
     href="/docs/plugins/queue-bullmq"
+  />
+  <Card
+    title="Email Notifications"
+    description="Transactional emails for orders, shipments, invites, and password resets."
+    href="/docs/plugins/notify-email"
   />
 </Cards>

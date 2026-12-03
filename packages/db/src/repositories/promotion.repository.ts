@@ -10,6 +10,7 @@ import type {
 } from "@zay/types";
 import { generateEntityId } from "../id.js";
 import { promotions } from "../schemas/promotion.js";
+import { SoftDeletableMemoryMap } from "./in-memory-helpers.js";
 
 export interface PromotionRepository {
   list(): Promise<PromotionDTO[]>;
@@ -41,10 +42,10 @@ function toDTO(row: typeof promotions.$inferSelect): PromotionDTO {
 }
 
 export class InMemoryPromotionRepository implements PromotionRepository {
-  private readonly items = new Map<string, PromotionDTO>();
+  private readonly items = new SoftDeletableMemoryMap<PromotionDTO>();
 
   async list(): Promise<PromotionDTO[]> {
-    return Array.from(this.items.values());
+    return this.items.values();
   }
 
   async findById(id: string): Promise<PromotionDTO | null> {
@@ -53,7 +54,7 @@ export class InMemoryPromotionRepository implements PromotionRepository {
 
   async findByCode(code: string): Promise<PromotionDTO | null> {
     const upper = code.trim().toUpperCase();
-    return Array.from(this.items.values()).find((p) => p.code === upper) ?? null;
+    return this.items.values().find((p) => p.code === upper) ?? null;
   }
 
   async create(input: CreatePromotionInput): Promise<PromotionDTO> {
@@ -109,7 +110,7 @@ export class InMemoryPromotionRepository implements PromotionRepository {
   }
 
   async softDelete(id: string): Promise<boolean> {
-    return this.items.delete(id);
+    return this.items.softDelete(id);
   }
 }
 

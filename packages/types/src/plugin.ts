@@ -39,10 +39,25 @@ export interface ZayPluginContext<TRouter = unknown> {
   registerRuntimeAdapters(adapters: RuntimeAdaptersRegistration): void;
 }
 
+export interface ZayPluginCompatibility {
+  /** SemVer range of compatible `@zay/core` versions (e.g. `"^0.1.0"`, `">=0.1.0 <1.0.0"`). */
+  core?: string;
+}
+
+export type ZayPluginDependencies = string[] | Record<string, string>;
+
 export interface ZayPlugin<TRouter = unknown> {
   readonly name: string;
   readonly version: string;
   readonly description?: string;
+  /** Compatible Zay framework version constraints. */
+  readonly compatibility?: ZayPluginCompatibility;
+  /** Required peer plugins (array of names or map of plugin name -> SemVer range). */
+  readonly dependencies?: ZayPluginDependencies;
+  /** Optional peer plugins ordered before this plugin when both are installed. */
+  readonly optionalDependencies?: string[];
+  /** Capabilities provided by this plugin (e.g. `["storage", "presign"]`). */
+  readonly capabilities?: string[];
   readonly tables?: Record<string, unknown>;
   readonly links?: ModuleLinkDefinition[];
   readonly permissions?: PermissionDefinition[];
@@ -55,6 +70,16 @@ export const zayPluginMetadataSchema = z.object({
   name: z.string().min(1, "Plugin name is required"),
   version: z.string().min(1, "Plugin version is required"),
   description: z.string().optional(),
+  compatibility: z
+    .object({
+      core: z.string().min(1).optional(),
+    })
+    .optional(),
+  dependencies: z
+    .union([z.array(z.string().min(1)), z.record(z.string().min(1))])
+    .optional(),
+  optionalDependencies: z.array(z.string().min(1)).optional(),
+  capabilities: z.array(z.string().min(1)).optional(),
 });
 
 export interface ZayProviderOptions {
@@ -101,6 +126,10 @@ export function definePlugin<TRouter = unknown>(
     name: plugin.name,
     version: plugin.version,
     description: plugin.description,
+    compatibility: plugin.compatibility,
+    dependencies: plugin.dependencies,
+    optionalDependencies: plugin.optionalDependencies,
+    capabilities: plugin.capabilities,
   });
   return plugin;
 }

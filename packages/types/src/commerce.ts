@@ -249,13 +249,16 @@ export const createProductVariantSchema = z.object({
   metadata: z.record(z.unknown()).optional(),
 });
 
+export const UNICODE_HANDLE_REGEX =
+  /^[\p{L}\p{N}][\p{L}\p{M}\p{N}]*(?:-[\p{L}\p{N}][\p{L}\p{M}\p{N}]*)*$/u;
+
 export const createProductSchema = z.object({
   title: z.string().min(1),
   subtitle: z.string().nullable().optional(),
   handle: z
     .string()
     .min(1)
-    .regex(/^[a-z0-9-]+$/, "Handle must be lowercase kebab-case")
+    .regex(UNICODE_HANDLE_REGEX, "Handle must be lowercase Unicode kebab-case")
     .optional(),
   description: z.string().nullable().optional(),
   status: z.enum(["draft", "proposed", "published", "rejected"]).optional().default("draft"),
@@ -281,7 +284,7 @@ export const updateProductSchema = z.object({
   handle: z
     .string()
     .min(1)
-    .regex(/^[a-z0-9-]+$/)
+    .regex(UNICODE_HANDLE_REGEX, "Handle must be lowercase Unicode kebab-case")
     .optional(),
   description: z.string().nullable().optional(),
   status: z.enum(["draft", "proposed", "published", "rejected"]).optional(),

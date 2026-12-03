@@ -42,7 +42,12 @@ export function verifyZayWebhook(
 | `customer.created` | New customer registers or is created |
 | `inventory.*` | Stock reserved or released during checkout |
 | `order.placed` | Cart completed into an order |
+| `order.payment_failed` | Payment authorization failed or canceled via webhook |
 | `payment.captured` | Payment captured by admin or webhook |
 | `order.refunded` | Refund issued on an order |
 | `fulfillment.*` | Fulfillment created, shipped, or delivered |
 | `order.canceled` | Order canceled and inventory released |
+
+## Payment Provider Webhooks
+
+Send external gateway callbacks to `POST /store/webhooks/payments/:providerId`. Providers implementing `handleWebhook()` reconcile payment status, capture/cancel linked orders idempotently, and release reserved inventory on failures.

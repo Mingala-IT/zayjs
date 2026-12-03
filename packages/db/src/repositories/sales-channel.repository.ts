@@ -7,6 +7,7 @@ import type {
 } from "@zay/types";
 import { generateEntityId } from "../id.js";
 import { salesChannels } from "../schemas/sales-channel.js";
+import { SoftDeletableMemoryMap } from "./in-memory-helpers.js";
 
 export interface SalesChannelRepository {
   list(): Promise<SalesChannelDTO[]>;
@@ -32,10 +33,10 @@ function toDTO(row: typeof salesChannels.$inferSelect): SalesChannelDTO {
 }
 
 export class InMemorySalesChannelRepository implements SalesChannelRepository {
-  private readonly channels = new Map<string, SalesChannelDTO>();
+  private readonly channels = new SoftDeletableMemoryMap<SalesChannelDTO>();
 
   async list(): Promise<SalesChannelDTO[]> {
-    return Array.from(this.channels.values());
+    return this.channels.values();
   }
 
   async findById(id: string): Promise<SalesChannelDTO | null> {
@@ -47,7 +48,7 @@ export class InMemorySalesChannelRepository implements SalesChannelRepository {
   }
 
   async findDefault(): Promise<SalesChannelDTO | null> {
-    return Array.from(this.channels.values()).find((c) => c.isDefault) ?? null;
+    return this.channels.values().find((c) => c.isDefault) ?? null;
   }
 
   async create(input: CreateSalesChannelInput): Promise<SalesChannelDTO> {
@@ -84,7 +85,7 @@ export class InMemorySalesChannelRepository implements SalesChannelRepository {
   }
 
   async softDelete(id: string): Promise<boolean> {
-    return this.channels.delete(id);
+    return this.channels.softDelete(id);
   }
 }
 

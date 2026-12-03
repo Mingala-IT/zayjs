@@ -17,6 +17,7 @@ import {
   customerGroups,
   customers,
 } from "../schemas/customer.js";
+import { SoftDeletableMemoryMap } from "./in-memory-helpers.js";
 
 export interface CustomerRepository {
   list(): Promise<CustomerDTO[]>;
@@ -40,13 +41,13 @@ export interface CustomerRepository {
 }
 
 export class InMemoryCustomerRepository implements CustomerRepository {
-  private readonly customersMap = new Map<string, Omit<CustomerDTO, "addresses" | "groups">>();
-  private readonly addressesMap = new Map<string, CustomerAddressDTO>();
+  private readonly customersMap = new SoftDeletableMemoryMap<Omit<CustomerDTO, "addresses" | "groups">>();
+  private readonly addressesMap = new SoftDeletableMemoryMap<CustomerAddressDTO>();
   private readonly groupsMap = new Map<string, CustomerGroupDTO>();
   private readonly memberships = new Set<string>();
 
   private hydrate(base: Omit<CustomerDTO, "addresses" | "groups">): CustomerDTO {
-    const addresses = Array.from(this.addressesMap.values()).filter(
+    const addresses = this.addressesMap.values().filter(
       (a) => a.customerId === base.id,
     );
     const groups = Array.from(this.groupsMap.values()).filter((g) =>
@@ -56,7 +57,7 @@ export class InMemoryCustomerRepository implements CustomerRepository {
   }
 
   async list(): Promise<CustomerDTO[]> {
-    return Array.from(this.customersMap.values()).map((c) => this.hydrate(c));
+    return this.customersMap.values().map((c) => this.hydrate(c));
   }
 
   async findById(id: string): Promise<CustomerDTO | null> {
@@ -72,7 +73,7 @@ export class InMemoryCustomerRepository implements CustomerRepository {
   }
 
   async findByAuthUserId(authUserId: string): Promise<CustomerDTO | null> {
-    const found = Array.from(this.customersMap.values()).find(
+    const found = this.customersMap.values().find(
       (c) => c.authUserId === authUserId,
     );
     return found ? this.hydrate(found) : null;
@@ -80,7 +81,7 @@ export class InMemoryCustomerRepository implements CustomerRepository {
 
   async findByEmail(email: string): Promise<CustomerDTO | null> {
     const lower = email.toLowerCase();
-    const found = Array.from(this.customersMap.values()).find(
+    const found = this.customersMap.values().find(
       (c) => c.email.toLowerCase() === lower,
     );
     return found ? this.hydrate(found) : null;
@@ -126,7 +127,7 @@ export class InMemoryCustomerRepository implements CustomerRepository {
   }
 
   async softDelete(id: string): Promise<boolean> {
-    return this.customersMap.delete(id);
+    return this.customersMap.softDelete(id);
   }
 
   async addAddress(
@@ -217,7 +218,7 @@ export class InMemoryCustomerRepository implements CustomerRepository {
   async deleteAddress(customerId: string, addressId: string): Promise<boolean> {
     const addr = this.addressesMap.get(addressId);
     if (!addr || addr.customerId !== customerId) return false;
-    return this.addressesMap.delete(addressId);
+    return this.addressesMap.softDelete(addressId);
   }
 
   async listGroups(): Promise<CustomerGroupDTO[]> {

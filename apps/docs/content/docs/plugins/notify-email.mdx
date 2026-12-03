@@ -1,0 +1,106 @@
+---
+title: Email Notifications
+description: Send transactional emails via Resend, SendGrid, or SMTP.
+---
+
+`@zay/notify-email` replaces the built-in console logger with real transactional email delivery for orders, shipments, staff invites, and password resets.
+
+## Transport Setup
+
+<Tabs items={["Resend", "SendGrid", "SMTP"]}>
+  <Tab value="Resend">
+    ```ts
+    plugins: [
+      {
+        resolve: "@zay/notify-email",
+        options: {
+          transport: "resend",
+          apiKey: process.env.RESEND_API_KEY!,
+          from: "My Store <orders@yourstore.com>",
+          storeName: "My Store",
+        },
+      },
+    ]
+    ```
+  </Tab>
+  <Tab value="SendGrid">
+    ```ts
+    plugins: [
+      {
+        resolve: "@zay/notify-email",
+        options: {
+          transport: "sendgrid",
+          apiKey: process.env.SENDGRID_API_KEY!,
+          from: "My Store <orders@yourstore.com>",
+          replyTo: "support@yourstore.com",
+        },
+      },
+    ]
+    ```
+  </Tab>
+  <Tab value="SMTP">
+    ```ts
+    plugins: [
+      {
+        resolve: "@zay/notify-email",
+        options: {
+          transport: "smtp",
+          host: process.env.SMTP_HOST!,
+          port: 587,
+          auth: {
+            user: process.env.SMTP_USER!,
+            pass: process.env.SMTP_PASS!,
+          },
+          from: "My Store <no-reply@yourstore.com>",
+        },
+      },
+    ]
+    ```
+  </Tab>
+</Tabs>
+
+## Built-In Templates
+
+| Template Key | Trigger | Expected Payload Fields |
+|---|---|---|
+| `order.placed` | Checkout workflow completion | `orderId`, `displayId`, `total`, `currencyCode` |
+| `fulfillment.shipped` | `fulfillment.shipped` event | `orderId`, `shipmentId`, `trackingNumber`, `carrier` |
+| `admin.staff_invite` | Staff invite creation | `roleId`, `inviteUrl`, `expiresAt` |
+| `admin.password_reset` | Admin password reset | `name`, `url`, `token` |
+| `customer.password_reset` | Storefront password reset | `name`, `url`, `token` |
+
+## Plugin Options
+
+<TypeTable
+  type={{
+    transport: {
+      type: '"resend" | "sendgrid" | "smtp"',
+      required: true,
+      description: "Underlying email delivery transport",
+    },
+    from: {
+      type: "string",
+      required: true,
+      description: "Sender email address or display-name header",
+    },
+    replyTo: {
+      type: "string",
+      description: "Optional Reply-To address for customer responses",
+    },
+    storeName: {
+      type: "string",
+      default: '"Zay Store"',
+      description: "Brand name displayed in email layout headers and subjects",
+    },
+    setAsDefault: {
+      type: "boolean",
+      default: "true",
+      description: "Registers email as the default notification provider",
+    },
+    enableTestRoute: {
+      type: "boolean",
+      default: "true",
+      description: "Mounts POST /admin/notify-email/test guarded by settings:manage",
+    },
+  }}
+/>

@@ -15,6 +15,7 @@ import {
 import { parseJsonBody, ZayHttpError } from "../../http/utils.js";
 import { requirePermission, type ZayHonoEnv } from "../../rbac/middleware.js";
 import type { RbacService } from "../../rbac/rbac-service.js";
+import type { WorkflowEngine } from "../../workflow/engine.js";
 import type { PlatformService } from "./service.js";
 
 const base64UploadSchema = z.object({
@@ -261,6 +262,7 @@ export function createRbacAdminRouter(rbac: RbacService): Hono<ZayHonoEnv> {
 export function createWorkflowExecutionsAdminRouter(
   workflowRepo: WorkflowExecutionRepository,
   rbac: RbacServiceLike,
+  workflows?: WorkflowEngine,
 ): Hono<ZayHonoEnv> {
   const router = new Hono<ZayHonoEnv>();
 
@@ -278,6 +280,20 @@ export function createWorkflowExecutionsAdminRouter(
     }
     return c.json({ execution });
   });
+
+  if (workflows) {
+    router.post(
+      "/:id/compensate",
+      requirePermission(rbac, "settings:manage"),
+      async (c) => {
+        const execution = await workflows.compensateExecution(c.req.param("id"));
+        if (!execution) {
+          throw new ZayHttpError(404, "NOT_FOUND", "Workflow execution not found");
+        }
+        return c.json({ execution });
+      },
+    );
+  }
 
   return router;
 }

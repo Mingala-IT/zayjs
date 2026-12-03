@@ -27,12 +27,19 @@ export interface PaymentRepository {
     amount: number;
   }): Promise<PaymentRecordDTO>;
   findPaymentById(paymentId: string): Promise<PaymentRecordDTO | null>;
+  findPaymentByExternalTransactionId(
+    externalTransactionId: string,
+  ): Promise<PaymentRecordDTO | null>;
   recordCapture(paymentId: string, amount: number): Promise<PaymentCollectionDTO | null>;
   recordRefund(
     paymentId: string,
     amount: number,
     reason?: string,
   ): Promise<{ collection: PaymentCollectionDTO; refund: PaymentRefundDTO } | null>;
+  markPaymentStatus(
+    paymentId: string,
+    status: "authorized" | "captured" | "canceled" | "error",
+  ): Promise<PaymentCollectionDTO | null>;
   markCollectionCanceled(collectionId: string): Promise<void>;
 }
 
@@ -136,6 +143,17 @@ export class InMemoryPaymentRepository implements PaymentRepository {
     return { ...p, refunds: [...(this.refundMap.get(p.id) ?? [])] };
   }
 
+  async findPaymentByExternalTransactionId(
+    externalTransactionId: string,
+  ): Promise<PaymentRecordDTO | null> {
+    for (const p of this.payMap.values()) {
+      if (p.externalTransactionId === externalTransactionId) {
+        return { ...p, refunds: [...(this.refundMap.get(p.id) ?? [])] };
+      }
+    }
+    return null;
+  }
+
   async recordCapture(
     paymentId: string,
     amount: number,
@@ -180,6 +198,25 @@ export class InMemoryPaymentRepository implements PaymentRepository {
     col.status = computeCollectionStatus(col);
     col.updatedAt = new Date().toISOString();
     return { collection: this.hydrateCollection(col), refund };
+  }
+
+  async markPaymentStatus(
+    paymentId: string,
+    status: "authorized" | "captured" | "canceled" | "error",
+  ): Promise<PaymentCollectionDTO | null> {
+    const p = this.payMap.get(paymentId);
+    if (!p) return null;
+    p.status = status;
+    const col = this.cols.get(p.paymentCollectionId);
+    if (!col) return null;
+    if (status === "canceled" || status === "error") {
+      col.authorizedAmount = Math.max(0, col.authorizedAmount - p.amount);
+      col.status = col.capturedAmount > 0 ? computeCollectionStatus(col) : "canceled";
+    } else {
+      col.status = computeCollectionStatus(col);
+    }
+    col.updatedAt = new Date().toISOString();
+    return this.hydrateCollection(col);
   }
 
   async markCollectionCanceled(collectionId: string): Promise<void> {
@@ -379,6 +416,18 @@ export class PostgresPaymentRepository implements PaymentRepository {
     };
   }
 
+  async findPaymentByExternalTransactionId(
+    externalTransactionId: string,
+  ): Promise<PaymentRecordDTO | null> {
+    const [row] = await this.db
+      .select()
+      .from(payments)
+      .where(eq(payments.externalTransactionId, externalTransactionId))
+      .limit(1);
+    if (!row) return null;
+    return this.findPaymentById(row.id);
+  }
+
   async recordCapture(
     paymentId: string,
     amount: number,
@@ -486,6 +535,50 @@ export class PostgresPaymentRepository implements PaymentRepository {
         createdAt: refRow!.createdAt.toISOString(),
       },
     };
+  }
+
+  async markPaymentStatus(
+    paymentId: string,
+    status: "authorized" | "captured" | "canceled" | "error",
+  ): Promise<PaymentCollectionDTO | null> {
+    const [p] = await this.db
+      .select()
+      .from(payments)
+      .where(eq(payments.id, paymentId))
+      .limit(1);
+    if (!p) return null;
+
+    await this.db
+      .update(payments)
+      .set({ status, updatedAt: new Date() })
+      .where(eq(payments.id, paymentId));
+
+    const [col] = await this.db
+      .select()
+      .from(paymentCollections)
+      .where(eq(paymentCollections.id, p.paymentCollectionId))
+      .limit(1);
+    if (!col) return null;
+
+    if (status === "canceled" || status === "error") {
+      const nextAuth = Math.max(0, col.authorizedAmount - p.amount);
+      const nextStatus =
+        col.capturedAmount > 0
+          ? computeCollectionStatus({
+              amount: col.amount,
+              authorizedAmount: nextAuth,
+              capturedAmount: col.capturedAmount,
+              refundedAmount: col.refundedAmount,
+            })
+          : "canceled";
+      await this.db
+        .update(paymentCollections)
+        .set({ authorizedAmount: nextAuth, status: nextStatus, updatedAt: new Date() })
+        .where(eq(paymentCollections.id, col.id));
+    }
+
+    const [hydrated] = await this.findCollectionsByIds([col.id]);
+    return hydrated ?? null;
   }
 
   async markCollectionCanceled(collectionId: string): Promise<void> {

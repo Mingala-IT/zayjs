@@ -11,8 +11,10 @@ import {
   type ZayPlugin,
   type ZayPluginContext,
   type ZayPluginDeclaration,
+  type ZayPluginDependencies,
   type ZayPluginEntry,
 } from "@zay/types";
+import { satisfiesSemverRange } from "@zay/utils";
 import type { LinkRegistry, RemoteQueryEngine } from "@zay/db";
 import type { InMemoryEventBus } from "../events/event-bus.js";
 import type { ProviderRegistry } from "../providers/registry.js";
@@ -20,10 +22,14 @@ import type { ZayHonoEnv } from "../rbac/middleware.js";
 import type { RbacService } from "../rbac/rbac-service.js";
 import type { WorkflowEngine } from "../workflow/engine.js";
 
+const DEFAULT_CORE_VERSION = "0.4.0";
+
 export interface LoadedPluginSummary {
   name: string;
   version: string;
   description?: string;
+  capabilities: string[];
+  dependencies: string[];
   mountedStorePaths: string[];
   mountedAdminPaths: string[];
   tableNames: string[];
@@ -31,6 +37,7 @@ export interface LoadedPluginSummary {
 }
 
 export interface PluginLoaderDeps {
+  coreVersion?: string;
   storeApp: Hono<ZayHonoEnv>;
   adminApp: Hono<ZayHonoEnv>;
   providers: ProviderRegistry;
@@ -48,6 +55,20 @@ export interface PluginLoaderDeps {
 function normalizeRoutePath(basePath: string): string {
   const trimmed = basePath.trim().replace(/^\/+|\/+$/g, "");
   return trimmed.length > 0 ? `/${trimmed}` : "/";
+}
+
+function normalizeDependencies(
+  dependencies?: ZayPluginDependencies,
+): Record<string, string> {
+  if (!dependencies) return {};
+  if (Array.isArray(dependencies)) {
+    const out: Record<string, string> = {};
+    for (const dep of dependencies) {
+      out[dep] = "*";
+    }
+    return out;
+  }
+  return { ...dependencies };
 }
 
 function isPluginDeclaration(entry: ZayPluginEntry): entry is ZayPluginDeclaration {
@@ -123,37 +144,156 @@ async function resolvePluginDeclaration(
   );
 }
 
+function orderPluginsByDependencies(
+  plugins: ZayPlugin<Hono<ZayHonoEnv>>[],
+  alreadyLoaded: Map<string, ZayPlugin<Hono<ZayHonoEnv>>>,
+): ZayPlugin<Hono<ZayHonoEnv>>[] {
+  const batchByName = new Map<string, ZayPlugin<Hono<ZayHonoEnv>>>();
+  for (const plugin of plugins) {
+    if (batchByName.has(plugin.name) || alreadyLoaded.has(plugin.name)) {
+      throw new Error(`Duplicate Zay plugin detected: "${plugin.name}"`);
+    }
+    batchByName.set(plugin.name, plugin);
+  }
+
+  const availableVersions = new Map<string, string>();
+  for (const [name, p] of alreadyLoaded.entries()) {
+    availableVersions.set(name, p.version);
+  }
+  for (const [name, p] of batchByName.entries()) {
+    availableVersions.set(name, p.version);
+  }
+
+  for (const plugin of plugins) {
+    const reqDeps = normalizeDependencies(plugin.dependencies);
+    for (const [depName, range] of Object.entries(reqDeps)) {
+      const actualVersion = availableVersions.get(depName);
+      if (actualVersion === undefined) {
+        throw new Error(
+          `Plugin "${plugin.name}" requires missing plugin dependency "${depName}"`,
+        );
+      }
+      if (range !== "*" && !satisfiesSemverRange(actualVersion, range)) {
+        throw new Error(
+          `Plugin "${plugin.name}" requires dependency "${depName}" (${range}), found "${actualVersion}"`,
+        );
+      }
+    }
+  }
+
+  const visited = new Set<string>();
+  const stack: string[] = [];
+  const visiting = new Set<string>();
+  const ordered: ZayPlugin<Hono<ZayHonoEnv>>[] = [];
+
+  const visit = (plugin: ZayPlugin<Hono<ZayHonoEnv>>): void => {
+    if (visited.has(plugin.name)) return;
+    if (visiting.has(plugin.name)) {
+      const cycleStart = stack.indexOf(plugin.name);
+      const cycle = [...stack.slice(cycleStart), plugin.name];
+      throw new Error(`Circular plugin dependency detected: ${cycle.join(" -> ")}`);
+    }
+
+    visiting.add(plugin.name);
+    stack.push(plugin.name);
+
+    const depNames = [
+      ...Object.keys(normalizeDependencies(plugin.dependencies)),
+      ...(plugin.optionalDependencies ?? []),
+    ];
+    for (const depName of depNames) {
+      const batchDep = batchByName.get(depName);
+      if (batchDep) {
+        visit(batchDep);
+      }
+    }
+
+    stack.pop();
+    visiting.delete(plugin.name);
+    visited.add(plugin.name);
+    ordered.push(plugin);
+  };
+
+  for (const plugin of plugins) {
+    visit(plugin);
+  }
+
+  return ordered;
+}
+
 export class PluginLoader {
   private readonly loaded = new Map<string, ZayPlugin<Hono<ZayHonoEnv>>>();
   private readonly summaries: LoadedPluginSummary[] = [];
 
   constructor(private readonly deps: PluginLoaderDeps) {}
 
+  private validatePluginContract(plugin: ZayPlugin<Hono<ZayHonoEnv>>): void {
+    zayPluginMetadataSchema.parse({
+      name: plugin.name,
+      version: plugin.version,
+      description: plugin.description,
+      compatibility: plugin.compatibility,
+      dependencies: plugin.dependencies,
+      optionalDependencies: plugin.optionalDependencies,
+      capabilities: plugin.capabilities,
+    });
+
+    const coreVersion = this.deps.coreVersion ?? DEFAULT_CORE_VERSION;
+    if (
+      plugin.compatibility?.core &&
+      !satisfiesSemverRange(coreVersion, plugin.compatibility.core)
+    ) {
+      throw new Error(
+        `Plugin "${plugin.name}" (${plugin.version}) requires @zay/core matching "${plugin.compatibility.core}", running "${coreVersion}"`,
+      );
+    }
+  }
+
   async loadAll(plugins: ZayPluginEntry[]): Promise<LoadedPluginSummary[]> {
+    const resolvedPlugins: ZayPlugin<Hono<ZayHonoEnv>>[] = [];
     for (const entry of plugins) {
       const resolved = isPluginDeclaration(entry)
         ? await resolvePluginDeclaration(entry)
         : (entry as ZayPlugin<Hono<ZayHonoEnv>>);
-      await this.loadOne(resolved);
+      this.validatePluginContract(resolved);
+      resolvedPlugins.push(resolved);
+    }
+
+    const ordered = orderPluginsByDependencies(resolvedPlugins, this.loaded);
+    for (const plugin of ordered) {
+      await this.loadOne(plugin);
     }
     return this.list();
   }
 
   async loadOne(plugin: ZayPlugin<Hono<ZayHonoEnv>>): Promise<LoadedPluginSummary> {
-    zayPluginMetadataSchema.parse({
-      name: plugin.name,
-      version: plugin.version,
-      description: plugin.description,
-    });
+    this.validatePluginContract(plugin);
 
     if (this.loaded.has(plugin.name)) {
       throw new Error(`Duplicate Zay plugin detected: "${plugin.name}"`);
+    }
+
+    const reqDeps = normalizeDependencies(plugin.dependencies);
+    for (const [depName, range] of Object.entries(reqDeps)) {
+      const loadedDep = this.loaded.get(depName);
+      if (!loadedDep) {
+        throw new Error(
+          `Plugin "${plugin.name}" requires plugin dependency "${depName}" to be loaded first`,
+        );
+      }
+      if (range !== "*" && !satisfiesSemverRange(loadedDep.version, range)) {
+        throw new Error(
+          `Plugin "${plugin.name}" requires dependency "${depName}" (${range}), loaded "${loadedDep.version}"`,
+        );
+      }
     }
 
     const summary: LoadedPluginSummary = {
       name: plugin.name,
       version: plugin.version,
       description: plugin.description,
+      capabilities: [...(plugin.capabilities ?? [])],
+      dependencies: Object.keys(reqDeps),
       mountedStorePaths: [],
       mountedAdminPaths: [],
       tableNames: [],

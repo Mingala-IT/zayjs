@@ -83,6 +83,7 @@ All errors return a consistent JSON shape with a request ID:
 | `POST` | `/store/carts/:id/shipping-methods` | Select a shipping option |
 | `POST` | `/store/carts/:id/payment-sessions` | Start a payment session for a provider |
 | `POST` | `/store/carts/:id/complete` | Complete checkout and create an order |
+| `POST` | `/store/webhooks/payments/:providerId` | Reconcile external payment provider webhook |
 
 ### Customer Account
 
@@ -142,3 +143,8 @@ All resources below support standard `GET`, `POST`, `PATCH`, and `DELETE` operat
 | `GET` | `/admin/queues/webhooks/failed` | Inspect failed webhook jobs (DLQ) |
 | `POST` | `/admin/queues/webhooks/failed/:jobId/retry` | Retry a failed webhook job |
 | `DELETE` | `/admin/queues/webhooks/failed/:jobId` | Remove a failed webhook job |
+| `GET` | `/admin/workflows/executions` | List workflow runs and statuses |
+| `GET` | `/admin/workflows/executions/:id` | Get workflow run and per-step checkpoints |
+| `POST` | `/admin/workflows/executions/:id/compensate` | Roll back a stuck workflow execution |
+| `POST` | `/admin/notify-email/test` | Send a test email (`@zay/notify-email`) |
+| `POST` | `/admin/storage-s3/presign` | Create presigned S3 upload URL (`@zay/storage-s3`) |

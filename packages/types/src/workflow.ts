@@ -1,3 +1,12 @@
+export interface WorkflowStepOptions {
+  /** Max time allowed for a single step invocation attempt before timing out. */
+  timeoutMs?: number;
+  /** Number of retry attempts after an initial invocation failure (default: 0). */
+  maxRetries?: number;
+  /** Base backoff delay in ms between retry attempts (default: 50). */
+  retryDelayMs?: number;
+}
+
 export interface StepResponse<TOutput = unknown, TCompensate = unknown> {
   readonly __brand: "ZayStepResponse";
   output: TOutput;
@@ -24,6 +33,7 @@ export interface StepContext {
 
 export interface WorkflowStep<TInput = unknown, TOutput = unknown, TCompensate = unknown> {
   readonly name: string;
+  readonly options?: WorkflowStepOptions;
   invoke(
     input: TInput,
     ctx: StepContext,
@@ -46,7 +56,14 @@ export interface WorkflowRunHelper {
 
 export interface WorkflowDefinition<TInput = unknown, TOutput = unknown> {
   readonly name: string;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  readonly steps?: ReadonlyArray<WorkflowStep<any, any, any>>;
   handler: (input: TInput, helper: WorkflowRunHelper) => Promise<TOutput>;
+}
+
+export interface WorkflowExecuteOptions {
+  /** Resume a previously interrupted execution by skipping already-completed steps. */
+  resumeExecutionId?: string;
 }
 
 export interface WorkflowResult<TOutput = unknown> {
@@ -60,6 +77,14 @@ export interface CompensationOutcome {
   stepName: string;
   status: "compensated" | "failed";
   error?: unknown;
+}
+
+export interface WorkflowRecoverySummary {
+  scanned: number;
+  recovered: number;
+  failed: number;
+  skipped: number;
+  executionIds: string[];
 }
 
 export class WorkflowExecutionError extends Error {
@@ -93,10 +118,13 @@ export class WorkflowExecutionError extends Error {
 }
 
 export interface WorkflowEngineLike {
+  registerWorkflow<TInput, TOutput>(workflow: WorkflowDefinition<TInput, TOutput>): void;
   onHook<TPayload = unknown>(hookName: string, handler: WorkflowHookHandler<TPayload>): () => void;
   execute<TInput, TOutput>(
     workflow: WorkflowDefinition<TInput, TOutput>,
     input: TInput,
     metadata?: Record<string, unknown>,
+    options?: WorkflowExecuteOptions,
   ): Promise<WorkflowResult<TOutput>>;
+  recoverStaleRuns(staleThresholdMs?: number): Promise<WorkflowRecoverySummary>;
 }

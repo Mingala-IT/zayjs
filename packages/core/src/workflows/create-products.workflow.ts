@@ -173,5 +173,6 @@ export function buildCreateProductsWorkflow(deps: CreateProductsWorkflowDeps) {
         salesChannelIds,
       };
     },
+    [createProductStep, createPriceSetsStep, linkProductRelationsStep],
   );
 }

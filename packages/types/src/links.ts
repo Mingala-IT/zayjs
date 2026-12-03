@@ -34,9 +34,27 @@ export interface LinkRecord {
   deletedAt: Date | null;
 }
 
+export type RemoteQuerySortOrder = "asc" | "desc";
+
+export interface RemoteQueryPagination {
+  limit?: number;
+  offset?: number;
+}
+
+export interface RemoteQueryLinkConfig {
+  /** Link name, target entity, or nested dot-path (e.g. `"variants.price_set"`) */
+  path: string;
+  filters?: Record<string, unknown>;
+  sort?: Record<string, RemoteQuerySortOrder>;
+  pagination?: RemoteQueryPagination;
+  fields?: string[];
+}
+
 export interface RemoteQueryAdapter<TRecord extends Record<string, unknown> = Record<string, unknown>> {
   readonly entity: string;
   readonly module: string;
+  /** Optional mapping from embedded child property (e.g. `"variants"`) to its entity name (`"product_variant"`). */
+  readonly embeddedRelations?: Record<string, string>;
   findByIds(ids: string[]): Promise<TRecord[]>;
   findAll(filters?: Record<string, unknown>): Promise<TRecord[]>;
 }
@@ -44,10 +62,25 @@ export interface RemoteQueryAdapter<TRecord extends Record<string, unknown> = Re
 export interface RemoteQueryGraphRequest {
   entity: string;
   filters?: Record<string, unknown>;
-  /** Linked entity names to hydrate via registered defineLink definitions */
-  links?: string[];
-  /** Optional subset of top-level fields to return */
+  /** Linked entity names, nested dot paths (e.g. `"variants.price_set"`), or link config objects */
+  links?: Array<string | RemoteQueryLinkConfig>;
+  /** Optional subset of top-level or dot-path fields to return (e.g. `["id", "variants.sku"]`) */
   fields?: string[];
+  /** Optional multi-field sorting applied to root records */
+  sort?: Record<string, RemoteQuerySortOrder>;
+  /** Optional offset/limit pagination applied to root records */
+  pagination?: RemoteQueryPagination;
+}
+
+export interface RemoteQueryGraphResult<
+  TRecord extends Record<string, unknown> = Record<string, unknown>,
+> {
+  data: TRecord[];
+  metadata: {
+    count: number;
+    limit: number | null;
+    offset: number;
+  };
 }
 
 export interface RemoteQueryEngineLike {
@@ -55,4 +88,7 @@ export interface RemoteQueryEngineLike {
   graph<TRecord extends Record<string, unknown> = Record<string, unknown>>(
     request: RemoteQueryGraphRequest,
   ): Promise<TRecord[]>;
+  graphWithCount?<TRecord extends Record<string, unknown> = Record<string, unknown>>(
+    request: RemoteQueryGraphRequest,
+  ): Promise<RemoteQueryGraphResult<TRecord>>;
 }

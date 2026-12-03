@@ -9,6 +9,7 @@ import type {
 } from "@zay/types";
 import { generateEntityId } from "../id.js";
 import { currencies, regionCountries, regions } from "../schemas/region.js";
+import { SoftDeletableMemoryMap } from "./in-memory-helpers.js";
 
 export interface RegionRepository {
   listCurrencies(): Promise<CurrencyDTO[]>;
@@ -29,7 +30,7 @@ const DEFAULT_CURRENCIES: CurrencyDTO[] = [
 
 export class InMemoryRegionRepository implements RegionRepository {
   private readonly currencyMap = new Map<string, CurrencyDTO>();
-  private readonly regionMap = new Map<string, RegionDTO>();
+  private readonly regionMap = new SoftDeletableMemoryMap<RegionDTO>();
 
   constructor() {
     for (const c of DEFAULT_CURRENCIES) {
@@ -48,7 +49,7 @@ export class InMemoryRegionRepository implements RegionRepository {
   }
 
   async list(): Promise<RegionDTO[]> {
-    return Array.from(this.regionMap.values());
+    return this.regionMap.values();
   }
 
   async findById(id: string): Promise<RegionDTO | null> {
@@ -119,7 +120,7 @@ export class InMemoryRegionRepository implements RegionRepository {
   }
 
   async softDelete(id: string): Promise<boolean> {
-    return this.regionMap.delete(id);
+    return this.regionMap.softDelete(id);
   }
 }
 

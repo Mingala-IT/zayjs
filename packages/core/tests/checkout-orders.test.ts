@@ -262,8 +262,136 @@ describe("Checkout & Orders (Carts, Promotions, Fulfillment, Refunds)", () => {
     expect(afterInv?.levels[0]?.reservedQuantity).toBe(0);
     expect(afterInv?.levels[0]?.availableQuantity).toBe(5);
 
-    // Zero orphaned orders created
-    expect(await kernel.modules.order.list()).toHaveLength(0);
+    // Order-first sequencing: pending order is preserved as canceled & cart unlocked for retry
+    const orders = await kernel.modules.order.list();
+    expect(orders).toHaveLength(1);
+    expect(orders[0]?.status).toBe("canceled");
+    expect(orders[0]?.paymentStatus).toBe("canceled");
+    const unlockedCart = await kernel.modules.cart.retrieve(cart.id);
+    expect(unlockedCart?.completedAt).toBeNull();
+
+    await kernel.shutdown();
+  });
+
+  it("passes canonical orderId to PaymentProvider.authorize and reconciles async webhooks idempotently", async () => {
+    const kernel = await createTestKernel();
+
+    let authorizedReferenceId: string | null = null;
+    let existingOrderStatusAtAuth: string | null = null;
+
+    const gatewayProvider: PaymentProvider = {
+      id: "gateway-test",
+      async authorize(input) {
+        authorizedReferenceId = input.referenceId;
+        const pendingOrder = await kernel.modules.order.retrieve(input.referenceId);
+        existingOrderStatusAtAuth = pendingOrder?.status ?? null;
+        return {
+          transactionId: `tx_gw_${input.referenceId}`,
+          status: "authorized",
+          amount: input.amount,
+          currencyCode: input.currencyCode,
+        };
+      },
+      async capture(txId, amount = 0) {
+        return { transactionId: txId, status: "captured", amount, currencyCode: "usd" };
+      },
+      async refund(txId, amount = 0) {
+        return { transactionId: txId, status: "refunded", amount, currencyCode: "usd" };
+      },
+      async cancel(txId) {
+        return { transactionId: txId, status: "canceled", amount: 0, currencyCode: "usd" };
+      },
+      async getStatus() {
+        return "authorized";
+      },
+      async handleWebhook(rawBody) {
+        return JSON.parse(rawBody) as {
+          event: "captured" | "failed";
+          externalTransactionId: string;
+          amount?: number;
+        };
+      },
+    };
+    kernel.providers.register("payment", gatewayProvider);
+
+    const region = await kernel.modules.region.create({ name: "US", currencyCode: "usd" });
+    const warehouse = await kernel.modules.stockLocation.create({ name: "WH-2" });
+    const prodWf = await kernel.workflows.execute(kernel.createProductsWorkflow, {
+      title: "Studio Mug",
+      status: "published",
+      variants: [
+        { title: "White", sku: "MUG-W", prices: [{ currencyCode: "usd", amount: 2500 }] },
+      ],
+    });
+    const variant = prodWf.output.product.variants[0]!;
+    const inv = await kernel.modules.inventory.createItem({ sku: "MUG-W" });
+    await kernel.modules.inventory.upsertLevel(inv.id, {
+      locationId: warehouse.id,
+      stockedQuantity: 10,
+    });
+    await kernel.linkRegistry.createLink(variantInventoryItemLink, variant.id, inv.id);
+
+    // Scenario A: Order exists before payment auth, and "captured" webhook reconciles idempotently
+    const cart1 = await kernel.modules.cart.create({ regionId: region.id });
+    await kernel.modules.cart.addLineItem(cart1.id, { variantId: variant.id, quantity: 2 });
+    const c1Res = await kernel.app.request(`/store/carts/${cart1.id}/complete`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ paymentProviderId: "gateway-test" }),
+    });
+    expect(c1Res.status).toBe(201);
+    const { order: order1 } = (await c1Res.json()) as { order: OrderDTO };
+
+    expect(authorizedReferenceId).toBe(order1.id);
+    expect(existingOrderStatusAtAuth).toBe("pending");
+    expect(order1.paymentStatus).toBe("authorized");
+
+    const capturePayload = JSON.stringify({
+      event: "captured",
+      externalTransactionId: `tx_gw_${order1.id}`,
+    });
+    const wh1 = await kernel.app.request("/store/webhooks/payments/gateway-test", {
+      method: "POST",
+      body: capturePayload,
+    });
+    expect(wh1.status).toBe(200);
+    // Replay duplicate webhook -> must NOT double-capture
+    const wh1Replay = await kernel.app.request("/store/webhooks/payments/gateway-test", {
+      method: "POST",
+      body: capturePayload,
+    });
+    expect(wh1Replay.status).toBe(200);
+
+    const hydrated1 = await kernel.modules.order.retrieve(order1.id);
+    expect(hydrated1?.paymentStatus).toBe("captured");
+
+    // Scenario B: Async "failed" webhook cancels order & releases reserved inventory
+    const cart2 = await kernel.modules.cart.create({ regionId: region.id });
+    await kernel.modules.cart.addLineItem(cart2.id, { variantId: variant.id, quantity: 3 });
+    const c2Res = await kernel.app.request(`/store/carts/${cart2.id}/complete`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ paymentProviderId: "gateway-test" }),
+    });
+    const { order: order2 } = (await c2Res.json()) as { order: OrderDTO };
+
+    // Before webhook: 2 (order1) + 3 (order2) = 5 reserved
+    expect((await kernel.modules.inventory.retrieveItem(inv.id))?.levels[0]?.reservedQuantity).toBe(5);
+
+    const whFail = await kernel.app.request("/store/webhooks/payments/gateway-test", {
+      method: "POST",
+      body: JSON.stringify({
+        event: "failed",
+        externalTransactionId: `tx_gw_${order2.id}`,
+      }),
+    });
+    expect(whFail.status).toBe(200);
+
+    const canceledOrder2 = await kernel.modules.order.retrieve(order2.id);
+    expect(canceledOrder2?.status).toBe("canceled");
+    expect(canceledOrder2?.paymentStatus).toBe("canceled");
+    // 3 units from failed order2 released cleanly (only order1's 2 remain reserved)
+    expect((await kernel.modules.inventory.retrieveItem(inv.id))?.levels[0]?.reservedQuantity).toBe(2);
 
     await kernel.shutdown();
   });

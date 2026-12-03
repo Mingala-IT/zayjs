@@ -47,6 +47,17 @@ if (jobs[0]) {
 }
 ```
 
+## Workflows
+
+```ts
+// List workflow executions and inspect per-step checkpoints
+const { executions } = await zay.admin.workflows.listExecutions({ status: "failed" });
+const { execution } = await zay.admin.workflows.retrieveExecution(executions[0]!.id);
+
+// Trigger LIFO compensation on a stuck run
+await zay.admin.workflows.compensateExecution(execution.id);
+```
+
 ## Custom Routes
 
 When you install a third-party plugin that mounts custom endpoints (for example `/store/reviews` or `/admin/printing/...`), use `zay.client` directly — it automatically inherits your auth strategy, `publishableKey`, `Idempotency-Key`, and `ZayApiError` parsing:

@@ -1,48 +1,45 @@
 ---
 title: Saga Workflows
-description: Run multi-step commerce workflows with automatic LIFO rollbacks.
+description: Run durable workflows with step checkpoints, retries, and rollbacks.
 ---
 
-Multi-step commerce operations — like completing a cart (reserving inventory → authorizing payment → creating an order → emitting events) — must never leave your database half-updated when a downstream step fails.
-
-ZayJS solves this with **`WorkflowEngine`**, a Saga orchestrator using `createStep`, `stepResponse`, and `createWorkflow`.
+Multi-step operations like checkout must never leave partial state when a downstream call fails. ZayJS orchestrates them with **`WorkflowEngine`**, persisting step checkpoints and running LIFO compensations automatically.
 
 ## Compensated Steps
 
-Every mutating step returns `stepResponse(output, compensateInput)` and defines a `compensate()` handler that undoes its side effect if any later step throws:
+Each step defines optional timeout/retry policies, returns `stepResponse(output, compensateInput)`, and reverses side effects in `compensate()`:
 
 ```ts
-import { createStep, createWorkflow, stepResponse } from "@zay/core";
+import { createStep, stepResponse } from "@zay/core";
 
 const reserveStockStep = createStep(
   "reserve-stock",
   async (input: { sku: string; qty: number }) => {
     const reservation = await inventoryService.reserve(input.sku, input.qty);
-    // Second argument is passed to compensate() if a later step fails
     return stepResponse(reservation, { reservationId: reservation.id });
   },
   async ({ reservationId }) => {
     await inventoryService.release(reservationId);
   },
-);
-
-const chargePaymentStep = createStep(
-  "charge-payment",
-  async (input: { amount: number }) => {
-    const tx = await paymentProvider.authorize(input);
-    return stepResponse(tx, { transactionId: tx.transactionId });
-  },
-  async ({ transactionId }) => {
-    await paymentProvider.cancel(transactionId);
-  },
+  { timeoutMs: 5000, maxRetries: 2, retryDelayMs: 100 },
 );
 ```
 
-If `chargePaymentStep` fails, `WorkflowEngine` automatically runs `reserveStockStep.compensate()` in reverse (LIFO) order and records the execution trace in `workflow_executions`.
+## Durable Step Checkpoints
+
+`WorkflowEngine` checkpoints every step in `workflow_step_execution` alongside `activeStep` and `lastHeartbeatAt`:
+
+- **Safe Crash Resume**: Re-run an interrupted run via `{ resumeExecutionId }` without repeating completed steps.
+- **Automatic Stale Recovery**: A built-in 5-minute cron (`zay:workflow-recovery`) compensates or marks abandoned `"running"` workflows cleanly.
+- **Manual Recovery**: Admins can inspect steps and trigger LIFO compensation via `POST /admin/workflows/executions/:id/compensate` or `zay.admin.workflows`.
+
+## Order-First Checkout
+
+`complete-cart` reserves inventory, creates a `"pending"` order with `reservationIds`, locks the cart, and authorizes payment with `referenceId: order.id`. Failed authorizations cancel the order audit-safely, unlock the cart, release stock, and emit `order.payment_failed`.
 
 ## Workflow Hooks
 
-Every workflow emits `<workflow>:before`, `<workflow>:after`, and named mid-workflow hooks so plugins can add custom validation (e.g., fraud checks, loyalty points, ERP sync) without modifying core workflows:
+Plugins subscribe to `<workflow>:before`, `<workflow>:after`, and named hooks to extend core flows safely:
 
 ```ts
 ctx.workflows.onHook("complete-cart:before", async (payload) => {

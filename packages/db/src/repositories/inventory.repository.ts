@@ -14,6 +14,7 @@ import {
   inventoryLevels,
   reservationItems,
 } from "../schemas/inventory.js";
+import { SoftDeletableMemoryMap } from "./in-memory-helpers.js";
 
 export class InsufficientInventoryError extends Error {
   readonly inventoryItemId: string;
@@ -81,7 +82,7 @@ function toReservationDTO(row: typeof reservationItems.$inferSelect): Reservatio
 export class InMemoryInventoryRepository implements InventoryRepository {
   private readonly items = new Map<string, Omit<InventoryItemDTO, "levels">>();
   private readonly levels = new Map<string, InventoryLevelDTO>();
-  private readonly reservations = new Map<string, ReservationItemDTO>();
+  private readonly reservations = new SoftDeletableMemoryMap<ReservationItemDTO>();
 
   private levelKey(itemId: string, locationId: string): string {
     return `${itemId}::${locationId}`;
@@ -177,7 +178,7 @@ export class InMemoryInventoryRepository implements InventoryRepository {
     inventoryItemId?: string;
     lineItemId?: string;
   }): Promise<ReservationItemDTO[]> {
-    let list = Array.from(this.reservations.values());
+    let list = this.reservations.values();
     if (filters?.inventoryItemId) {
       list = list.filter((r) => r.inventoryItemId === filters.inventoryItemId);
     }
@@ -230,7 +231,7 @@ export class InMemoryInventoryRepository implements InventoryRepository {
       level.reservedQuantity = Math.max(0, level.reservedQuantity - res.quantity);
       level.availableQuantity = level.stockedQuantity - level.reservedQuantity;
     }
-    return this.reservations.delete(id);
+    return this.reservations.softDelete(id);
   }
 }
 

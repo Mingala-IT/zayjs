@@ -44,6 +44,8 @@ export function queueBullMQPlugin(options: QueueBullMQPluginOptions): ZayPlugin 
     name: "@zay/queue-bullmq",
     version: "0.1.0",
     description: "Redis + BullMQ horizontal scale plugin for webhooks, cron, rate limits, and cache",
+    compatibility: { core: ">=0.4.0 <1.0.0" },
+    capabilities: ["queue", "cron", "rate-limit", "cache"],
     setup(ctx) {
       const client = createRedisClient(options.redisUrl);
       redis = client;

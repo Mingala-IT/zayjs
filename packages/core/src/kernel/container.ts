@@ -241,6 +241,9 @@ export function createKernelContainer(
   cron.schedule("zay:outbox-sweep", "* * * * *", async () => {
     await events.flush(50);
   });
+  cron.schedule("zay:workflow-recovery", "*/5 * * * *", async () => {
+    await workflows.recoverStaleRuns(5 * 60_000);
+  });
 
   const rbac = new RbacService(rbacRepo);
 
@@ -399,6 +402,11 @@ export function createKernelContainer(
       events,
     }),
   };
+
+  workflows.registerWorkflow(coreWorkflows.createProducts);
+  workflows.registerWorkflow(coreWorkflows.completeCart);
+  workflows.registerWorkflow(coreWorkflows.createFulfillment);
+  workflows.registerWorkflow(coreWorkflows.refundPayment);
 
   return {
     providers,

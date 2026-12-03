@@ -9,6 +9,7 @@ import type {
   EventBusLike,
   OrderDTO,
   PaymentCollectionDTO,
+  PaymentRecordDTO,
   ProviderRegistryLike,
 } from "@zay/types";
 import { formatOrderNumber } from "@zay/utils";
@@ -47,12 +48,12 @@ export interface CompleteCartResult {
 }
 
 /**
- * Flagship Phase 2C Saga Workflow (`completeCartWorkflow`):
- * 1. Validate cart has items & isn't already completed
+ * Order-First Checkout Saga Workflow (`completeCart`):
+ * 1. Validate cart has items and isn't already completed
  * 2. Atomically reserve inventory for every linked inventory item (compensate: release reservations LIFO)
- * 3. Authorize payment via PaymentProvider & persist PaymentCollection (compensate: cancel payment)
- * 4. Create immutable Order snapshot, link Order <-> PaymentCollection, mark Cart completed (compensate: hardDelete order & unmark cart)
- * 5. Emit `orderCreated` hook, `order.placed` domain event, and send confirmation via NotificationProvider
+ * 3. Create pending Order snapshot FIRST & lock cart (compensate: cancel order & unlock cart — audit-preserving)
+ * 4. Authorize payment via PaymentProvider with `referenceId: order.id`, link PaymentCollection, update order status (compensate: cancel payment & dismiss links)
+ * 5. Increment promotion usage, emit `orderCreated` hook & `order.placed` domain event, send confirmation email
  */
 export function buildCompleteCartWorkflow(deps: CompleteCartWorkflowDeps) {
   const validateCartStep = createStep(
@@ -68,47 +69,9 @@ export function buildCompleteCartWorkflow(deps: CompleteCartWorkflowDeps) {
 
   const reserveInventoryStep = createReserveInventoryStep(deps.inventoryService);
 
-  const authorizePaymentStep = createStep(
-    "authorize-payment-step",
-    async (input: { cart: CartDTO; paymentProviderId?: string }) => {
-      const { collection, payment } = await deps.paymentService.authorizeCollection({
-        amount: input.cart.total,
-        currencyCode: input.cart.currencyCode,
-        referenceId: input.cart.id,
-        providerId: input.paymentProviderId,
-      });
-      await deps.linkRegistry.createLink(
-        cartPaymentCollectionLink,
-        input.cart.id,
-        collection.id,
-      );
-      return stepResponse(
-        { collection, payment },
-        {
-          cartId: input.cart.id,
-          collectionId: collection.id,
-          providerId: payment.providerId,
-          externalTransactionId: payment.externalTransactionId,
-        },
-      );
-    },
-    async (comp) => {
-      await deps.linkRegistry.dismissLink(
-        cartPaymentCollectionLink,
-        comp.cartId,
-        comp.collectionId,
-      );
-      await deps.paymentService.cancelCollection(
-        comp.collectionId,
-        comp.providerId,
-        comp.externalTransactionId,
-      );
-    },
-  );
-
-  const createOrderStep = createStep(
-    "create-order-step",
-    async (input: { cart: CartDTO; collectionId: string }) => {
+  const createPendingOrderStep = createStep(
+    "create-pending-order-step",
+    async (input: { cart: CartDTO; reservationIds: string[] }) => {
       const order = await deps.orderService.create({
         regionId: input.cart.regionId,
         salesChannelId: input.cart.salesChannelId,
@@ -122,7 +85,7 @@ export function buildCompleteCartWorkflow(deps: CompleteCartWorkflowDeps) {
         total: input.cart.total,
         shippingAddress: input.cart.shippingAddress,
         billingAddress: input.cart.billingAddress,
-        paymentStatus: "authorized",
+        paymentStatus: "not_paid",
         items: input.cart.items.map((item) => ({
           productId: item.productId,
           variantId: item.variantId,
@@ -133,30 +96,87 @@ export function buildCompleteCartWorkflow(deps: CompleteCartWorkflowDeps) {
           quantity: item.quantity,
           subtotal: item.subtotal,
         })),
-        metadata: { cartId: input.cart.id, promoCodes: input.cart.promoCodes },
+        metadata: {
+          cartId: input.cart.id,
+          promoCodes: input.cart.promoCodes,
+          reservationIds: input.reservationIds,
+        },
       });
 
-      await deps.linkRegistry.createLink(
-        orderPaymentCollectionLink,
-        order.id,
-        input.collectionId,
-      );
       await deps.cartService.markCompleted(input.cart.id, new Date());
 
       return stepResponse(order, {
         orderId: order.id,
         cartId: input.cart.id,
-        collectionId: input.collectionId,
       });
     },
     async (comp) => {
-      await deps.linkRegistry.dismissLink(
-        orderPaymentCollectionLink,
-        comp.orderId,
-        comp.collectionId,
-      );
       await deps.cartService.markCompleted(comp.cartId, null);
-      await deps.orderService.hardDelete(comp.orderId);
+      await deps.orderService.updateStatuses(comp.orderId, {
+        status: "canceled",
+        paymentStatus: "canceled",
+      });
+      await deps.orderService
+        .addEvent(comp.orderId, {
+          type: "order.payment_failed",
+          message: "Order canceled after checkout rollback",
+        })
+        .catch(() => {});
+    },
+  );
+
+  const authorizePaymentStep = createStep(
+    "authorize-payment-step",
+    async (input: { cart: CartDTO; order: OrderDTO; paymentProviderId?: string }) => {
+      const { collection, payment } = await deps.paymentService.authorizeCollection({
+        amount: input.cart.total,
+        currencyCode: input.cart.currencyCode,
+        referenceId: input.order.id,
+        providerId: input.paymentProviderId,
+      });
+
+      await deps.linkRegistry.createLink(
+        cartPaymentCollectionLink,
+        input.cart.id,
+        collection.id,
+      );
+      await deps.linkRegistry.createLink(
+        orderPaymentCollectionLink,
+        input.order.id,
+        collection.id,
+      );
+
+      const updatedOrder =
+        (await deps.orderService.updateStatuses(input.order.id, {
+          paymentStatus: collection.status,
+        })) ?? input.order;
+
+      return stepResponse(
+        { collection, payment, order: updatedOrder },
+        {
+          orderId: input.order.id,
+          cartId: input.cart.id,
+          collectionId: collection.id,
+          providerId: payment.providerId,
+          externalTransactionId: payment.externalTransactionId,
+        },
+      );
+    },
+    async (comp) => {
+      await deps.linkRegistry
+        .dismissLink(orderPaymentCollectionLink, comp.orderId, comp.collectionId)
+        .catch(() => {});
+      await deps.linkRegistry
+        .dismissLink(cartPaymentCollectionLink, comp.cartId, comp.collectionId)
+        .catch(() => {});
+      await deps.paymentService.cancelCollection(
+        comp.collectionId,
+        comp.providerId,
+        comp.externalTransactionId,
+      );
+      await deps.orderService.updateStatuses(comp.orderId, {
+        paymentStatus: "canceled",
+      });
     },
   );
 
@@ -207,18 +227,24 @@ export function buildCompleteCartWorkflow(deps: CompleteCartWorkflowDeps) {
         reservationInputs.length > 0
           ? await helper.runStep(reserveInventoryStep, reservationInputs)
           : [];
+      const reservationIds = reservations.map((r) => r.id);
 
-      const { collection } = await helper.runStep(authorizePaymentStep, {
+      const pendingOrder = await helper.runStep(createPendingOrderStep, {
         cart,
+        reservationIds,
+      });
+
+      const authResult = (await helper.runStep(authorizePaymentStep, {
+        cart,
+        order: pendingOrder,
         paymentProviderId: input.paymentProviderId,
-      });
+      })) as {
+        collection: PaymentCollectionDTO;
+        payment: PaymentRecordDTO;
+        order: OrderDTO;
+      };
 
-      const order = await helper.runStep(createOrderStep, {
-        cart,
-        collectionId: collection.id,
-      });
-
-      // Increment usage counts for applied promotions
+      // Increment usage counts for applied promotions only after payment succeeds
       for (const code of cart.promoCodes) {
         const promo = await deps.promotionService.findByCode(code);
         if (promo) {
@@ -226,31 +252,39 @@ export function buildCompleteCartWorkflow(deps: CompleteCartWorkflowDeps) {
         }
       }
 
-      await helper.emitHook("orderCreated", { order, paymentCollection: collection });
+      await helper.emitHook("orderCreated", {
+        order: authResult.order,
+        paymentCollection: authResult.collection,
+      });
       await deps.events.emit("order.placed", {
-        orderId: order.id,
-        total: order.total,
-        currencyCode: order.currencyCode,
+        orderId: authResult.order.id,
+        total: authResult.order.total,
+        currencyCode: authResult.order.currencyCode,
       });
 
-      if (order.email) {
-        const notifier = deps.providers.get("notification");
+      if (authResult.order.email) {
+        const notifier = deps.providers.getNotificationByChannel("email");
         await notifier
           .send({
             channel: "email",
-            to: order.email,
+            to: authResult.order.email,
             template: "order.placed",
-            subject: `Order ${formatOrderNumber(order.displayId)} confirmed`,
-            data: { orderId: order.id, total: order.total, currencyCode: order.currencyCode },
+            subject: `Order ${formatOrderNumber(authResult.order.displayId)} confirmed`,
+            data: {
+              orderId: authResult.order.id,
+              total: authResult.order.total,
+              currencyCode: authResult.order.currencyCode,
+            },
           })
           .catch(() => {});
       }
 
       return {
-        order,
-        paymentCollection: collection,
-        reservationIds: reservations.map((r) => r.id),
+        order: authResult.order,
+        paymentCollection: authResult.collection,
+        reservationIds,
       };
     },
+    [validateCartStep, reserveInventoryStep, createPendingOrderStep, authorizePaymentStep],
   );
 }

@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { LinkRecord, ModuleLinkDefinition } from "@zay/types";
@@ -13,6 +13,26 @@ type LinkPivotTable = PgTable & {
   createdAt: PgColumn;
   deletedAt: PgColumn;
 };
+
+interface LinkPivotRow {
+  id: string;
+  leftId: string;
+  rightId: string;
+  metadata: Record<string, unknown> | null;
+  createdAt: Date;
+  deletedAt: Date | null;
+}
+
+function toLinkRecord(row: LinkPivotRow): LinkRecord {
+  return {
+    id: row.id,
+    leftId: row.leftId,
+    rightId: row.rightId,
+    metadata: row.metadata ?? undefined,
+    createdAt: row.createdAt,
+    deletedAt: row.deletedAt,
+  };
+}
 
 /**
  * PostgreSQL-backed LinkStore operating directly on Drizzle pivot tables
@@ -33,60 +53,51 @@ export class PostgresLinkStore implements LinkStore {
   ): Promise<LinkRecord> {
     const tbl = this.asPivotTable(link);
 
-    const existing = await this.db
-      .select()
-      .from(tbl)
-      .where(and(eq(tbl.leftId, leftId), eq(tbl.rightId, rightId)))
-      .limit(1);
-
-    const first = existing[0] as
-      | {
-          id: string;
-          leftId: string;
-          rightId: string;
-          metadata: Record<string, unknown> | null;
-          createdAt: Date;
-          deletedAt: Date | null;
-        }
-      | undefined;
-
-    if (first) {
-      if (first.deletedAt !== null) {
-        await this.db
-          .update(tbl)
-          .set({ deletedAt: null, metadata: metadata ?? first.metadata })
-          .where(eq(tbl.id, first.id));
+    const runUpsert = async (
+      executor: Pick<NodePgDatabase<Record<string, unknown>>, "insert">,
+    ): Promise<LinkRecord> => {
+      const now = new Date();
+      const conflictSet: Record<string, unknown> = { deletedAt: null };
+      if (metadata !== undefined) {
+        conflictSet.metadata = metadata;
       }
-      return {
-        id: first.id,
-        leftId: first.leftId,
-        rightId: first.rightId,
-        metadata: metadata ?? first.metadata ?? undefined,
-        createdAt: first.createdAt,
-        deletedAt: null,
-      };
+
+      const [row] = await executor
+        .insert(tbl)
+        .values({
+          id: generateEntityId("lnk"),
+          leftId,
+          rightId,
+          metadata: metadata ?? null,
+          createdAt: now,
+          deletedAt: null,
+        })
+        .onConflictDoUpdate({
+          target: [tbl.leftId, tbl.rightId],
+          set: conflictSet,
+        })
+        .returning();
+
+      return toLinkRecord(row as unknown as LinkPivotRow);
+    };
+
+    if (!link.isList) {
+      return this.db.transaction(async (tx) => {
+        await tx
+          .update(tbl)
+          .set({ deletedAt: new Date() })
+          .where(
+            and(
+              eq(tbl.leftId, leftId),
+              ne(tbl.rightId, rightId),
+              isNull(tbl.deletedAt),
+            ),
+          );
+        return runUpsert(tx);
+      });
     }
 
-    const id = generateEntityId("lnk");
-    const createdAt = new Date();
-
-    await this.db.insert(tbl).values({
-      id,
-      leftId,
-      rightId,
-      metadata: metadata ?? null,
-      createdAt,
-      deletedAt: null,
-    });
-
-    return {
-      id,
-      leftId,
-      rightId,
-      metadata,
-      createdAt,
-      deletedAt: null,
-    };
+    return runUpsert(this.db);
   }
 
   async dismiss(

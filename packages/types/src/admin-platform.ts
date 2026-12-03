@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { UNICODE_HANDLE_REGEX } from "./commerce.js";
 import { priceInputSchema } from "./commerce.js";
 
 // ============================================================================
@@ -78,7 +79,7 @@ export const createProductCollectionSchema = z.object({
   handle: z
     .string()
     .min(1)
-    .regex(/^[a-z0-9-]+$/)
+    .regex(UNICODE_HANDLE_REGEX, "Handle must be lowercase Unicode kebab-case")
     .optional(),
   metadata: z.record(z.unknown()).optional(),
 });
@@ -90,7 +91,7 @@ export const createProductCategorySchema = z.object({
   handle: z
     .string()
     .min(1)
-    .regex(/^[a-z0-9-]+$/)
+    .regex(UNICODE_HANDLE_REGEX, "Handle must be lowercase Unicode kebab-case")
     .optional(),
   parentCategoryId: z.string().nullable().optional(),
   rank: z.number().int().nonnegative().optional().default(0),

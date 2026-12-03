@@ -45,6 +45,8 @@ export function s3StoragePlugin(options: S3StoragePluginOptions): ZayPlugin<Hono
     version: "0.1.0",
     description:
       "S3-compatible object storage provider (AWS S3, Cloudflare R2, MinIO, Spaces)",
+    compatibility: { core: ">=0.4.0 <1.0.0" },
+    capabilities: ["storage", "presign"],
 
     setup(ctx) {
       ctx.providers.register("storage", provider);

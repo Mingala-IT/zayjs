@@ -8,10 +8,29 @@ export function registerRemoteQueryAdapters(
   remoteQuery.registerAdapter({
     module: "product",
     entity: "product",
+    embeddedRelations: {
+      variants: "product_variant",
+    },
     findByIds: async (ids) =>
       (await modules.product.findByIds(ids)) as unknown as Record<string, unknown>[],
-    findAll: async () =>
-      (await modules.product.list()) as unknown as Record<string, unknown>[],
+    findAll: async (filters) => {
+      const listFilters = filters
+        ? {
+            status:
+              typeof filters.status === "string"
+                ? (filters.status as "draft" | "proposed" | "published" | "rejected")
+                : undefined,
+            handle: typeof filters.handle === "string" ? filters.handle : undefined,
+            collectionId:
+              typeof filters.collectionId === "string" ? filters.collectionId : undefined,
+            ids: Array.isArray(filters.ids) ? (filters.ids as string[]) : undefined,
+          }
+        : undefined;
+      return (await modules.product.list(listFilters)) as unknown as Record<
+        string,
+        unknown
+      >[];
+    },
   });
 
   remoteQuery.registerAdapter({
@@ -104,8 +123,35 @@ export function registerRemoteQueryAdapters(
   });
 
   remoteQuery.registerAdapter({
+    module: "region",
+    entity: "region",
+    findByIds: async (ids) => {
+      const all = await modules.region.list();
+      const idSet = new Set(ids);
+      return all.filter((r) => idSet.has(r.id)) as unknown as Record<string, unknown>[];
+    },
+    findAll: async () =>
+      (await modules.region.list()) as unknown as Record<string, unknown>[],
+  });
+
+  remoteQuery.registerAdapter({
+    module: "promotion",
+    entity: "promotion",
+    findByIds: async (ids) => {
+      const all = await modules.promotion.list();
+      const idSet = new Set(ids);
+      return all.filter((p) => idSet.has(p.id)) as unknown as Record<string, unknown>[];
+    },
+    findAll: async () =>
+      (await modules.promotion.list()) as unknown as Record<string, unknown>[],
+  });
+
+  remoteQuery.registerAdapter({
     module: "order",
     entity: "order",
+    embeddedRelations: {
+      items: "order_item",
+    },
     findByIds: async (ids) => {
       const results = await Promise.all(ids.map((id) => modules.order.retrieve(id)));
       return results.filter(Boolean) as unknown as Record<string, unknown>[];

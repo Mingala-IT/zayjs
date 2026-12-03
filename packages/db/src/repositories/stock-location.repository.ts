@@ -7,6 +7,7 @@ import type {
 } from "@zay/types";
 import { generateEntityId } from "../id.js";
 import { stockLocations } from "../schemas/stock-location.js";
+import { SoftDeletableMemoryMap } from "./in-memory-helpers.js";
 
 export interface StockLocationRepository {
   list(): Promise<StockLocationDTO[]>;
@@ -29,10 +30,10 @@ function toDTO(row: typeof stockLocations.$inferSelect): StockLocationDTO {
 }
 
 export class InMemoryStockLocationRepository implements StockLocationRepository {
-  private readonly locations = new Map<string, StockLocationDTO>();
+  private readonly locations = new SoftDeletableMemoryMap<StockLocationDTO>();
 
   async list(): Promise<StockLocationDTO[]> {
-    return Array.from(this.locations.values());
+    return this.locations.values();
   }
 
   async findById(id: string): Promise<StockLocationDTO | null> {
@@ -94,7 +95,7 @@ export class InMemoryStockLocationRepository implements StockLocationRepository 
   }
 
   async softDelete(id: string): Promise<boolean> {
-    return this.locations.delete(id);
+    return this.locations.softDelete(id);
   }
 }
 

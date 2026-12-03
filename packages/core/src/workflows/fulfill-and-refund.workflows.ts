@@ -120,6 +120,7 @@ export function buildCreateFulfillmentWorkflow(deps: FulfillmentWorkflowDeps) {
 
       return { order: updatedOrder, fulfillment };
     },
+    [createShipmentStep],
   );
 }
 
@@ -201,5 +202,6 @@ export function buildRefundPaymentWorkflow(deps: RefundWorkflowDeps) {
 
       return { order: updatedOrder, collection, refund };
     },
+    [executeRefundStep],
   );
 }

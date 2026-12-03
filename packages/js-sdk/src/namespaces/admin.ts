@@ -50,6 +50,7 @@ import type {
   UpdateStoreInput,
   UpdateUserRolesInput,
   WebhookEndpointDTO,
+  WorkflowExecutionDTO,
 } from "@zay/types";
 import type { ZayHttpClient, ZayRequestOptions } from "../client.js";
 
@@ -61,7 +62,7 @@ export interface UploadedFileDTO {
 }
 
 export interface QueueStatsDTO {
-  mode: "bullmq" | "memory";
+  mode: "local" | "bullmq" | "memory";
   queueName: string;
   waiting: number;
   active: number;
@@ -655,6 +656,30 @@ export function createAdminNamespace(client: ZayHttpClient) {
         return client.patch<{ store: StoreSettingsDTO }>(
           "/admin/store",
           payload,
+          options,
+        );
+      },
+    },
+
+    workflows: {
+      listExecutions(params: { limit?: number } = {}, options?: ZayRequestOptions) {
+        return client.get<{ executions: WorkflowExecutionDTO[]; count: number }>(
+          "/admin/workflows/executions",
+          { ...options, query: { limit: params.limit, ...options?.query } },
+        );
+      },
+
+      retrieveExecution(id: string, options?: ZayRequestOptions) {
+        return client.get<{ execution: WorkflowExecutionDTO }>(
+          `/admin/workflows/executions/${encodeURIComponent(id)}`,
+          options,
+        );
+      },
+
+      compensateExecution(id: string, options?: ZayRequestOptions) {
+        return client.post<{ execution: WorkflowExecutionDTO }>(
+          `/admin/workflows/executions/${encodeURIComponent(id)}/compensate`,
+          undefined,
           options,
         );
       },

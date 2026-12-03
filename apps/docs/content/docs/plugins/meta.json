@@ -4,6 +4,7 @@
     "index",
     "storage-s3",
     "queue-bullmq",
+    "notify-email",
     "build-a-plugin"
   ]
 }

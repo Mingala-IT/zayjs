@@ -27,11 +27,25 @@ export class InMemoryLinkStore implements LinkStore {
     metadata?: Record<string, unknown>,
   ): Promise<LinkRecord> {
     const list = this.records.get(link.tableName) ?? [];
+
+    if (!link.isList) {
+      const now = new Date();
+      for (const r of list) {
+        if (r.leftId === leftId && r.rightId !== rightId && r.deletedAt === null) {
+          r.deletedAt = now;
+        }
+      }
+    }
+
     const existing = list.find(
-      (r) => r.leftId === leftId && r.rightId === rightId && r.deletedAt === null,
+      (r) => r.leftId === leftId && r.rightId === rightId,
     );
     if (existing) {
-      return existing;
+      existing.deletedAt = null;
+      if (metadata !== undefined) {
+        existing.metadata = metadata;
+      }
+      return { ...existing };
     }
 
     const record: LinkRecord = {
@@ -44,7 +58,7 @@ export class InMemoryLinkStore implements LinkStore {
     };
     list.push(record);
     this.records.set(link.tableName, list);
-    return record;
+    return { ...record };
   }
 
   async dismiss(

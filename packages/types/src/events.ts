@@ -11,6 +11,7 @@ export interface ZayEventMap {
   "customer.created": { customerId: string; email: string };
   "cart.updated": { cartId: string };
   "order.placed": { orderId: string; total?: number; currencyCode?: string };
+  "order.payment_failed": { orderId: string; paymentId?: string; reason?: string };
   "order.canceled": { orderId: string; reason?: string };
   "order.refunded": { orderId: string; paymentId: string; amount: number };
   "payment.captured": { paymentId: string; amount: number };

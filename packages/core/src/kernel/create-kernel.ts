@@ -160,6 +160,7 @@ export async function createZayKernel(
   });
 
   const loader = new PluginLoader({
+    coreVersion: ZAY_KERNEL_VERSION,
     storeApp,
     adminApp,
     providers: container.providers,

@@ -62,6 +62,8 @@ export const workflowExecutions = pgTable(
     id: text("id").primaryKey(),
     workflowName: text("workflow_name").notNull(),
     status: text("status").notNull().default("running"),
+    activeStep: text("active_step"),
+    lastHeartbeatAt: timestamp("last_heartbeat_at", { withTimezone: true }),
     executedSteps: jsonb("executed_steps").$type<string[]>().notNull().default([]),
     compensations: jsonb("compensations")
       .$type<Array<{ stepName: string; status: "compensated" | "failed"; error?: string }>>()
@@ -76,6 +78,30 @@ export const workflowExecutions = pgTable(
   (table) => [
     index("idx_workflow_exec_name").on(table.workflowName),
     index("idx_workflow_exec_status").on(table.status),
+  ],
+);
+
+export const workflowStepExecutions = pgTable(
+  "workflow_step_execution",
+  {
+    id: text("id").primaryKey(),
+    executionId: text("execution_id")
+      .notNull()
+      .references(() => workflowExecutions.id, { onDelete: "cascade" }),
+    stepName: text("step_name").notNull(),
+    stepIndex: integer("step_index").notNull(),
+    status: text("status").notNull().default("running"),
+    inputSnapshot: jsonb("input_snapshot"),
+    outputSnapshot: jsonb("output_snapshot"),
+    compensateInput: jsonb("compensate_input"),
+    attempt: integer("attempt").notNull().default(1),
+    errorMessage: text("error_message"),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("idx_wf_step_exec_run").on(table.executionId, table.stepIndex),
+    index("idx_wf_step_exec_status").on(table.status),
   ],
 );
 
@@ -136,6 +162,7 @@ export const platformTables = {
   apiKeys,
   idempotencyKeys,
   workflowExecutions,
+  workflowStepExecutions,
   eventOutbox,
   webhookEndpoints,
   staffInvites,

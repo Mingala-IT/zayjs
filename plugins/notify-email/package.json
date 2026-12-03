@@ -1,0 +1,35 @@
+{
+  "name": "@zay/notify-email",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Official transactional email notification plugin for ZayJS (Resend, SendGrid, and SMTP via Nodemailer)",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@zay/types": "workspace:*",
+    "@zay/utils": "workspace:*",
+    "hono": "^4.6.20",
+    "nodemailer": "^6.10.0",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.5",
+    "@types/nodemailer": "^6.4.17",
+    "@zay/core": "workspace:*",
+    "vitest": "^3.0.5"
+  }
+}
