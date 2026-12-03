@@ -1,0 +1,69 @@
+---
+title: SDK Overview
+description: Configure @zay/js-sdk across web browsers, mobile apps, and Node.js.
+---
+
+`@zay/js-sdk` is an isomorphic TypeScript client for **browsers**, **Next.js SSR**, **React Native**, and **Node.js**.
+
+## Auth Modes
+
+<Tabs items={["Web (Cookies)", "Mobile (Bearer)", "Server (API Key)"]}>
+  <Tab value="Web (Cookies)">
+    ```ts
+    import { createZaySDK } from "@zay/js-sdk";
+
+    export const zay = createZaySDK({
+      baseUrl: "https://api.yourstore.com",
+      publishableKey: "pk_zay_store_...",
+      auth: { mode: "cookie" },
+    });
+    ```
+  </Tab>
+  <Tab value="Mobile (Bearer)">
+    ```ts
+    import * as SecureStore from "expo-secure-store";
+    import { createZaySDK } from "@zay/js-sdk";
+
+    export const zay = createZaySDK({
+      baseUrl: "https://api.yourstore.com",
+      publishableKey: "pk_zay_mobile_...",
+      auth: {
+        mode: "bearer",
+        tokenStorage: {
+          getToken: () => SecureStore.getItemAsync("zay_token"),
+          setToken: (token) =>
+            token
+              ? SecureStore.setItemAsync("zay_token", token)
+              : SecureStore.deleteItemAsync("zay_token"),
+        },
+      },
+    });
+    ```
+  </Tab>
+  <Tab value="Server (API Key)">
+    ```ts
+    import { createZaySDK } from "@zay/js-sdk";
+
+    const zay = createZaySDK({
+      baseUrl: "https://api.yourstore.com",
+      auth: { mode: "api-key", secretKey: process.env.ZAY_SECRET_KEY! },
+    });
+
+    const { products } = await zay.admin.products.list({ status: "published" });
+    ```
+  </Tab>
+</Tabs>
+
+## Web Cookies
+
+Browser mode sends `credentials: "include"` and attaches `x-publishable-api-key` on every `/store/*` request.
+
+## Mobile Bearer
+
+Bearer mode reads the `set-auth-token` header on sign-in, saves it via `tokenStorage`, and clears it on sign-out.
+
+## Server Keys
+
+<Callout type="warn" title="Keep sk_zay_* keys on the server">
+  Secret API keys grant full admin access. Never embed them in browsers or mobile bundles.
+</Callout>

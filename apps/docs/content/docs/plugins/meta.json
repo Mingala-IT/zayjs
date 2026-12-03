@@ -1,0 +1,9 @@
+{
+  "title": "Plugins",
+  "pages": [
+    "index",
+    "storage-s3",
+    "queue-bullmq",
+    "build-a-plugin"
+  ]
+}

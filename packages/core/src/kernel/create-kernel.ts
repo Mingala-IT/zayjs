@@ -11,16 +11,21 @@ import type {
   WorkflowExecutionRepository,
   ZayDbClient,
 } from "@zay/db";
-import type { CronSchedulerLike, ProviderKind, ZayConfig } from "@zay/types";
+import type {
+  CacheStore,
+  CronQueueAdapter,
+  CronSchedulerLike,
+  OutboxQueueAdapter,
+  ProviderKind,
+  RateLimitStore,
+  ZayConfig,
+} from "@zay/types";
 import {
   createAdminAuth,
   createCustomerAuth,
   type ZayAuthInstance,
 } from "../auth/better-auth.js";
-import type { CronQueueAdapter } from "../cron/bullmq-scheduler.js";
-import type { OutboxQueueAdapter } from "../events/bullmq-outbox-worker.js";
 import type { DurableEventBus, WebhookFetchFn } from "../events/durable-event-bus.js";
-import type { RateLimitStore } from "../http/middleware/rate-limit.js";
 import type { ProviderRegistry } from "../providers/registry.js";
 import { requirePermission, type ZayHonoEnv } from "../rbac/middleware.js";
 import type { RbacService } from "../rbac/rbac-service.js";
@@ -45,11 +50,11 @@ export interface ZayKernelOptions {
   authMiddleware?: MiddlewareHandler<ZayHonoEnv>;
   authBaseUrl?: string;
   webhookFetcher?: WebhookFetchFn;
-  redisUrl?: string;
   workerMode?: WorkerMode;
   outboxQueueAdapter?: OutboxQueueAdapter;
   cronAdapter?: CronQueueAdapter;
   rateLimitStore?: RateLimitStore;
+  cacheStore?: CacheStore;
 }
 
 export interface ZayKernel {
@@ -66,7 +71,7 @@ export interface ZayKernel {
   readonly events: DurableEventBus;
   readonly cron: CronSchedulerLike;
   readonly workerMode: WorkerMode;
-  readonly redisEnabled: boolean;
+  readonly queueMode: string;
   readonly rbac: RbacService;
   readonly linkRegistry: LinkRegistry;
   readonly remoteQuery: RemoteQueryEngine;
@@ -77,7 +82,7 @@ export interface ZayKernel {
   readonly workflowExecutionRepo: WorkflowExecutionRepository;
   readonly outboxRepo: OutboxRepository;
   readonly webhookRepo: WebhookRepository;
-  pingRedis(): Promise<void>;
+  healthCheck(): Promise<void>;
   start(): Promise<void>;
   shutdown(): Promise<void>;
 }
@@ -92,11 +97,11 @@ export async function createZayKernel(
     rbacRepo: options.rbacRepo,
     silentNotifications: options.silentNotifications,
     webhookFetcher: options.webhookFetcher,
-    redisUrl: options.redisUrl,
     workerMode: options.workerMode,
     outboxQueueAdapter: options.outboxQueueAdapter,
     cronAdapter: options.cronAdapter,
     rateLimitStore: options.rateLimitStore,
+    cacheStore: options.cacheStore,
   });
 
   registerRemoteQueryAdapters(container.remoteQuery, container.modules);
@@ -166,6 +171,29 @@ export async function createZayKernel(
     remoteQuery: container.remoteQuery,
     mergedTables: container.tables,
     publicPluginConfig: container.publicPluginConfig,
+    registerRuntimeAdapters: (adapters) => {
+      if (adapters.outboxQueue) {
+        container.events.setQueueAdapter(adapters.outboxQueue);
+      }
+      if (adapters.cronAdapter) {
+        container.cron.setAdapter(adapters.cronAdapter);
+      }
+      if (adapters.rateLimitStore) {
+        container.rateLimitStore = adapters.rateLimitStore;
+      }
+      if (adapters.cacheStore) {
+        container.cacheStore = adapters.cacheStore;
+      }
+      if (adapters.mode) {
+        container.queueMode = adapters.mode;
+      }
+      if (adapters.healthCheck) {
+        container.runtimeHealthChecks.push(adapters.healthCheck);
+      }
+      if (adapters.shutdown) {
+        container.runtimeShutdownHooks.push(adapters.shutdown);
+      }
+    },
   });
 
   // Auto-sync product mutations to the active SearchProvider
@@ -228,7 +256,7 @@ export async function createZayKernel(
         persistence: options.dbClient ? "postgres" : "memory",
         authEnabled: Boolean(adminAuth && customerAuth),
         distributed: {
-          redisEnabled: Boolean(options.redisUrl || options.outboxQueueAdapter),
+          queueMode: container.queueMode,
           workerMode: container.workerMode,
         },
         plugins: loadedPlugins,
@@ -262,7 +290,9 @@ export async function createZayKernel(
     events: container.events,
     cron: container.cron,
     workerMode: container.workerMode,
-    redisEnabled: Boolean(options.redisUrl || options.outboxQueueAdapter),
+    get queueMode() {
+      return container.queueMode;
+    },
     rbac: container.rbac,
     linkRegistry: container.linkRegistry,
     remoteQuery: container.remoteQuery,
@@ -273,9 +303,9 @@ export async function createZayKernel(
     workflowExecutionRepo: container.workflowExecutionRepo,
     outboxRepo: container.outboxRepo,
     webhookRepo: container.webhookRepo,
-    async pingRedis() {
-      if (container.redis) {
-        await container.redis.ping();
+    async healthCheck() {
+      for (const check of container.runtimeHealthChecks) {
+        await check();
       }
     },
     async start() {
@@ -288,8 +318,8 @@ export async function createZayKernel(
     async shutdown() {
       await container.events.stopWorker();
       await container.cron.stopAll();
-      if (container.redis) {
-        await container.redis.quit().catch(() => {});
+      for (const hook of container.runtimeShutdownHooks) {
+        await hook().catch(() => {});
       }
       await loader.teardownAll();
     },

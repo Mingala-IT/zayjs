@@ -1,0 +1,113 @@
+---
+title: Plugin System
+description: Extend storage, queues, payments, and Admin UI from zay.config.ts.
+---
+
+Plugins hook into ZayJS purely through `zay.config.ts`—never edit `@zay/core`, `@zay/admin`, or `@zay/storefront`.
+
+## Config Setup
+
+Declare plugins in `zay.config.ts` with `{ resolve, options }`:
+
+```ts
+export default defineConfig({
+  providers: {
+    storage: "s3",
+  },
+  plugins: [
+    {
+      resolve: "@zay/storage-s3",
+      options: { bucket: process.env.S3_BUCKET!, region: "ap-southeast-1" },
+    },
+    {
+      resolve: "@zay/queue-bullmq",
+      options: { redisUrl: process.env.REDIS_URL! },
+    },
+  ],
+});
+```
+
+## Provider Contracts
+
+| Kind | Interface | Fallback | Examples |
+|---|---|---|---|
+| `storage` | `StorageProvider` | `local-disk` | `@zay/storage-s3`, R2, MinIO, GCS |
+| `payment` | `PaymentProvider` | `manual` | Stripe, KBZPay, WavePay, 2C2P |
+| `notification` | `NotificationProvider` | `console` | Resend, SMTP, Twilio, SMSPoh, FCM |
+| `search` | `SearchProvider` | `basic-search` | Meilisearch, Algolia, Typesense |
+| `fulfillment` | `FulfillmentProvider` | `flat-rate` | Shippo, EasyPost, DHL, local couriers |
+| `tax` | `TaxProvider` | `flat-rate-tax` | Avalara, TaxJar, Stripe Tax |
+
+## Extension Points
+
+Plugins can extend core infrastructure, run multiple notification channels side by side, pass public keys to storefronts, and inject UI into Admin without modifying app code:
+
+<Tabs items={["Runtime Adapters", "Multi-Channel Notify", "Public Store Config", "Admin UI Widgets"]}>
+  <Tab value="Runtime Adapters">
+    **What it does**: Replaces core's built-in single-node queue, cron timer, cache, or rate limiter with distributed engines like Redis and BullMQ (`@zay/queue-bullmq`).
+
+    ```ts
+    setup(ctx) {
+      ctx.registerRuntimeAdapters({
+        mode: "bullmq",
+        outboxQueue: new BullMQOutboxQueue({ redisUrl }),
+        cronAdapter: new BullMQCronAdapter({ redisUrl }),
+        rateLimitStore: new RedisRateLimitStore(redis),
+      });
+    }
+    ```
+  </Tab>
+  <Tab value="Multi-Channel Notify">
+    **What it does**: Tag each provider with `channels` (`"email"`, `"sms"`, or `"push"`) so separate Resend, SMSPoh, and FCM plugins run together instead of overwriting each other.
+
+    ```ts
+    ctx.providers.register("notification", {
+      id: "smspoh",
+      channels: ["sms"],
+      async send(input) {
+        return { messageId: "sms_1", channel: "sms", delivered: true };
+      },
+    });
+    ```
+  </Tab>
+  <Tab value="Public Store Config">
+    **What it does**: Exposes safe client keys (like analytics IDs or payment publishable keys) on `GET /store/store` (`store.pluginConfig`) so Next.js and React Native apps read them automatically.
+
+    ```ts
+    setup(ctx) {
+      ctx.registerPublicConfig("analytics", {
+        ga4MeasurementId: process.env.GA4_ID,
+      });
+    }
+    ```
+  </Tab>
+  <Tab value="Admin UI Widgets">
+    **What it does**: Expose `"./admin"` in your plugin's `package.json`. Admin auto-discovers your extension at build time and mounts widgets into `<PluginSlot />` zones or sidebar pages.
+
+    ```tsx
+    import { defineAdminExtension } from "@zay/admin-sdk";
+
+    export default defineAdminExtension({
+      name: "@acme/reviews",
+      widgets: [
+        { zone: "product.details.after", permission: "products:read", component: ReviewsCard },
+      ],
+    });
+    ```
+  </Tab>
+</Tabs>
+
+## Official Plugins
+
+<Cards>
+  <Card
+    title="S3 Storage Plugin"
+    description="AWS S3, Cloudflare R2, and MinIO uploads with presign URLs."
+    href="/docs/plugins/storage-s3"
+  />
+  <Card
+    title="BullMQ Plugin"
+    description="Redis queues, DLQ retries, repeatable cron, and shared rate limits."
+    href="/docs/plugins/queue-bullmq"
+  />
+</Cards>

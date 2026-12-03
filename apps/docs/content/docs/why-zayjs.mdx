@@ -1,0 +1,41 @@
+---
+title: Why ZayJS
+description: Full TypeScript commerce ownership without SaaS locks or limits.
+---
+
+Hosted SaaS platforms are fast to launch, but they block you the moment you need custom pricing formulas, regional payment wallets, multi-warehouse stock rules, or a native mobile app. On the other hand, building commerce from scratch forces your team to spend months reinventing carts, idempotency, tax rules, RBAC permissions, and webhook retries.
+
+**ZayJS** gives you the middle path: a **production-ready TypeScript commerce foundation** that you completely own, customize, and host anywhere.
+
+## The Tradeoff
+
+| Approach | Speed to Launch | Custom Pricing & Wallets | Code Ownership |
+|---|---|---|---|
+| **Hosted SaaS** | Fast | Blocked by platform limits | None (vendor lock-in) |
+| **Build From Scratch** | Months | Full control | Full (high maintenance) |
+| **ZayJS Framework** | Minutes | Pluggable via `zay.config.ts` | 100% open TypeScript |
+
+## Built for Any Market
+
+- **Any Currency**: Handles 0-, 2-, and 3-decimal currencies (`MMK`, `JPY`, `USD`, `KWD`) cleanly with `@zay/utils`.
+- **Local Gateways**: Run Stripe alongside regional wallets (KBZPay, WavePay, 2C2P) without touching core checkout code.
+- **Web + Mobile**: One API serves your Next.js Storefront, React Native apps, and internal ERP tools.
+
+## Built for Engineering Teams
+
+- **Zero Lock-In**: Built on Hono, Drizzle ORM, PostgreSQL, and Better Auth. Deploy on any VPS, Docker cluster, or cloud.
+- **Upgrade-Safe Plugins**: Build Reviews, Loyalty, or custom fulfillment inside isolated plugins instead of hacking core files.
+- **Reliable Operations**: Checkouts use `Idempotency-Key` guards and automatic Saga rollbacks. Webhooks track every delivery in an outbox table with optional BullMQ DLQ retries.
+
+<Cards>
+  <Card
+    title="Installation"
+    description="Set up PostgreSQL and run API, Admin, and Storefront locally."
+    href="/docs/getting-started/installation"
+  />
+  <Card
+    title="Architecture"
+    description="See how isolated modules, workflows, and plugins fit together."
+    href="/docs/concepts/architecture"
+  />
+</Cards>

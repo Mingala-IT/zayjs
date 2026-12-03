@@ -1,0 +1,67 @@
+---
+title: Configuration
+description: Configure server environment variables and root zay.config.ts options.
+---
+
+Configuration loads through `@zay/config` (`loadEnv()`) and merges with root `zay.config.ts`.
+
+## Env Variables
+
+| Variable | Default | Prod | Description |
+|---|---|---|---|
+| `NODE_ENV` | `development` | Yes | Runtime mode (`development`, `production`, `test`) |
+| `PORT` | `9000` | No | HTTP port for `@zay/server` |
+| `ADMIN_PORT` | `5173` | No | Dev port for `@zay/admin` |
+| `STOREFRONT_PORT` | `3000` | No | Dev port for `@zay/storefront` |
+| `DATABASE_URL` | `localhost:5432/zay_dev` | Yes | PostgreSQL 18 connection string |
+| `REDIS_URL` | *(optional)* | No | Redis URL when using `@zay/queue-bullmq` |
+| `WORKER_MODE` | `all` | No | Replica mode (`all`, `web`, or `worker`) |
+| `STORAGE_DIR` | `./uploads` | No | Directory for built-in disk storage |
+| `AUTH_URL` | `http://localhost:9000` | Yes | Public server URL for auth callbacks |
+| `AUTH_SECRET` | dev fallback | Yes | Signing secret (`>= 16` chars in prod) |
+| `CORS_ORIGINS` | `localhost:5173,3000` | Yes | Allowed browser origins (comma-separated) |
+| `ALLOW_LAN_ORIGINS` | `true` (dev) | No | Allow local LAN IPs (`192.168.*`, `.local`) |
+| `VITE_ZAY_SERVER_URL` | auto | No | API URL override for `@zay/admin` |
+| `NEXT_PUBLIC_ZAY_SERVER_URL` | auto | No | API URL override for `@zay/storefront` |
+
+<Callout type="warn" title="Production boot guards">
+  When `NODE_ENV=production`, `loadEnv()` fails fast if `AUTH_SECRET` is unset or shorter than `16` characters. When `@zay/queue-bullmq` is active, `@zay/server` also checks Redis reachability before serving traffic.
+</Callout>
+
+## Config File
+
+```ts
+import { loadEnv } from "@zay/config";
+import { defineConfig } from "@zay/types";
+
+const env = loadEnv();
+
+export default defineConfig({
+  server: {
+    port: env.port,
+    corsOrigins: env.corsOrigins,
+  },
+  database: {
+    url: env.databaseUrl,
+  },
+  providers: {
+    payment: "manual",
+    fulfillment: "flat-rate",
+    tax: "flat-rate-tax",
+    storage: "local-disk",
+    notification: "console",
+  },
+  providerOptions: {
+    flatRateShippingAmount: 500,
+    flatRateTaxRate: 0.05,
+    localStorageDir: env.storageDir,
+  },
+  plugins: [
+    // Declarative plugin resolution (no static import required):
+    // {
+    //   resolve: "@zay/storage-s3",
+    //   options: { bucket: process.env.S3_BUCKET!, region: process.env.S3_REGION! },
+    // },
+  ],
+});
+```

@@ -1,0 +1,48 @@
+---
+title: Webhooks & Events
+description: Verify webhook signatures and subscribe to domain events.
+---
+
+Every outbound webhook from ZayJS's BullMQ `zay-webhooks` worker includes:
+
+- `X-Zay-Event` — Event name (e.g., `order.placed`)
+- `X-Zay-Delivery-Id` — Unique outbox event ID (use for receiver deduplication)
+- `X-Zay-Signature` — `t=<unix_timestamp>,v1=<hmac_sha256_hex>`
+
+## Verify Signature
+
+```ts
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+export function verifyZayWebhook(
+  secret: string,
+  signatureHeader: string,
+  rawBody: string,
+): boolean {
+  const parts = Object.fromEntries(
+    signatureHeader.split(",").map((pair) => pair.trim().split("=")),
+  );
+  if (!parts.t || !parts.v1) return false;
+
+  const expected = createHmac("sha256", secret)
+    .update(`${parts.t}.${rawBody}`)
+    .digest("hex");
+
+  const a = Buffer.from(parts.v1, "utf8");
+  const b = Buffer.from(expected, "utf8");
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+```
+
+## Core Events
+
+| Event | Triggered When |
+|---|---|
+| `product.*` | Product created, updated, or deleted (syncs search) |
+| `customer.created` | New customer registers or is created |
+| `inventory.*` | Stock reserved or released during checkout |
+| `order.placed` | Cart completed into an order |
+| `payment.captured` | Payment captured by admin or webhook |
+| `order.refunded` | Refund issued on an order |
+| `fulfillment.*` | Fulfillment created, shipped, or delivered |
+| `order.canceled` | Order canceled and inventory released |

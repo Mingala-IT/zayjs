@@ -1,0 +1,118 @@
+---
+title: Build a Plugin
+description: Build custom plugins with providers, events, and Admin widgets.
+---
+
+Build `@acme/order-sms` to send an SMS on `order.placed` and show status in Admin—with zero edits to core.
+
+## Plugin Layout
+
+<Files>
+  <Folder name="@acme/order-sms" defaultOpen>
+    <Folder name="src" defaultOpen>
+      <File name="index.ts" />
+      <File name="admin.tsx" />
+    </Folder>
+    <File name="package.json" />
+  </Folder>
+</Files>
+
+<Steps>
+
+<Step>
+### Expose Exports
+
+```json
+{
+  "name": "@acme/order-sms",
+  "version": "1.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./dist/index.js",
+    "./admin": "./dist/admin.js"
+  },
+  "dependencies": {
+    "@zay/types": "^0.1.0",
+    "@zay/admin-sdk": "^0.1.0"
+  }
+}
+```
+</Step>
+
+<Step>
+### Backend Plugin
+
+```ts
+import { definePlugin, type NotificationProvider } from "@zay/types";
+
+export interface OrderSmsOptions {
+  apiKey: string;
+  senderId: string;
+}
+
+export default function orderSmsPlugin(options: OrderSmsOptions) {
+  const smsProvider: NotificationProvider = {
+    id: "acme-sms",
+    channels: ["sms"],
+    async send(input) {
+      console.info(`[SMS:${options.senderId}] -> ${input.to}: ${input.template}`);
+      return { messageId: `sms_${Date.now()}`, channel: "sms", delivered: true };
+    },
+  };
+
+  return definePlugin({
+    name: "@acme/order-sms",
+    version: "1.0.0",
+    setup(ctx) {
+      ctx.providers.register("notification", smsProvider);
+      ctx.events.subscribe("order.placed", async ({ orderId, total }) => {
+        await ctx.providers.getNotificationByChannel("sms").send({
+          channel: "sms",
+          to: "+95900000000",
+          template: "order.placed",
+          data: { orderId, total },
+        });
+      });
+    },
+  });
+}
+```
+</Step>
+
+<Step>
+### Admin Widget
+
+```tsx
+import { defineAdminExtension } from "@zay/admin-sdk";
+
+export default defineAdminExtension({
+  name: "@acme/order-sms",
+  widgets: [
+    {
+      zone: "order.details.after",
+      permission: "orders:read",
+      component: ({ context }) => (
+        <div className="rounded-xl bg-slate-50 p-4 text-xs text-slate-700">
+          SMS alert sent for order <strong>{String(context?.orderId)}</strong>
+        </div>
+      ),
+    },
+  ],
+});
+```
+</Step>
+
+<Step>
+### Enable Plugin
+
+```ts
+plugins: [
+  {
+    resolve: "@acme/order-sms",
+    options: { apiKey: process.env.SMS_API_KEY!, senderId: "ZayShop" },
+  },
+],
+```
+</Step>
+
+</Steps>

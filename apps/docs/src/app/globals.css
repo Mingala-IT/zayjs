@@ -1,0 +1,29 @@
+@import "tailwindcss";
+@import "fumadocs-ui/css/neutral.css";
+@import "fumadocs-ui/css/preset.css";
+
+@theme inline {
+  --font-sans: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.zay-hero-grid {
+  background-image: radial-gradient(
+    circle at 1px 1px,
+    color-mix(in srgb, var(--color-fd-foreground) 11%, transparent) 1px,
+    transparent 0
+  );
+  background-size: 24px 24px;
+}
+
+.prose table th,
+.prose table code {
+  white-space: nowrap;
+}
+
+.prose table code {
+  border: none;
+  background: color-mix(in srgb, var(--color-fd-muted) 90%, transparent);
+  padding: 0.15rem 0.4rem;
+  font-size: 0.8em;
+}

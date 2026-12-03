@@ -1,0 +1,53 @@
+---
+title: Saga Workflows
+description: Run multi-step commerce workflows with automatic LIFO rollbacks.
+---
+
+Multi-step commerce operations — like completing a cart (reserving inventory → authorizing payment → creating an order → emitting events) — must never leave your database half-updated when a downstream step fails.
+
+ZayJS solves this with **`WorkflowEngine`**, a Saga orchestrator using `createStep`, `stepResponse`, and `createWorkflow`.
+
+## Compensated Steps
+
+Every mutating step returns `stepResponse(output, compensateInput)` and defines a `compensate()` handler that undoes its side effect if any later step throws:
+
+```ts
+import { createStep, createWorkflow, stepResponse } from "@zay/core";
+
+const reserveStockStep = createStep(
+  "reserve-stock",
+  async (input: { sku: string; qty: number }) => {
+    const reservation = await inventoryService.reserve(input.sku, input.qty);
+    // Second argument is passed to compensate() if a later step fails
+    return stepResponse(reservation, { reservationId: reservation.id });
+  },
+  async ({ reservationId }) => {
+    await inventoryService.release(reservationId);
+  },
+);
+
+const chargePaymentStep = createStep(
+  "charge-payment",
+  async (input: { amount: number }) => {
+    const tx = await paymentProvider.authorize(input);
+    return stepResponse(tx, { transactionId: tx.transactionId });
+  },
+  async ({ transactionId }) => {
+    await paymentProvider.cancel(transactionId);
+  },
+);
+```
+
+If `chargePaymentStep` fails, `WorkflowEngine` automatically runs `reserveStockStep.compensate()` in reverse (LIFO) order and records the execution trace in `workflow_executions`.
+
+## Workflow Hooks
+
+Every workflow emits `<workflow>:before`, `<workflow>:after`, and named mid-workflow hooks so plugins can add custom validation (e.g., fraud checks, loyalty points, ERP sync) without modifying core workflows:
+
+```ts
+ctx.workflows.onHook("complete-cart:before", async (payload) => {
+  if (payload.total > 10_000_000) {
+    throw new Error("Order requires manual review");
+  }
+});
+```

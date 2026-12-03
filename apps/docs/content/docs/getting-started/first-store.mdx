@@ -1,0 +1,53 @@
+---
+title: Your First Store
+description: Create an admin account, publish products, and test checkout.
+---
+
+Once `dev:server` (`:9000`), `dev:admin` (`:5173`), and `dev:storefront` (`:3000`) are running, walk through this end-to-end flow. You will bootstrap your store, publish a product, place an order as a customer, and capture payment plus inspect outbox events in Admin.
+
+<Steps>
+
+<Step>
+### Admin Onboarding
+
+1. Open **`http://localhost:5173`** in your browser.
+2. On a fresh database, ZayJS redirects you to **`/onboarding`**.
+3. Create your **`super_admin`** account, store name, and default currency (e.g., `USD` or `MMK`).
+4. You land on the Admin Dashboard checklist.
+</Step>
+
+<Step>
+### Regions & Shipping
+
+1. Open **Settings → Regions** and confirm a currency and country (e.g., `US / USD` or `Myanmar / MMK`).
+2. Open **Settings → Shipping** to inspect or add a **Fulfillment Set**, **Service Zone**, and **Shipping Option**.
+</Step>
+
+<Step>
+### Create Product
+
+1. Open **Products → New Product**.
+2. Enter a title, handle, description, and set status to **`Published`**.
+3. Upload a thumbnail (saved to `./uploads`, or S3/R2 when `@zay/storage-s3` is enabled).
+4. Add a variant with a SKU and price in your region's currency, then save.
+</Step>
+
+<Step>
+### Place Test Order
+
+1. Open **`http://localhost:3000`**.
+2. Select your product, add it to the bag, and open **Checkout**.
+3. Enter your email and address, pick a **Shipping Option** (totals update live), and click **Place order**.
+4. You reach the order confirmation page with a zero-padded order number (e.g., `#0001`).
+</Step>
+
+<Step>
+### Capture & Fulfill
+
+1. Return to Admin (**Orders**) and open `#0001`.
+2. Click **Capture Payment** to record payment capture.
+3. Click **Create Fulfillment**, add a tracking number, ship the items, and mark delivered.
+4. Open **Settings → Webhooks & Outbox** to inspect the recorded `order.placed` and `payment.captured` events.
+</Step>
+
+</Steps>

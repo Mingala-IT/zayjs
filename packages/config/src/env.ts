@@ -18,7 +18,7 @@ export interface EnvConfig {
   adminPort: number;
   storefrontPort: number;
   databaseUrl: string;
-  redisUrl: string;
+  redisUrl?: string;
   workerMode: WorkerMode;
   persistence: "postgres" | "memory";
   storageDir: string;
@@ -70,14 +70,8 @@ export function loadEnv(
   const storefrontPort = parsePort(rawEnv.STOREFRONT_PORT, DEFAULTS.storefrontPort);
 
   const databaseUrl = rawEnv.DATABASE_URL?.trim() || DEFAULTS.databaseUrl;
-  const redisUrl = rawEnv.REDIS_URL?.trim() || DEFAULTS.redisUrl;
+  const redisUrl = rawEnv.REDIS_URL?.trim() || undefined;
   const workerMode = parseWorkerMode(rawEnv.WORKER_MODE);
-
-  if (isProduction && !rawEnv.REDIS_URL?.trim()) {
-    throw new Error(
-      "[zay:config] REDIS_URL must be explicitly set in production (Redis + BullMQ are required).",
-    );
-  }
   const persistence = rawEnv.PERSISTENCE === "memory" ? "memory" : "postgres";
   const storageDir = rawEnv.STORAGE_DIR?.trim() || DEFAULTS.storageDir;
 

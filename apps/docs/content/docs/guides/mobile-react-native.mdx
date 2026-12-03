@@ -1,0 +1,71 @@
+---
+title: React Native Guide
+description: Connect React Native or Expo apps using Bearer authentication.
+---
+
+ZayJS works natively with React Native and Expo — no cookies required.
+
+<Steps>
+
+<Step>
+### Shared SDK Client
+
+Use `auth: { mode: "bearer", tokenStorage }` with `expo-secure-store` (or `react-native-keychain` / `AsyncStorage`):
+
+```ts
+import * as SecureStore from "expo-secure-store";
+import { createZaySDK } from "@zay/js-sdk";
+
+export const zay = createZaySDK({
+  baseUrl: process.env.EXPO_PUBLIC_ZAY_API_URL!, // e.g. http://192.168.1.50:9000
+  publishableKey: process.env.EXPO_PUBLIC_ZAY_PUBLISHABLE_KEY,
+  auth: {
+    mode: "bearer",
+    tokenStorage: {
+      getToken: () => SecureStore.getItemAsync("zay_customer_token"),
+      setToken: (token) =>
+        token
+          ? SecureStore.setItemAsync("zay_customer_token", token)
+          : SecureStore.deleteItemAsync("zay_customer_token"),
+    },
+  },
+});
+```
+</Step>
+
+<Step>
+### Sign In & Profile
+
+```ts
+await zay.auth.store.signIn({
+  email: "shopper@example.com",
+  password: "password123",
+});
+
+// Bearer token is stored automatically from `set-auth-token`
+const { customer } = await zay.store.customers.retrieveMe();
+const { orders } = await zay.store.orders.listMine();
+```
+</Step>
+
+<Step>
+### Retry-Safe Checkout
+
+Mobile networks frequently drop mid-request. Generate one `Idempotency-Key` per checkout screen session and reuse it on retries so the customer is never double-charged:
+
+```ts
+import { createIdempotencyKey, withIdempotency } from "@zay/js-sdk";
+
+const checkoutKey = useRef(createIdempotencyKey("rn_checkout_"));
+
+async function onPlaceOrder(cartId: string) {
+  const { order } = await zay.store.carts.complete(
+    cartId,
+    withIdempotency(checkoutKey.current),
+  );
+  return order;
+}
+```
+</Step>
+
+</Steps>

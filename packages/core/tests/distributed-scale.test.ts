@@ -1,19 +1,21 @@
 import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
 import {
-  BullMQCronScheduler,
-  createRateLimitMiddleware,
-  createZayKernel,
-  normalizeCronPattern,
-  parseRedisConnectionOptions,
-  RedisRateLimitStore,
-  verifyWebhookSignature,
+  definePlugin,
   type CronQueueAdapter,
   type DeadLetterJobDTO,
   type OutboxQueueAdapter,
   type OutboxWebhookJobData,
   type QueueStatsDTO,
-  type RedisEvalLike,
+  type RateLimitStore,
+} from "@zay/types";
+import {
+  CronScheduler,
+  createRateLimitMiddleware,
+  createZayKernel,
+  InMemoryRateLimitStore,
+  normalizeCronPattern,
+  verifyWebhookSignature,
   type ZayHonoEnv,
 } from "../src/index.js";
 
@@ -134,30 +136,45 @@ function createFakeCronAdapter() {
   };
 }
 
-describe("Distributed scale (BullMQ & Redis)", () => {
-  it("parses Redis connection URLs with BullMQ-safe options", () => {
-    const basic = parseRedisConnectionOptions("redis://localhost:6379/2");
-    expect(basic.host).toBe("localhost");
-    expect(basic.port).toBe(6379);
-    expect(basic.db).toBe(2);
-    expect(basic.maxRetriesPerRequest).toBeNull();
-    expect(basic.tls).toBeUndefined();
+describe("Pluggable queues, cron, and rate limiting", () => {
+  it("boots cleanly with zero external queue/Redis dependencies in local mode", async () => {
+    const kernel = await createZayKernel(
+      {},
+      {
+        silentNotifications: true,
+        authMiddleware: async (c, next) => {
+          c.set("principal", {
+            id: "usr_admin",
+            email: "admin@zay.local",
+            roles: ["super_admin"],
+          });
+          await next();
+        },
+      },
+    );
 
-    const tls = parseRedisConnectionOptions("rediss://user:s3cr3t@redis.internal:6380");
-    expect(tls.host).toBe("redis.internal");
-    expect(tls.port).toBe(6380);
-    expect(tls.username).toBe("user");
-    expect(tls.password).toBe("s3cr3t");
-    expect(tls.tls).toEqual({});
+    expect(kernel.queueMode).toBe("local");
+    await kernel.healthCheck();
+    await kernel.start();
+
+    const statsRes = await kernel.app.request("/admin/queues/stats");
+    expect(statsRes.status).toBe(200);
+    const body = (await statsRes.json()) as {
+      queues: { webhooks: QueueStatsDTO; cron: QueueStatsDTO };
+    };
+    expect(body.queues.webhooks.mode).toBe("local");
+    expect(body.queues.cron.mode).toBe("local");
+
+    await kernel.shutdown();
   });
 
-  it("normalizes cron presets and runs BullMQ repeatable schedulers with workerMode", async () => {
+  it("normalizes cron presets and runs pluggable schedulers with workerMode", async () => {
     expect(normalizeCronPattern("@hourly")).toBe("0 * * * *");
     expect(normalizeCronPattern("@daily")).toBe("0 0 * * *");
     expect(normalizeCronPattern("*/15 * * * *")).toBe("*/15 * * * *");
 
     const workerFake = createFakeCronAdapter();
-    const scheduler = new BullMQCronScheduler({ adapter: workerFake.adapter });
+    const scheduler = new CronScheduler({ adapter: workerFake.adapter });
     const spy = vi.fn();
     scheduler.schedule("sync-inventory", "@hourly", spy);
 
@@ -172,9 +189,8 @@ describe("Distributed scale (BullMQ & Redis)", () => {
     await scheduler.stopAll();
     expect(workerFake.isClosed()).toBe(true);
 
-    // Web-only pod registers schedulers but does NOT start a BullMQ worker
     const webFake = createFakeCronAdapter();
-    const webScheduler = new BullMQCronScheduler({
+    const webScheduler = new CronScheduler({
       adapter: webFake.adapter,
       runWorker: false,
     });
@@ -184,19 +200,33 @@ describe("Distributed scale (BullMQ & Redis)", () => {
     expect(webFake.isWorkerStarted()).toBe(false);
   });
 
-  it("enqueues webhooks to BullMQ, delivers signed payloads, and supports DLQ inspect/retry/delete", async () => {
+  it("allows plugins to swap queue, cron, and healthCheck via registerRuntimeAdapters", async () => {
     const fakeQueue = createFakeOutboxQueue();
     const fakeCron = createFakeCronAdapter();
+    const healthSpy = vi.fn(async () => {});
+    const shutdownSpy = vi.fn(async () => {});
 
     let shouldFail = true;
     const deliveries: Array<{ url: string; sig: string; body: string }> = [];
 
+    const scalePlugin = definePlugin({
+      name: "test-distributed-queue",
+      version: "0.1.0",
+      setup(ctx) {
+        ctx.registerRuntimeAdapters({
+          mode: "bullmq",
+          outboxQueue: fakeQueue.adapter,
+          cronAdapter: fakeCron.adapter,
+          healthCheck: healthSpy,
+          shutdown: shutdownSpy,
+        });
+      },
+    });
+
     const kernel = await createZayKernel(
-      {},
+      { plugins: [scalePlugin] },
       {
         silentNotifications: true,
-        outboxQueueAdapter: fakeQueue.adapter,
-        cronAdapter: fakeCron.adapter,
         authMiddleware: async (c, next) => {
           c.set("principal", {
             id: "usr_admin",
@@ -219,6 +249,10 @@ describe("Distributed scale (BullMQ & Redis)", () => {
       },
     );
 
+    expect(kernel.queueMode).toBe("bullmq");
+    await kernel.healthCheck();
+    expect(healthSpy).toHaveBeenCalledTimes(1);
+
     await kernel.start();
     expect(fakeQueue.isWorkerStarted()).toBe(true);
     expect(fakeCron.schedulers.has("zay:outbox-sweep")).toBe(true);
@@ -237,11 +271,9 @@ describe("Distributed scale (BullMQ & Redis)", () => {
     expect(fakeQueue.enqueued).toHaveLength(1);
     const jobId = fakeQueue.enqueued[0]!.eventId;
 
-    // 1st attempt fails -> lands in DLQ
     await fakeQueue.processNext(1);
     expect(fakeQueue.failed.has(jobId)).toBe(true);
 
-    // Inspect stats & DLQ via Admin API
     const statsRes = await kernel.app.request("/admin/queues/stats");
     expect(statsRes.status).toBe(200);
     const statsBody = (await statsRes.json()) as {
@@ -249,7 +281,6 @@ describe("Distributed scale (BullMQ & Redis)", () => {
     };
     expect(statsBody.queues.webhooks.mode).toBe("bullmq");
     expect(statsBody.queues.webhooks.failed).toBe(1);
-    expect(statsBody.queues.cron.mode).toBe("bullmq");
 
     const dlqRes = await kernel.app.request("/admin/queues/webhooks/failed");
     expect(dlqRes.status).toBe(200);
@@ -257,7 +288,6 @@ describe("Distributed scale (BullMQ & Redis)", () => {
     expect(dlqBody.count).toBe(1);
     expect(dlqBody.jobs[0]?.jobId).toBe(jobId);
 
-    // Fix downstream endpoint and retry from DLQ
     shouldFail = false;
     const retryRes = await kernel.app.request(
       `/admin/queues/webhooks/failed/${jobId}/retry`,
@@ -269,7 +299,6 @@ describe("Distributed scale (BullMQ & Redis)", () => {
       verifyWebhookSignature(hook.secret, deliveries[0]!.sig, deliveries[0]!.body),
     ).toBe(true);
 
-    // Discard test on another failed job
     shouldFail = true;
     await kernel.events.emit("order.placed", {
       orderId: "ord_100",
@@ -288,19 +317,10 @@ describe("Distributed scale (BullMQ & Redis)", () => {
     await kernel.shutdown();
     expect(fakeQueue.isClosed()).toBe(true);
     expect(fakeCron.isClosed()).toBe(true);
+    expect(shutdownSpy).toHaveBeenCalledTimes(1);
   });
 
-  it("enforces Redis atomic sliding-window rate limits and fails open on Redis error", async () => {
-    let counter = 0;
-    let throwError = false;
-    const fakeRedis: RedisEvalLike = {
-      async eval(_script, _numKeys, _key, now, windowMs) {
-        if (throwError) throw new Error("ECONNREFUSED");
-        counter += 1;
-        return [counter, Number(now) + Number(windowMs)];
-      },
-    };
-
+  it("enforces in-memory rate limits and fails open on store errors", async () => {
     const app = new Hono<ZayHonoEnv>();
     app.use(
       "*",
@@ -308,7 +328,7 @@ describe("Distributed scale (BullMQ & Redis)", () => {
         windowMs: 60_000,
         maxRequests: 2,
         keyPrefix: "test",
-        store: new RedisRateLimitStore(fakeRedis),
+        store: new InMemoryRateLimitStore(),
       }),
     );
     app.get("/ping", (c) => c.json({ ok: true }));
@@ -320,9 +340,14 @@ describe("Distributed scale (BullMQ & Redis)", () => {
     expect(blocked.status).toBe(429);
     expect(blocked.headers.get("Retry-After")).toBeTruthy();
 
-    // Fail-open when Redis is unreachable
-    throwError = true;
-    const failOpen = await app.request("/ping");
-    expect(failOpen.status).toBe(200);
+    const failingStore: RateLimitStore = {
+      async consume() {
+        throw new Error("ECONNREFUSED");
+      },
+    };
+    const failOpenApp = new Hono<ZayHonoEnv>();
+    failOpenApp.use("*", createRateLimitMiddleware({ store: failingStore }));
+    failOpenApp.get("/ping", (c) => c.json({ ok: true }));
+    expect((await failOpenApp.request("/ping")).status).toBe(200);
   });
 });

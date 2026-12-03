@@ -1,0 +1,78 @@
+---
+title: BullMQ Plugin
+description: Scale webhooks, cron jobs, and rate limits with BullMQ.
+---
+
+`@zay/queue-bullmq` swaps ZayJS's single-node local defaults for distributed **Redis 7 + BullMQ** workers across replicas.
+
+## Configure Plugin
+
+<Tabs items={["zay.config.ts", ".env"]}>
+  <Tab value="zay.config.ts">
+    ```ts
+    import { defineConfig } from "@zay/types";
+
+    export default defineConfig({
+      plugins: [
+        {
+          resolve: "@zay/queue-bullmq",
+          options: {
+            redisUrl: process.env.REDIS_URL!,
+            prefix: "zay",
+            attempts: 5,
+            concurrency: 10,
+          },
+        },
+      ],
+    });
+    ```
+  </Tab>
+  <Tab value=".env">
+    ```bash
+    REDIS_URL=redis://localhost:6379
+    WORKER_MODE=all
+    ```
+  </Tab>
+</Tabs>
+
+## Plugin Options
+
+<TypeTable
+  type={{
+    redisUrl: {
+      type: "string",
+      required: true,
+      description: "Redis connection URL (redis:// or rediss://)",
+    },
+    prefix: {
+      type: "string",
+      default: '"zay"',
+      description: "Key namespace prefix for BullMQ and Redis cache",
+    },
+    attempts: {
+      type: "number",
+      default: "5",
+      description: "Max delivery attempts before a webhook enters DLQ",
+    },
+    backoffDelayMs: {
+      type: "number",
+      default: "2000",
+      description: "Initial exponential retry delay in milliseconds",
+    },
+    concurrency: {
+      type: "number",
+      default: "10",
+      description: "Parallel webhook jobs processed per worker pod",
+    },
+  }}
+/>
+
+## Worker Pod Modes
+
+Set `WORKER_MODE` per container to scale HTTP traffic and background workers separately. Ensure Redis uses `maxmemory-policy noeviction`.
+
+| `WORKER_MODE` | HTTP API | BullMQ Workers | Best For |
+|---|---|---|---|
+| `all` | Running | Running | Local dev and single-tier apps |
+| `web` | Running | Enqueue only | Auto-scaling HTTP replicas |
+| `worker` | Health only | Running | Dedicated background worker pods |

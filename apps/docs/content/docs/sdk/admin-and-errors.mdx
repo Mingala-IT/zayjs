@@ -1,0 +1,64 @@
+---
+title: Admin & Errors
+description: Handle ZayApiError responses, uploads, outbox queues, and custom routes.
+---
+
+## Error Handling
+
+Every non-2xx response throws a `ZayApiError` with convenient boolean helpers:
+
+```ts
+import { ZayApiError } from "@zay/js-sdk";
+
+try {
+  await zay.admin.orders.capturePayment(orderId);
+} catch (err) {
+  if (err instanceof ZayApiError) {
+    if (err.isUnauthorized) redirectToLogin();
+    if (err.isForbidden) showToast("Missing orders:manage permission");
+    if (err.isIdempotencyConflict) showToast("Order is already being processed");
+    console.error(err.status, err.code, err.message, err.requestId);
+  }
+}
+```
+
+## File Uploads
+
+```ts
+const { file } = await zay.admin.uploads.upload(selectedFile, "products");
+console.log(file.url); // Local /uploads/... or S3/R2 CDN URL
+```
+
+## Outbox & Queues
+
+```ts
+// Paginated outbox filtered by status
+const { events, count } = await zay.admin.outbox.list({
+  limit: 20,
+  offset: 0,
+  status: "failed",
+});
+
+// BullMQ stats & DLQ replay
+const { queues } = await zay.admin.queues.stats();
+const { jobs } = await zay.admin.queues.listFailedWebhooks({ limit: 20 });
+if (jobs[0]) {
+  await zay.admin.queues.retryFailedWebhook(jobs[0].jobId);
+}
+```
+
+## Custom Routes
+
+When you install a third-party plugin that mounts custom endpoints (for example `/store/reviews` or `/admin/printing/...`), use `zay.client` directly — it automatically inherits your auth strategy, `publishableKey`, `Idempotency-Key`, and `ZayApiError` parsing:
+
+```ts
+const reviews = await zay.client.get<{ items: ReviewDTO[] }>(
+  `/store/reviews?product_id=${productId}`,
+);
+
+await zay.client.post(
+  "/store/reviews",
+  { productId, rating: 5, comment: "Great quality!" },
+  { idempotencyKey: "rev_123" },
+);
+```

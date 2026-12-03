@@ -1,0 +1,19 @@
+{
+  "title": "ZayJS Docs",
+  "pages": [
+    "index",
+    "why-zayjs",
+    "---Getting Started---",
+    "getting-started",
+    "---Core Concepts---",
+    "concepts",
+    "---Client SDK---",
+    "sdk",
+    "---Plugins---",
+    "plugins",
+    "---Guides---",
+    "guides",
+    "---Reference---",
+    "reference"
+  ]
+}

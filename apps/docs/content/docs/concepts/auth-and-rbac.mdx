@@ -1,0 +1,49 @@
+---
+title: Auth & RBAC
+description: Isolate Admin and Customer auth with RBAC role permissions.
+---
+
+ZayJS runs **one real authentication system** across development and production (zero dev-only bypass headers) with **strict actor isolation** between staff and shoppers.
+
+## Isolated Auth
+
+| Actor | Auth Routes | Cookie | Database Tables | Access Scope |
+|---|---|---|---|---|
+| **Admin Staff** | `/auth/admin/*` | `zay_admin` | `auth_*` + `zay_user_role` | `/admin/*` only |
+| **Storefront Customers** | `/auth/store/*` | `zay_store` | `customer_auth_*` (synced to `customers`) | `/store/*` only |
+
+A customer session cookie can **never** authenticate against `/admin/*`, and an admin session can **never** impersonate a storefront customer.
+
+## Cookies & Bearer
+
+Both auth instances enable Better Auth's `bearer()` plugin:
+- **Web browsers** use HTTP-only cookies automatically (`credentials: "include"`).
+- **React Native / mobile apps** receive a session token in the `set-auth-token` response header on sign-in/sign-up and send `Authorization: Bearer <token>` on subsequent requests (handled automatically by `@zay/js-sdk`).
+- **Server-to-server scripts** authenticate `/admin/*` via `Authorization: Bearer sk_zay_*` and scope `/store/*` sales channels via `x-publishable-api-key: pk_zay_*`.
+
+## Staff & Invites
+
+- **First-run setup**: `GET /auth/admin/status` detects whether an admin exists; `POST /auth/admin/setup` creates the initial `super_admin` once and locks itself permanently.
+- **Staff invites**: Admins create an invite (`POST /admin/invites`) with an assigned role; staff open `/invite?token=...` to set their password and join immediately.
+- **Password reset**: Both Admin (`/forgot-password`, `/reset-password`) and Storefront (`/account` → Forgot Password → `/account/reset-password`) dispatch reset tokens via `providers.getNotificationByChannel("email")`.
+
+## Role Permissions
+
+Every `/admin/*` route declares a `<resource>:<action>` permission (such as `products:write`, `orders:manage`, `settings:read`):
+
+```ts
+// Backend route guard
+adminApp.post(
+  "/products",
+  requirePermission(rbac, "products:write"),
+  createProductHandler,
+);
+```
+
+In `@zay/admin`, UI controls mirror backend permissions using `@zay/admin-sdk`:
+
+```tsx
+<PermissionGate permission="products:write">
+  <Button onClick={openCreateDrawer}>New Product</Button>
+</PermissionGate>
+```

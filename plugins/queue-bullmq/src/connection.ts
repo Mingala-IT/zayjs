@@ -29,8 +29,7 @@ export function parseRedisConnectionOptions(redisUrl: string): RedisOptions {
 }
 
 /**
- * Creates a managed `ioredis` client for shared rate limiting and health checks.
- * Note: BullMQ creates its own dedicated blocking connections using `parseRedisConnectionOptions`.
+ * Creates a managed `ioredis` client for shared rate limiting, caching, and health checks.
  */
 export function createRedisClient(redisUrl: string): Redis {
   const client = new Redis(parseRedisConnectionOptions(redisUrl));

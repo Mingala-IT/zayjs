@@ -1,0 +1,85 @@
+---
+title: Storefront SDK
+description: Build cart, shipping, payment, and checkout with @zay/js-sdk.
+---
+
+This walkthrough shows the full customer journey from browsing products to placing an idempotent order.
+
+<Steps>
+
+<Step>
+### Load Catalog
+
+```ts
+const { store } = await zay.store.config.retrieve();
+const { regions } = await zay.store.regions.list();
+const activeRegion = regions[0];
+
+const { products } = await zay.store.products.list({
+  currencyCode: activeRegion.currencyCode,
+});
+```
+</Step>
+
+<Step>
+### Manage Cart
+
+```ts
+const { cart } = await zay.store.carts.create({
+  regionId: activeRegion.id,
+});
+
+const variantId = products[0].variants[0].id;
+await zay.store.carts.addLineItem(cart.id, { variantId, quantity: 2 });
+
+// Optional: apply a promo code
+await zay.store.carts.applyPromotion(cart.id, { code: "WELCOME10" });
+```
+</Step>
+
+<Step>
+### Select Shipping
+
+```ts
+await zay.store.carts.update(cart.id, {
+  email: "buyer@example.com",
+  shippingAddress: {
+    address1: "100 Commerce Way",
+    city: "Yangon",
+    countryCode: "mm",
+  },
+});
+
+const { shipping_options } = await zay.store.shippingOptions.list({
+  regionId: activeRegion.id,
+  countryCode: "mm",
+  subtotal: cart.subtotal,
+});
+
+await zay.store.carts.addShippingMethod(cart.id, {
+  shippingOptionId: shipping_options[0].id,
+});
+```
+</Step>
+
+<Step>
+### Complete Order
+
+```ts
+import { createIdempotencyKey, withIdempotency } from "@zay/js-sdk";
+
+// 1. Discover active payment providers & initiate a session
+const { payment_providers } = await zay.store.payments.listProviders();
+const { payment_session } = await zay.store.carts.initiatePaymentSession(cart.id, {
+  providerId: payment_providers[0].id,
+});
+
+// 2. Complete the cart with a reusable Idempotency-Key (safe to retry on flaky mobile networks)
+const checkoutKey = createIdempotencyKey("checkout_");
+const { order } = await zay.store.carts.complete(cart.id, withIdempotency(checkoutKey));
+
+console.log(`Order #${order.displayId} placed!`);
+```
+</Step>
+
+</Steps>

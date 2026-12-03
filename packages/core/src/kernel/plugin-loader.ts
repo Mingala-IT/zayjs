@@ -1,8 +1,13 @@
+import { existsSync } from "node:fs";
+import { createRequire } from "node:module";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import type { Hono } from "hono";
 import {
   zayPluginMetadataSchema,
   type CronSchedulerLike,
   type ModuleLinkDefinition,
+  type RuntimeAdaptersRegistration,
   type ZayPlugin,
   type ZayPluginContext,
   type ZayPluginDeclaration,
@@ -37,6 +42,7 @@ export interface PluginLoaderDeps {
   remoteQuery: RemoteQueryEngine;
   mergedTables: Record<string, unknown>;
   publicPluginConfig: Record<string, Record<string, unknown>>;
+  registerRuntimeAdapters?: (adapters: RuntimeAdaptersRegistration) => void;
 }
 
 function normalizeRoutePath(basePath: string): string {
@@ -63,6 +69,26 @@ function isZayPluginObject(value: unknown): value is ZayPlugin<Hono<ZayHonoEnv>>
   );
 }
 
+async function importFromWorkspace(specifier: string): Promise<Record<string, unknown>> {
+  const candidates = [
+    resolve(process.cwd(), "package.json"),
+    resolve(process.cwd(), "../../package.json"),
+  ];
+
+  for (const pkgPath of candidates) {
+    if (!existsSync(pkgPath)) continue;
+    try {
+      const req = createRequire(pkgPath);
+      const resolvedPath = req.resolve(specifier);
+      return (await import(pathToFileURL(resolvedPath).href)) as Record<string, unknown>;
+    } catch {
+      // Try next candidate or fall back to direct ESM import
+    }
+  }
+
+  return (await import(specifier)) as Record<string, unknown>;
+}
+
 async function resolvePluginDeclaration(
   declaration: ZayPluginDeclaration,
 ): Promise<ZayPlugin<Hono<ZayHonoEnv>>> {
@@ -73,7 +99,7 @@ async function resolvePluginDeclaration(
 
   let mod: Record<string, unknown>;
   try {
-    mod = (await import(specifier)) as Record<string, unknown>;
+    mod = await importFromWorkspace(specifier);
   } catch (err) {
     throw new Error(
       `Failed to resolve Zay plugin "${specifier}": ${
@@ -185,6 +211,9 @@ export class PluginLoader {
           ...(this.deps.publicPluginConfig[key] ?? {}),
           ...data,
         };
+      },
+      registerRuntimeAdapters: (adapters) => {
+        this.deps.registerRuntimeAdapters?.(adapters);
       },
     };
 

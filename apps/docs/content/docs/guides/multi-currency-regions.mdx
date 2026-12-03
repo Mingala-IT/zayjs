@@ -1,0 +1,34 @@
+---
+title: Currency & Regions
+description: Format global currencies and configure regional shipping rates.
+---
+
+ZayJS stores monetary amounts in **minor units** (e.g., cents for `USD`, whole units for `MMK`/`JPY`, fils for `KWD`) and formats them consistently everywhere via `@zay/utils`.
+
+## Format Amounts
+
+Never hardcode `/ 100` or `$` in your UI. Always use `@zay/utils`:
+
+```ts
+import {
+  formatCurrencyAmount,
+  getCurrencyDecimals,
+  toMajorAmount,
+  toMinorAmount,
+} from "@zay/utils";
+
+formatCurrencyAmount(1999, "usd");   // "$19.99"
+formatCurrencyAmount(15000, "mmk");  // "MMK 15,000" (0 decimals)
+formatCurrencyAmount(2500, "jpy");   // "¥2,500" (0 decimals)
+formatCurrencyAmount(1250, "kwd");   // "KWD 1.250" (3 decimals)
+
+getCurrencyDecimals("mmk");          // 0
+toMinorAmount(19.99, "usd");         // 1999
+toMajorAmount(1999, "usd");          // 19.99
+```
+
+## Regional Rules
+
+1. **Regions** define a `currencyCode`, a list of ISO-2 `countries` (e.g. `mm`, `sg`, `us`), and default tax behavior.
+2. **Product Variants** store separate prices per currency (`usd`, `mmk`, `thb`, etc.), and **Price Lists** can override prices for VIP customer groups or seasonal sales.
+3. **Shipping Options** are scoped to **Service Zones** (`country_code` geo-zones), so `GET /store/shipping-options?region_id=...&country_code=mm` returns only valid rates for the shopper's destination.

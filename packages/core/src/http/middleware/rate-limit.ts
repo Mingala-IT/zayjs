@@ -1,92 +1,50 @@
-import { randomUUID } from "node:crypto";
 import type { MiddlewareHandler } from "hono";
+import type { RateLimitConsumeResult, RateLimitStore } from "@zay/types";
 import type { ZayHonoEnv } from "../../rbac/middleware.js";
 
-export interface RateLimitConsumeResult {
-  count: number;
-  resetAt: number;
-}
-
-export interface RateLimitStore {
-  consume(
-    key: string,
-    windowMs: number,
-    maxRequests: number,
-  ): Promise<RateLimitConsumeResult> | RateLimitConsumeResult;
-}
-
-export interface RedisEvalLike {
-  eval(
-    script: string,
-    numKeys: number,
-    ...args: Array<string | number>
-  ): Promise<unknown>;
-}
+export type { RateLimitConsumeResult, RateLimitStore };
 
 export interface RateLimitOptions {
   windowMs?: number;
   maxRequests?: number;
   keyPrefix?: string;
-  /** Distributed rate-limit store (`RedisRateLimitStore` in runtime, or mock in tests). */
-  store: RateLimitStore;
+  /** Active rate-limit store or lazy resolver (allows plugins to swap in Redis). */
+  store?: RateLimitStore | (() => RateLimitStore);
 }
 
 /**
- * Atomic Redis sorted-set sliding window Lua script.
- * Guarantees accurate shared rate limiting across N horizontal server replicas.
+ * Lightweight single-node in-memory rate-limit store.
+ * Swap for `@zay/queue-bullmq`'s `RedisRateLimitStore` in multi-replica deployments.
  */
-const SLIDING_WINDOW_LUA = `
-local key = KEYS[1]
-local now = tonumber(ARGV[1])
-local window_ms = tonumber(ARGV[2])
-local member = ARGV[3]
-local window_start = now - window_ms
+export class InMemoryRateLimitStore implements RateLimitStore {
+  private readonly buckets = new Map<string, { count: number; resetAt: number }>();
 
-redis.call("ZREMRANGEBYSCORE", key, 0, window_start)
-redis.call("ZADD", key, now, member)
-local count = redis.call("ZCARD", key)
-local oldest = redis.call("ZRANGE", key, 0, 0, "WITHSCORES")
-redis.call("PEXPIRE", key, window_ms)
-
-local reset_at = now + window_ms
-if oldest[2] then
-  reset_at = tonumber(oldest[2]) + window_ms
-end
-return { count, reset_at }
-`;
-
-export class RedisRateLimitStore implements RateLimitStore {
-  constructor(private readonly redis: RedisEvalLike) {}
-
-  async consume(
-    key: string,
-    windowMs: number,
-  ): Promise<RateLimitConsumeResult> {
+  consume(key: string, windowMs: number): RateLimitConsumeResult {
     const now = Date.now();
-    const member = `${now}:${randomUUID()}`;
-    const result = (await this.redis.eval(
-      SLIDING_WINDOW_LUA,
-      1,
-      `zay:rl:${key}`,
-      now,
-      windowMs,
-      member,
-    )) as [number | string, number | string];
+    let bucket = this.buckets.get(key);
+    if (!bucket || bucket.resetAt <= now) {
+      bucket = { count: 0, resetAt: now + windowMs };
+      this.buckets.set(key, bucket);
+    }
+    bucket.count += 1;
 
-    return {
-      count: Number(result[0] ?? 1),
-      resetAt: Number(result[1] ?? now + windowMs),
-    };
+    if (this.buckets.size > 10_000) {
+      for (const [k, v] of this.buckets.entries()) {
+        if (v.resetAt <= now) this.buckets.delete(k);
+      }
+    }
+
+    return { count: bucket.count, resetAt: bucket.resetAt };
   }
 }
 
 export function createRateLimitMiddleware(
-  options: RateLimitOptions,
+  options: RateLimitOptions = {},
 ): MiddlewareHandler<ZayHonoEnv> {
   const windowMs = options.windowMs ?? 60_000;
   const maxRequests = options.maxRequests ?? 120;
   const keyPrefix = options.keyPrefix ?? "rl";
-  const { store } = options;
+  const defaultStore = new InMemoryRateLimitStore();
 
   return async (c, next) => {
     const now = Date.now();
@@ -94,13 +52,17 @@ export function createRateLimitMiddleware(
     const clientIp = forwarded || c.req.header("x-real-ip")?.trim() || "local";
     const key = `${keyPrefix}:${clientIp}`;
 
+    const activeStore =
+      typeof options.store === "function"
+        ? options.store()
+        : (options.store ?? defaultStore);
+
     let result: RateLimitConsumeResult;
     try {
-      result = await store.consume(key, windowMs, maxRequests);
+      result = await activeStore.consume(key, windowMs, maxRequests);
     } catch (err) {
-      // Fail-open on transient Redis errors so commerce traffic is never blocked
       console.warn(
-        "[zay:rate-limit] Redis store error (failing open):",
+        "[zay:rate-limit] Store error (failing open):",
         err instanceof Error ? err.message : String(err),
       );
       await next();

@@ -1,0 +1,10 @@
+{
+  "title": "Core Concepts",
+  "pages": [
+    "architecture",
+    "domain-isolation",
+    "workflows",
+    "auth-and-rbac",
+    "scale-and-queues"
+  ]
+}

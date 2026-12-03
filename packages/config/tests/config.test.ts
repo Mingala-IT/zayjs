@@ -21,7 +21,7 @@ describe("@zay/config", () => {
     expect(env.adminPort).toBe(DEFAULTS.adminPort);
     expect(env.storefrontPort).toBe(DEFAULTS.storefrontPort);
     expect(env.databaseUrl).toBe(DEFAULTS.databaseUrl);
-    expect(env.redisUrl).toBe(DEFAULTS.redisUrl);
+    expect(env.redisUrl).toBeUndefined();
     expect(env.workerMode).toBe("all");
     expect(env.authBaseUrl).toBe("http://localhost:9000");
     expect(env.authSecret).toBe(DEFAULTS.authSecret);
@@ -48,12 +48,12 @@ describe("@zay/config", () => {
     expect(env.authBaseUrl).toBe("https://api.example.com");
     expect(env.allowLanOrigins).toBe(false);
 
-    expect(() =>
-      loadEnv({
-        NODE_ENV: "production",
-        AUTH_SECRET: "super-secure-production-secret-32chars",
-      }),
-    ).toThrow(/REDIS_URL/);
+    // REDIS_URL is optional in production when running single-node without @zay/queue-bullmq
+    const prodNoRedis = loadEnv({
+      NODE_ENV: "production",
+      AUTH_SECRET: "super-secure-production-secret-32chars",
+    });
+    expect(prodNoRedis.redisUrl).toBeUndefined();
   });
 
 

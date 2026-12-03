@@ -24,7 +24,18 @@ export default defineConfig({
     localStorageDir: env.storageDir,
   },
   plugins: [
-    // Declarative resolve style (no static import required):
+    // Enable Redis + BullMQ automatically when REDIS_URL is configured
+    ...(env.redisUrl
+      ? [
+          {
+            resolve: "@zay/queue-bullmq",
+            options: {
+              redisUrl: env.redisUrl,
+            },
+          },
+        ]
+      : []),
+    // Optional S3 / Cloudflare R2 / MinIO storage plugin:
     // {
     //   resolve: "@zay/storage-s3",
     //   options: {

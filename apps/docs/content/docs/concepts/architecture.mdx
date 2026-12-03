@@ -1,0 +1,59 @@
+---
+title: Architecture
+description: Explore monorepo package boundaries, plugins, and frontend feature layers.
+---
+
+ZayJS is a strict pnpm monorepo split into **`packages/*`**, **`plugins/*`**, and **`apps/*`**.
+
+## Monorepo Layout
+
+<Files>
+  <Folder name="zayjs-framework" defaultOpen>
+    <Folder name="apps" defaultOpen>
+      <Folder name="server" />
+      <Folder name="admin" />
+      <Folder name="storefront" />
+      <Folder name="docs" />
+    </Folder>
+    <Folder name="packages">
+      <Folder name="config" />
+      <Folder name="utils" />
+      <Folder name="types" />
+      <Folder name="js-sdk" />
+      <Folder name="db" />
+      <Folder name="core" />
+      <Folder name="admin-sdk" />
+      <Folder name="ui" />
+    </Folder>
+    <Folder name="plugins">
+      <Folder name="storage-s3" />
+      <Folder name="queue-bullmq" />
+    </Folder>
+    <File name="zay.config.ts" />
+  </Folder>
+</Files>
+
+## Package Boundaries
+
+| Package | Owns | Avoids |
+|---|---|---|
+| `@zay/config` | Env parsing, defaults, CORS/LAN helpers | Domain logic, DB clients |
+| `@zay/utils` | Pure currency, date, and error helpers | Node APIs, React, `fetch` |
+| `@zay/types` | DTOs, provider interfaces, Zod schemas | Runtime logic, DB code |
+| `@zay/js-sdk` | Typed client for web, mobile, and server | React hooks, Node APIs |
+| `@zay/db` | Isolated Drizzle schemas, links, repositories | HTTP routes, workflows |
+| `@zay/core` | Kernel, workflows, auth, RBAC, local queues | Vendor SDKs (Stripe, S3, Redis) |
+| `@zay/admin-sdk` | Plugin slots and permission gates | App-specific pages |
+| `@zay/ui` | Shared Base UI + Tailwind components | Feature API calls |
+| `plugins/*` | Optional plugins (`@zay/storage-s3`, `@zay/queue-bullmq`) | Edits to `@zay/core` |
+
+## Feature Layers
+
+Both `@zay/admin` and `@zay/storefront` organize UI inside `features/<domain>/`:
+
+| Layer | Path | Owns |
+|---|---|---|
+| **API** | `api/<domain>.api.ts` | Typed wrappers around `@zay/js-sdk` |
+| **Schemas** | `schemas/<domain>.schema.ts` | Zod schemas and form types |
+| **Hooks** | `hooks/use*.ts` | Queries, mutations, toasts, redirects |
+| **UI** | `components/`, `pages/` | Layout, forms, and hook wiring |

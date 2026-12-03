@@ -1,11 +1,12 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { OutboxRepository, WebhookRepository } from "@zay/db";
-import type { ZayEventMap } from "@zay/types";
 import type {
   OutboxQueueAdapter,
   OutboxWebhookJobData,
-} from "./bullmq-outbox-worker.js";
+  ZayEventMap,
+} from "@zay/types";
 import { InMemoryEventBus } from "./event-bus.js";
+import { LocalOutboxQueue } from "./local-outbox-queue.js";
 
 export type WebhookFetchFn = (
   url: string,
@@ -22,8 +23,8 @@ export interface DurableEventBusOptions {
   webhookRepo: WebhookRepository;
   fetcher?: WebhookFetchFn;
   deliveryTimeoutMs?: number;
-  /** Mandatory BullMQ distributed queue adapter for outbound webhook delivery. */
-  queueAdapter: OutboxQueueAdapter;
+  /** Optional queue adapter (defaults to `LocalOutboxQueue`). */
+  queueAdapter?: OutboxQueueAdapter;
   /** Whether this replica should run background workers (false in `WORKER_MODE=web`). */
   runWorker?: boolean;
 }
@@ -75,7 +76,7 @@ export class DurableEventBus extends InMemoryEventBus {
   private readonly webhookRepo: WebhookRepository;
   private readonly fetcher: WebhookFetchFn;
   private readonly deliveryTimeoutMs: number;
-  private readonly queueAdapter: OutboxQueueAdapter;
+  private queueAdapter: OutboxQueueAdapter;
   private readonly runWorker: boolean;
   private flushing = false;
 
@@ -90,12 +91,16 @@ export class DurableEventBus extends InMemoryEventBus {
         return { ok: res.ok, status: res.status };
       });
     this.deliveryTimeoutMs = options.deliveryTimeoutMs ?? 10_000;
-    this.queueAdapter = options.queueAdapter;
+    this.queueAdapter = options.queueAdapter ?? new LocalOutboxQueue();
     this.runWorker = options.runWorker ?? true;
   }
 
   get queue(): OutboxQueueAdapter {
     return this.queueAdapter;
+  }
+
+  setQueueAdapter(adapter: OutboxQueueAdapter): void {
+    this.queueAdapter = adapter;
   }
 
   override async emit<K extends keyof ZayEventMap>(

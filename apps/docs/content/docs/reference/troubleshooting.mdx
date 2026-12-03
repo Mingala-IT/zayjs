@@ -1,0 +1,49 @@
+---
+title: Troubleshooting
+description: Quick fixes for Redis plugins, secrets, CORS, and builds.
+---
+
+<Accordions>
+  <Accordion title="Redis connection error with @zay/queue-bullmq">
+    Redis is optional by default. When `@zay/queue-bullmq` is enabled, verify Redis is reachable and uses `noeviction`:
+
+    ```bash
+    docker exec redis-main redis-cli ping
+    docker exec redis-main redis-cli CONFIG SET maxmemory-policy noeviction
+    ```
+  </Accordion>
+
+  <Accordion title="Production boot error on AUTH_SECRET">
+    In `NODE_ENV=production`, `@zay/config` refuses weak secrets. Generate a 32-byte key:
+
+    ```bash
+    openssl rand -hex 32
+    ```
+  </Accordion>
+
+  <Accordion title="Mobile device on Wi-Fi gets CORS errors">
+    1. Keep `ALLOW_LAN_ORIGINS=true` in `.env` during development.
+    2. Open Admin or Storefront on your machine's LAN IP (`http://192.168.x.x:3000`).
+    3. Use `auth: { mode: "bearer", tokenStorage }` in `@zay/js-sdk` for React Native.
+  </Accordion>
+
+  <Accordion title="Admin Console shows stale workspace package">
+    Vite caches workspace dependencies in `apps/admin/node_modules/.vite`. After rebuilding `@zay/ui` or `@zay/js-sdk`, restart `pnpm dev:admin`.
+  </Accordion>
+</Accordions>
+
+## Redis Errors
+
+If `@zay/queue-bullmq` fails on boot, confirm `REDIS_URL` is running and set `maxmemory-policy noeviction`.
+
+## Weak Secrets
+
+In production, `@zay/config` requires `AUTH_SECRET` to be at least 16 characters long.
+
+## Mobile CORS
+
+For Wi-Fi testing, enable `ALLOW_LAN_ORIGINS=true` and use Bearer auth in React Native.
+
+## Stale Bundles
+
+Restart `pnpm dev:admin` after rebuilding `@zay/ui`, `@zay/admin-sdk`, or `@zay/js-sdk`.

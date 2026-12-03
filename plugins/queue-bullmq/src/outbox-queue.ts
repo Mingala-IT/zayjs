@@ -1,45 +1,13 @@
 import { Queue, Worker, type ConnectionOptions, type Job } from "bullmq";
-import { parseRedisConnectionOptions } from "../redis/connection.js";
+import type {
+  DeadLetterJobDTO,
+  OutboxQueueAdapter,
+  OutboxWebhookJobData,
+  QueueStatsDTO,
+} from "@zay/types";
+import { parseRedisConnectionOptions } from "./connection.js";
 
 export const WEBHOOK_QUEUE_NAME = "zay-webhooks";
-
-export interface OutboxWebhookJobData {
-  eventId: string;
-  eventName: string;
-  payload: unknown;
-  createdAt: string;
-}
-
-export interface QueueStatsDTO {
-  mode: "bullmq" | "memory";
-  queueName: string;
-  waiting: number;
-  active: number;
-  completed: number;
-  failed: number;
-  delayed: number;
-}
-
-export interface DeadLetterJobDTO {
-  jobId: string;
-  name: string;
-  data: OutboxWebhookJobData;
-  attemptsMade: number;
-  maxAttempts: number;
-  failedReason: string;
-  timestamp: number;
-  finishedOn: number | null;
-}
-
-export interface OutboxQueueAdapter {
-  enqueue(job: OutboxWebhookJobData): Promise<void>;
-  getStats(): Promise<QueueStatsDTO>;
-  listFailed(limit?: number): Promise<DeadLetterJobDTO[]>;
-  retryFailed(jobId: string): Promise<boolean>;
-  removeFailed(jobId: string): Promise<boolean>;
-  startWorker(processor: (job: OutboxWebhookJobData, attempt: number) => Promise<void>): void;
-  close(): Promise<void>;
-}
 
 export interface BullMQOutboxQueueOptions {
   redisUrl: string;
@@ -83,7 +51,7 @@ export class BullMQOutboxQueue implements OutboxQueueAdapter {
           delay: this.backoffDelayMs,
         },
         removeOnComplete: { count: 1_000 },
-        removeOnFail: false, // Retain dead-lettered jobs for inspection & replay
+        removeOnFail: false,
       },
     });
   }

@@ -3,6 +3,7 @@ import type { CronSchedulerLike, EventBusLike } from "./events.js";
 import type { ModuleLinkDefinition, RemoteQueryEngineLike } from "./links.js";
 import type { ProviderKind, ProviderMap } from "./providers.js";
 import type { PermissionDefinition, RbacServiceLike, RoleDefinition } from "./rbac.js";
+import type { RuntimeAdaptersRegistration } from "./runtime.js";
 import type { WorkflowEngineLike } from "./workflow.js";
 
 export interface ProviderRegistryLike {
@@ -34,6 +35,8 @@ export interface ZayPluginContext<TRouter = unknown> {
   registerLinks(links: ModuleLinkDefinition[]): void;
   /** Expose safe public configuration to storefronts via `GET /store/store` (`store.pluginConfig[namespace]`). */
   registerPublicConfig(namespace: string, data: Record<string, unknown>): void;
+  /** Swap runtime infrastructure adapters (queues, cron, rate-limit, cache, health checks). */
+  registerRuntimeAdapters(adapters: RuntimeAdaptersRegistration): void;
 }
 
 export interface ZayPlugin<TRouter = unknown> {

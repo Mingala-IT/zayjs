@@ -1,0 +1,49 @@
+---
+title: Scale & Queues
+description: Start single-node with PostgreSQL, then scale with BullMQ workers.
+---
+
+`@zay/core` runs single-node out of the box with **zero Redis or BullMQ dependencies**. When you scale to multiple replicas, enable `@zay/queue-bullmq` in `zay.config.ts`.
+
+## Queue Modes
+
+| Mode | Services Needed | Webhooks & Cron | Rate Limit & Cache |
+|---|---|---|---|
+| **Default (`@zay/core`)** | PostgreSQL | In-process + DB outbox | In-memory |
+| **`@zay/queue-bullmq`** | PostgreSQL + Redis 7 | BullMQ workers + DLQ | Redis Lua + Redis cache |
+
+## Enable BullMQ
+
+Add `@zay/queue-bullmq` to `zay.config.ts` and set `REDIS_URL` in `.env` (using `maxmemory-policy noeviction` on Redis):
+
+```ts
+export default defineConfig({
+  plugins: [
+    {
+      resolve: "@zay/queue-bullmq",
+      options: {
+        redisUrl: process.env.REDIS_URL!,
+      },
+    },
+  ],
+});
+```
+
+## Pod Roles
+
+Use `WORKER_MODE` to separate HTTP traffic from background workers:
+
+| `WORKER_MODE` | HTTP API | BullMQ Workers | Best For |
+|---|---|---|---|
+| `all` | Running | Running | Local dev and small clusters |
+| `web` | Running | Enqueue only | Auto-scaling HTTP replicas |
+| `worker` | Health only | Running | Dedicated background worker pods |
+
+## Retry Webhooks
+
+```ts
+const { queues } = await zay.admin.queues.stats();
+const { jobs } = await zay.admin.queues.listFailedWebhooks({ limit: 20 });
+
+await zay.admin.queues.retryFailedWebhook(jobs[0].jobId);
+```

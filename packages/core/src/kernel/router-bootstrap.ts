@@ -128,13 +128,13 @@ export function createKernelApps(opts: RouterBootstrapOptions): {
     windowMs: rateLimitCfg?.windowMs ?? 60_000,
     maxRequests: rateLimitCfg?.maxRequests ?? 120,
     keyPrefix: "auth",
-    store: container.rateLimitStore,
+    store: () => container.rateLimitStore,
   });
   const checkoutRateLimiter = createRateLimitMiddleware({
     windowMs: rateLimitCfg?.windowMs ?? 60_000,
     maxRequests: rateLimitCfg?.maxRequests ?? 120,
     keyPrefix: "checkout",
-    store: container.rateLimitStore,
+    store: () => container.rateLimitStore,
   });
 
   app.use("/auth/*", authRateLimiter);

@@ -65,28 +65,18 @@ import {
   type ZayDbClient,
 } from "@zay/db";
 import type { WorkerMode } from "@zay/config";
-import type { Redis } from "ioredis";
-import type { ZayConfig } from "@zay/types";
-import {
-  BullMQCronScheduler,
-  type CronQueueAdapter,
-} from "../cron/bullmq-scheduler.js";
-import {
-  BullMQOutboxQueue,
-  type OutboxQueueAdapter,
-} from "../events/bullmq-outbox-worker.js";
+import type {
+  CacheStore,
+  CronQueueAdapter,
+  OutboxQueueAdapter,
+  RateLimitStore,
+  ZayConfig,
+} from "@zay/types";
+import { CronScheduler } from "../cron/scheduler.js";
 import { DurableEventBus, type WebhookFetchFn } from "../events/durable-event-bus.js";
-import {
-  RedisRateLimitStore,
-  type RateLimitStore,
-} from "../http/middleware/rate-limit.js";
-import { createRedisClient } from "../redis/connection.js";
-import {
-  createTestOnlyCronAdapter,
-  createTestOnlyQueueAdapter,
-  createTestOnlyRateLimitStore,
-  isTestRuntime,
-} from "./test-adapters.js";
+import { LocalOutboxQueue } from "../events/local-outbox-queue.js";
+import { InMemoryCacheStore } from "../http/cache.js";
+import { InMemoryRateLimitStore } from "../http/middleware/rate-limit.js";
 import { CartService } from "../modules/cart/service.js";
 import { CustomerService } from "../modules/customer/service.js";
 import { FulfillmentService } from "../modules/fulfillment/service.js";
@@ -151,16 +141,16 @@ export interface KernelContainerOptions {
   rbacRepo?: RbacRepository;
   silentNotifications?: boolean;
   webhookFetcher?: WebhookFetchFn;
-  /** Optional Redis URL activating BullMQ queues, repeatable jobs, and Redis rate limiting. */
-  redisUrl?: string;
-  /** Replica role: `"all"` (default), `"web"` (HTTP only), or `"worker"` (BullMQ workers). */
+  /** Replica role: `"all"` (default), `"web"` (HTTP only), or `"worker"` (background workers). */
   workerMode?: WorkerMode;
-  /** Optional custom queue adapter (primarily for tests or custom Redis setups). */
+  /** Optional custom queue adapter (defaults to `LocalOutboxQueue`). */
   outboxQueueAdapter?: OutboxQueueAdapter;
-  /** Optional custom cron queue adapter (primarily for tests). */
+  /** Optional custom cron adapter (defaults to `LocalCronAdapter`). */
   cronAdapter?: CronQueueAdapter;
-  /** Optional custom rate limit store (primarily for tests). */
+  /** Optional custom rate limit store (defaults to `InMemoryRateLimitStore`). */
   rateLimitStore?: RateLimitStore;
+  /** Optional custom cache store (defaults to `InMemoryCacheStore`). */
+  cacheStore?: CacheStore;
 }
 
 export interface KernelContainer {
@@ -168,9 +158,12 @@ export interface KernelContainer {
   workflows: WorkflowEngine;
   coreWorkflows: ZayCoreWorkflows;
   events: DurableEventBus;
-  cron: BullMQCronScheduler;
-  redis: Redis | null;
+  cron: CronScheduler;
   rateLimitStore: RateLimitStore;
+  cacheStore: CacheStore;
+  queueMode: string;
+  runtimeHealthChecks: Array<() => Promise<void>>;
+  runtimeShutdownHooks: Array<() => Promise<void>>;
   workerMode: WorkerMode;
   rbac: RbacService;
   linkRegistry: LinkRegistry;
@@ -221,30 +214,15 @@ export function createKernelContainer(
 
   const workerMode: WorkerMode = options.workerMode ?? "all";
   const runWorker = workerMode !== "web";
-  const hasExplicitRedis = Boolean(options.redisUrl?.trim());
-  const allowTestStubs = isTestRuntime();
-
-  if (
-    !hasExplicitRedis &&
-    !allowTestStubs &&
-    (!options.outboxQueueAdapter || !options.cronAdapter || !options.rateLimitStore)
-  ) {
-    throw new Error(
-      "[zay:core] REDIS_URL is required. Redis and BullMQ are mandatory for @zay/server.",
-    );
-  }
-
-  const redis = hasExplicitRedis ? createRedisClient(options.redisUrl!) : null;
 
   const outboxQueueAdapter: OutboxQueueAdapter =
-    options.outboxQueueAdapter ??
-    (hasExplicitRedis
-      ? new BullMQOutboxQueue({ redisUrl: options.redisUrl! })
-      : createTestOnlyQueueAdapter());
-
+    options.outboxQueueAdapter ?? new LocalOutboxQueue();
   const rateLimitStore: RateLimitStore =
-    options.rateLimitStore ??
-    (redis ? new RedisRateLimitStore(redis) : createTestOnlyRateLimitStore());
+    options.rateLimitStore ?? new InMemoryRateLimitStore();
+  const cacheStore: CacheStore = options.cacheStore ?? new InMemoryCacheStore();
+  const queueMode = options.outboxQueueAdapter ? "custom" : "local";
+  const runtimeHealthChecks: Array<() => Promise<void>> = [];
+  const runtimeShutdownHooks: Array<() => Promise<void>> = [];
 
   const providers = new ProviderRegistry();
   const workflows = new WorkflowEngine(workflowExecutionRepo);
@@ -255,11 +233,8 @@ export function createKernelContainer(
     queueAdapter: outboxQueueAdapter,
     runWorker,
   });
-  const cron = new BullMQCronScheduler({
-    redisUrl: hasExplicitRedis ? options.redisUrl : undefined,
-    adapter:
-      options.cronAdapter ??
-      (hasExplicitRedis ? undefined : createTestOnlyCronAdapter()),
+  const cron = new CronScheduler({
+    adapter: options.cronAdapter,
     runWorker,
   });
 
@@ -431,8 +406,11 @@ export function createKernelContainer(
     coreWorkflows,
     events,
     cron,
-    redis,
     rateLimitStore,
+    cacheStore,
+    queueMode,
+    runtimeHealthChecks,
+    runtimeShutdownHooks,
     workerMode,
     rbac,
     linkRegistry,

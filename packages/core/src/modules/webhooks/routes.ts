@@ -7,8 +7,7 @@ import {
   type RbacServiceLike,
   type WebhookEndpointDTO,
 } from "@zay/types";
-import { BullMQCronScheduler } from "../../cron/bullmq-scheduler.js";
-import type { QueueStatsDTO } from "../../events/bullmq-outbox-worker.js";
+import { CronScheduler } from "../../cron/scheduler.js";
 import type { DurableEventBus } from "../../events/durable-event-bus.js";
 import { parseJsonBody, ZayHttpError } from "../../http/utils.js";
 import { requirePermission, type ZayHonoEnv } from "../../rbac/middleware.js";
@@ -87,7 +86,7 @@ export function createOutboxAdminRouter(
 
 export function createQueuesAdminRouter(
   eventBus: DurableEventBus,
-  cron: BullMQCronScheduler,
+  cron: CronScheduler,
   rbac: RbacServiceLike,
 ): Hono<ZayHonoEnv> {
   const router = new Hono<ZayHonoEnv>();
@@ -108,8 +107,11 @@ export function createQueuesAdminRouter(
   router.get("/webhooks/failed", requirePermission(rbac, "settings:read"), async (c) => {
     const rawLimit = Number(c.req.query("limit") ?? "50");
     const limit = Number.isFinite(rawLimit) ? Math.min(200, Math.max(1, rawLimit)) : 50;
-    const jobs = await eventBus.queue.listFailed(limit);
-    return c.json({ mode: "bullmq", jobs, count: jobs.length });
+    const [jobs, stats] = await Promise.all([
+      eventBus.queue.listFailed(limit),
+      eventBus.queue.getStats(),
+    ]);
+    return c.json({ mode: stats.mode, jobs, count: jobs.length });
   });
 
   router.post(

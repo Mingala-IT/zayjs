@@ -1,0 +1,85 @@
+---
+title: Installation
+description: Set up PostgreSQL and run ZayJS locally in minutes.
+---
+
+Follow these steps to run the API server, Admin Console, and Storefront locally.
+
+## Prerequisites
+
+- **Node.js** `20+` and **pnpm** `8+`
+- **PostgreSQL 18** running locally or in Docker
+- **Redis 7** *(optional — only needed with `@zay/queue-bullmq`)*
+
+<Steps>
+
+<Step>
+### Create Database
+
+Create an empty PostgreSQL database:
+
+```bash
+createdb zay_dev
+```
+</Step>
+
+<Step>
+### Install & Configure
+
+<Tabs items={["pnpm", "npm"]}>
+  <Tab value="pnpm">
+    ```bash
+    pnpm install
+    cp .env.example .env
+    ```
+  </Tab>
+  <Tab value="npm">
+    ```bash
+    npm install
+    cp .env.example .env
+    ```
+  </Tab>
+</Tabs>
+
+Set `DATABASE_URL` in `.env`:
+
+```bash
+DATABASE_URL=postgres://postgres:password@localhost:5432/zay_dev
+AUTH_URL=http://localhost:9000
+AUTH_SECRET=change-me-to-a-strong-secret-in-production
+```
+</Step>
+
+<Step>
+### Migrate & Seed
+
+```bash
+pnpm db:migrate
+pnpm db:seed
+```
+
+This creates all core commerce and auth tables and seeds sample regions, currencies, shipping options, and products.
+</Step>
+
+<Step>
+### Start Apps
+
+```bash
+pnpm dev:server      # Hono API at http://localhost:9000
+pnpm dev:admin       # Admin Console at http://localhost:5173
+pnpm dev:storefront  # Next.js Storefront at http://localhost:3000
+pnpm dev:docs        # Documentation at http://localhost:3001
+```
+
+Verify the server is running:
+
+```bash
+curl http://localhost:9000/health
+```
+</Step>
+
+</Steps>
+
+<Callout type="info" title="Testing on a physical phone over Wi-Fi">
+  With `ALLOW_LAN_ORIGINS=true`, Admin and Storefront automatically call your machine's LAN IP (`http://192.168.x.x:9000`).
+</Callout>

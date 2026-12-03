@@ -1,0 +1,41 @@
+---
+title: Production Deploy
+description: Checklist for running single-node servers or scaled BullMQ clusters.
+---
+
+Verify every item below before going live.
+
+## Production Env
+
+```bash
+NODE_ENV=production
+PORT=9000
+DATABASE_URL=postgres://user:pass@pg-host:5432/zay_prod
+AUTH_URL=https://api.yourstore.com
+AUTH_SECRET=<32-byte-random-hex>
+CORS_ORIGINS=https://yourstore.com,https://admin.yourstore.com
+ALLOW_LAN_ORIGINS=false
+```
+
+## Optional Redis Scale
+
+For 2+ API replicas, enable `@zay/queue-bullmq` in `zay.config.ts` and configure Redis:
+
+```bash
+REDIS_URL=rediss://user:pass@redis-host:6380
+WORKER_MODE=web # "worker" on worker pods, or "all" for single-tier
+```
+
+Ensure Redis uses `maxmemory-policy noeviction` so queued webhooks and cron jobs are never evicted.
+
+## Pod Topology
+
+- **Web Pods (`WORKER_MODE=web`)**: Serve `/store/*`, `/admin/*`, and `/auth/*` behind a load balancer.
+- **Worker Pods (`WORKER_MODE=worker`)**: Process BullMQ `zay-webhooks` and `zay-cron` jobs.
+- **Object Storage**: Enable `@zay/storage-s3` (S3 or R2) so uploads persist across container restarts.
+
+## Health Checks
+
+- Point load balancer probes to **`GET /health`**.
+- Run **`pnpm db:migrate`** before rolling new containers.
+- Monitor **`GET /admin/queues/stats`** for failed webhook jobs.

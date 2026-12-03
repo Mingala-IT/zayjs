@@ -1,0 +1,144 @@
+---
+title: API Reference
+description: HTTP endpoints and headers for Auth, Storefront, and Admin.
+---
+
+`@zay/server` serves an **OpenAPI 3.1** spec at `GET /openapi.json` and a health check at `GET /health`.
+
+## Request Headers
+
+| Header | Purpose |
+|---|---|
+| `Authorization: Bearer <token>` | Mobile session token or secret key (`sk_zay_*`) |
+| `x-publishable-api-key: pk_zay_*` | Scopes `/store/*` queries to linked sales channels |
+| `Idempotency-Key: <uuid>` | Prevents duplicate `POST`/`PUT`/`PATCH` requests |
+| `X-Request-Id` | Request correlation ID echoed on every response |
+
+## Error Format
+
+All errors return a consistent JSON shape with a request ID:
+
+```json
+{
+  "error": "INVALID_ARGUMENT",
+  "message": "Cart is empty",
+  "requestId": "req_01J..."
+}
+```
+
+## Auth (`/auth/*`)
+
+### Admin Staff
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `GET` | `/auth/admin/status` | Check if initial setup is complete |
+| `POST` | `/auth/admin/setup` | Create first super-admin (only when 0 staff exist) |
+| `POST` | `/auth/admin/sign-in/email` | Sign in with email and password |
+| `GET` | `/auth/admin/me` | Get current staff user and permissions |
+| `POST` | `/auth/admin/sign-out` | End current staff session |
+| `GET` | `/auth/admin/invite/:token` | Validate a staff invite token |
+| `POST` | `/auth/admin/accept-invite` | Accept an invite and create staff account |
+| `POST` | `/auth/admin/request-password-reset` | Request password reset email |
+| `POST` | `/auth/admin/reset-password` | Set a new password with reset token |
+
+### Storefront Customers
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `GET` | `/auth/store/get-session` | Get active customer session |
+| `POST` | `/auth/store/sign-up/email` | Register a new customer |
+| `POST` | `/auth/store/sign-in/email` | Sign in with email and password |
+| `POST` | `/auth/store/sign-out` | End customer session |
+| `POST` | `/auth/store/request-password-reset` | Request password reset email |
+| `POST` | `/auth/store/reset-password` | Reset customer password |
+
+## Storefront (`/store/*`)
+
+### Catalog & Discovery
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `GET` | `/store/store` | Public store settings and `pluginConfig` |
+| `GET` | `/store/regions` | List active regions and currencies |
+| `GET` | `/store/collections` | List product collections |
+| `GET` | `/store/product-categories` | List product categories |
+| `GET` | `/store/products` | List published products |
+| `GET` | `/store/products/:id` | Get a single product with variants and prices |
+| `GET` | `/store/search` | Search products (`q`, `category_id`, `collection_id`, `limit`, `offset`) |
+| `GET` | `/store/payment-providers` | List enabled payment providers |
+| `GET` | `/store/shipping-options` | List shipping options (`region_id`, `country_code`, `subtotal`) |
+
+### Carts & Checkout
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `POST` | `/store/carts` | Create a new cart |
+| `GET` | `/store/carts/:id` | Get cart with server-calculated totals |
+| `PATCH` | `/store/carts/:id` | Update email, region, or shipping address |
+| `POST` | `/store/carts/:id/line-items` | Add an item to the cart |
+| `PATCH` | `/store/carts/:id/line-items/:itemId` | Update item quantity |
+| `DELETE` | `/store/carts/:id/line-items/:itemId` | Remove an item from the cart |
+| `POST` | `/store/carts/:id/promotions` | Apply a promo code |
+| `POST` | `/store/carts/:id/shipping-methods` | Select a shipping option |
+| `POST` | `/store/carts/:id/payment-sessions` | Start a payment session for a provider |
+| `POST` | `/store/carts/:id/complete` | Complete checkout and create an order |
+
+### Customer Account
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `GET` | `/store/orders` | List current customer's orders |
+| `GET` | `/store/orders/:id` | Get a single order |
+| `GET` | `/store/customers/me` | Get current customer profile |
+| `PATCH` | `/store/customers/me` | Update current customer profile |
+| `POST` | `/store/customers/me/addresses` | Add a saved address |
+| `PATCH` | `/store/customers/me/addresses/:id` | Update a saved address |
+| `DELETE` | `/store/customers/me/addresses/:id` | Delete a saved address |
+
+## Admin (`/admin/*`)
+
+### Commerce Resources
+
+All resources below support standard `GET`, `POST`, `PATCH`, and `DELETE` operations:
+
+| Resource | Base Path |
+|---|---|
+| Products & Variants | `/admin/products` |
+| Collections | `/admin/collections` |
+| Categories | `/admin/product-categories` |
+| Orders & Fulfillments | `/admin/orders` |
+| Draft Orders | `/admin/draft-orders` |
+| Customers | `/admin/customers` |
+| Inventory Items | `/admin/inventory-items` |
+| Stock Locations | `/admin/stock-locations` |
+| Promotions | `/admin/promotions` |
+| Price Lists | `/admin/price-lists` |
+
+### Platform & Settings
+
+| Resource | Base Path |
+|---|---|
+| Store Profile | `/admin/store` |
+| Regions | `/admin/regions` |
+| Sales Channels | `/admin/sales-channels` |
+| Shipping Profiles | `/admin/shipping-profiles` |
+| Fulfillment Sets | `/admin/fulfillment-sets` |
+| Shipping Options | `/admin/shipping-options` |
+| Tax Regions | `/admin/tax-regions` |
+| Staff Users & Invites | `/admin/users`, `/admin/invites` |
+| Roles & Permissions | `/admin/rbac/roles` |
+| API Keys | `/admin/api-keys` |
+| File Uploads | `/admin/uploads` |
+| Kernel Metadata | `/admin/kernel/meta` |
+
+### Outbox & Queues
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `GET` | `/admin/outbox` | List events (`limit`, `offset`, `status`) |
+| `POST` | `/admin/outbox/flush` | Re-enqueue pending outbox events |
+| `GET` | `/admin/queues/stats` | View active, waiting, and failed job counts |
+| `GET` | `/admin/queues/webhooks/failed` | Inspect failed webhook jobs (DLQ) |
+| `POST` | `/admin/queues/webhooks/failed/:jobId/retry` | Retry a failed webhook job |
+| `DELETE` | `/admin/queues/webhooks/failed/:jobId` | Remove a failed webhook job |

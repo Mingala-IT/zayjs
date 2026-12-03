@@ -48,7 +48,6 @@ async function bootstrap(): Promise<void> {
   const kernel = await createZayKernel(zayConfig, {
     dbClient,
     authBaseUrl,
-    redisUrl: env.redisUrl,
     workerMode: env.workerMode,
   });
 
@@ -96,8 +95,8 @@ async function bootstrap(): Promise<void> {
 
   rootApp.route("/", kernel.app);
 
-  // Verify Redis connectivity upfront (Redis + BullMQ are mandatory for @zay/server)
-  await kernel.pingRedis();
+  // Run runtime health checks registered by active plugins (e.g. Redis ping for @zay/queue-bullmq)
+  await kernel.healthCheck();
   await kernel.start();
 
   const server = serve({ fetch: rootApp.fetch, port }, () => {
@@ -109,7 +108,7 @@ async function bootstrap(): Promise<void> {
     }
     console.info(`[zay:server] Persistence: ${dbClient ? "postgres" : "memory"}`);
     console.info(
-      `[zay:server] Queue/Scale: Redis + BullMQ (role=${kernel.workerMode})`,
+      `[zay:server] Queue/Scale: ${kernel.queueMode} (role=${kernel.workerMode})`,
     );
     console.info(
       `[zay:server] Auth:        ${kernel.adminAuth ? "enabled (/auth/*)" : "disabled"}`,
