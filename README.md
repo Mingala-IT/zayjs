@@ -15,7 +15,7 @@ flowchart LR
   API["<b>Zay Server</b><br/>Hono Edge HTTP"]:::ioc
   CORE["<b>Core Modules</b><br/>Saga Workflows & RBAC"]:::app
   DATA["<b>Data Layer</b><br/>Drizzle + Link Pivots"]:::data
-  PG[("<b>PostgreSQL 18</b><br/>74 Isolated Tables")]:::db
+  PG[("<b>PostgreSQL 18</b><br/>Isolated Schemas")]:::db
   OUTBOX["<b>Event Outbox</b><br/>Signed Webhooks"]:::async
 
   STORE -->|"Store API"| API
@@ -40,21 +40,32 @@ flowchart LR
 | `@zay/config` | Centralized env loader, defaults, LAN & CORS helpers | TypeScript, Node ESM |
 | `@zay/utils` | Isomorphic currency, order, date, and error utilities | TypeScript, Intl |
 | `@zay/types` | Shared DTOs, interfaces, and Zod validation schemas | TypeScript, Zod |
+| `@zay/js-sdk` | Isomorphic typed client for Web, React Native, and server scripts | TypeScript, Fetch |
 | `@zay/db` | Drizzle ORM schemas, decoupled links, repositories | Drizzle ORM, PostgreSQL |
-| `@zay/core` | Commerce kernel, Saga workflows, RBAC, webhooks | Hono, Better Auth, Vitest |
+| `@zay/core` | Commerce kernel, Saga workflows, RBAC, local queues & webhooks | Hono, Better Auth, Vitest |
 | `@zay/ui` | Shared accessible UI primitives | Base UI, Tailwind CSS v4 |
 | `@zay/admin-sdk` | Admin plugin slots, RBAC gates, extension hooks | React 19, TypeScript |
 | `create-zay-plugin` | CLI scaffolding for external commerce plugins | Node.js ESM |
+| `@zay/storage-s3` | Official S3, Cloudflare R2, and MinIO storage plugin | AWS SDK v3 |
+| `@zay/queue-bullmq` | Optional Redis + BullMQ distributed queue & rate-limit plugin | BullMQ, ioredis |
 | `@zay/server` | HTTP server runtime and static upload serving | Hono Node Server |
 | `@zay/admin` | Merchant operations dashboard | Vite, React Router, TanStack Query |
 | `@zay/storefront` | Customer-facing online store | Next.js 15 App Router |
+| `@zay/docs` | Fumadocs developer documentation site | Next.js 15, Fumadocs |
 
 ## Core Capabilities
 
-- **Modular Commerce**: Isolated modules for Regions, Sales Channels, Products (Types, Tags, Multi-Image Gallery, CSV), Pricing, Stock Locations, Inventory Reservations, Customers, Promotions, Campaigns, Carts, Payments, Fulfillments, Taxes, Shipping Zones, Orders, Draft Orders, and Order Edits.
-- **Zero Cross-Module Foreign Keys**: All cross-domain relationships route through 9 decoupled `defineLink` pivot tables and a batched `RemoteQueryEngine`.
-- **Saga Workflows**: Transactional multi-step workflows (`createProducts`, `completeCart`, `createFulfillment`, `refundPayment`) with automatic LIFO compensations and persistent execution logging.
-- **Production Edge Security**: Request ID tracing, security headers, sliding-window rate limiting, `Idempotency-Key` replay protection, Publishable/Secret API key auth, persistent RBAC, and HMAC-SHA256 signed outbound webhooks via a durable event outbox.
+| Domain | Included Out of the Box |
+|---|---|
+| **Catalog & Pricing** | `Products`, `Variants & CSV`, `Types & Tags`, `Multi-Image`, `Collections`, `Price Lists`, `Promotions & Campaigns` |
+| **Inventory & Shipping** | `Stock Locations`, `Reservations`, `Shipping Zones`, `Fulfillments` |
+| **Checkout & Orders** | `Carts`, `Payments`, `Tax Regions`, `Orders`, `Draft Orders`, `Order Edits` |
+| **Platform & Security** | `Regions`, `Sales Channels`, `API Keys & RBAC`, `Durable Outbox`, `OpenAPI 3.1` |
+
+- **Modular Commerce**: Isolated domain services for catalog, inventory, checkout, orders, and regions.
+- **Zero Cross-Module FKs**: Modules connect via `defineLink(...)` pivots and `RemoteQueryEngine`—zero tangled SQL joins.
+- **Saga Workflows**: Multi-step checkouts, refunds, and fulfillments roll back automatically in reverse order on failure.
+- **Edge Security & Webhooks**: Rate limits, `Idempotency-Key` guards, RBAC, and HMAC-SHA256 webhooks backed by a durable outbox (plus optional BullMQ DLQ retries).
 - **OpenAPI 3.1 Contract**: Live schema served at `GET /openapi.json` alongside `/health` and `/health/ready`.
 
 ## Getting Started
@@ -94,7 +105,7 @@ pnpm --filter @zay/storefront dev
 ### Verification Commands
 
 ```bash
-pnpm build      # Build all 11 workspace packages and apps
-pnpm typecheck  # Strict TypeScript check across all 11 projects
-pnpm test       # Run Vitest suite (@zay/config + @zay/utils + @zay/core + @zay/admin-sdk)
+pnpm build      # Build all workspace packages, plugins, and apps
+pnpm typecheck  # Strict TypeScript check across all workspace projects
+pnpm test       # Run all Vitest suites across packages and plugins
 ```

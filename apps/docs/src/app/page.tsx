@@ -24,9 +24,9 @@ const STATS = [
 const CAPABILITIES = [
   {
     icon: Layers,
-    title: "Modular by Design",
+    title: "Modular Commerce",
     description:
-      "Database schemas split cleanly by domain. Connect modules with defineLink—no tangled joins.",
+      "Isolated domain modules linked with defineLink pivots and RemoteQueryEngine—zero tangled joins.",
   },
   {
     icon: Blocks,
@@ -36,27 +36,71 @@ const CAPABILITIES = [
   },
   {
     icon: Cpu,
-    title: "Scale on Demand",
+    title: "Saga Workflows",
     description:
-      "Start with PostgreSQL only. Add @zay/queue-bullmq when you scale to multiple replicas.",
+      "Multi-step checkouts, refunds, and fulfillments roll back automatically in reverse order on failure.",
   },
   {
     icon: ShieldCheck,
-    title: "Separate Auth & Roles",
+    title: "Edge Security & Auth",
     description:
-      "Isolated Admin and Customer logins, role permissions, staff invites, and mobile tokens.",
+      "Isolated Admin and Customer auth, RBAC, rate limits, Idempotency-Key, and signed webhooks.",
   },
   {
     icon: Globe,
-    title: "Global Currencies",
+    title: "Multi-Currency & Tax",
     description:
-      "Handles 0-, 2-, and 3-decimal currencies (MMK, JPY, USD, KWD), tax rules, and shipping.",
+      "Handles 0-, 2-, and 3-decimal currencies (MMK, JPY, USD, KWD), tax rules, and shipping zones.",
   },
   {
     icon: Smartphone,
-    title: "Web & Mobile SDK",
+    title: "SDK & OpenAPI 3.1",
     description:
-      "One typed SDK (@zay/js-sdk) for Next.js, React Native, and backend scripts.",
+      "Typed @zay/js-sdk for web and mobile plus a live OpenAPI 3.1 schema at /openapi.json.",
+  },
+];
+
+const MODULE_PILLARS = [
+  {
+    title: "Catalog & Pricing",
+    items: [
+      "Products & Variants",
+      "Types & Tags",
+      "Multi-Image & CSV",
+      "Collections",
+      "Price Lists",
+      "Promotions & Campaigns",
+    ],
+  },
+  {
+    title: "Inventory & Shipping",
+    items: [
+      "Stock Locations",
+      "Reservations",
+      "Shipping Zones",
+      "Fulfillment Sets",
+    ],
+  },
+  {
+    title: "Checkout & Orders",
+    items: [
+      "Carts",
+      "Payments",
+      "Tax Regions",
+      "Orders",
+      "Draft Orders",
+      "Order Edits",
+    ],
+  },
+  {
+    title: "Platform & Security",
+    items: [
+      "Regions",
+      "Sales Channels",
+      "API Keys & RBAC",
+      "Durable Outbox",
+      "OpenAPI 3.1",
+    ],
   },
 ];
 
@@ -152,6 +196,40 @@ export default function HomePage() {
                 </p>
               </div>
             ))}
+          </div>
+
+          {/* Commerce Modules Breakdown */}
+          <div className="mt-16 rounded-2xl border border-fd-border bg-fd-card p-6 sm:p-8">
+            <div className="mb-6 text-center sm:text-left">
+              <h2 className="text-xl font-semibold tracking-tight text-fd-foreground sm:text-2xl">
+                Everything Commerce Needs, Cleanly Grouped
+              </h2>
+              <p className="mt-1.5 text-sm text-fd-muted-foreground">
+                Isolated core modules connected via decoupled links and durable workflows.
+              </p>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {MODULE_PILLARS.map((pillar) => (
+                <div
+                  key={pillar.title}
+                  className="rounded-xl border border-fd-border bg-fd-background p-4"
+                >
+                  <h3 className="text-xs font-semibold tracking-wide text-fd-foreground uppercase">
+                    {pillar.title}
+                  </h3>
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {pillar.items.map((item) => (
+                      <span
+                        key={item}
+                        className="rounded-md bg-fd-muted px-2 py-0.5 text-[11px] font-medium text-fd-muted-foreground"
+                      >
+                        {item}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
 
           {/* Bottom CTA */}
