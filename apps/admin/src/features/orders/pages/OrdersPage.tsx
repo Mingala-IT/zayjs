@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { PluginSlot } from "@zay/admin-sdk";
-import { formatOrderNumber, type OrderDTO } from "@zay/types";
+import type { OrderDTO } from "@zay/types";
+import { formatOrderNumber } from "@zay/utils";
 import { PageHeader, StatusBadge } from "@zay/ui";
 import { DataTable, type DataTableColumn } from "@/shared/components/DataTable";
 import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";

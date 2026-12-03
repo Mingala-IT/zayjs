@@ -22,6 +22,7 @@
     "@zay/config": "workspace:*",
     "@zay/db": "workspace:*",
     "@zay/types": "workspace:*",
+    "@zay/utils": "workspace:*",
     "better-auth": "^1.2.5",
     "hono": "^4.6.20",
     "zod": "^3.24.2"

@@ -47,6 +47,9 @@ importers:
       '@zay/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@zay/utils':
+        specifier: workspace:*
+        version: link:../../packages/utils
       lucide-react:
         specifier: ^0.475.0
         version: 0.475.0(react@19.3.1)
@@ -130,6 +133,9 @@ importers:
       '@zay/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@zay/utils':
+        specifier: workspace:*
+        version: link:../../packages/utils
       lucide-react:
         specifier: ^0.475.0
         version: 0.475.0(react@19.3.1)
@@ -201,6 +207,9 @@ importers:
       '@zay/types':
         specifier: workspace:*
         version: link:../types
+      '@zay/utils':
+        specifier: workspace:*
+        version: link:../utils
       better-auth:
         specifier: ^1.2.5
         version: 1.7.29(vitest@3.2.7)
@@ -232,6 +241,9 @@ importers:
       '@zay/types':
         specifier: workspace:*
         version: link:../types
+      '@zay/utils':
+        specifier: workspace:*
+        version: link:../utils
       drizzle-orm:
         specifier: ^0.38.4
         version: 0.38.4(@types/pg@8.23.1)(pg@8.23.1)
@@ -282,6 +294,12 @@ importers:
       react-dom:
         specifier: ^19.0.0
         version: 19.3.1(react@19.3.1)
+
+  packages/utils:
+    devDependencies:
+      vitest:
+        specifier: ^3.0.5
+        version: 3.2.7(@types/node@22.20.7)(tsx@4.23.15)
 
 packages:
 

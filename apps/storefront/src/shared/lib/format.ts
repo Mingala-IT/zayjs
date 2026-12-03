@@ -1,4 +1,7 @@
-import { formatCurrencyAmount } from "@zay/types";
+import {
+  formatCurrencyAmount,
+  getErrorMessage,
+} from "@zay/utils";
 
 export function formatStorePrice(
   amount: number | null | undefined,
@@ -11,6 +14,5 @@ export function getStoreErrorMessage(
   error: unknown,
   fallback = "Something went wrong",
 ): string {
-  if (error instanceof Error && error.message) return error.message;
-  return fallback;
+  return getErrorMessage(error, fallback);
 }

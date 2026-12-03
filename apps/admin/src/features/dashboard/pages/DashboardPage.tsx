@@ -1,7 +1,7 @@
 import { ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { PluginSlot, useCanPermission } from "@zay/admin-sdk";
-import { formatOrderNumber } from "@zay/types";
+import { formatOrderNumber } from "@zay/utils";
 import { Card, PageHeader, Skeleton, StatusBadge } from "@zay/ui";
 import { OnboardingChecklistCard } from "@/features/onboarding/components/OnboardingChecklistCard";
 import { QueryErrorCard } from "@/shared/components/QueryState";

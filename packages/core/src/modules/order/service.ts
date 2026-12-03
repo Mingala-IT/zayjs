@@ -4,16 +4,16 @@ import type {
   OrderListFilters,
   OrderRepository,
 } from "@zay/db";
-import {
-  formatOrderNumber,
-  type EventBusLike,
-  type OrderDTO,
-  type OrderEventDTO,
-  type OrderFulfillmentStatus,
-  type OrderReturnDTO,
-  type OrderStatus,
-  type PaymentCollectionStatus,
+import type {
+  EventBusLike,
+  OrderDTO,
+  OrderEventDTO,
+  OrderFulfillmentStatus,
+  OrderReturnDTO,
+  OrderStatus,
+  PaymentCollectionStatus,
 } from "@zay/types";
+import { formatOrderNumber } from "@zay/utils";
 
 export class OrderService {
   constructor(

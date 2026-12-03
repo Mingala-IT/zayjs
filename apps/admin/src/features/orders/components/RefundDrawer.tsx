@@ -1,7 +1,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
-import { formatOrderNumber, type OrderDTO } from "@zay/types";
+import type { OrderDTO } from "@zay/types";
+import { formatOrderNumber } from "@zay/utils";
 import { Button, Drawer, Field, Input } from "@zay/ui";
 import {
   refundOrderFormSchema,

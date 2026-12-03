@@ -38,7 +38,8 @@ flowchart LR
 | Package | Role | Key Stack |
 |---|---|---|
 | `@zay/config` | Centralized env loader, defaults, LAN & CORS helpers | TypeScript, Node ESM |
-| `@zay/types` | Shared DTOs, Zod schemas, currency & order formatters | TypeScript, Zod, Intl |
+| `@zay/utils` | Isomorphic currency, order, date, and error utilities | TypeScript, Intl |
+| `@zay/types` | Shared DTOs, interfaces, and Zod validation schemas | TypeScript, Zod |
 | `@zay/db` | Drizzle ORM schemas, decoupled links, repositories | Drizzle ORM, PostgreSQL |
 | `@zay/core` | Commerce kernel, Saga workflows, RBAC, webhooks | Hono, Better Auth, Vitest |
 | `@zay/ui` | Shared accessible UI primitives | Base UI, Tailwind CSS v4 |
@@ -93,7 +94,7 @@ pnpm --filter @zay/storefront dev
 ### Verification Commands
 
 ```bash
-pnpm build      # Build all 10 workspace packages and apps
-pnpm typecheck  # Strict TypeScript check across all 10 projects
-pnpm test       # Run Vitest suite (@zay/config + @zay/core + @zay/admin-sdk)
+pnpm build      # Build all 11 workspace packages and apps
+pnpm typecheck  # Strict TypeScript check across all 11 projects
+pnpm test       # Run Vitest suite (@zay/config + @zay/utils + @zay/core + @zay/admin-sdk)
 ```

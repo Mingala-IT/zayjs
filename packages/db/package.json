@@ -23,6 +23,7 @@
   "dependencies": {
     "@zay/config": "workspace:*",
     "@zay/types": "workspace:*",
+    "@zay/utils": "workspace:*",
     "drizzle-orm": "^0.38.4",
     "pg": "^8.13.1"
   },

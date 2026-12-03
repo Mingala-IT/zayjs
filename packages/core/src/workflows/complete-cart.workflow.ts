@@ -3,15 +3,15 @@ import {
   orderPaymentCollectionLink,
   type LinkRegistry,
 } from "@zay/db";
-import {
-  formatOrderNumber,
-  type CartDTO,
-  type CreateReservationInput,
-  type EventBusLike,
-  type OrderDTO,
-  type PaymentCollectionDTO,
-  type ProviderRegistryLike,
+import type {
+  CartDTO,
+  CreateReservationInput,
+  EventBusLike,
+  OrderDTO,
+  PaymentCollectionDTO,
+  ProviderRegistryLike,
 } from "@zay/types";
+import { formatOrderNumber } from "@zay/utils";
 import type { CartService } from "../modules/cart/service.js";
 import {
   createReserveInventoryStep,

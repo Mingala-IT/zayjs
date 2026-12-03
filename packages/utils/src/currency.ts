@@ -46,6 +46,11 @@ export function toMajorAmount(minorAmount: number, currencyCode: string): number
   return minorAmount / 10 ** decimals;
 }
 
+export function toMinorAmount(majorAmount: number, currencyCode: string): number {
+  const decimals = getCurrencyDecimals(currencyCode);
+  return Math.round(majorAmount * 10 ** decimals);
+}
+
 const formatterCache = new Map<string, Intl.NumberFormat>();
 
 function getCachedCurrencyFormatter(

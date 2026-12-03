@@ -1,17 +1,17 @@
 import { and, count, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import {
-  formatOrderNumber,
-  type CheckoutAddressDTO,
-  type OrderDTO,
-  type OrderEventDTO,
-  type OrderEventType,
-  type OrderFulfillmentStatus,
-  type OrderItemDTO,
-  type OrderReturnDTO,
-  type OrderStatus,
-  type PaymentCollectionStatus,
+import type {
+  CheckoutAddressDTO,
+  OrderDTO,
+  OrderEventDTO,
+  OrderEventType,
+  OrderFulfillmentStatus,
+  OrderItemDTO,
+  OrderReturnDTO,
+  OrderStatus,
+  PaymentCollectionStatus,
 } from "@zay/types";
+import { formatOrderNumber } from "@zay/utils";
 import { generateEntityId } from "../id.js";
 import { orderEvents, orderItems, orderReturns, orders } from "../schemas/order.js";
 

@@ -10,9 +10,9 @@
     "pnpm": ">=8.0.0"
   },
   "scripts": {
-    "build": "pnpm --filter @zay/config build && pnpm --filter @zay/types build && pnpm --filter @zay/db build && pnpm --filter @zay/core build && pnpm --filter @zay/admin-sdk build && pnpm --filter @zay/ui build && pnpm --filter create-zay-plugin build && pnpm --filter @zay/server build && pnpm --filter @zay/admin build && pnpm --filter @zay/storefront build",
+    "build": "pnpm --filter @zay/config build && pnpm --filter @zay/utils build && pnpm --filter @zay/types build && pnpm --filter @zay/db build && pnpm --filter @zay/core build && pnpm --filter @zay/admin-sdk build && pnpm --filter @zay/ui build && pnpm --filter create-zay-plugin build && pnpm --filter @zay/server build && pnpm --filter @zay/admin build && pnpm --filter @zay/storefront build",
     "typecheck": "pnpm -r typecheck",
-    "test": "pnpm --filter @zay/config test && pnpm --filter @zay/core test && pnpm --filter @zay/admin-sdk test",
+    "test": "pnpm --filter @zay/config test && pnpm --filter @zay/utils test && pnpm --filter @zay/core test && pnpm --filter @zay/admin-sdk test",
     "dev:server": "pnpm --filter @zay/server dev",
     "dev:admin": "pnpm --filter @zay/admin dev",
     "dev:storefront": "pnpm --filter @zay/storefront dev",

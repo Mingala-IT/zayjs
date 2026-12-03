@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   formatCurrencyAmount,
+  formatDateTime,
   formatOrderNumber,
   getCurrencyDecimals,
+  getErrorMessage,
   toMajorAmount,
-} from "@zay/types";
+  toMinorAmount,
+} from "../src/index.js";
 
-describe("Multi-currency Intl formatter", () => {
+describe("@zay/utils", () => {
   it("formats standard 2-decimal, zero-decimal, and 3-decimal ISO currencies cleanly", () => {
     expect(formatCurrencyAmount(3500, "usd")).toBe("$35.00");
     expect(formatCurrencyAmount(1200050, "usd")).toBe("$12,000.50");
@@ -21,7 +24,7 @@ describe("Multi-currency Intl formatter", () => {
     expect(formatCurrencyAmount(12500, "kwd")).toContain("12.500");
   });
 
-  it("handles null, undefined, NaN, and unknown custom codes safely", () => {
+  it("handles null, undefined, NaN, custom codes, and major/minor conversions", () => {
     expect(formatCurrencyAmount(null, "usd")).toBe("—");
     expect(formatCurrencyAmount(undefined, "mmk")).toBe("—");
     expect(formatCurrencyAmount(Number.NaN, "usd")).toBe("—");
@@ -32,6 +35,8 @@ describe("Multi-currency Intl formatter", () => {
     expect(getCurrencyDecimals("usd")).toBe(2);
     expect(getCurrencyDecimals("kwd")).toBe(3);
     expect(toMajorAmount(12500, "kwd")).toBe(12.5);
+    expect(toMinorAmount(29.99, "usd")).toBe(2999);
+    expect(toMinorAmount(25000, "mmk")).toBe(25000);
   });
 
   it("formats order numbers with 4-digit zero padding", () => {
@@ -41,5 +46,14 @@ describe("Multi-currency Intl formatter", () => {
     expect(formatOrderNumber(9999)).toBe("#9999");
     expect(formatOrderNumber(12345)).toBe("#12345");
     expect(formatOrderNumber(5, 6)).toBe("#000005");
+  });
+
+  it("formats dates and extracts error messages safely", () => {
+    expect(formatDateTime(null)).toBe("—");
+    expect(formatDateTime("not-a-date")).toBe("—");
+    expect(formatDateTime("2026-12-03T10:30:00.000Z", "en-US")).toContain("2026");
+
+    expect(getErrorMessage(new Error("Boom"))).toBe("Boom");
+    expect(getErrorMessage("raw", "Fallback")).toBe("Fallback");
   });
 });

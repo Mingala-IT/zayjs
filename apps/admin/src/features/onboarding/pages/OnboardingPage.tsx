@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { getCurrencyDecimals } from "@zay/types";
+import { getCurrencyDecimals, toMinorAmount } from "@zay/utils";
 import { Badge, Button, Card, Field, Input, Select, useToast, ZayLogo } from "@zay/ui";
 import { productsApi } from "@/features/products/api/products.api";
 import {
@@ -184,8 +184,7 @@ export function OnboardingPage() {
       return;
     }
 
-    const decimals = getCurrencyDecimals(defaultCurrency);
-    const minorAmount = Math.round(parsedPrice * 10 ** decimals);
+    const minorAmount = toMinorAmount(parsedPrice, defaultCurrency);
     const defaultChannel = channels.find((c) => c.isDefault) ?? channels[0];
 
     await createProductMutation.mutateAsync({

@@ -5,7 +5,8 @@ import { Controller, useForm } from "react-hook-form";
 import { Link, useNavigate } from "react-router-dom";
 import { z } from "zod";
 import { PermissionGate } from "@zay/admin-sdk";
-import { formatOrderNumber, type DraftOrderDTO } from "@zay/types";
+import type { DraftOrderDTO } from "@zay/types";
+import { formatOrderNumber } from "@zay/utils";
 import {
   Badge,
   Button,

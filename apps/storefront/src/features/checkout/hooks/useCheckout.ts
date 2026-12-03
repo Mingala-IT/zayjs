@@ -2,7 +2,7 @@
 
 import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { formatOrderNumber } from "@zay/types";
+import { formatOrderNumber } from "@zay/utils";
 import { useToast } from "@zay/ui";
 import { useCart } from "@/features/cart/hooks/useCart";
 import { getStoreErrorMessage } from "@/shared/lib/format";

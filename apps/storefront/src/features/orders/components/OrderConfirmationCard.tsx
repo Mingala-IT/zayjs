@@ -10,7 +10,8 @@ import {
   XCircle,
 } from "lucide-react";
 import Link from "next/link";
-import { formatOrderNumber, type FulfillmentDTO, type OrderDTO } from "@zay/types";
+import type { FulfillmentDTO, OrderDTO } from "@zay/types";
+import { formatOrderNumber } from "@zay/utils";
 import { Button, Card, StatusBadge } from "@zay/ui";
 import { formatStorePrice } from "@/shared/lib/format";
 
