@@ -21,6 +21,7 @@ import { formatStorePrice } from "@/shared/lib/format";
 import type { StoreShippingOptionDTO } from "../api/checkout.api";
 import {
   useCheckoutCustomer,
+  usePaymentProviders,
   usePlaceOrder,
   useSelectShippingOption,
   useShippingOptions,
@@ -39,7 +40,16 @@ export function CheckoutView() {
 
   const [selectedOptionId, setSelectedOptionId] = useState<string>("");
   const [selectedAddressId, setSelectedAddressId] = useState<string>("");
+  const [selectedPaymentProviderId, setSelectedPaymentProviderId] = useState<string>("");
   const [customerHydrated, setCustomerHydrated] = useState(false);
+
+  const paymentProvidersQuery = usePaymentProviders();
+  const paymentProviders = paymentProvidersQuery.data?.payment_providers ?? [];
+  const activePaymentProviderId =
+    selectedPaymentProviderId ||
+    paymentProviders.find((p) => p.isDefault)?.id ||
+    paymentProviders[0]?.id ||
+    "manual";
 
   const checkoutForm = useForm<CheckoutFormValues>({
     resolver: zodResolver(checkoutFormSchema),
@@ -352,14 +362,48 @@ export function CheckoutView() {
               </div>
             )}
 
-            <div className="flex items-start gap-3 rounded-xl bg-neutral-50 p-3.5">
-              <CreditCard className="mt-0.5 h-4 w-4 shrink-0 text-neutral-600" />
-              <div className="text-xs">
-                <p className="font-medium text-neutral-950">Manual / Cash on delivery</p>
-                <p className="mt-0.5 text-neutral-500">
-                  Authorized immediately, captured on fulfillment
-                </p>
-              </div>
+            <div className="space-y-2">
+              {paymentProviders.length > 1 ? (
+                paymentProviders.map((provider) => {
+                  const selected = provider.id === activePaymentProviderId;
+                  return (
+                    <button
+                      key={provider.id}
+                      type="button"
+                      onClick={() => setSelectedPaymentProviderId(provider.id)}
+                      className={`flex w-full items-start gap-3 rounded-xl p-3.5 text-left transition ${
+                        selected
+                          ? "bg-neutral-950/5 ring-1 ring-neutral-950"
+                          : "bg-neutral-50 hover:bg-neutral-100"
+                      }`}
+                    >
+                      <CreditCard className="mt-0.5 h-4 w-4 shrink-0 text-neutral-700" />
+                      <div className="text-xs">
+                        <p className="font-medium text-neutral-950">
+                          {provider.displayName}
+                        </p>
+                        <p className="mt-0.5 text-neutral-500">
+                          {provider.id === "manual"
+                            ? "Authorized immediately, captured on fulfillment"
+                            : `Handled by ${provider.id} payment provider`}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })
+              ) : (
+                <div className="flex items-start gap-3 rounded-xl bg-neutral-50 p-3.5">
+                  <CreditCard className="mt-0.5 h-4 w-4 shrink-0 text-neutral-600" />
+                  <div className="text-xs">
+                    <p className="font-medium text-neutral-950">
+                      {paymentProviders[0]?.displayName ?? "Manual / Cash on delivery"}
+                    </p>
+                    <p className="mt-0.5 text-neutral-500">
+                      Authorized immediately, captured on fulfillment
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
 
             <Button

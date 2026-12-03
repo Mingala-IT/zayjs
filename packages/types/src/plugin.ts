@@ -8,8 +8,12 @@ import type { WorkflowEngineLike } from "./workflow.js";
 export interface ProviderRegistryLike {
   register<K extends ProviderKind>(kind: K, provider: ProviderMap[K]): void;
   get<K extends ProviderKind>(kind: K, id?: string): ProviderMap[K];
+  getNotificationByChannel(channel: string): ProviderMap["notification"];
   setDefault<K extends ProviderKind>(kind: K, id: string): void;
   list(): Record<ProviderKind, string[]>;
+  listWithDefaults<K extends ProviderKind>(
+    kind: K,
+  ): Array<{ id: string; isDefault: boolean }>;
 }
 
 export interface ZayPluginContext<TRouter = unknown> {
@@ -28,6 +32,8 @@ export interface ZayPluginContext<TRouter = unknown> {
   registerTables(tables: Record<string, unknown>): void;
   /** Register defineLink cross-module links */
   registerLinks(links: ModuleLinkDefinition[]): void;
+  /** Expose safe public configuration to storefronts via `GET /store/store` (`store.pluginConfig[namespace]`). */
+  registerPublicConfig(namespace: string, data: Record<string, unknown>): void;
 }
 
 export interface ZayPlugin<TRouter = unknown> {
@@ -54,6 +60,17 @@ export interface ZayProviderOptions {
   localStorageDir?: string;
 }
 
+export interface ZayPluginDeclaration {
+  /** Package name or module specifier to dynamically import (e.g. `"@zay/storage-s3"`). */
+  resolve: string;
+  /** Plugin options passed to the module's default factory export. */
+  options?: Record<string, unknown>;
+}
+
+export type ZayPluginEntry<TRouter = unknown> =
+  | ZayPlugin<TRouter>
+  | ZayPluginDeclaration;
+
 export interface ZayConfig {
   server?: {
     port?: number;
@@ -71,7 +88,7 @@ export interface ZayConfig {
   };
   providers?: Partial<Record<ProviderKind, string>>;
   providerOptions?: ZayProviderOptions;
-  plugins?: ZayPlugin[];
+  plugins?: ZayPluginEntry[];
 }
 
 export function definePlugin<TRouter = unknown>(

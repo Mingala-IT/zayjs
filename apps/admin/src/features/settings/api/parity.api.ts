@@ -14,7 +14,7 @@ import type {
 import { adminFetch } from "@/shared/api/client";
 import type { DeleteResponse } from "@/shared/api/types";
 
-export const medusaParityApi = {
+export const catalogExtApi = {
   // Product Types & Tags
   listProductTypes() {
     return adminFetch<{ product_types: ProductTypeDTO[] }>("/admin/product-types");

@@ -106,8 +106,7 @@ export async function createZayKernel(
     payload: { user: { id: string; email: string; name?: string }; url: string; token: string },
   ) => {
     try {
-      const notifId = config.providers?.notification ?? "console";
-      const notifier = container.providers.get("notification", notifId);
+      const notifier = container.providers.getNotificationByChannel("email");
       await notifier.send({
         to: payload.user.email,
         channel: "email",
@@ -166,6 +165,44 @@ export async function createZayKernel(
     linkRegistry: container.linkRegistry,
     remoteQuery: container.remoteQuery,
     mergedTables: container.tables,
+    publicPluginConfig: container.publicPluginConfig,
+  });
+
+  // Auto-sync product mutations to the active SearchProvider
+  const syncProductToSearch = async (productId: string) => {
+    try {
+      const product = await container.modules.product.retrieve(productId);
+      if (!product) return;
+      const searchProvider = container.providers.get("search");
+      await searchProvider.indexDocuments("products", [
+        {
+          id: product.id,
+          title: product.title,
+          subtitle: product.subtitle ?? "",
+          handle: product.handle,
+          description: product.description ?? "",
+          status: product.status,
+          collectionId: product.collectionId ?? null,
+          thumbnail: product.thumbnail ?? null,
+        },
+      ]);
+    } catch {
+      // Never block product mutations on search indexing errors
+    }
+  };
+
+  container.events.subscribe("product.created", ({ productId }) =>
+    syncProductToSearch(productId),
+  );
+  container.events.subscribe("product.updated", ({ productId }) =>
+    syncProductToSearch(productId),
+  );
+  container.events.subscribe("product.deleted", async ({ productId }) => {
+    try {
+      await container.providers.get("search").deleteDocuments("products", [productId]);
+    } catch {
+      // Non-fatal
+    }
   });
 
   const loadedPlugins = await loader.loadAll(config.plugins ?? []);

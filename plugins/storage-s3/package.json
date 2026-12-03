@@ -1,0 +1,34 @@
+{
+  "name": "@zay/storage-s3",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Official S3-compatible storage provider plugin for ZayJS (AWS S3, Cloudflare R2, MinIO, DigitalOcean Spaces)",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.750.0",
+    "@aws-sdk/s3-request-presigner": "^3.750.0",
+    "@zay/types": "workspace:*",
+    "hono": "^4.6.20",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.5",
+    "@zay/core": "workspace:*",
+    "vitest": "^3.0.5"
+  }
+}

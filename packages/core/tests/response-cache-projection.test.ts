@@ -5,7 +5,7 @@ import {
   projectFields,
 } from "../src/index.js";
 
-describe("Milestone M5 — Scale Cache & ?fields= Projection", () => {
+describe("Response Caching & Field Projection", () => {
   it("supports TTL caching, prefix invalidation, and ?fields= projection on /store/products", async () => {
     const cache = new InMemoryCacheStore();
     await cache.set("store:products:usd", [{ id: "p1" }], 60_000);

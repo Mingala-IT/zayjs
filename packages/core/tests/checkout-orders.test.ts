@@ -24,7 +24,7 @@ function createTestKernel() {
   );
 }
 
-describe("Phase 2C Full Checkout, Promotions, Split Fulfillment, Refunds & Saga Rollback", () => {
+describe("Checkout & Orders (Carts, Promotions, Fulfillment, Refunds)", () => {
   it("runs complete checkout -> capture -> split fulfillment -> partial refund -> return E2E", async () => {
     const kernel = await createTestKernel();
 

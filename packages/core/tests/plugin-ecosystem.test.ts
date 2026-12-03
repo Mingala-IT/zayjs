@@ -11,7 +11,7 @@ import { requirePermission, type ZayHonoEnv } from "../src/rbac/middleware.js";
 
 const execFileAsync = promisify(execFile);
 
-describe("Phase 4 Plugin Ecosystem & CLI E2E", () => {
+describe("Plugin Ecosystem & CLI Scaffolding", () => {
   it("scaffolds a complete standalone plugin via create-zay-plugin CLI with AGENTS.md", async () => {
     const cliPath = resolve(process.cwd(), "../create-plugin/dist/cli.js");
     const outDir = await mkdtemp(join(tmpdir(), "zay-e2e-plugin-"));

@@ -31,6 +31,7 @@ const syncApiKeyChannelsSchema = z.object({
 
 export function createStoreConfigStoreRouter(
   platformService: PlatformService,
+  publicPluginConfig: Record<string, Record<string, unknown>> = {},
 ): Hono<ZayHonoEnv> {
   const router = new Hono<ZayHonoEnv>();
 
@@ -44,6 +45,7 @@ export function createStoreConfigStoreRouter(
         supportedCurrencyCodes: full.supportedCurrencyCodes,
         defaultRegionId: full.defaultRegionId,
         defaultSalesChannelId: full.defaultSalesChannelId,
+        pluginConfig: publicPluginConfig,
       },
     });
   });

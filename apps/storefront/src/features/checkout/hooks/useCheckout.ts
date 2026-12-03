@@ -41,6 +41,13 @@ export function useShippingOptions(params: {
   });
 }
 
+export function usePaymentProviders() {
+  return useQuery({
+    queryKey: ["storefront", "payment-providers"],
+    queryFn: () => checkoutApi.listPaymentProviders(),
+  });
+}
+
 export function useSelectShippingOption() {
   const { cartId, syncCart } = useCart();
   const { toast } = useToast();

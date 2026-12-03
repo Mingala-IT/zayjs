@@ -14,7 +14,7 @@ const adminTestAuth: MiddlewareHandler<ZayHonoEnv> = async (c, next) => {
   await next();
 };
 
-describe("Milestone M2 — Team Users/Invites, Tax Regions, and Shipping Zones", () => {
+describe("Operations (Staff Invites, Tax Regions, Shipping Zones)", () => {
   it("invites staff, accepts invite into RBAC-roled user, and updates user roles", async () => {
     const kernel = await createZayKernel(
       {},

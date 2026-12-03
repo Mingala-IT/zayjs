@@ -9,6 +9,7 @@ export class ProviderRegistry implements ProviderRegistryLike {
     tax: new Map(),
     storage: new Map(),
     notification: new Map(),
+    search: new Map(),
   };
 
   private readonly defaults: Partial<Record<ProviderKind, string>> = {};
@@ -41,6 +42,20 @@ export class ProviderRegistry implements ProviderRegistryLike {
     return provider;
   }
 
+  /**
+   * Resolves a notification provider declaring support for `channel` (e.g. `"email"`, `"sms"`, `"push"`).
+   * Falls back to the default notification provider when no channel-specific provider is registered.
+   */
+  getNotificationByChannel(channel: string): ProviderMap["notification"] {
+    const normalized = channel.trim().toLowerCase();
+    for (const provider of this.registries.notification.values()) {
+      if (provider.channels?.some((ch) => ch.trim().toLowerCase() === normalized)) {
+        return provider;
+      }
+    }
+    return this.get("notification");
+  }
+
   list(): Record<ProviderKind, string[]> {
     return {
       payment: Array.from(this.registries.payment.keys()),
@@ -48,6 +63,17 @@ export class ProviderRegistry implements ProviderRegistryLike {
       tax: Array.from(this.registries.tax.keys()),
       storage: Array.from(this.registries.storage.keys()),
       notification: Array.from(this.registries.notification.keys()),
+      search: Array.from(this.registries.search.keys()),
     };
+  }
+
+  listWithDefaults<K extends ProviderKind>(
+    kind: K,
+  ): Array<{ id: string; isDefault: boolean }> {
+    const defaultId = this.defaults[kind];
+    return Array.from(this.registries[kind].keys()).map((id) => ({
+      id,
+      isDefault: id === defaultId,
+    }));
   }
 }

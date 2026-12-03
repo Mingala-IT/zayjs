@@ -6,7 +6,7 @@ import type { ZayHonoEnv } from "../../rbac/middleware.js";
 const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH"]);
 
 /**
- * Medusa/Stripe-style Idempotency-Key middleware for mutating commerce endpoints.
+ * Idempotency-Key middleware for mutating commerce endpoints.
  * Activates only when the `Idempotency-Key` header is supplied.
  */
 export function createIdempotencyMiddleware(

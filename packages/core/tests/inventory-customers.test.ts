@@ -34,7 +34,7 @@ function createTestKernel() {
   );
 }
 
-describe("Phase 2B Modules (Stock Location, Atomic Inventory Reservations, Customer)", () => {
+describe("Inventory & Customers (Stock Locations, Reservations, Customers)", () => {
   it("manages stock locations, links to sales channels, and enforces oversell-proof reservation holds", async () => {
     const kernel = await createTestKernel();
 

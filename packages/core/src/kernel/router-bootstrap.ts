@@ -582,7 +582,81 @@ export function createKernelApps(opts: RouterBootstrapOptions): {
     rbac,
   };
 
-  storeApp.route("/store", createStoreConfigStoreRouter(modules.platform));
+  storeApp.route(
+    "/store",
+    createStoreConfigStoreRouter(modules.platform, container.publicPluginConfig),
+  );
+  storeApp.get("/payment-providers", (c) => {
+    const items = providers.listWithDefaults("payment").map(({ id, isDefault }) => {
+      const provider = providers.get("payment", id);
+      return {
+        id,
+        displayName:
+          provider.displayName ??
+          (id === "manual" ? "Manual Payment (Pay on Delivery)" : id),
+        isDefault,
+      };
+    });
+    return c.json({ payment_providers: items, count: items.length });
+  });
+  storeApp.post("/carts/:id/payment-sessions", async (c) => {
+    const cartId = c.req.param("id");
+    const cart = await modules.cart.retrieve(cartId);
+    if (!cart) {
+      throw new ZayHttpError(404, "CART_NOT_FOUND", `Cart "${cartId}" not found`);
+    }
+    const body = (await c.req.json().catch(() => ({}))) as {
+      providerId?: string;
+      metadata?: Record<string, unknown>;
+    };
+    const provider = providers.get("payment", body.providerId);
+    if (provider.initiateSession) {
+      const session = await provider.initiateSession({
+        cartId: cart.id,
+        amount: cart.total,
+        currencyCode: cart.currencyCode,
+        email: cart.email,
+        metadata: body.metadata,
+      });
+      return c.json({ payment_session: session }, 201);
+    }
+    return c.json(
+      {
+        payment_session: {
+          sessionId: `ps_${cart.id}`,
+          providerId: provider.id,
+          status: "pending",
+          data: {},
+        },
+      },
+      201,
+    );
+  });
+  storeApp.get("/search", async (c) => {
+    const q = c.req.query("q")?.trim() ?? "";
+    const categoryId = c.req.query("category_id")?.trim() || undefined;
+    const collectionId = c.req.query("collection_id")?.trim() || undefined;
+    const rawLimit = Number(c.req.query("limit") ?? "20");
+    const rawOffset = Number(c.req.query("offset") ?? "0");
+    const limit = Number.isFinite(rawLimit) ? Math.min(100, Math.max(1, rawLimit)) : 20;
+    const offset = Number.isFinite(rawOffset) ? Math.max(0, rawOffset) : 0;
+
+    const searchProvider = providers.get("search");
+    const filters: Record<string, unknown> = {};
+    if (collectionId) filters.collectionId = collectionId;
+    if (categoryId) filters.categoryIds = categoryId;
+
+    const result = await searchProvider.search("products", {
+      q,
+      filters,
+      limit,
+      offset,
+    });
+    return c.json({
+      provider: searchProvider.id,
+      ...result,
+    });
+  });
   storeApp.route("/regions", createRegionStoreRouter(modules.region));
   storeApp.route("/products", createProductStoreRouter(productRouteDeps));
   storeApp.route("/collections", createCollectionsStoreRouter(modules.product));

@@ -103,6 +103,7 @@ import { SalesChannelService } from "../modules/sales-channel/service.js";
 import { StockLocationService } from "../modules/stock-location/service.js";
 import { DatabaseTaxProvider, TaxService } from "../modules/tax/service.js";
 import { UserInviteService } from "../modules/users/service.js";
+import { BasicSearchProvider } from "../providers/defaults/basic-search.provider.js";
 import { ConsoleNotificationProvider } from "../providers/defaults/console-notification.provider.js";
 import { FlatRateFulfillmentProvider } from "../providers/defaults/flat-rate-fulfillment.provider.js";
 import { FlatRateTaxProvider } from "../providers/defaults/flat-rate-tax.provider.js";
@@ -176,6 +177,7 @@ export interface KernelContainer {
   remoteQuery: RemoteQueryEngine;
   modules: ZayCoreModules;
   tables: Record<string, unknown>;
+  publicPluginConfig: Record<string, Record<string, unknown>>;
   idempotencyRepo: IdempotencyRepository;
   workflowExecutionRepo: WorkflowExecutionRepository;
   outboxRepo: OutboxRepository;
@@ -290,6 +292,9 @@ export function createKernelContainer(
     "notification",
     new ConsoleNotificationProvider(options.silentNotifications ?? false),
   );
+  providers.register("search", new BasicSearchProvider());
+
+  const publicPluginConfig: Record<string, Record<string, unknown>> = {};
 
   const resolvedLinkStore =
     options.linkStore ?? (db ? new PostgresLinkStore(db) : undefined);
@@ -434,6 +439,7 @@ export function createKernelContainer(
     remoteQuery,
     modules,
     tables,
+    publicPluginConfig,
     idempotencyRepo,
     workflowExecutionRepo,
     outboxRepo,

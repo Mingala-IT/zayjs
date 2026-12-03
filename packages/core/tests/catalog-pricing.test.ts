@@ -16,7 +16,7 @@ function createTestKernel() {
   );
 }
 
-describe("Phase 2A Core Modules (Region, Sales Channel, Product, Pricing)", () => {
+describe("Catalog & Pricing (Regions, Sales Channels, Products, Price Lists)", () => {
   it("supports Region CRUD, RBAC guards, and public /store/regions", async () => {
     const kernel = await createTestKernel();
 

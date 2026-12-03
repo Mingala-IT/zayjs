@@ -4,10 +4,12 @@ import type {
   CustomerAddressDTO,
   CustomerDTO,
   OrderDTO,
+  PaymentSessionResult,
   ProductCategoryDTO,
   ProductCollectionDTO,
   ProductDTO,
   RegionDTO,
+  SearchResult,
   UpdateCartInput,
   UpdateCustomerAddressInput,
   UpdateCustomerInput,
@@ -21,6 +23,13 @@ export interface PublicStoreConfigDTO {
   supportedCurrencyCodes: string[];
   defaultRegionId: string | null;
   defaultSalesChannelId: string | null;
+  pluginConfig?: Record<string, Record<string, unknown>>;
+}
+
+export interface StorePaymentProviderDTO {
+  id: string;
+  displayName: string;
+  isDefault: boolean;
 }
 
 export interface StoreShippingOptionDTO {
@@ -105,6 +114,40 @@ export function createStoreNamespace(client: ZayHttpClient) {
             },
           },
         );
+      },
+    },
+
+    payments: {
+      listProviders(options?: ZayRequestOptions) {
+        return client.get<{
+          payment_providers: StorePaymentProviderDTO[];
+          count: number;
+        }>("/store/payment-providers", options);
+      },
+    },
+
+    search: {
+      query(
+        params: {
+          q?: string;
+          categoryId?: string;
+          collectionId?: string;
+          limit?: number;
+          offset?: number;
+        } = {},
+        options?: ZayRequestOptions,
+      ) {
+        return client.get<SearchResult & { provider: string }>("/store/search", {
+          ...options,
+          query: {
+            q: params.q,
+            category_id: params.categoryId,
+            collection_id: params.collectionId,
+            limit: params.limit,
+            offset: params.offset,
+            ...options?.query,
+          },
+        });
       },
     },
 
@@ -219,6 +262,18 @@ export function createStoreNamespace(client: ZayHttpClient) {
             providerId: payload.providerId ?? "flat-rate",
             name: payload.name ?? "Standard Shipping",
           },
+          options,
+        );
+      },
+
+      initiatePaymentSession(
+        cartId: string,
+        payload: { providerId?: string; metadata?: Record<string, unknown> } = {},
+        options?: ZayRequestOptions,
+      ) {
+        return client.post<{ payment_session: PaymentSessionResult }>(
+          `/store/carts/${encodeURIComponent(cartId)}/payment-sessions`,
+          payload,
           options,
         );
       },

@@ -30,7 +30,7 @@ function createTestKernel(storageDir?: string) {
   );
 }
 
-describe("Milestone R1 Admin Platform APIs (Store, API Keys, Collections, Categories, Variants/Prices, Uploads, RBAC Roles, Pagination)", () => {
+describe("Admin Platform APIs (Store, API Keys, Collections, Categories, Uploads, RBAC)", () => {
   it("manages Collections, Categories, Variant CRUD, Multi-Currency Price editing, and Search/Pagination", async () => {
     const kernel = await createTestKernel();
     const headers = { "Content-Type": "application/json", "x-zay-role": "super_admin" };

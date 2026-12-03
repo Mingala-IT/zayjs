@@ -24,7 +24,17 @@ export default defineConfig({
     localStorageDir: env.storageDir,
   },
   plugins: [
-    // Register external npm plugins here:
-    // myStripePlugin({ apiKey: process.env.STRIPE_API_KEY! }),
+    // Declarative resolve style (no static import required):
+    // {
+    //   resolve: "@zay/storage-s3",
+    //   options: {
+    //     bucket: process.env.S3_BUCKET!,
+    //     region: process.env.S3_REGION!,
+    //     fileUrl: process.env.S3_FILE_URL,
+    //     endpoint: process.env.S3_ENDPOINT,
+    //     accessKeyId: process.env.S3_ACCESS_KEY_ID,
+    //     secretAccessKey: process.env.S3_SECRET_ACCESS_KEY,
+    //   },
+    // },
   ],
 });

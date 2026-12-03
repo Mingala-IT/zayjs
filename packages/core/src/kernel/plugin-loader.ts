@@ -5,6 +5,8 @@ import {
   type ModuleLinkDefinition,
   type ZayPlugin,
   type ZayPluginContext,
+  type ZayPluginDeclaration,
+  type ZayPluginEntry,
 } from "@zay/types";
 import type { LinkRegistry, RemoteQueryEngine } from "@zay/db";
 import type { InMemoryEventBus } from "../events/event-bus.js";
@@ -34,11 +36,65 @@ export interface PluginLoaderDeps {
   linkRegistry: LinkRegistry;
   remoteQuery: RemoteQueryEngine;
   mergedTables: Record<string, unknown>;
+  publicPluginConfig: Record<string, Record<string, unknown>>;
 }
 
 function normalizeRoutePath(basePath: string): string {
   const trimmed = basePath.trim().replace(/^\/+|\/+$/g, "");
   return trimmed.length > 0 ? `/${trimmed}` : "/";
+}
+
+function isPluginDeclaration(entry: ZayPluginEntry): entry is ZayPluginDeclaration {
+  return (
+    typeof entry === "object" &&
+    entry !== null &&
+    "resolve" in entry &&
+    typeof (entry as { resolve?: unknown }).resolve === "string"
+  );
+}
+
+function isZayPluginObject(value: unknown): value is ZayPlugin<Hono<ZayHonoEnv>> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "name" in value &&
+    "setup" in value &&
+    typeof (value as { setup?: unknown }).setup === "function"
+  );
+}
+
+async function resolvePluginDeclaration(
+  declaration: ZayPluginDeclaration,
+): Promise<ZayPlugin<Hono<ZayHonoEnv>>> {
+  const specifier = declaration.resolve.trim();
+  if (!specifier) {
+    throw new Error("Plugin declaration `resolve` specifier cannot be empty");
+  }
+
+  let mod: Record<string, unknown>;
+  try {
+    mod = (await import(specifier)) as Record<string, unknown>;
+  } catch (err) {
+    throw new Error(
+      `Failed to resolve Zay plugin "${specifier}": ${
+        err instanceof Error ? err.message : String(err)
+      }`,
+    );
+  }
+
+  const candidate = mod.default ?? mod.plugin ?? mod.createPlugin;
+  if (typeof candidate === "function") {
+    const resolved = await (
+      candidate as (opts?: Record<string, unknown>) => unknown
+    )(declaration.options ?? {});
+    if (isZayPluginObject(resolved)) return resolved;
+  } else if (isZayPluginObject(candidate)) {
+    return candidate;
+  }
+
+  throw new Error(
+    `Module "${specifier}" does not export a valid Zay plugin or default plugin factory`,
+  );
 }
 
 export class PluginLoader {
@@ -47,9 +103,12 @@ export class PluginLoader {
 
   constructor(private readonly deps: PluginLoaderDeps) {}
 
-  async loadAll(plugins: ZayPlugin[]): Promise<LoadedPluginSummary[]> {
-    for (const rawPlugin of plugins) {
-      await this.loadOne(rawPlugin as ZayPlugin<Hono<ZayHonoEnv>>);
+  async loadAll(plugins: ZayPluginEntry[]): Promise<LoadedPluginSummary[]> {
+    for (const entry of plugins) {
+      const resolved = isPluginDeclaration(entry)
+        ? await resolvePluginDeclaration(entry)
+        : (entry as ZayPlugin<Hono<ZayHonoEnv>>);
+      await this.loadOne(resolved);
     }
     return this.list();
   }
@@ -119,6 +178,14 @@ export class PluginLoader {
       },
       registerTables,
       registerLinks,
+      registerPublicConfig: (namespace, data) => {
+        const key = namespace.trim();
+        if (!key) return;
+        this.deps.publicPluginConfig[key] = {
+          ...(this.deps.publicPluginConfig[key] ?? {}),
+          ...data,
+        };
+      },
     };
 
     await plugin.setup(ctx);

@@ -97,7 +97,7 @@ export class RedisCacheStore implements CacheStore {
 }
 
 /**
- * Medusa-style `?fields=id,title,handle` response projection helper.
+ * Response field projection helper supporting `?fields=id,title,handle`.
  */
 export function projectFields<T extends object>(
   items: T[],

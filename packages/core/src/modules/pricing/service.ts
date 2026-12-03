@@ -27,7 +27,7 @@ function pickLowest(candidates: PriceDTO[]): PriceDTO | null {
 }
 
 /**
- * Isolated Pricing Engine following Medusa v2 semantics:
+ * Isolated Pricing Engine with price-list & rule resolution semantics:
  * - PriceSet holds multi-currency + quantity-tiered base prices.
  * - PriceLists ("sale" or "override") apply when status === "active" and within [startsAt, endsAt].
  * - "override" replaces originalAmount; "sale" compares against base originalAmount and applies the lowest price.

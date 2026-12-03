@@ -31,6 +31,18 @@ export const checkoutApi = {
     });
   },
 
+  listPaymentProviders() {
+    return getStoreSdk().store.payments.listProviders({ cache: "no-store" });
+  },
+
+  initiatePaymentSession(cartId: string, providerId?: string) {
+    return getStoreSdk().store.carts.initiatePaymentSession(
+      cartId,
+      { providerId },
+      { cache: "no-store" },
+    );
+  },
+
   completeCart(cartId: string, idempotencyKey?: string) {
     return getStoreSdk().store.carts.complete(cartId, {
       cache: "no-store",

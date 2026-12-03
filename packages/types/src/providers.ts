@@ -3,7 +3,8 @@ export type ProviderKind =
   | "fulfillment"
   | "tax"
   | "storage"
-  | "notification";
+  | "notification"
+  | "search";
 
 // --- Payment Provider ---
 
@@ -30,8 +31,26 @@ export interface PaymentOperationResult {
   raw?: Record<string, unknown>;
 }
 
+export interface PaymentSessionInput {
+  cartId: string;
+  amount: number;
+  currencyCode: string;
+  email?: string | null;
+  metadata?: Record<string, unknown>;
+}
+
+export interface PaymentSessionResult {
+  sessionId: string;
+  providerId: string;
+  status: PaymentStatus;
+  /** Provider-specific client payload (e.g. `{ clientSecret }` for Stripe, `{ qrCode, redirectUrl }` for QR wallets). */
+  data: Record<string, unknown>;
+}
+
 export interface PaymentProvider {
   readonly id: string;
+  readonly displayName?: string;
+  initiateSession?(input: PaymentSessionInput): Promise<PaymentSessionResult>;
   authorize(input: PaymentAuthorizeInput): Promise<PaymentOperationResult>;
   capture(transactionId: string, amount?: number): Promise<PaymentOperationResult>;
   refund(transactionId: string, amount: number, reason?: string): Promise<PaymentOperationResult>;
@@ -154,7 +173,37 @@ export interface NotificationResult {
 
 export interface NotificationProvider {
   readonly id: string;
+  /** Optional channel list handled by this provider (e.g. `["email"]`, `["sms"]`, `["push"]`). */
+  readonly channels?: string[];
   send(input: NotificationInput): Promise<NotificationResult>;
+}
+
+// --- Search Provider ---
+
+export interface SearchDocument {
+  id: string;
+  [key: string]: unknown;
+}
+
+export interface SearchQuery {
+  q?: string;
+  filters?: Record<string, unknown>;
+  limit?: number;
+  offset?: number;
+}
+
+export interface SearchResult {
+  hits: SearchDocument[];
+  count: number;
+  limit: number;
+  offset: number;
+}
+
+export interface SearchProvider {
+  readonly id: string;
+  indexDocuments(indexName: string, documents: SearchDocument[]): Promise<void>;
+  deleteDocuments(indexName: string, ids: string[]): Promise<void>;
+  search(indexName: string, query: SearchQuery): Promise<SearchResult>;
 }
 
 export interface ProviderMap {
@@ -163,4 +212,5 @@ export interface ProviderMap {
   tax: TaxProvider;
   storage: StorageProvider;
   notification: NotificationProvider;
+  search: SearchProvider;
 }

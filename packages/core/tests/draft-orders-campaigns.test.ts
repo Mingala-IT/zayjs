@@ -14,7 +14,7 @@ const adminAuth: MiddlewareHandler<ZayHonoEnv> = async (c, next) => {
   await next();
 };
 
-describe("Milestones M3 & M4 — Catalog Extensions, Campaigns, Draft Orders & Order Edits", () => {
+describe("Catalog Extensions, Campaigns, Draft Orders & Order Edits", () => {
   it("M3: manages product types, tags, multi-image gallery, CSV import/export, and campaigns", async () => {
     const kernel = await createZayKernel(
       {},

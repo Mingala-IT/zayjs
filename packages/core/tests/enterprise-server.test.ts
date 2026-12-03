@@ -33,7 +33,7 @@ const testAuthMiddleware: MiddlewareHandler<ZayHonoEnv> = async (c, next) => {
   await next();
 };
 
-describe("Medusa-Grade Server Architecture (Phases B1-B5)", () => {
+describe("Enterprise Server (Idempotency, Rate Limiting, Webhooks, Outbox, OpenAPI)", () => {
   it("B1: attaches X-Request-Id, security headers, readiness probe, and enforces rate limiting", async () => {
     const kernel = await createZayKernel(
       {

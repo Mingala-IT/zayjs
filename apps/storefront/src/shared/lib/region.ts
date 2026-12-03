@@ -17,7 +17,7 @@ export interface ResolvedStoreContext {
 
 /**
  * Resolves active store currency & region using Admin Store Settings as the source of truth
- * (matching Medusa v2 Storefront):
+ * Resolution order:
  * 1. Explicit shopper region override from footer cookie (`zay_region_id`), if still valid
  * 2. Admin's configured `store.defaultRegionId`
  * 3. Region matching Admin's `store.defaultCurrencyCode`
