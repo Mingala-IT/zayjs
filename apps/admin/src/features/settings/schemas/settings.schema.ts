@@ -44,9 +44,76 @@ export const apiKeyFormSchema = z.object({
   type: z.enum(["publishable", "secret"]),
 });
 
+export const inviteFormSchema = z.object({
+  email: z.string().trim().email("Enter a valid email"),
+  roleId: z.string().min(1, "Select a role"),
+});
+
+export const taxRegionFormSchema = z.object({
+  countryCode: z.string().trim().length(2, "Use 2-letter ISO code"),
+  provinceCode: z.string().trim().max(16).optional(),
+  defaultRate: z.coerce.number().min(0).max(100),
+  isTaxInclusive: z.boolean(),
+});
+
+export const taxRateFormSchema = z.object({
+  name: z.string().trim().min(1, "Name is required"),
+  code: z.string().trim().max(32).optional(),
+  rate: z.coerce.number().min(0).max(100),
+  isDefault: z.boolean(),
+  ruleReference: z.enum(["none", "product", "product_category", "product_type"]),
+  ruleReferenceId: z.string().trim().optional(),
+});
+
+export const shippingProfileFormSchema = z.object({
+  name: z.string().trim().min(1, "Name is required"),
+  type: z.enum(["default", "custom", "digital"]),
+});
+
+export const fulfillmentSetFormSchema = z.object({
+  name: z.string().trim().min(1, "Name is required"),
+  type: z.enum(["shipping", "pickup"]),
+  stockLocationId: z.string().optional(),
+});
+
+export const serviceZoneFormSchema = z.object({
+  name: z.string().trim().min(1, "Zone name is required"),
+  countriesCsv: z.string().trim().min(2, "Enter ISO2 codes (e.g. mm, th, us)"),
+});
+
+export const shippingOptionFormSchema = z.object({
+  name: z.string().trim().min(1, "Option name is required"),
+  amount: z.coerce.number().int().min(0),
+  currencyCode: z.string().trim().length(3, "3-letter currency"),
+  shippingProfileId: z.string().optional(),
+});
+
+export const createWebhookFormSchema = z.object({
+  url: z.string().trim().url("Enter a valid https:// URL"),
+  description: z.string().trim().max(240).optional(),
+  events: z.array(z.string().min(1)).min(1, "Select at least one event"),
+});
+
+export const campaignFormSchema = z.object({
+  name: z.string().trim().min(1, "Name is required"),
+  campaignIdentifier: z.string().trim().min(2, "Identifier is required"),
+  description: z.string().trim().optional(),
+  budgetType: z.enum(["usage", "spend"]),
+  budgetLimit: z.coerce.number().int().positive().optional(),
+});
+
 export type StoreFormValues = z.infer<typeof storeFormSchema>;
 export type RegionFormValues = z.infer<typeof regionFormSchema>;
 export type SalesChannelFormValues = z.infer<typeof salesChannelFormSchema>;
 export type StockLocationFormValues = z.infer<typeof stockLocationFormSchema>;
 export type RoleFormValues = z.infer<typeof roleFormSchema>;
 export type ApiKeyFormValues = z.infer<typeof apiKeyFormSchema>;
+export type InviteFormValues = z.infer<typeof inviteFormSchema>;
+export type TaxRegionFormValues = z.infer<typeof taxRegionFormSchema>;
+export type TaxRateFormValues = z.infer<typeof taxRateFormSchema>;
+export type ShippingProfileFormValues = z.infer<typeof shippingProfileFormSchema>;
+export type FulfillmentSetFormValues = z.infer<typeof fulfillmentSetFormSchema>;
+export type ServiceZoneFormValues = z.infer<typeof serviceZoneFormSchema>;
+export type ShippingOptionFormValues = z.infer<typeof shippingOptionFormSchema>;
+export type CreateWebhookFormValues = z.infer<typeof createWebhookFormSchema>;
+export type CampaignFormValues = z.infer<typeof campaignFormSchema>;

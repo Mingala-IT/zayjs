@@ -12,6 +12,7 @@ import {
   type ProviderRegistryLike,
   type UpdateCartInput,
 } from "@zay/types";
+import type { ShippingService } from "../fulfillment/shipping-service.js";
 import type { PricingService } from "../pricing/service.js";
 import type { ProductService } from "../product/service.js";
 import type { PromotionService } from "../promotion/service.js";
@@ -23,6 +24,7 @@ export interface CartServiceDeps {
   productService: ProductService;
   pricingService: PricingService;
   promotionService: PromotionService;
+  shippingService?: ShippingService;
   linkRegistry: LinkRegistry;
   providers: ProviderRegistryLike;
   events?: EventBusLike;
@@ -168,11 +170,30 @@ export class CartService {
 
   async addShippingMethod(
     cartId: string,
-    rawInput: { providerId?: string; name?: string },
+    rawInput: { shippingOptionId?: string; providerId?: string; name?: string },
   ): Promise<CartDTO> {
     const parsed = addCartShippingMethodSchema.parse(rawInput);
     const cart = await this.retrieve(cartId);
     if (!cart) throw new Error(`Cart "${cartId}" not found`);
+
+    if (parsed.shippingOptionId && this.deps.shippingService) {
+      const configured = await this.deps.shippingService.listShippingOptions({
+        currencyCode: cart.currencyCode,
+        countryCode: cart.shippingAddress?.countryCode,
+        subtotal: cart.subtotal,
+        isReturn: false,
+      });
+      const matched = configured.find((opt) => opt.id === parsed.shippingOptionId);
+      if (matched) {
+        await this.deps.repo.setShippingMethod(cartId, {
+          providerId: matched.providerId,
+          name: matched.name,
+          amount: matched.amount,
+        });
+        await this.deps.events?.emit("cart.updated", { cartId });
+        return (await this.retrieve(cartId))!;
+      }
+    }
 
     const fulfillmentProvider = this.deps.providers.get("fulfillment", parsed.providerId);
     const rate = await fulfillmentProvider.calculateRate({

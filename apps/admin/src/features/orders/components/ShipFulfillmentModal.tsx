@@ -1,15 +1,12 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
-import { z } from "zod";
 import type { FulfillmentDTO } from "@zay/types";
 import { Button, DialogModal, Field, Input } from "@zay/ui";
-
-const shipSchema = z.object({
-  trackingNumber: z.string().trim().max(120).optional(),
-});
-
-type ShipFormValues = z.infer<typeof shipSchema>;
+import {
+  shipFulfillmentFormSchema,
+  type ShipFulfillmentFormValues,
+} from "../schemas/order.schema";
 
 export function ShipFulfillmentModal({
   fulfillment,
@@ -22,8 +19,8 @@ export function ShipFulfillmentModal({
   isPending: boolean;
   onConfirm: (trackingNumber?: string) => Promise<void>;
 }) {
-  const form = useForm<ShipFormValues>({
-    resolver: zodResolver(shipSchema),
+  const form = useForm<ShipFulfillmentFormValues>({
+    resolver: zodResolver(shipFulfillmentFormSchema),
     defaultValues: { trackingNumber: "" },
   });
 
@@ -33,7 +30,7 @@ export function ShipFulfillmentModal({
     }
   }, [form, fulfillment]);
 
-  async function handleSubmit(values: ShipFormValues) {
+  async function handleSubmit(values: ShipFulfillmentFormValues) {
     await onConfirm(values.trackingNumber?.trim() || undefined);
     onClose();
   }

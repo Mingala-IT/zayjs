@@ -3,6 +3,12 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { authTables, customerAuthTables, type ZayDbClient } from "@zay/db";
 
+export interface ResetPasswordCallbackPayload {
+  user: { id: string; email: string; name?: string };
+  url: string;
+  token: string;
+}
+
 export interface ZayAuthOptions {
   dbClient: ZayDbClient<Record<string, unknown>>;
   basePath?: string;
@@ -13,6 +19,7 @@ export interface ZayAuthOptions {
   secret?: string;
   trustedOrigins?: string[];
   allowLanOrigins?: boolean;
+  onSendResetPassword?: (payload: ResetPasswordCallbackPayload) => Promise<void> | void;
 }
 
 export interface ZaySessionUser {
@@ -60,6 +67,17 @@ export function createZayAuth(options: ZayAuthOptions): ZayAuthInstance {
     emailAndPassword: {
       enabled: true,
       autoSignIn: true,
+      ...(options.onSendResetPassword
+        ? {
+            sendResetPassword: async (data: {
+              user: { id: string; email: string; name?: string };
+              url: string;
+              token: string;
+            }) => {
+              await options.onSendResetPassword?.(data);
+            },
+          }
+        : {}),
     },
     user: {
       additionalFields: {

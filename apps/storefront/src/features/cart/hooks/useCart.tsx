@@ -32,6 +32,7 @@ interface CartContextValue {
   isAdding: boolean;
   updateQuantity: (lineId: string, quantity: number) => Promise<void>;
   applyPromo: (code: string) => Promise<void>;
+  syncCart: (nextCart: CartDTO) => void;
   clearCart: () => void;
 }
 
@@ -176,6 +177,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       applyPromo: async (code) => {
         await promoMutation.mutateAsync(code);
       },
+      syncCart: setCartCache,
       clearCart,
     }),
     [
@@ -188,6 +190,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       itemCount,
       promoMutation,
       qtyMutation,
+      setCartCache,
     ],
   );
 

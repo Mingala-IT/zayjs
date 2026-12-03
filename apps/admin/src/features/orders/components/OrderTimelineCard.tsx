@@ -9,16 +9,10 @@ import {
   XCircle,
 } from "lucide-react";
 import { useForm } from "react-hook-form";
-import { z } from "zod";
 import type { OrderEventDTO, OrderEventType } from "@zay/types";
 import { Button, Card, Skeleton, Textarea } from "@zay/ui";
 import { formatDateTime } from "@/shared/lib/format";
-
-const noteSchema = z.object({
-  message: z.string().trim().min(1, "Enter a note").max(2000),
-});
-
-type NoteFormValues = z.infer<typeof noteSchema>;
+import { orderNoteFormSchema, type OrderNoteFormValues } from "../schemas/order.schema";
 
 function eventIcon(type: OrderEventType) {
   switch (type) {
@@ -54,12 +48,12 @@ export function OrderTimelineCard({
   isAddingNote: boolean;
   onAddNote: (message: string) => Promise<void>;
 }) {
-  const form = useForm<NoteFormValues>({
-    resolver: zodResolver(noteSchema),
+  const form = useForm<OrderNoteFormValues>({
+    resolver: zodResolver(orderNoteFormSchema),
     defaultValues: { message: "" },
   });
 
-  async function handleSubmit(values: NoteFormValues) {
+  async function handleSubmit(values: OrderNoteFormValues) {
     await onAddNote(values.message);
     form.reset({ message: "" });
   }

@@ -3,6 +3,7 @@ import {
   createCustomerAddressSchema,
   createCustomerGroupSchema,
   createCustomerSchema,
+  updateCustomerAddressSchema,
   updateCustomerSchema,
   type CreateCustomerAddressInput,
   type CreateCustomerGroupInput,
@@ -11,6 +12,7 @@ import {
   type CustomerDTO,
   type CustomerGroupDTO,
   type EventBusLike,
+  type UpdateCustomerAddressInput,
   type UpdateCustomerInput,
 } from "@zay/types";
 
@@ -96,6 +98,15 @@ export class CustomerService {
   ): Promise<CustomerAddressDTO> {
     const parsed = createCustomerAddressSchema.parse(rawInput);
     return this.repo.addAddress(customerId, parsed);
+  }
+
+  updateAddress(
+    customerId: string,
+    addressId: string,
+    rawInput: UpdateCustomerAddressInput,
+  ): Promise<CustomerAddressDTO | null> {
+    const parsed = updateCustomerAddressSchema.parse(rawInput);
+    return this.repo.updateAddress(customerId, addressId, parsed);
   }
 
   deleteAddress(customerId: string, addressId: string): Promise<boolean> {

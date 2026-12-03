@@ -173,6 +173,31 @@ export function createCustomerStoreRouter(
     }
   });
 
+  router.patch("/me/addresses/:addressId", async (c) => {
+    const authUser = c.get("authUser");
+    if (!authUser) {
+      return c.json({ error: "UNAUTHORIZED", message: "Sign in required" }, 401);
+    }
+    try {
+      const customer = await customerService.ensureCustomerForAuthUser(authUser);
+      const body = await c.req.json();
+      const address = await customerService.updateAddress(
+        customer.id,
+        c.req.param("addressId"),
+        body,
+      );
+      if (!address) {
+        return c.json({ error: "NOT_FOUND", message: "Address not found" }, 404);
+      }
+      return c.json({ address });
+    } catch (err) {
+      if (err instanceof ZodError) {
+        return c.json({ error: "VALIDATION_ERROR", issues: err.issues }, 400);
+      }
+      throw err;
+    }
+  });
+
   router.delete("/me/addresses/:addressId", async (c) => {
     const authUser = c.get("authUser");
     if (!authUser) {

@@ -13,7 +13,6 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
-import { z } from "zod";
 import type { OutboxEventDTO, WebhookEndpointDTO, WorkflowExecutionDTO } from "@zay/types";
 import {
   Badge,
@@ -39,6 +38,10 @@ import {
   useWebhooksList,
   useWorkflowExecutions,
 } from "../hooks/useSettings";
+import {
+  createWebhookFormSchema,
+  type CreateWebhookFormValues,
+} from "../schemas/settings.schema";
 
 const WEBHOOK_EVENT_PRESETS = [
   "order.*",
@@ -51,14 +54,6 @@ const WEBHOOK_EVENT_PRESETS = [
   "customer.*",
   "*",
 ] as const;
-
-const createWebhookFormSchema = z.object({
-  url: z.string().trim().url("Enter a valid https:// URL"),
-  description: z.string().trim().max(240).optional(),
-  events: z.array(z.string().min(1)).min(1, "Select at least one event"),
-});
-
-type CreateWebhookFormValues = z.infer<typeof createWebhookFormSchema>;
 
 export function WebhooksSettingsPage() {
   const { toast } = useToast();

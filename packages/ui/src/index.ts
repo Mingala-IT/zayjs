@@ -15,5 +15,12 @@ export {
   StatusBadge,
   type BadgeVariant,
 } from "./surfaces.js";
-export { ToastProvider, useToast, type ToastOptions, type ToastType } from "./toast.js";
+export {
+  ToastProvider,
+  useToast,
+  type ToastOptions,
+  type ToastPosition,
+  type ToastProviderProps,
+  type ToastType,
+} from "./toast.js";
 export { cn } from "./utils.js";

@@ -143,6 +143,7 @@ export const updateCartLineItemSchema = z.object({
 });
 
 export const addCartShippingMethodSchema = z.object({
+  shippingOptionId: z.string().min(1).optional(),
   providerId: z.string().min(1).optional().default("flat-rate"),
   name: z.string().min(1).optional().default("Standard Shipping"),
 });

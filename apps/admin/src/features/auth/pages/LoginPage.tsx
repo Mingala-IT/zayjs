@@ -1,10 +1,10 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Sparkles } from "lucide-react";
 import { useForm } from "react-hook-form";
-import { useLocation, useNavigate } from "react-router-dom";
-import { Button, Card, Field, Input, useToast, ZayLogo } from "@zay/ui";
-import { getErrorMessage } from "@/shared/lib/format";
+import { Link } from "react-router-dom";
+import { Button, Card, Field, Input, ZayLogo } from "@zay/ui";
 import { useAuth } from "../context/AuthProvider";
+import { useLoginSubmit } from "../hooks/useAuthMutations";
 import {
   signInSchema,
   signUpSchema,
@@ -12,12 +12,10 @@ import {
 } from "../schemas/auth.schema";
 
 export function LoginPage() {
-  const navigate = useNavigate();
-  const location = useLocation();
-  const { hasAdmin, signInEmail, setupFirstAdmin } = useAuth();
-  const { toast } = useToast();
+  const { hasAdmin } = useAuth();
 
   const isInitialSetup = !hasAdmin;
+  const onSubmit = useLoginSubmit(isInitialSetup);
 
   const {
     register,
@@ -27,28 +25,6 @@ export function LoginPage() {
     resolver: zodResolver(isInitialSetup ? signUpSchema : signInSchema),
     defaultValues: { name: "", email: "", password: "" },
   });
-
-  async function onSubmit(values: SignUpFormValues) {
-    try {
-      if (isInitialSetup) {
-        await setupFirstAdmin(values.name, values.email, values.password);
-        toast({ type: "success", title: "Super Admin account created" });
-        navigate("/onboarding", { replace: true });
-      } else {
-        await signInEmail(values.email, values.password);
-        toast({ type: "success", title: "Signed in" });
-        const from =
-          (location.state as { from?: string } | null)?.from ?? "/";
-        navigate(from === "/login" ? "/" : from, { replace: true });
-      }
-    } catch (err) {
-      toast({
-        type: "error",
-        title: isInitialSetup ? "Setup failed" : "Sign in failed",
-        description: getErrorMessage(err, "Check your credentials"),
-      });
-    }
-  }
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4 sm:p-6">
@@ -110,9 +86,17 @@ export function LoginPage() {
         </form>
 
         {!isInitialSetup && (
-          <p className="border-t border-slate-100 pt-4 text-center text-xs text-slate-400">
-            Need access? Ask an admin to invite you in Settings → Users.
-          </p>
+          <div className="space-y-2 border-t border-slate-100 pt-4 text-center text-xs">
+            <Link
+              to="/forgot-password"
+              className="font-medium text-indigo-600 hover:underline"
+            >
+              Forgot your password?
+            </Link>
+            <p className="text-slate-400">
+              Need access? Ask an admin to invite you in Settings → Users.
+            </p>
+          </div>
         )}
       </Card>
     </div>

@@ -1,13 +1,30 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, CreditCard, Minus, Plus, Tag, Truck } from "lucide-react";
+import {
+  ArrowLeft,
+  Check,
+  CreditCard,
+  MapPin,
+  Minus,
+  Plus,
+  Tag,
+  Truck,
+} from "lucide-react";
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
+import type { CustomerAddressDTO } from "@zay/types";
 import { Badge, Button, Card, EmptyState, Field, Input, Skeleton } from "@zay/ui";
 import { useCart } from "@/features/cart/hooks/useCart";
 import { formatStorePrice } from "@/shared/lib/format";
-import { usePlaceOrder } from "../hooks/useCheckout";
+import type { StoreShippingOptionDTO } from "../api/checkout.api";
+import {
+  useCheckoutCustomer,
+  usePlaceOrder,
+  useSelectShippingOption,
+  useShippingOptions,
+} from "../hooks/useCheckout";
 import {
   checkoutFormSchema,
   promoCodeFormSchema,
@@ -18,6 +35,11 @@ import {
 export function CheckoutView() {
   const { cart, isLoading, updateQuantity, applyPromo } = useCart();
   const placeOrderMutation = usePlaceOrder();
+  const selectShippingMutation = useSelectShippingOption();
+
+  const [selectedOptionId, setSelectedOptionId] = useState<string>("");
+  const [selectedAddressId, setSelectedAddressId] = useState<string>("");
+  const [customerHydrated, setCustomerHydrated] = useState(false);
 
   const checkoutForm = useForm<CheckoutFormValues>({
     resolver: zodResolver(checkoutFormSchema),
@@ -33,6 +55,70 @@ export function CheckoutView() {
     resolver: zodResolver(promoCodeFormSchema),
     defaultValues: { code: "" },
   });
+
+  const watchedCountry = checkoutForm.watch("countryCode");
+
+  const customerQuery = useCheckoutCustomer();
+
+  const shippingOptionsQuery = useShippingOptions({
+    regionId: cart?.regionId,
+    countryCode: watchedCountry,
+    subtotal: cart?.subtotal,
+    enabled: Boolean(cart && cart.items.length > 0),
+  });
+
+  const customer = customerQuery.data ?? null;
+  const savedAddresses = customer?.addresses ?? [];
+  const shippingOptions = shippingOptionsQuery.data?.shipping_options ?? [];
+
+  useEffect(() => {
+    if (!customer || customerHydrated) return;
+    const defaultAddr =
+      savedAddresses.find((a) => a.isDefaultShipping) ?? savedAddresses[0];
+    checkoutForm.setValue("email", customer.email);
+    if (defaultAddr) {
+      setSelectedAddressId(defaultAddr.id);
+      checkoutForm.setValue("address1", defaultAddr.address1);
+      checkoutForm.setValue("city", defaultAddr.city);
+      checkoutForm.setValue("countryCode", defaultAddr.countryCode);
+    }
+    setCustomerHydrated(true);
+  }, [checkoutForm, customer, customerHydrated, savedAddresses]);
+
+  useEffect(() => {
+    if (shippingOptions.length === 0) return;
+    const existingName = cart?.shippingMethods[0]?.name;
+    const matched =
+      shippingOptions.find((o) => o.id === selectedOptionId) ??
+      (existingName
+        ? shippingOptions.find((o) => o.name === existingName)
+        : undefined) ??
+      shippingOptions[0];
+    if (matched && matched.id !== selectedOptionId) {
+      setSelectedOptionId(matched.id);
+      if (!cart?.shippingMethods.length) {
+        selectShippingMutation.mutate(matched);
+      }
+    }
+  }, [cart?.shippingMethods, selectedOptionId, selectShippingMutation, shippingOptions]);
+
+  const activeShippingOption: StoreShippingOptionDTO | null =
+    shippingOptions.find((o) => o.id === selectedOptionId) ??
+    shippingOptions[0] ??
+    null;
+
+  function applySavedAddress(addr: CustomerAddressDTO) {
+    setSelectedAddressId(addr.id);
+    if (customer?.email) checkoutForm.setValue("email", customer.email);
+    checkoutForm.setValue("address1", addr.address1, { shouldValidate: true });
+    checkoutForm.setValue("city", addr.city, { shouldValidate: true });
+    checkoutForm.setValue("countryCode", addr.countryCode, { shouldValidate: true });
+  }
+
+  function handleSelectShipping(opt: StoreShippingOptionDTO) {
+    setSelectedOptionId(opt.id);
+    selectShippingMutation.mutate(opt);
+  }
 
   async function onApplyPromo(vals: PromoCodeFormValues) {
     await applyPromo(vals.code);
@@ -96,8 +182,11 @@ export function CheckoutView() {
 
       <div className="mt-6 grid items-start gap-6 sm:mt-8 lg:grid-cols-12 lg:gap-10">
         <form
-          onSubmit={checkoutForm.handleSubmit((vals) =>
-            placeOrderMutation.mutate(vals),
+          onSubmit={checkoutForm.handleSubmit((values) =>
+            placeOrderMutation.mutate({
+              values,
+              shippingOption: activeShippingOption,
+            }),
           )}
           className="space-y-6 lg:col-span-7"
           noValidate
@@ -111,6 +200,46 @@ export function CheckoutView() {
                 Shipping address
               </h2>
             </div>
+
+            {savedAddresses.length > 0 && (
+              <div className="space-y-2">
+                <p className="flex items-center gap-1.5 text-xs font-medium text-neutral-500">
+                  <MapPin className="h-3.5 w-3.5" />
+                  Saved addresses
+                </p>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {savedAddresses.map((addr) => {
+                    const active = selectedAddressId === addr.id;
+                    return (
+                      <button
+                        key={addr.id}
+                        type="button"
+                        onClick={() => applySavedAddress(addr)}
+                        className={`flex cursor-pointer items-start justify-between gap-2 rounded-xl border p-3 text-left text-xs transition ${
+                          active
+                            ? "border-neutral-950 bg-neutral-50"
+                            : "border-neutral-200 hover:border-neutral-400"
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold text-neutral-950">
+                            {addr.addressName || addr.address1}
+                          </p>
+                          <p className="mt-0.5 truncate text-neutral-500">
+                            {addr.address1}, {addr.city} ({addr.countryCode.toUpperCase()})
+                          </p>
+                        </div>
+                        {active && (
+                          <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-neutral-950 text-white">
+                            <Check className="h-2.5 w-2.5" />
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             <Field
               label="Email"
@@ -156,35 +285,87 @@ export function CheckoutView() {
                 2
               </span>
               <h2 className="text-base font-semibold text-neutral-950">
-                Delivery &amp; payment
+                Shipping method
               </h2>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="flex items-start gap-3 rounded-xl bg-neutral-50 p-3.5">
+            {shippingOptionsQuery.isLoading ? (
+              <div className="space-y-2">
+                <Skeleton className="h-14 w-full" />
+                <Skeleton className="h-14 w-full" />
+              </div>
+            ) : shippingOptions.length === 0 ? (
+              <div className="flex items-start gap-3 rounded-xl bg-neutral-50 p-3.5 text-xs">
                 <Truck className="mt-0.5 h-4 w-4 shrink-0 text-neutral-600" />
-                <div className="text-xs">
+                <div>
                   <p className="font-medium text-neutral-950">Standard delivery</p>
                   <p className="mt-0.5 text-neutral-500">
-                    Flat-rate shipping with tracking
+                    Flat-rate shipping applied automatically
                   </p>
                 </div>
               </div>
-              <div className="flex items-start gap-3 rounded-xl bg-neutral-50 p-3.5">
-                <CreditCard className="mt-0.5 h-4 w-4 shrink-0 text-neutral-600" />
-                <div className="text-xs">
-                  <p className="font-medium text-neutral-950">Manual / Cash on delivery</p>
-                  <p className="mt-0.5 text-neutral-500">
-                    Authorized immediately, captured on fulfillment
-                  </p>
-                </div>
+            ) : (
+              <div className="space-y-2.5">
+                {shippingOptions.map((opt) => {
+                  const selected = activeShippingOption?.id === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      disabled={selectShippingMutation.isPending}
+                      onClick={() => handleSelectShipping(opt)}
+                      className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border p-3.5 text-left transition ${
+                        selected
+                          ? "border-neutral-950 bg-neutral-50"
+                          : "border-neutral-200 hover:border-neutral-400"
+                      }`}
+                    >
+                      <div className="flex min-w-0 items-start gap-3">
+                        <span
+                          className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                            selected
+                              ? "border-neutral-950 bg-neutral-950 text-white"
+                              : "border-neutral-300 bg-white"
+                          }`}
+                        >
+                          {selected && <Check className="h-2.5 w-2.5" />}
+                        </span>
+                        <div className="min-w-0 text-xs">
+                          <p className="truncate font-semibold text-neutral-950">
+                            {opt.name}
+                          </p>
+                          <p className="mt-0.5 text-neutral-500">
+                            {opt.estimatedDays
+                              ? `Estimated ${opt.estimatedDays} business day(s)`
+                              : `Via ${opt.providerId}`}
+                          </p>
+                        </div>
+                      </div>
+                      <span className="shrink-0 text-xs font-semibold tabular-nums text-neutral-950">
+                        {opt.amount === 0
+                          ? "Free"
+                          : formatStorePrice(opt.amount, opt.currencyCode)}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="flex items-start gap-3 rounded-xl bg-neutral-50 p-3.5">
+              <CreditCard className="mt-0.5 h-4 w-4 shrink-0 text-neutral-600" />
+              <div className="text-xs">
+                <p className="font-medium text-neutral-950">Manual / Cash on delivery</p>
+                <p className="mt-0.5 text-neutral-500">
+                  Authorized immediately, captured on fulfillment
+                </p>
               </div>
             </div>
 
             <Button
               type="submit"
               size="lg"
-              disabled={placeOrderMutation.isPending}
+              disabled={placeOrderMutation.isPending || selectShippingMutation.isPending}
               className="mt-2 w-full py-3"
             >
               {placeOrderMutation.isPending
@@ -290,9 +471,16 @@ export function CheckoutView() {
               </div>
             )}
             <div className="flex justify-between">
-              <span>Shipping</span>
+              <span>
+                Shipping
+                {cart.shippingMethods[0]?.name
+                  ? ` (${cart.shippingMethods[0].name})`
+                  : ""}
+              </span>
               <span className="tabular-nums">
-                {formatStorePrice(cart.shippingTotal, cart.currencyCode)}
+                {cart.shippingTotal === 0
+                  ? "Free"
+                  : formatStorePrice(cart.shippingTotal, cart.currencyCode)}
               </span>
             </div>
             <div className="flex justify-between">

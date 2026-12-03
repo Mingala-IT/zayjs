@@ -1,8 +1,17 @@
 import { Toast as BaseToast } from "@base-ui/react/toast";
 import { CheckCircle2, Info, X, XCircle } from "lucide-react";
 import { useCallback, type ReactNode } from "react";
+import { cn } from "./utils.js";
 
 export type ToastType = "success" | "error" | "info";
+
+export type ToastPosition =
+  | "top-center"
+  | "top-right"
+  | "top-left"
+  | "bottom-center"
+  | "bottom-right"
+  | "bottom-left";
 
 export interface ToastOptions {
   type: ToastType;
@@ -10,12 +19,32 @@ export interface ToastOptions {
   description?: string;
 }
 
-function ToastViewportRenderer() {
+export interface ToastProviderProps {
+  children: ReactNode;
+  position?: ToastPosition;
+  timeout?: number;
+}
+
+const POSITION_CLASSES: Record<ToastPosition, string> = {
+  "top-center": "top-4 left-1/2 -translate-x-1/2 sm:top-5",
+  "top-right": "top-4 right-4 sm:top-5 sm:right-5",
+  "top-left": "top-4 left-4 sm:top-5 sm:left-5",
+  "bottom-center": "bottom-4 left-1/2 -translate-x-1/2 sm:bottom-5",
+  "bottom-right": "right-4 bottom-4 sm:right-5 sm:bottom-5",
+  "bottom-left": "bottom-4 left-4 sm:bottom-5 sm:left-5",
+};
+
+function ToastViewportRenderer({ position }: { position: ToastPosition }) {
   const { toasts } = BaseToast.useToastManager();
 
   return (
     <BaseToast.Portal>
-      <BaseToast.Viewport className="fixed right-5 bottom-5 z-60 flex w-88 max-w-[calc(100vw-2.5rem)] flex-col gap-2 outline-none">
+      <BaseToast.Viewport
+        className={cn(
+          "fixed z-60 flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2 outline-none",
+          POSITION_CLASSES[position],
+        )}
+      >
         {toasts.map((t) => {
           const toastType = (t.type as ToastType | undefined) ?? "info";
           return (
@@ -59,11 +88,15 @@ function ToastViewportRenderer() {
   );
 }
 
-export function ToastProvider({ children }: { children: ReactNode }) {
+export function ToastProvider({
+  children,
+  position = "top-center",
+  timeout = 4000,
+}: ToastProviderProps) {
   return (
-    <BaseToast.Provider timeout={4000}>
+    <BaseToast.Provider timeout={timeout}>
       {children}
-      <ToastViewportRenderer />
+      <ToastViewportRenderer position={position} />
     </BaseToast.Provider>
   );
 }

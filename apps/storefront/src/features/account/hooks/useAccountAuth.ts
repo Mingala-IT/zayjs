@@ -1,0 +1,149 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { useToast } from "@zay/ui";
+import { getStoreErrorMessage } from "@/shared/lib/format";
+import { accountApi } from "../api/account.api";
+import {
+  authSchema,
+  forgotSchema,
+  type AuthFormValues,
+  type ForgotFormValues,
+} from "../schemas/account.schema";
+
+export type AuthMode = "signin" | "signup" | "forgot";
+
+export function useCustomerAuth(mode: AuthMode) {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  return useMutation({
+    mutationFn: async (vals: AuthFormValues) => {
+      if (mode === "signup") {
+        await accountApi.signUp({
+          name: vals.name?.trim() || vals.email.split("@")[0] || "Customer",
+          email: vals.email,
+          password: vals.password,
+        });
+        await accountApi.getCustomerProfile();
+        return;
+      }
+      await accountApi.signIn({ email: vals.email, password: vals.password });
+    },
+    onSuccess: () => {
+      toast({
+        type: "success",
+        title: mode === "signup" ? "Account created" : "Signed in",
+      });
+      void queryClient.invalidateQueries({ queryKey: ["storefront", "session"] });
+      void queryClient.invalidateQueries({ queryKey: ["storefront", "orders"] });
+      void queryClient.invalidateQueries({ queryKey: ["storefront", "customer"] });
+    },
+    onError: (err) =>
+      toast({
+        type: "error",
+        title: mode === "signup" ? "Sign up failed" : "Sign in failed",
+        description: getStoreErrorMessage(err),
+      }),
+  });
+}
+
+export function useForgotPassword(options: { onSent?: (email: string) => void } = {}) {
+  const { toast } = useToast();
+  const { onSent } = options;
+
+  return useMutation({
+    mutationFn: async (vals: ForgotFormValues) => {
+      await accountApi.requestPasswordReset({
+        email: vals.email,
+        redirectTo: `${window.location.origin}/account/reset-password`,
+      });
+      return vals.email;
+    },
+    onSuccess: (email) => {
+      onSent?.(email);
+    },
+    onError: (err) =>
+      toast({
+        type: "error",
+        title: "Request failed",
+        description: getStoreErrorMessage(err),
+      }),
+  });
+}
+
+/**
+ * Sign-in / sign-up / forgot-password panel state. Lives in the parent view so
+ * mode and typed values persist across session changes (e.g. after sign out).
+ */
+export function useAuthPanel() {
+  const [mode, setMode] = useState<AuthMode>("signin");
+  const [forgotSentEmail, setForgotSentEmail] = useState<string | null>(null);
+
+  const authForm = useForm<AuthFormValues>({
+    resolver: zodResolver(authSchema),
+    defaultValues: { name: "", email: "", password: "" },
+  });
+
+  const forgotForm = useForm<ForgotFormValues>({
+    resolver: zodResolver(forgotSchema),
+    defaultValues: { email: "" },
+  });
+
+  const authMutation = useCustomerAuth(mode);
+  const forgotMutation = useForgotPassword({ onSent: setForgotSentEmail });
+
+  return {
+    mode,
+    setMode,
+    forgotSentEmail,
+    setForgotSentEmail,
+    authForm,
+    forgotForm,
+    authMutation,
+    forgotMutation,
+  };
+}
+
+export type AuthPanelState = ReturnType<typeof useAuthPanel>;
+
+export function useSignOut(options: { onSuccess?: () => void } = {}) {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const { onSuccess } = options;
+
+  return useMutation({
+    mutationFn: accountApi.signOut,
+    onSuccess: () => {
+      onSuccess?.();
+      toast({ type: "info", title: "Signed out" });
+      void queryClient.invalidateQueries({ queryKey: ["storefront", "session"] });
+      void queryClient.removeQueries({ queryKey: ["storefront", "orders"] });
+      void queryClient.removeQueries({ queryKey: ["storefront", "customer"] });
+    },
+  });
+}
+
+export function useResetPassword() {
+  const router = useRouter();
+  const { toast } = useToast();
+
+  return useMutation({
+    mutationFn: (payload: { token: string; newPassword: string }) =>
+      accountApi.resetPassword(payload),
+    onSuccess: () => {
+      toast({ type: "success", title: "Password updated. You can now sign in." });
+      router.replace("/account");
+    },
+    onError: (err) =>
+      toast({
+        type: "error",
+        title: "Reset failed",
+        description: getStoreErrorMessage(err),
+      }),
+  });
+}

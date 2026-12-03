@@ -2,7 +2,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Globe, MapPin, Plus, Trash2, Truck } from "lucide-react";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { z } from "zod";
 import { PermissionGate } from "@zay/admin-sdk";
 import type { FulfillmentSetDTO, ServiceZoneDTO } from "@zay/types";
 import {
@@ -24,29 +23,16 @@ import {
   useShippingProfiles,
 } from "../hooks/useOperations";
 import { useStockLocationsList } from "../hooks/useSettings";
-
-const profileSchema = z.object({
-  name: z.string().trim().min(1, "Name is required"),
-  type: z.enum(["default", "custom", "digital"]),
-});
-
-const fsetSchema = z.object({
-  name: z.string().trim().min(1, "Name is required"),
-  type: z.enum(["shipping", "pickup"]),
-  stockLocationId: z.string().optional(),
-});
-
-const zoneSchema = z.object({
-  name: z.string().trim().min(1, "Zone name is required"),
-  countriesCsv: z.string().trim().min(2, "Enter ISO2 codes (e.g. mm, th, us)"),
-});
-
-const optionSchema = z.object({
-  name: z.string().trim().min(1, "Option name is required"),
-  amount: z.coerce.number().int().min(0),
-  currencyCode: z.string().trim().length(3, "3-letter currency"),
-  shippingProfileId: z.string().optional(),
-});
+import {
+  shippingProfileFormSchema,
+  type ShippingProfileFormValues,
+  fulfillmentSetFormSchema,
+  type FulfillmentSetFormValues,
+  serviceZoneFormSchema,
+  type ServiceZoneFormValues,
+  shippingOptionFormSchema,
+  type ShippingOptionFormValues,
+} from "../schemas/settings.schema";
 
 export function ShippingSettingsPage() {
   const [setDrawerOpen, setSetDrawerOpen] = useState(false);
@@ -67,23 +53,23 @@ export function ShippingSettingsPage() {
     deleteOptionMutation,
   } = useShippingMutations();
 
-  const profileForm = useForm<z.infer<typeof profileSchema>>({
-    resolver: zodResolver(profileSchema),
+  const profileForm = useForm<ShippingProfileFormValues>({
+    resolver: zodResolver(shippingProfileFormSchema),
     defaultValues: { name: "", type: "custom" },
   });
 
-  const fsetForm = useForm<z.infer<typeof fsetSchema>>({
-    resolver: zodResolver(fsetSchema),
+  const fsetForm = useForm<FulfillmentSetFormValues>({
+    resolver: zodResolver(fulfillmentSetFormSchema),
     defaultValues: { name: "", type: "shipping", stockLocationId: "" },
   });
 
-  const zoneForm = useForm<z.infer<typeof zoneSchema>>({
-    resolver: zodResolver(zoneSchema),
+  const zoneForm = useForm<ServiceZoneFormValues>({
+    resolver: zodResolver(serviceZoneFormSchema),
     defaultValues: { name: "", countriesCsv: "mm, us" },
   });
 
-  const optionForm = useForm<z.infer<typeof optionSchema>>({
-    resolver: zodResolver(optionSchema),
+  const optionForm = useForm<ShippingOptionFormValues>({
+    resolver: zodResolver(shippingOptionFormSchema),
     defaultValues: { name: "Standard Delivery", amount: 500, currencyCode: "usd" },
   });
 
@@ -91,12 +77,12 @@ export function ShippingSettingsPage() {
   const sets = setsQuery.data?.fulfillment_sets ?? [];
   const locations = locationsQuery.data?.stock_locations ?? [];
 
-  async function onCreateProfile(vals: z.infer<typeof profileSchema>) {
+  async function onCreateProfile(vals: ShippingProfileFormValues) {
     await createProfileMutation.mutateAsync(vals);
     profileForm.reset({ name: "", type: "custom" });
   }
 
-  async function onCreateSet(vals: z.infer<typeof fsetSchema>) {
+  async function onCreateSet(vals: FulfillmentSetFormValues) {
     await createSetMutation.mutateAsync({
       name: vals.name,
       type: vals.type,
@@ -106,7 +92,7 @@ export function ShippingSettingsPage() {
     fsetForm.reset({ name: "", type: "shipping", stockLocationId: "" });
   }
 
-  async function onCreateZone(vals: z.infer<typeof zoneSchema>) {
+  async function onCreateZone(vals: ServiceZoneFormValues) {
     if (!zoneTarget) return;
     const codes = vals.countriesCsv
       .split(",")
@@ -125,7 +111,7 @@ export function ShippingSettingsPage() {
     zoneForm.reset({ name: "", countriesCsv: "mm, us" });
   }
 
-  async function onCreateOption(vals: z.infer<typeof optionSchema>) {
+  async function onCreateOption(vals: ShippingOptionFormValues) {
     if (!optionTarget) return;
     await createOptionMutation.mutateAsync({
       serviceZoneId: optionTarget.id,

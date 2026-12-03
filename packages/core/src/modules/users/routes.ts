@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import type { RbacServiceLike } from "@zay/types";
+import type { ProviderRegistryLike, RbacServiceLike } from "@zay/types";
 import { parseJsonBody, ZayHttpError } from "../../http/utils.js";
 import { requirePermission, type ZayHonoEnv } from "../../rbac/middleware.js";
 import type { UserInviteService } from "./service.js";
@@ -39,6 +39,8 @@ export function createUsersAdminRouter(
 export function createInvitesAdminRouter(
   service: UserInviteService,
   rbac: RbacServiceLike,
+  providers?: ProviderRegistryLike,
+  notificationProviderId = "console",
 ): Hono<ZayHonoEnv> {
   const router = new Hono<ZayHonoEnv>();
 
@@ -54,6 +56,26 @@ export function createInvitesAdminRouter(
       body,
       principal?.email ?? principal?.id ?? null,
     );
+    if (providers) {
+      try {
+        const origin = c.req.header("origin")?.replace(/\/+$/, "") ?? "http://localhost:5173";
+        const notifier = providers.get("notification", notificationProviderId);
+        await notifier.send({
+          to: invite.email,
+          channel: "email",
+          template: "admin.staff_invite",
+          subject: "You have been invited to Zay Admin",
+          data: {
+            roleId: invite.roleId,
+            inviteUrl: `${origin}/invite?token=${invite.token}`,
+            token: invite.token,
+            expiresAt: invite.expiresAt,
+          },
+        });
+      } catch {
+        // Non-blocking notification
+      }
+    }
     return c.json({ invite }, 201);
   });
 

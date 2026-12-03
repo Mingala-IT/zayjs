@@ -2,7 +2,10 @@ import { Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { useAdminRoutes } from "@zay/admin-sdk";
 import { ZayLogo } from "@zay/ui";
 import { useAuth } from "@/features/auth/context/AuthProvider";
+import { AcceptInvitePage } from "@/features/auth/pages/AcceptInvitePage";
+import { ForgotPasswordPage } from "@/features/auth/pages/ForgotPasswordPage";
 import { LoginPage } from "@/features/auth/pages/LoginPage";
+import { ResetPasswordPage } from "@/features/auth/pages/ResetPasswordPage";
 import {
   CustomerDetailPage,
   CustomerGroupsPage,
@@ -89,6 +92,9 @@ export function AdminRouter() {
     <Routes>
       <Route element={<PublicOnly />}>
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/invite" element={<AcceptInvitePage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
       </Route>
 
       <Route element={<RequireAuth />}>

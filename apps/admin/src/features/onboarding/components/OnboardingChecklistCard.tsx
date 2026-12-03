@@ -2,7 +2,7 @@ import { ArrowRight, CheckCircle2, Circle, Sparkles, X } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Button, Card } from "@zay/ui";
-import { ONBOARDING_COMPLETED_KEY } from "../pages/OnboardingPage";
+import { ONBOARDING_COMPLETED_KEY } from "../constants/onboarding.constants";
 
 const CHECKLIST_DISMISSED_KEY = "zay_admin_checklist_dismissed";
 

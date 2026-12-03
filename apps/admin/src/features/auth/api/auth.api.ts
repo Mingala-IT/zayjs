@@ -1,5 +1,5 @@
 import type { PermissionString } from "@zay/types";
-import { ADMIN_API_URL, ApiError } from "@/shared/api/client";
+import { adminFetch, ApiError } from "@/shared/api/client";
 
 export interface AuthSessionUser {
   id: string;
@@ -21,24 +21,25 @@ export interface AdminAuthStatus {
   authEnabled: boolean;
 }
 
+export interface InvitePreviewDTO {
+  email: string;
+  roleId: string;
+  roleName: string;
+  expiresAt: string;
+}
+
 export const authApi = {
   async getStatus(): Promise<AdminAuthStatus> {
-    const res = await fetch(`${ADMIN_API_URL}/auth/admin/status`, {
-      credentials: "include",
-    });
-    if (!res.ok) {
+    try {
+      return await adminFetch<AdminAuthStatus>("/auth/admin/status");
+    } catch {
       return { hasAdmin: true, authEnabled: true };
     }
-    return (await res.json()) as AdminAuthStatus;
   },
 
   async getAdminSession(): Promise<AdminSessionPayload | null> {
     try {
-      const res = await fetch(`${ADMIN_API_URL}/auth/admin/me`, {
-        credentials: "include",
-      });
-      if (!res.ok) return null;
-      return (await res.json()) as AdminSessionPayload;
+      return await adminFetch<AdminSessionPayload>("/auth/admin/me");
     } catch {
       return null;
     }
@@ -49,68 +50,74 @@ export const authApi = {
     email: string,
     password: string,
   ): Promise<AdminSessionPayload> {
-    const res = await fetch(`${ADMIN_API_URL}/auth/admin/setup`, {
+    const body = await adminFetch<AdminSessionPayload>("/auth/admin/setup", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
       body: JSON.stringify({ name, email, password }),
     });
-    const body = (await res.json().catch(() => ({}))) as Partial<AdminSessionPayload> & {
-      message?: string;
-      error?: string;
-    };
-    if (!res.ok || !body.user) {
-      throw new ApiError(
-        res.status,
-        body.error ?? "SETUP_FAILED",
-        body.message ?? "Could not create initial admin account",
-      );
+    if (!body?.user) {
+      throw new ApiError(500, "SETUP_FAILED", "Could not create initial admin account");
     }
-    return body as AdminSessionPayload;
+    return body;
   },
 
   async signInEmail(email: string, password: string): Promise<AdminSessionPayload> {
-    const res = await fetch(`${ADMIN_API_URL}/auth/admin/sign-in/email`, {
+    await adminFetch("/auth/admin/sign-in/email", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
       body: JSON.stringify({ email, password }),
     });
-    if (!res.ok) {
-      const body = (await res.json().catch(() => ({}))) as { message?: string };
-      throw new ApiError(
-        res.status,
-        "AUTH_FAILED",
-        body.message ?? "Invalid email or password",
-      );
-    }
 
-    const meRes = await fetch(`${ADMIN_API_URL}/auth/admin/me`, {
-      credentials: "include",
+    try {
+      const me = await adminFetch<AdminSessionPayload>("/auth/admin/me");
+      if (!me?.user) {
+        throw new ApiError(403, "FORBIDDEN", "This account does not have admin access");
+      }
+      return me;
+    } catch (err) {
+      await adminFetch("/auth/admin/sign-out", { method: "POST" }).catch(() => {});
+      throw err;
+    }
+  },
+
+  async getInvitePreview(token: string): Promise<InvitePreviewDTO> {
+    const body = await adminFetch<{ invite: InvitePreviewDTO }>(
+      `/auth/admin/invite/${encodeURIComponent(token)}`,
+    );
+    if (!body?.invite) {
+      throw new ApiError(404, "INVITE_INVALID", "Invite link is invalid or expired");
+    }
+    return body.invite;
+  },
+
+  async acceptInvite(
+    token: string,
+    name: string,
+    password: string,
+  ): Promise<AdminSessionPayload> {
+    const body = await adminFetch<AdminSessionPayload>("/auth/admin/accept-invite", {
+      method: "POST",
+      body: JSON.stringify({ token, name, password }),
     });
-    const meBody = (await meRes.json().catch(() => ({}))) as Partial<AdminSessionPayload> & {
-      message?: string;
-      error?: string;
-    };
-    if (!meRes.ok || !meBody.user) {
-      await fetch(`${ADMIN_API_URL}/auth/admin/sign-out`, {
-        method: "POST",
-        credentials: "include",
-      }).catch(() => {});
-      throw new ApiError(
-        meRes.status,
-        meBody.error ?? "FORBIDDEN",
-        meBody.message ?? "This account does not have admin access",
-      );
+    if (!body?.user) {
+      throw new ApiError(400, "INVITE_ACCEPT_FAILED", "Could not accept invite");
     }
+    return body;
+  },
 
-    return meBody as AdminSessionPayload;
+  async requestPasswordReset(email: string, redirectTo: string): Promise<void> {
+    await adminFetch("/auth/admin/request-password-reset", {
+      method: "POST",
+      body: JSON.stringify({ email, redirectTo }),
+    });
+  },
+
+  async resetPassword(token: string, newPassword: string): Promise<void> {
+    await adminFetch("/auth/admin/reset-password", {
+      method: "POST",
+      body: JSON.stringify({ token, newPassword }),
+    });
   },
 
   async signOut(): Promise<void> {
-    await fetch(`${ADMIN_API_URL}/auth/admin/sign-out`, {
-      method: "POST",
-      credentials: "include",
-    }).catch(() => {});
+    await adminFetch("/auth/admin/sign-out", { method: "POST" }).catch(() => {});
   },
 };

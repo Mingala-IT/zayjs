@@ -7,6 +7,7 @@ import type {
   CustomerAddressDTO,
   CustomerDTO,
   CustomerGroupDTO,
+  UpdateCustomerAddressInput,
   UpdateCustomerInput,
 } from "@zay/types";
 import { generateEntityId } from "../id.js";
@@ -27,6 +28,11 @@ export interface CustomerRepository {
   update(id: string, input: UpdateCustomerInput): Promise<CustomerDTO | null>;
   softDelete(id: string): Promise<boolean>;
   addAddress(customerId: string, input: CreateCustomerAddressInput): Promise<CustomerAddressDTO>;
+  updateAddress(
+    customerId: string,
+    addressId: string,
+    input: UpdateCustomerAddressInput,
+  ): Promise<CustomerAddressDTO | null>;
   deleteAddress(customerId: string, addressId: string): Promise<boolean>;
   listGroups(): Promise<CustomerGroupDTO[]>;
   createGroup(input: CreateCustomerGroupInput): Promise<CustomerGroupDTO>;
@@ -158,6 +164,54 @@ export class InMemoryCustomerRepository implements CustomerRepository {
     };
     this.addressesMap.set(dto.id, dto);
     return dto;
+  }
+
+  async updateAddress(
+    customerId: string,
+    addressId: string,
+    input: UpdateCustomerAddressInput,
+  ): Promise<CustomerAddressDTO | null> {
+    const existing = this.addressesMap.get(addressId);
+    if (!existing || existing.customerId !== customerId) return null;
+
+    if (input.isDefaultShipping) {
+      for (const a of this.addressesMap.values()) {
+        if (a.customerId === customerId) a.isDefaultShipping = false;
+      }
+    }
+    if (input.isDefaultBilling) {
+      for (const a of this.addressesMap.values()) {
+        if (a.customerId === customerId) a.isDefaultBilling = false;
+      }
+    }
+
+    const updated: CustomerAddressDTO = {
+      ...existing,
+      addressName: input.addressName !== undefined ? input.addressName : existing.addressName,
+      isDefaultShipping:
+        input.isDefaultShipping !== undefined
+          ? input.isDefaultShipping
+          : existing.isDefaultShipping,
+      isDefaultBilling:
+        input.isDefaultBilling !== undefined
+          ? input.isDefaultBilling
+          : existing.isDefaultBilling,
+      firstName: input.firstName !== undefined ? input.firstName : existing.firstName,
+      lastName: input.lastName !== undefined ? input.lastName : existing.lastName,
+      company: input.company !== undefined ? input.company : existing.company,
+      address1: input.address1 ?? existing.address1,
+      address2: input.address2 !== undefined ? input.address2 : existing.address2,
+      city: input.city ?? existing.city,
+      countryCode: input.countryCode
+        ? input.countryCode.toLowerCase()
+        : existing.countryCode,
+      province: input.province !== undefined ? input.province : existing.province,
+      postalCode: input.postalCode !== undefined ? input.postalCode : existing.postalCode,
+      phone: input.phone !== undefined ? input.phone : existing.phone,
+      metadata: input.metadata !== undefined ? input.metadata : existing.metadata,
+    };
+    this.addressesMap.set(addressId, updated);
+    return updated;
   }
 
   async deleteAddress(customerId: string, addressId: string): Promise<boolean> {
@@ -424,6 +478,57 @@ export class PostgresCustomerRepository implements CustomerRepository {
       })
       .returning();
     return this.toAddressDTO(inserted!);
+  }
+
+  async updateAddress(
+    customerId: string,
+    addressId: string,
+    input: UpdateCustomerAddressInput,
+  ): Promise<CustomerAddressDTO | null> {
+    if (input.isDefaultShipping) {
+      await this.db
+        .update(customerAddresses)
+        .set({ isDefaultShipping: false })
+        .where(eq(customerAddresses.customerId, customerId));
+    }
+    if (input.isDefaultBilling) {
+      await this.db
+        .update(customerAddresses)
+        .set({ isDefaultBilling: false })
+        .where(eq(customerAddresses.customerId, customerId));
+    }
+
+    const values: Record<string, unknown> = { updatedAt: new Date() };
+    if (input.addressName !== undefined) values.addressName = input.addressName;
+    if (input.isDefaultShipping !== undefined)
+      values.isDefaultShipping = input.isDefaultShipping;
+    if (input.isDefaultBilling !== undefined)
+      values.isDefaultBilling = input.isDefaultBilling;
+    if (input.firstName !== undefined) values.firstName = input.firstName;
+    if (input.lastName !== undefined) values.lastName = input.lastName;
+    if (input.company !== undefined) values.company = input.company;
+    if (input.address1 !== undefined) values.address1 = input.address1;
+    if (input.address2 !== undefined) values.address2 = input.address2;
+    if (input.city !== undefined) values.city = input.city;
+    if (input.countryCode !== undefined)
+      values.countryCode = input.countryCode.toLowerCase();
+    if (input.province !== undefined) values.province = input.province;
+    if (input.postalCode !== undefined) values.postalCode = input.postalCode;
+    if (input.phone !== undefined) values.phone = input.phone;
+    if (input.metadata !== undefined) values.metadata = input.metadata;
+
+    const [updated] = await this.db
+      .update(customerAddresses)
+      .set(values)
+      .where(
+        and(
+          eq(customerAddresses.id, addressId),
+          eq(customerAddresses.customerId, customerId),
+          isNull(customerAddresses.deletedAt),
+        ),
+      )
+      .returning();
+    return updated ? this.toAddressDTO(updated) : null;
   }
 
   async deleteAddress(customerId: string, addressId: string): Promise<boolean> {

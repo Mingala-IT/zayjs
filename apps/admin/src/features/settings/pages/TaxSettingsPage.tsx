@@ -2,7 +2,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Percent, Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { z } from "zod";
 import { PermissionGate } from "@zay/admin-sdk";
 import type { TaxRegionDTO } from "@zay/types";
 import {
@@ -17,25 +16,12 @@ import {
 } from "@zay/ui";
 import { DataTable, type DataTableColumn } from "@/shared/components/DataTable";
 import { useTaxMutations, useTaxRegions } from "../hooks/useOperations";
-
-const taxRegionFormSchema = z.object({
-  countryCode: z.string().trim().length(2, "Use 2-letter ISO code"),
-  provinceCode: z.string().trim().max(16).optional(),
-  defaultRate: z.coerce.number().min(0).max(100),
-  isTaxInclusive: z.boolean(),
-});
-
-const taxRateFormSchema = z.object({
-  name: z.string().trim().min(1, "Name is required"),
-  code: z.string().trim().max(32).optional(),
-  rate: z.coerce.number().min(0).max(100),
-  isDefault: z.boolean(),
-  ruleReference: z.enum(["none", "product", "product_category", "product_type"]),
-  ruleReferenceId: z.string().trim().optional(),
-});
-
-type TaxRegionFormValues = z.infer<typeof taxRegionFormSchema>;
-type TaxRateFormValues = z.infer<typeof taxRateFormSchema>;
+import {
+  taxRegionFormSchema,
+  type TaxRegionFormValues,
+  taxRateFormSchema,
+  type TaxRateFormValues,
+} from "../schemas/settings.schema";
 
 export function TaxSettingsPage() {
   const [regionDrawerOpen, setRegionDrawerOpen] = useState(false);

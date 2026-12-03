@@ -49,6 +49,14 @@ export class UserInviteService {
     return this.repo.deleteInvite(id);
   }
 
+  findInviteByToken(token: string): Promise<StaffInviteDTO | null> {
+    return this.repo.findInviteByToken(token);
+  }
+
+  markInviteAccepted(id: string): Promise<StaffInviteDTO | null> {
+    return this.repo.markInviteAccepted(id);
+  }
+
   async acceptInvite(
     rawInput: AcceptInviteInput,
   ): Promise<{ user: StaffUserDTO; invite: StaffInviteDTO }> {

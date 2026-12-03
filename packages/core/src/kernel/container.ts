@@ -259,12 +259,17 @@ export function createKernelContainer(
   const promotionService = new PromotionService(
     db ? new PostgresPromotionRepository(db) : new InMemoryPromotionRepository(),
   );
+  const shippingService = new ShippingService(
+    db ? new PostgresShippingRepository(db) : new InMemoryShippingRepository(),
+    linkRegistry,
+  );
   const cartService = new CartService({
     repo: db ? new PostgresCartRepository(db) : new InMemoryCartRepository(),
     regionService,
     productService,
     pricingService,
     promotionService,
+    shippingService,
     linkRegistry,
     providers,
     events,
@@ -278,10 +283,6 @@ export function createKernelContainer(
     db ? new PostgresFulfillmentRepository(db) : new InMemoryFulfillmentRepository(),
     providers,
     events,
-  );
-  const shippingService = new ShippingService(
-    db ? new PostgresShippingRepository(db) : new InMemoryShippingRepository(),
-    linkRegistry,
   );
   const userInviteService = new UserInviteService(
     db ? new PostgresUserInviteRepository(db) : new InMemoryUserInviteRepository(),

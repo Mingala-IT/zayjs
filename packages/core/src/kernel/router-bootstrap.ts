@@ -76,7 +76,6 @@ import { createSalesChannelAdminRouter } from "../modules/sales-channel/routes.j
 import { createStockLocationAdminRouter } from "../modules/stock-location/routes.js";
 import { createTaxAdminRouter } from "../modules/tax/routes.js";
 import {
-  createInviteAcceptRouter,
   createInvitesAdminRouter,
   createUsersAdminRouter,
 } from "../modules/users/routes.js";
@@ -215,8 +214,130 @@ export function createKernelApps(opts: RouterBootstrapOptions): {
   storeApp.use("*", idempotencyMiddleware);
   adminApp.use("*", idempotencyMiddleware);
 
-  // Staff invite acceptance endpoint
-  app.route("/auth", createInviteAcceptRouter(modules.users));
+  // Staff invite inspection & acceptance (creates real Better Auth credentials when auth is active)
+  const acceptInviteBodySchema = z.object({
+    token: z.string().trim().min(1, "Invite token is required"),
+    name: z.string().trim().min(1, "Full name is required"),
+    password: z.string().min(8, "Password must be at least 8 characters"),
+  });
+
+  app.get("/auth/admin/invite/:token", async (c) => {
+    const token = c.req.param("token").trim();
+    const invite = await modules.users.findInviteByToken(token);
+    if (!invite) {
+      throw new ZayHttpError(404, "NOT_FOUND", "Invite link is invalid.");
+    }
+    if (invite.acceptedAt) {
+      throw new ZayHttpError(410, "INVITE_USED", "This invite has already been accepted.");
+    }
+    if (new Date(invite.expiresAt).getTime() < Date.now()) {
+      throw new ZayHttpError(410, "INVITE_EXPIRED", "This invite link has expired.");
+    }
+    return c.json({
+      invite: {
+        email: invite.email,
+        roleId: invite.roleId,
+        roleName: resolveRoleLabel([invite.roleId]),
+        expiresAt: invite.expiresAt,
+      },
+    });
+  });
+
+  const handleAcceptInvite = async (c: Parameters<MiddlewareHandler<ZayHonoEnv>>[0]) => {
+    const input = await parseJsonBody(c, acceptInviteBodySchema);
+    const invite = await modules.users.findInviteByToken(input.token);
+    if (!invite) {
+      throw new ZayHttpError(400, "INVALID_INVITE", "Invalid invite token.");
+    }
+    if (invite.acceptedAt) {
+      throw new ZayHttpError(400, "INVITE_USED", "Invite has already been accepted.");
+    }
+    if (new Date(invite.expiresAt).getTime() < Date.now()) {
+      throw new ZayHttpError(400, "INVITE_EXPIRED", "Invite token has expired.");
+    }
+
+    if (!adminAuth) {
+      const result = await modules.users.acceptInvite(input);
+      return c.json(result, 201);
+    }
+
+    const reqUrl = new URL(c.req.url);
+    const forwardHeaders = new Headers({ "Content-Type": "application/json" });
+    const incomingOrigin = c.req.header("origin");
+    if (incomingOrigin) forwardHeaders.set("origin", incomingOrigin);
+    const incomingUa = c.req.header("user-agent");
+    if (incomingUa) forwardHeaders.set("user-agent", incomingUa);
+
+    const signUpReq = new Request(`${reqUrl.origin}/auth/admin/sign-up/email`, {
+      method: "POST",
+      headers: forwardHeaders,
+      body: JSON.stringify({
+        name: input.name,
+        email: invite.email,
+        password: input.password,
+      }),
+    });
+
+    const signUpRes = await adminAuth.handler(signUpReq);
+    const signUpBody = (await signUpRes.json().catch(() => ({}))) as {
+      user?: { id: string; email: string; name?: string };
+      message?: string;
+    };
+
+    if (!signUpRes.ok || !signUpBody.user?.id) {
+      const errStatus =
+        signUpRes.status === 409
+          ? 409
+          : signUpRes.status === 422
+            ? 422
+            : signUpRes.status >= 500
+              ? 500
+              : 400;
+      throw new ZayHttpError(
+        errStatus,
+        "INVITE_ACCEPT_FAILED",
+        signUpBody.message ?? "Could not create account for invited user.",
+      );
+    }
+
+    const updatedUser = await modules.users.updateUserRoles(signUpBody.user.id, {
+      roleIds: [invite.roleId],
+    });
+    const acceptedInvite =
+      (await modules.users.markInviteAccepted(invite.id)) ?? invite;
+
+    const roles = updatedUser?.roles ?? [invite.roleId];
+    const permissions = rbac.resolvePermissions({
+      id: signUpBody.user.id,
+      email: signUpBody.user.email,
+      roles,
+    });
+
+    const outHeaders = new Headers({ "Content-Type": "application/json" });
+    const setCookies =
+      typeof signUpRes.headers.getSetCookie === "function"
+        ? signUpRes.headers.getSetCookie()
+        : signUpRes.headers.get("set-cookie")
+          ? [signUpRes.headers.get("set-cookie")!]
+          : [];
+    for (const cookie of setCookies) {
+      outHeaders.append("set-cookie", cookie);
+    }
+
+    return new Response(
+      JSON.stringify({
+        user: { ...signUpBody.user, role: roles[0], roles },
+        invite: acceptedInvite,
+        roles,
+        roleLabel: resolveRoleLabel(roles),
+        permissions,
+      }),
+      { status: 201, headers: outHeaders },
+    );
+  };
+
+  app.post("/auth/admin/accept-invite", handleAcceptInvite);
+  app.post("/auth/accept-invite", handleAcceptInvite);
 
   // Admin auth status, first-admin setup bootstrap, and live RBAC session inspection
   const adminSetupSchema = z.object({
@@ -571,7 +692,15 @@ export function createKernelApps(opts: RouterBootstrapOptions): {
   adminApp.route("/uploads", createUploadsAdminRouter(providers, rbac));
   adminApp.route("/rbac", createRbacAdminRouter(rbac));
   adminApp.route("/users", createUsersAdminRouter(modules.users, rbac));
-  adminApp.route("/invites", createInvitesAdminRouter(modules.users, rbac));
+  adminApp.route(
+    "/invites",
+    createInvitesAdminRouter(
+      modules.users,
+      rbac,
+      providers,
+      config.providers?.notification ?? "console",
+    ),
+  );
   adminApp.route("/tax-regions", createTaxAdminRouter(modules.tax, rbac));
   adminApp.route(
     "/shipping-profiles",

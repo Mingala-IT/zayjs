@@ -196,6 +196,8 @@ export const createCustomerAddressSchema = z.object({
   metadata: z.record(z.unknown()).optional(),
 });
 
+export const updateCustomerAddressSchema = createCustomerAddressSchema.partial();
+
 export const createCustomerGroupSchema = z.object({
   name: z.string().min(1),
   metadata: z.record(z.unknown()).optional(),
@@ -204,4 +206,5 @@ export const createCustomerGroupSchema = z.object({
 export type CreateCustomerInput = z.input<typeof createCustomerSchema>;
 export type UpdateCustomerInput = z.input<typeof updateCustomerSchema>;
 export type CreateCustomerAddressInput = z.input<typeof createCustomerAddressSchema>;
+export type UpdateCustomerAddressInput = z.input<typeof updateCustomerAddressSchema>;
 export type CreateCustomerGroupInput = z.input<typeof createCustomerGroupSchema>;

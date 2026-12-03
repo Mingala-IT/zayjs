@@ -1,4 +1,11 @@
-import type { OrderDTO } from "@zay/types";
+import type {
+  CreateCustomerAddressInput,
+  CustomerAddressDTO,
+  CustomerDTO,
+  OrderDTO,
+  UpdateCustomerAddressInput,
+  UpdateCustomerInput,
+} from "@zay/types";
 import { storeFetch } from "@/shared/api/client";
 
 export interface StoreAuthUser {
@@ -43,6 +50,74 @@ export const accountApi = {
       credentials: "include",
       body: JSON.stringify({}),
     });
+  },
+
+  requestPasswordReset(payload: { email: string; redirectTo: string }) {
+    return storeFetch("/auth/store/request-password-reset", {
+      method: "POST",
+      credentials: "include",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  resetPassword(payload: { token: string; newPassword: string }) {
+    return storeFetch("/auth/store/reset-password", {
+      method: "POST",
+      credentials: "include",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async getCustomerProfile(): Promise<CustomerDTO | null> {
+    try {
+      const data = await storeFetch<{ customer?: CustomerDTO }>(
+        "/store/customers/me",
+        { credentials: "include" },
+      );
+      return data.customer ?? null;
+    } catch {
+      return null;
+    }
+  },
+
+  updateCustomerProfile(payload: UpdateCustomerInput) {
+    return storeFetch<{ customer: CustomerDTO }>("/store/customers/me", {
+      method: "PATCH",
+      credentials: "include",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  addAddress(payload: CreateCustomerAddressInput) {
+    return storeFetch<{ address: CustomerAddressDTO }>(
+      "/store/customers/me/addresses",
+      {
+        method: "POST",
+        credentials: "include",
+        body: JSON.stringify(payload),
+      },
+    );
+  },
+
+  updateAddress(addressId: string, payload: UpdateCustomerAddressInput) {
+    return storeFetch<{ address: CustomerAddressDTO }>(
+      `/store/customers/me/addresses/${encodeURIComponent(addressId)}`,
+      {
+        method: "PATCH",
+        credentials: "include",
+        body: JSON.stringify(payload),
+      },
+    );
+  },
+
+  deleteAddress(addressId: string) {
+    return storeFetch<{ id: string; deleted: boolean }>(
+      `/store/customers/me/addresses/${encodeURIComponent(addressId)}`,
+      {
+        method: "DELETE",
+        credentials: "include",
+      },
+    );
   },
 
   listMyOrders() {

@@ -2,7 +2,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Check, Copy, MailPlus, Shield, Trash2, User } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { z } from "zod";
 import { PermissionGate } from "@zay/admin-sdk";
 import type { StaffInviteDTO, StaffUserDTO } from "@zay/types";
 import {
@@ -25,13 +24,7 @@ import {
   useTeamMutations,
 } from "../hooks/useOperations";
 import { useRbacRoles } from "../hooks/useSettings";
-
-const inviteFormSchema = z.object({
-  email: z.string().trim().email("Enter a valid email"),
-  roleId: z.string().min(1, "Select a role"),
-});
-
-type InviteFormValues = z.infer<typeof inviteFormSchema>;
+import { inviteFormSchema, type InviteFormValues } from "../schemas/settings.schema";
 
 export function UsersSettingsPage() {
   const { toast } = useToast();
@@ -84,9 +77,10 @@ export function UsersSettingsPage() {
   }
 
   function copyInviteToken(inv: StaffInviteDTO) {
-    void navigator.clipboard.writeText(inv.token);
+    const inviteUrl = `${window.location.origin}/invite?token=${encodeURIComponent(inv.token)}`;
+    void navigator.clipboard.writeText(inviteUrl);
     setCopiedId(inv.id);
-    toast({ type: "info", title: "Invite token copied" });
+    toast({ type: "info", title: "Invite link copied" });
     window.setTimeout(() => setCopiedId(null), 2000);
   }
 

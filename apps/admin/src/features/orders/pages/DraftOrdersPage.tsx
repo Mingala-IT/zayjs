@@ -3,7 +3,6 @@ import { ArrowRight, CheckCircle2, FileText, Plus, Trash2, XCircle } from "lucid
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { Link, useNavigate } from "react-router-dom";
-import { z } from "zod";
 import { PermissionGate } from "@zay/admin-sdk";
 import type { DraftOrderDTO } from "@zay/types";
 import { formatOrderNumber } from "@zay/utils";
@@ -21,18 +20,10 @@ import { useDraftOrderMutations, useDraftOrders } from "@/features/settings/hook
 import { useRegionsList } from "@/features/settings/hooks/useSettings";
 import { DataTable, type DataTableColumn } from "@/shared/components/DataTable";
 import { formatDateTime, formatMinorAmount } from "@/shared/lib/format";
-
-const draftFormSchema = z.object({
-  regionId: z.string().min(1, "Select a region"),
-  email: z.string().trim().email("Enter customer email"),
-  itemTitle: z.string().trim().min(1, "Enter item title"),
-  unitPrice: z.coerce.number().int().min(0),
-  quantity: z.coerce.number().int().positive(),
-  shippingTotal: z.coerce.number().int().min(0),
-  note: z.string().trim().max(400).optional(),
-});
-
-type DraftFormValues = z.infer<typeof draftFormSchema>;
+import {
+  draftOrderFormSchema,
+  type DraftOrderFormValues,
+} from "../schemas/order.schema";
 
 export function DraftOrdersPage() {
   const navigate = useNavigate();
@@ -48,8 +39,8 @@ export function DraftOrdersPage() {
     label: `${r.name} (${r.currencyCode.toUpperCase()})`,
   }));
 
-  const form = useForm<DraftFormValues>({
-    resolver: zodResolver(draftFormSchema),
+  const form = useForm<DraftOrderFormValues>({
+    resolver: zodResolver(draftOrderFormSchema),
     defaultValues: {
       regionId: regions[0]?.id ?? "",
       email: "",
@@ -61,7 +52,7 @@ export function DraftOrdersPage() {
     },
   });
 
-  async function onCreate(vals: DraftFormValues) {
+  async function onCreate(vals: DraftOrderFormValues) {
     const region = regions.find((r) => r.id === vals.regionId) ?? regions[0];
     await createMutation.mutateAsync({
       regionId: vals.regionId,

@@ -85,11 +85,39 @@ export async function createZayKernel(
 
   registerRemoteQueryAdapters(container.remoteQuery, container.modules);
 
+  const sendResetNotification = async (
+    audience: "admin" | "storefront",
+    payload: { user: { id: string; email: string; name?: string }; url: string; token: string },
+  ) => {
+    try {
+      const notifId = config.providers?.notification ?? "console";
+      const notifier = container.providers.get("notification", notifId);
+      await notifier.send({
+        to: payload.user.email,
+        channel: "email",
+        template:
+          audience === "admin" ? "admin.password_reset" : "customer.password_reset",
+        subject:
+          audience === "admin"
+            ? "Reset your Zay Admin password"
+            : "Reset your account password",
+        data: {
+          name: payload.user.name ?? payload.user.email,
+          url: payload.url,
+          token: payload.token,
+        },
+      });
+    } catch {
+      // Never block password reset token generation on notification transport errors
+    }
+  };
+
   const adminAuth = options.dbClient
     ? createAdminAuth({
         dbClient: options.dbClient,
         baseURL: options.authBaseURL,
         trustedOrigins: config.server?.corsOrigins,
+        onSendResetPassword: (payload) => sendResetNotification("admin", payload),
       })
     : null;
 
@@ -98,6 +126,7 @@ export async function createZayKernel(
         dbClient: options.dbClient,
         baseURL: options.authBaseURL,
         trustedOrigins: config.server?.corsOrigins,
+        onSendResetPassword: (payload) => sendResetNotification("storefront", payload),
       })
     : null;
 

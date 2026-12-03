@@ -2,7 +2,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Megaphone, Plus, Tag, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { z } from "zod";
 import { PermissionGate } from "@zay/admin-sdk";
 import type { CampaignDTO } from "@zay/types";
 import {
@@ -25,21 +24,14 @@ import {
 } from "@/features/settings/hooks/useParity";
 import { DataTable, type DataTableColumn } from "@/shared/components/DataTable";
 import { formatDateTime } from "@/shared/lib/format";
-
-const campaignFormSchema = z.object({
-  name: z.string().trim().min(1, "Name is required"),
-  campaignIdentifier: z.string().trim().min(2, "Identifier is required"),
-  description: z.string().trim().optional(),
-  budgetType: z.enum(["usage", "spend"]),
-  budgetLimit: z.coerce.number().int().positive().optional(),
-});
+import { campaignFormSchema, type CampaignFormValues } from "../schemas/settings.schema";
 
 export function CampaignsPage() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const query = useCampaigns();
   const { createMutation, deleteMutation } = useCampaignMutations();
 
-  const form = useForm<z.infer<typeof campaignFormSchema>>({
+  const form = useForm<CampaignFormValues>({
     resolver: zodResolver(campaignFormSchema),
     defaultValues: {
       name: "",
@@ -50,7 +42,7 @@ export function CampaignsPage() {
     },
   });
 
-  async function onCreate(vals: z.infer<typeof campaignFormSchema>) {
+  async function onCreate(vals: CampaignFormValues) {
     await createMutation.mutateAsync({
       name: vals.name,
       campaignIdentifier: vals.campaignIdentifier,
