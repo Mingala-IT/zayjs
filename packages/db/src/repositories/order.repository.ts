@@ -90,6 +90,7 @@ export interface OrderRepository {
       reason?: string;
     },
   ): Promise<OrderReturnDTO>;
+  cancelReturn(orderId: string, returnId: string): Promise<boolean>;
   addEvent(orderId: string, input: AddOrderEventInput): Promise<OrderEventDTO>;
   listEvents(orderId: string): Promise<OrderEventDTO[]>;
   hardDelete(id: string): Promise<boolean>;
@@ -305,6 +306,24 @@ export class InMemoryOrderRepository implements OrderRepository {
     list.push(dto);
     this.returnMap.set(orderId, list);
     return dto;
+  }
+
+  async cancelReturn(orderId: string, returnId: string): Promise<boolean> {
+    const list = this.returnMap.get(orderId) ?? [];
+    const targetReturn = list.find((r) => r.id === returnId);
+    if (!targetReturn || targetReturn.status === "canceled") {
+      return false;
+    }
+
+    const items = this.itemMap.get(orderId) ?? [];
+    for (const ri of targetReturn.items) {
+      const targetItem = items.find((i) => i.id === ri.orderItemId);
+      if (targetItem) {
+        targetItem.returnedQuantity = Math.max(0, targetItem.returnedQuantity - ri.quantity);
+      }
+    }
+    targetReturn.status = "canceled";
+    return true;
   }
 
   async addEvent(orderId: string, input: AddOrderEventInput): Promise<OrderEventDTO> {
@@ -632,6 +651,34 @@ export class PostgresOrderRepository implements OrderRepository {
       status: row!.status as OrderReturnDTO["status"],
       createdAt: row!.createdAt.toISOString(),
     };
+  }
+
+  async cancelReturn(orderId: string, returnId: string): Promise<boolean> {
+    return this.db.transaction(async (tx) => {
+      const [retRow] = await tx
+        .update(orderReturns)
+        .set({ status: "canceled" })
+        .where(
+          and(
+            eq(orderReturns.id, returnId),
+            eq(orderReturns.orderId, orderId),
+            sql`${orderReturns.status} != 'canceled'`,
+          ),
+        )
+        .returning();
+
+      if (!retRow) return false;
+
+      for (const ri of retRow.items ?? []) {
+        await tx
+          .update(orderItems)
+          .set({
+            returnedQuantity: sql`GREATEST(0, ${orderItems.returnedQuantity} - ${ri.quantity})`,
+          })
+          .where(and(eq(orderItems.id, ri.orderItemId), eq(orderItems.orderId, orderId)));
+      }
+      return true;
+    });
   }
 
   async addEvent(orderId: string, input: AddOrderEventInput): Promise<OrderEventDTO> {

@@ -46,6 +46,119 @@ export interface CommitShipmentStockInput {
   quantity: number;
 }
 
+export interface RestoreShipmentStockInput {
+  inventoryItemId: string;
+  locationId: string;
+  lineItemId?: string | null;
+  quantity: number;
+  restoreReservationQuantity: number;
+  description?: string;
+}
+
+export interface AllocateReservationItemInput {
+  inventoryItemId: string;
+  candidateLocationIds: string[];
+  quantity: number;
+  lineItemId?: string | null;
+  allowBackorder?: boolean;
+  description?: string;
+}
+
+function computeAllocationSplits(
+  inputs: AllocateReservationItemInput[],
+  availableMap: Map<string, number>,
+): Array<{
+  inventoryItemId: string;
+  locationId: string;
+  quantity: number;
+  lineItemId?: string | null;
+  allowBackorder: boolean;
+  description?: string;
+}> {
+  const getKey = (itemId: string, locId: string) => `${itemId}::${locId}`;
+  const planned: Array<{
+    inventoryItemId: string;
+    locationId: string;
+    quantity: number;
+    lineItemId?: string | null;
+    allowBackorder: boolean;
+    description?: string;
+  }> = [];
+
+  for (const req of inputs) {
+    if (req.quantity <= 0 || req.candidateLocationIds.length === 0) continue;
+
+    const fullFitLocation = req.candidateLocationIds.find(
+      (locId) => (availableMap.get(getKey(req.inventoryItemId, locId)) ?? 0) >= req.quantity,
+    );
+
+    if (fullFitLocation) {
+      const k = getKey(req.inventoryItemId, fullFitLocation);
+      availableMap.set(k, (availableMap.get(k) ?? 0) - req.quantity);
+      planned.push({
+        inventoryItemId: req.inventoryItemId,
+        locationId: fullFitLocation,
+        quantity: req.quantity,
+        lineItemId: req.lineItemId,
+        allowBackorder: Boolean(req.allowBackorder),
+        description: req.description,
+      });
+      continue;
+    }
+
+    const totalAvail = req.candidateLocationIds.reduce(
+      (sum, locId) => sum + Math.max(0, availableMap.get(getKey(req.inventoryItemId, locId)) ?? 0),
+      0,
+    );
+
+    if (totalAvail >= req.quantity) {
+      let remaining = req.quantity;
+      for (const locId of req.candidateLocationIds) {
+        if (remaining <= 0) break;
+        const k = getKey(req.inventoryItemId, locId);
+        const avail = Math.max(0, availableMap.get(k) ?? 0);
+        if (avail === 0) continue;
+        const take = Math.min(avail, remaining);
+        availableMap.set(k, avail - take);
+        planned.push({
+          inventoryItemId: req.inventoryItemId,
+          locationId: locId,
+          quantity: take,
+          lineItemId: req.lineItemId,
+          allowBackorder: Boolean(req.allowBackorder),
+          description: req.description,
+        });
+        remaining -= take;
+      }
+      continue;
+    }
+
+    const primaryLoc = req.candidateLocationIds[0]!;
+    const primaryKey = getKey(req.inventoryItemId, primaryLoc);
+    if (req.allowBackorder && availableMap.has(primaryKey)) {
+      availableMap.set(primaryKey, (availableMap.get(primaryKey) ?? 0) - req.quantity);
+      planned.push({
+        inventoryItemId: req.inventoryItemId,
+        locationId: primaryLoc,
+        quantity: req.quantity,
+        lineItemId: req.lineItemId,
+        allowBackorder: true,
+        description: req.description,
+      });
+      continue;
+    }
+
+    throw new InsufficientInventoryError({
+      inventoryItemId: req.inventoryItemId,
+      locationId: primaryLoc,
+      requested: req.quantity,
+      available: availableMap.get(primaryKey) ?? 0,
+    });
+  }
+
+  return planned;
+}
+
 export interface InventoryRepository {
   listItems(): Promise<InventoryItemDTO[]>;
   findItemById(id: string): Promise<InventoryItemDTO | null>;
@@ -56,10 +169,12 @@ export interface InventoryRepository {
   adjustLevel(inventoryItemId: string, locationId: string, delta: number): Promise<InventoryLevelDTO | null>;
   listReservations(filters?: { inventoryItemId?: string; lineItemId?: string }): Promise<ReservationItemDTO[]>;
   createReservation(input: CreateReservationInput): Promise<ReservationItemDTO>;
+  allocateAndReserve(inputs: AllocateReservationItemInput[]): Promise<ReservationItemDTO[]>;
   deleteReservation(id: string): Promise<boolean>;
   commitShipmentStock(
     input: CommitShipmentStockInput,
   ): Promise<{ level: InventoryLevelDTO | null; consumedFromReservations: number }>;
+  restoreShipmentStock(input: RestoreShipmentStockInput): Promise<InventoryLevelDTO | null>;
 }
 
 function toLevelDTO(row: typeof inventoryLevels.$inferSelect): InventoryLevelDTO {
@@ -295,6 +410,50 @@ export class InMemoryInventoryRepository implements InventoryRepository {
     level.reservedQuantity = Math.max(0, level.reservedQuantity - consumed);
     level.availableQuantity = level.stockedQuantity - level.reservedQuantity;
     return { level: { ...level }, consumedFromReservations: consumed };
+  }
+
+  async allocateAndReserve(inputs: AllocateReservationItemInput[]): Promise<ReservationItemDTO[]> {
+    if (inputs.length === 0) return [];
+    const scratchAvail = new Map<string, number>();
+    for (const [k, level] of this.levels.entries()) {
+      scratchAvail.set(k, level.stockedQuantity - level.reservedQuantity);
+    }
+
+    const splits = computeAllocationSplits(inputs, scratchAvail);
+    const created: ReservationItemDTO[] = [];
+    for (const split of splits) {
+      created.push(await this.createReservation(split));
+    }
+    return created;
+  }
+
+  async restoreShipmentStock(input: RestoreShipmentStockInput): Promise<InventoryLevelDTO | null> {
+    const key = this.levelKey(input.inventoryItemId, input.locationId);
+    const level = this.levels.get(key);
+    if (!level) return null;
+
+    level.stockedQuantity += Math.max(0, input.quantity);
+    level.reservedQuantity += Math.max(0, input.restoreReservationQuantity);
+    level.availableQuantity = level.stockedQuantity - level.reservedQuantity;
+
+    if (input.restoreReservationQuantity > 0) {
+      const now = new Date().toISOString();
+      const restored: ReservationItemDTO = {
+        id: generateEntityId("resitem"),
+        inventoryItemId: input.inventoryItemId,
+        locationId: input.locationId,
+        lineItemId: input.lineItemId ?? null,
+        quantity: input.restoreReservationQuantity,
+        description: input.description ?? "Restored shipment reservation",
+        allowBackorder: true,
+        metadata: null,
+        createdAt: now,
+        updatedAt: now,
+      };
+      this.reservations.set(restored.id, restored);
+    }
+
+    return { ...level };
   }
 }
 
@@ -640,6 +799,119 @@ export class PostgresInventoryRepository implements InventoryRepository {
         level: updatedLevel ? toLevelDTO(updatedLevel) : null,
         consumedFromReservations: consumed,
       };
+    });
+  }
+
+  /**
+   * Atomically locks candidate `inventory_level` rows (`SELECT ... FOR UPDATE`) in deterministic
+   * `(inventoryItemId, locationId)` order, computes priority/split allocations, and inserts
+   * reservations in a single database transaction so concurrent checkouts never oversell.
+   */
+  async allocateAndReserve(inputs: AllocateReservationItemInput[]): Promise<ReservationItemDTO[]> {
+    if (inputs.length === 0) return [];
+
+    const pairKeys = Array.from(
+      new Set(
+        inputs.flatMap((inp) =>
+          inp.candidateLocationIds.map((locId) => `${inp.inventoryItemId}::${locId}`),
+        ),
+      ),
+    ).sort();
+
+    return this.db.transaction(async (tx) => {
+      const availableMap = new Map<string, number>();
+
+      for (const pair of pairKeys) {
+        const [itemId, locId] = pair.split("::");
+        if (!itemId || !locId) continue;
+        const rows = await tx
+          .select()
+          .from(inventoryLevels)
+          .where(
+            and(
+              eq(inventoryLevels.inventoryItemId, itemId),
+              eq(inventoryLevels.locationId, locId),
+              isNull(inventoryLevels.deletedAt),
+            ),
+          )
+          .for("update");
+        if (rows[0]) {
+          availableMap.set(pair, rows[0].stockedQuantity - rows[0].reservedQuantity);
+        }
+      }
+
+      const splits = computeAllocationSplits(inputs, availableMap);
+      const created: ReservationItemDTO[] = [];
+      const now = new Date();
+
+      for (const split of splits) {
+        await tx
+          .update(inventoryLevels)
+          .set({
+            reservedQuantity: sql`${inventoryLevels.reservedQuantity} + ${split.quantity}`,
+            updatedAt: now,
+          })
+          .where(
+            and(
+              eq(inventoryLevels.inventoryItemId, split.inventoryItemId),
+              eq(inventoryLevels.locationId, split.locationId),
+              isNull(inventoryLevels.deletedAt),
+            ),
+          );
+
+        const [resRow] = await tx
+          .insert(reservationItems)
+          .values({
+            id: generateEntityId("resitem"),
+            inventoryItemId: split.inventoryItemId,
+            locationId: split.locationId,
+            lineItemId: split.lineItemId ?? null,
+            quantity: split.quantity,
+            description: split.description ?? null,
+            allowBackorder: split.allowBackorder,
+            metadata: null,
+          })
+          .returning();
+
+        created.push(toReservationDTO(resRow!));
+      }
+
+      return created;
+    });
+  }
+
+  async restoreShipmentStock(input: RestoreShipmentStockInput): Promise<InventoryLevelDTO | null> {
+    return this.db.transaction(async (tx) => {
+      const now = new Date();
+      const [updatedLevel] = await tx
+        .update(inventoryLevels)
+        .set({
+          stockedQuantity: sql`${inventoryLevels.stockedQuantity} + ${Math.max(0, input.quantity)}`,
+          reservedQuantity: sql`${inventoryLevels.reservedQuantity} + ${Math.max(0, input.restoreReservationQuantity)}`,
+          updatedAt: now,
+        })
+        .where(
+          and(
+            eq(inventoryLevels.inventoryItemId, input.inventoryItemId),
+            eq(inventoryLevels.locationId, input.locationId),
+            isNull(inventoryLevels.deletedAt),
+          ),
+        )
+        .returning();
+
+      if (input.restoreReservationQuantity > 0) {
+        await tx.insert(reservationItems).values({
+          id: generateEntityId("resitem"),
+          inventoryItemId: input.inventoryItemId,
+          locationId: input.locationId,
+          lineItemId: input.lineItemId ?? null,
+          quantity: input.restoreReservationQuantity,
+          description: input.description ?? "Restored shipment reservation",
+          allowBackorder: true,
+        });
+      }
+
+      return updatedLevel ? toLevelDTO(updatedLevel) : null;
     });
   }
 }

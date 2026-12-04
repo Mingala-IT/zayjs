@@ -578,6 +578,7 @@ export function createKernelApps(opts: RouterBootstrapOptions): {
     linkRegistry,
     workflows,
     createFulfillmentWorkflow: coreWorkflows.createFulfillment,
+    shipFulfillmentWorkflow: coreWorkflows.shipFulfillment,
     refundPaymentWorkflow: coreWorkflows.refundPayment,
     rbac,
   };

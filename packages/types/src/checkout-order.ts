@@ -223,6 +223,7 @@ export interface FulfillmentDTO {
   shippedAt: string | null;
   deliveredAt: string | null;
   canceledAt: string | null;
+  metadata?: Record<string, unknown> | null;
   createdAt: string;
   updatedAt: string;
 }

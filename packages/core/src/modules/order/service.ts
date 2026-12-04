@@ -108,6 +108,10 @@ export class OrderService {
     return orderReturn;
   }
 
+  cancelReturn(orderId: string, returnId: string): Promise<boolean> {
+    return this.repo.cancelReturn(orderId, returnId);
+  }
+
   async cancel(
     orderId: string,
     reason?: string,

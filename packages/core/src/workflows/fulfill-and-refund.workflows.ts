@@ -149,6 +149,67 @@ export function buildCreateFulfillmentWorkflow(deps: FulfillmentWorkflowDeps) {
   );
 }
 
+export interface ShipFulfillmentWorkflowInput {
+  orderId: string;
+  fulfillmentId: string;
+  trackingNumber?: string;
+}
+
+/**
+ * Durable Saga Workflow (`shipFulfillment`) separating inventory commitment
+ * (`commit-shipment-stock-step` with retry + compensation) from shipment status transition.
+ */
+export function buildShipFulfillmentWorkflow(deps: {
+  fulfillmentService: FulfillmentService;
+}) {
+  const commitStockStep = createStep(
+    "commit-shipment-stock-step",
+    async (input: { fulfillmentId: string }) => {
+      const committed = await deps.fulfillmentService.commitStockForShipment(
+        input.fulfillmentId,
+      );
+      return stepResponse(committed, {
+        fulfillmentId: input.fulfillmentId,
+        committed: committed.committed,
+        records: committed.records,
+      });
+    },
+    async (comp) => {
+      if (comp.committed) {
+        await deps.fulfillmentService.rollbackStockForShipment(
+          comp.fulfillmentId,
+          comp.records,
+        );
+      }
+    },
+    { maxRetries: 2, retryDelayMs: 50 },
+  );
+
+  const transitionShippedStep = createStep(
+    "mark-fulfillment-shipped-step",
+    async (input: ShipFulfillmentWorkflowInput) => {
+      const shipped = await deps.fulfillmentService.transitionToShipped(
+        input.fulfillmentId,
+        input.trackingNumber,
+        input.orderId,
+      );
+      if (!shipped) {
+        throw new Error(`Fulfillment "${input.fulfillmentId}" not found`);
+      }
+      return stepResponse(shipped);
+    },
+  );
+
+  return createWorkflow(
+    "shipFulfillment",
+    async (input: ShipFulfillmentWorkflowInput, helper): Promise<FulfillmentDTO> => {
+      await helper.runStep(commitStockStep, { fulfillmentId: input.fulfillmentId });
+      return helper.runStep(transitionShippedStep, input);
+    },
+    [commitStockStep, transitionShippedStep],
+  );
+}
+
 export interface RefundWorkflowDeps {
   orderService: OrderService;
   paymentService: PaymentService;

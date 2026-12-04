@@ -13,15 +13,16 @@ import type {
   OrderDTO,
   OrderExchangeAdditionalItemDTO,
   OrderExchangeDTO,
+  OrderReturnDTO,
   PaymentCollectionDTO,
 } from "@zay/types";
 import type { FulfillmentService } from "../modules/fulfillment/service.js";
 import {
-  planInventoryReservations,
+  buildAtomicAllocationRequests,
   resolvePrioritizedLocationIds,
 } from "../modules/inventory/allocator.js";
 import {
-  createReserveInventoryStep,
+  createAllocateAndReserveStep,
   type InventoryService,
 } from "../modules/inventory/service.js";
 import type { OrderService } from "../modules/order/service.js";
@@ -119,13 +120,83 @@ async function resolveRefundTargetPaymentId(
 }
 
 /**
- * Saga Workflow (`createOrderExchange`):
- * Validates returnable quantities, allocates replacement stock across prioritized
- * warehouses, creates return + settlement payment/refund + replacement shipment,
- * and records the exchange with LIFO compensations on downstream failure.
+ * Hardened Saga Workflow (`createOrderExchange`):
+ * 1. Validate order & returnable item quantities
+ * 2. Atomically allocate & reserve replacement stock across prioritized warehouses (compensate: release reservations)
+ * 3. Create return record & increment returnedQuantity inside a workflow step (compensate: cancelReturn + restore returnedQuantity)
+ * 4. Create replacement fulfillment if requested (compensate: dismiss link + cancelFulfillment)
+ * 5. Settle price difference (+collection or -refund) with LIFO compensation
+ * 6. Persist exchange record (compensate: cancel exchange)
  */
 export function buildCreateOrderExchangeWorkflow(deps: ExchangeClaimWorkflowDeps) {
-  const reserveStep = createReserveInventoryStep(deps.inventoryService);
+  const reserveStep = createAllocateAndReserveStep(deps.inventoryService);
+
+  const createReturnStep = createStep(
+    "exchange-create-return-step",
+    async (input: {
+      orderId: string;
+      items: Array<{ orderItemId: string; quantity: number }>;
+      reason?: string;
+      actor?: string | null;
+    }) => {
+      const orderReturn = await deps.orderService.createReturn(
+        input.orderId,
+        {
+          items: input.items,
+          reason: input.reason,
+        },
+        input.actor,
+      );
+      return stepResponse(orderReturn, {
+        orderId: input.orderId,
+        returnId: orderReturn.id,
+      });
+    },
+    async (comp) => {
+      await deps.orderService.cancelReturn(comp.orderId, comp.returnId).catch(() => {});
+    },
+  );
+
+  const fulfillmentStep = createStep(
+    "exchange-fulfillment-step",
+    async (input: {
+      order: OrderDTO;
+      items: OrderExchangeAdditionalItemDTO[];
+      locationId: string | null;
+      providerId: string;
+    }) => {
+      const fulfillment = await deps.fulfillmentService.createShipment({
+        orderId: input.order.id,
+        providerId: input.providerId,
+        locationId: input.locationId,
+        items: input.items.map((i, idx) => ({
+          orderItemId: `exch_item_${idx}_${i.variantId}`,
+          variantId: i.variantId,
+          sku: i.sku ?? null,
+          title: i.title,
+          quantity: i.quantity,
+        })),
+        shippingAddress: input.order.shippingAddress,
+      });
+      await deps.linkRegistry.createLink(
+        orderFulfillmentLink,
+        input.order.id,
+        fulfillment.id,
+      );
+      return stepResponse(fulfillment, {
+        orderId: input.order.id,
+        fulfillmentId: fulfillment.id,
+      });
+    },
+    async (comp) => {
+      await deps.linkRegistry
+        .dismissLink(orderFulfillmentLink, comp.orderId, comp.fulfillmentId)
+        .catch(() => {});
+      await deps.fulfillmentService
+        .cancelFulfillment(comp.fulfillmentId, comp.orderId)
+        .catch(() => {});
+    },
+  );
 
   const settleDifferenceStep = createStep(
     "exchange-settle-difference-step",
@@ -197,43 +268,41 @@ export function buildCreateOrderExchangeWorkflow(deps: ExchangeClaimWorkflowDeps
     },
   );
 
-  const fulfillmentStep = createStep(
-    "exchange-fulfillment-step",
+  const persistExchangeStep = createStep(
+    "exchange-persist-step",
     async (input: {
-      order: OrderDTO;
-      items: OrderExchangeAdditionalItemDTO[];
-      locationId: string | null;
-      providerId: string;
+      orderId: string;
+      status: OrderExchangeDTO["status"];
+      returnId: string;
+      fulfillmentId: string | null;
+      returnItems: CreateOrderExchangeInput["returnItems"];
+      additionalItems: OrderExchangeAdditionalItemDTO[];
+      differenceAmount: number;
+      paymentCollectionId: string | null;
+      refundId: string | null;
+      note: string | null;
+      reservationIds: string[];
     }) => {
-      const fulfillment = await deps.fulfillmentService.createShipment({
-        orderId: input.order.id,
-        providerId: input.providerId,
-        locationId: input.locationId,
-        items: input.items.map((i, idx) => ({
-          orderItemId: `exch_item_${idx}_${i.variantId}`,
-          variantId: i.variantId,
-          sku: i.sku ?? null,
-          title: i.title,
-          quantity: i.quantity,
-        })),
-        shippingAddress: input.order.shippingAddress,
+      const exchange = await deps.orderExtRepo.createExchange({
+        orderId: input.orderId,
+        status: input.status,
+        returnId: input.returnId,
+        fulfillmentId: input.fulfillmentId,
+        returnItems: input.returnItems,
+        additionalItems: input.additionalItems,
+        differenceAmount: input.differenceAmount,
+        paymentCollectionId: input.paymentCollectionId,
+        refundId: input.refundId,
+        note: input.note,
+        metadata: {
+          reservationIds: input.reservationIds,
+        },
       });
-      await deps.linkRegistry.createLink(
-        orderFulfillmentLink,
-        input.order.id,
-        fulfillment.id,
-      );
-      return stepResponse(fulfillment, {
-        orderId: input.order.id,
-        fulfillmentId: fulfillment.id,
-      });
+      return stepResponse(exchange, { exchangeId: exchange.id });
     },
     async (comp) => {
-      await deps.linkRegistry
-        .dismissLink(orderFulfillmentLink, comp.orderId, comp.fulfillmentId)
-        .catch(() => {});
-      await deps.fulfillmentService
-        .cancelFulfillment(comp.fulfillmentId, comp.orderId)
+      await deps.orderExtRepo
+        .updateExchange(comp.exchangeId, { status: "canceled" })
         .catch(() => {});
     },
   );
@@ -276,7 +345,7 @@ export function buildCreateOrderExchangeWorkflow(deps: ExchangeClaimWorkflowDeps
         linkRegistry: deps.linkRegistry,
         stockLocationService: deps.stockLocationService,
       });
-      const reservationPlans = await planInventoryReservations({
+      const reservationRequests = await buildAtomicAllocationRequests({
         items: resolvedNewItems.map((item, idx) => ({
           variantId: item.variantId,
           quantity: item.quantity,
@@ -285,34 +354,24 @@ export function buildCreateOrderExchangeWorkflow(deps: ExchangeClaimWorkflowDeps
         })),
         orderedLocationIds: orderedLocations,
         linkRegistry: deps.linkRegistry,
-        inventoryService: deps.inventoryService,
         explicitLocationId: input.locationId,
         description: `Exchange for Order ${order.id}`,
       });
 
       const reservations =
-        reservationPlans.length > 0
-          ? await helper.runStep(reserveStep, reservationPlans)
+        reservationRequests.length > 0
+          ? await helper.runStep(reserveStep, reservationRequests)
           : [];
 
-      const settlement = await helper.runStep(settleDifferenceStep, {
-        order,
-        differenceAmount,
-        autoSettlePayment: input.autoSettlePayment ?? true,
-        paymentProviderId: input.paymentProviderId,
-      });
-
-      const orderReturn = await deps.orderService.createReturn(
-        order.id,
-        {
-          items: input.returnItems.map((i) => ({
-            orderItemId: i.orderItemId,
-            quantity: i.quantity,
-          })),
-          reason: input.note ?? "Item exchange",
-        },
-        input.actor,
-      );
+      const orderReturn = (await helper.runStep(createReturnStep, {
+        orderId: order.id,
+        items: input.returnItems.map((i) => ({
+          orderItemId: i.orderItemId,
+          quantity: i.quantity,
+        })),
+        reason: input.note ?? "Item exchange",
+        actor: input.actor,
+      })) as OrderReturnDTO;
 
       let fulfillment: FulfillmentDTO | null = null;
       if (input.autoCreateFulfillment ?? true) {
@@ -329,7 +388,14 @@ export function buildCreateOrderExchangeWorkflow(deps: ExchangeClaimWorkflowDeps
         });
       }
 
-      const exchange = await deps.orderExtRepo.createExchange({
+      const settlement = await helper.runStep(settleDifferenceStep, {
+        order,
+        differenceAmount,
+        autoSettlePayment: input.autoSettlePayment ?? true,
+        paymentProviderId: input.paymentProviderId,
+      });
+
+      const exchange = await helper.runStep(persistExchangeStep, {
         orderId: order.id,
         status: fulfillment ? "shipped" : "awaiting_return",
         returnId: orderReturn.id,
@@ -340,9 +406,7 @@ export function buildCreateOrderExchangeWorkflow(deps: ExchangeClaimWorkflowDeps
         paymentCollectionId: settlement.paymentCollectionId,
         refundId: settlement.refundId,
         note: input.note ?? null,
-        metadata: {
-          reservationIds: reservations.map((r) => r.id),
-        },
+        reservationIds: reservations.map((r) => r.id),
       });
 
       await deps.orderService
@@ -367,7 +431,13 @@ export function buildCreateOrderExchangeWorkflow(deps: ExchangeClaimWorkflowDeps
 
       return exchange;
     },
-    [reserveStep, settleDifferenceStep, fulfillmentStep],
+    [
+      reserveStep,
+      createReturnStep,
+      fulfillmentStep,
+      settleDifferenceStep,
+      persistExchangeStep,
+    ],
   );
 }
 
@@ -377,7 +447,7 @@ export function buildCreateOrderExchangeWorkflow(deps: ExchangeClaimWorkflowDeps
  * or zero-cost replacement shipment without restocking damaged inventory.
  */
 export function buildCreateOrderClaimWorkflow(deps: ExchangeClaimWorkflowDeps) {
-  const reserveStep = createReserveInventoryStep(deps.inventoryService);
+  const reserveStep = createAllocateAndReserveStep(deps.inventoryService);
 
   const replacementFulfillmentStep = createStep(
     "claim-replacement-fulfillment-step",
@@ -499,7 +569,7 @@ export function buildCreateOrderClaimWorkflow(deps: ExchangeClaimWorkflowDeps) {
           linkRegistry: deps.linkRegistry,
           stockLocationService: deps.stockLocationService,
         });
-        const plans = await planInventoryReservations({
+        const reservationRequests = await buildAtomicAllocationRequests({
           items: replacementItems.map((item, idx) => ({
             variantId: item.variantId,
             quantity: item.quantity,
@@ -508,13 +578,14 @@ export function buildCreateOrderClaimWorkflow(deps: ExchangeClaimWorkflowDeps) {
           })),
           orderedLocationIds: orderedLocations,
           linkRegistry: deps.linkRegistry,
-          inventoryService: deps.inventoryService,
           explicitLocationId: input.locationId,
           description: `Claim replacement for Order ${order.id}`,
         });
 
         const reservations =
-          plans.length > 0 ? await helper.runStep(reserveStep, plans) : [];
+          reservationRequests.length > 0
+            ? await helper.runStep(reserveStep, reservationRequests)
+            : [];
         reservationIds = reservations.map((r) => r.id);
 
         if (input.autoFulfillReplacement ?? true) {

@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import type { OrderClaimDTO, OrderDTO, OrderExchangeDTO } from "@zay/types";
+import { describe, expect, it, vi } from "vitest";
+import { WorkflowExecutionError, type OrderClaimDTO, type OrderDTO, type OrderExchangeDTO } from "@zay/types";
 import { createZayKernel } from "../src/kernel/create-kernel.js";
 
 function createTestKernel() {
@@ -243,6 +243,137 @@ describe("Warehouse Allocation, Shipment Decrement, Exchanges & Claims", () => {
       headers: { "x-zay-role": "super_admin" },
     });
     expect(((await listClaims.json()) as { count: number }).count).toBe(1);
+
+    await kernel.shutdown();
+  });
+
+  it("keeps shipment unshipped on inventory error, compensates exchange return on downstream failure, and prevents concurrent oversell", async () => {
+    const kernel = await createTestKernel();
+    const {
+      region,
+      salesChannel,
+      stockLocation,
+      inventory,
+      cart,
+      fulfillment,
+      order: orderService,
+    } = kernel.modules;
+
+    const mm = await region.create({
+      name: "Myanmar",
+      currencyCode: "mmk",
+      taxInclusive: true,
+      automaticTaxes: true,
+      countries: [{ iso2: "mm", name: "Myanmar" }],
+    });
+    const sc = await salesChannel.create({ name: "Web", isDefault: true });
+    const wh1 = await stockLocation.create({ name: "Warehouse A (Priority 1)" });
+    const wh2 = await stockLocation.create({ name: "Warehouse B (Priority 2)" });
+    await kernel.linkRegistry.createLink("link_sales_channel_stock_location", sc.id, wh1.id, {
+      priority: 1,
+    });
+    await kernel.linkRegistry.createLink("link_sales_channel_stock_location", sc.id, wh2.id, {
+      priority: 2,
+    });
+
+    const created = await kernel.workflows.execute(kernel.coreWorkflows.createProducts, {
+      title: "Silk Scarf",
+      status: "published",
+      salesChannelIds: [sc.id],
+      variants: [
+        { title: "Red", sku: "SCARF-RED", prices: [{ currencyCode: "mmk", amount: 8000 }] },
+        { title: "Blue", sku: "SCARF-BLUE", prices: [{ currencyCode: "mmk", amount: 8000 }] },
+      ],
+    });
+    const varRed = created.output.product.variants[0]!;
+    const varBlue = created.output.product.variants[1]!;
+
+    const invRed = await inventory.createItem({ sku: "SCARF-RED" });
+    const invBlue = await inventory.createItem({ sku: "SCARF-BLUE" });
+    await kernel.linkRegistry.createLink("link_product_variant_inventory_item", varRed.id, invRed.id);
+    await kernel.linkRegistry.createLink("link_product_variant_inventory_item", varBlue.id, invBlue.id);
+
+    // Stock: 10 total Red across two warehouses (5 + 5), 5 Blue in wh1
+    await inventory.upsertLevel(invRed.id, { locationId: wh1.id, stockedQuantity: 5 });
+    await inventory.upsertLevel(invRed.id, { locationId: wh2.id, stockedQuantity: 5 });
+    await inventory.upsertLevel(invBlue.id, { locationId: wh1.id, stockedQuantity: 5 });
+
+    // 1. Concurrent checkouts: 3 carts each requesting 5 Red -> 2 succeed (5 wh1 + 5 wh2), 1 fails cleanly with 0 oversell
+    const c1 = await cart.create({ regionId: mm.id, salesChannelId: sc.id, email: "a@example.com" });
+    const c2 = await cart.create({ regionId: mm.id, salesChannelId: sc.id, email: "b@example.com" });
+    const c3 = await cart.create({ regionId: mm.id, salesChannelId: sc.id, email: "c@example.com" });
+    await Promise.all([
+      cart.addLineItem(c1.id, { variantId: varRed.id, quantity: 5 }),
+      cart.addLineItem(c2.id, { variantId: varRed.id, quantity: 5 }),
+      cart.addLineItem(c3.id, { variantId: varRed.id, quantity: 5 }),
+    ]);
+
+    const settled = await Promise.allSettled([
+      kernel.workflows.execute(kernel.coreWorkflows.completeCart, { cartId: c1.id }),
+      kernel.workflows.execute(kernel.coreWorkflows.completeCart, { cartId: c2.id }),
+      kernel.workflows.execute(kernel.coreWorkflows.completeCart, { cartId: c3.id }),
+    ]);
+    const fulfilledOrders = settled.filter((r) => r.status === "fulfilled");
+    const rejectedOrders = settled.filter((r) => r.status === "rejected");
+    expect(fulfilledOrders).toHaveLength(2);
+    expect(rejectedOrders).toHaveLength(1);
+
+    const redInvAfter = await inventory.retrieveItem(invRed.id);
+    expect(redInvAfter?.levels.every((l) => l.availableQuantity === 0)).toBe(true);
+
+    // 2. Shipment failure recovery: if commitShipmentStock fails, fulfillment stays "created" and retry completes cleanly
+    const targetOrder = (fulfilledOrders[0] as PromiseFulfilledResult<{ output: { order: OrderDTO } }>).value.output.order;
+    const fulResult = await kernel.workflows.execute(kernel.coreWorkflows.createFulfillment, {
+      orderId: targetOrder.id,
+    });
+    const commitSpy = vi
+      .spyOn(inventory, "commitShipmentStock")
+      .mockRejectedValueOnce(new Error("Transient DB timeout"));
+
+    await expect(
+      fulfillment.markShipped(fulResult.output.fulfillment.id, "TRK-FAIL", targetOrder.id),
+    ).rejects.toThrow(/Transient DB timeout/);
+
+    // Must still be "created" (not silently marked shipped without inventory decrement!)
+    const stillCreated = await fulfillment.retrieve(fulResult.output.fulfillment.id);
+    expect(stillCreated?.status).toBe("created");
+    expect(stillCreated?.metadata?.stockCommittedAt).toBeFalsy();
+
+    commitSpy.mockRestore();
+    const retryShip = await kernel.app.request(
+      `/admin/orders/${targetOrder.id}/fulfillments/${fulResult.output.fulfillment.id}/ship`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-zay-role": "super_admin" },
+        body: JSON.stringify({ trackingNumber: "TRK-OK" }),
+      },
+    );
+    expect(retryShip.status).toBe(200);
+    const shippedFul = await fulfillment.retrieve(fulResult.output.fulfillment.id);
+    expect(shippedFul?.status).toBe("shipped");
+    expect(shippedFul?.metadata?.stockCommittedAt).toBeTruthy();
+
+    // 3. Exchange workflow LIFO compensation: downstream fulfillment error rolls back BOTH return and stock reservation
+    const shipSpy = vi
+      .spyOn(fulfillment, "createShipment")
+      .mockRejectedValueOnce(new Error("Carrier offline"));
+
+    await expect(
+      kernel.workflows.execute(kernel.coreWorkflows.createOrderExchange, {
+        orderId: targetOrder.id,
+        returnItems: [{ orderItemId: targetOrder.items[0]!.id, quantity: 1 }],
+        additionalItems: [{ variantId: varBlue.id, quantity: 1 }],
+      }),
+    ).rejects.toThrow(WorkflowExecutionError);
+
+    shipSpy.mockRestore();
+
+    // Return is canceled, returnedQuantity is restored to 0, and Blue stock returns to 5 available
+    const afterRollbackOrder = await orderService.retrieve(targetOrder.id);
+    expect(afterRollbackOrder?.items[0]?.returnedQuantity).toBe(0);
+    expect(afterRollbackOrder?.returns.every((r) => r.status === "canceled")).toBe(true);
+    const blueAfterRollback = await inventory.retrieveItem(invBlue.id);
+    expect(blueAfterRollback?.levels[0]?.availableQuantity).toBe(5);
 
     await kernel.shutdown();
   });

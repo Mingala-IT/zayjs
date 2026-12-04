@@ -1,4 +1,9 @@
-import type { CommitShipmentStockInput, InventoryRepository } from "@zay/db";
+import type {
+  AllocateReservationItemInput,
+  CommitShipmentStockInput,
+  InventoryRepository,
+  RestoreShipmentStockInput,
+} from "@zay/db";
 import {
   adjustInventoryLevelSchema,
   createInventoryItemSchema,
@@ -91,6 +96,47 @@ export class InventoryService {
   ): Promise<{ level: InventoryLevelDTO | null; consumedFromReservations: number }> {
     return this.repo.commitShipmentStock(input);
   }
+
+  restoreShipmentStock(input: RestoreShipmentStockInput): Promise<InventoryLevelDTO | null> {
+    return this.repo.restoreShipmentStock(input);
+  }
+
+  async allocateAndReserve(
+    inputs: AllocateReservationItemInput[],
+  ): Promise<ReservationItemDTO[]> {
+    const created = await this.repo.allocateAndReserve(inputs);
+    for (const res of created) {
+      await this.events?.emit("inventory.reserved", {
+        reservationId: res.id,
+        inventoryItemId: res.inventoryItemId,
+        quantity: res.quantity,
+      });
+    }
+    return created;
+  }
+}
+
+/**
+ * Reusable atomic warehouse-allocating Saga step:
+ * Locks/checks inventory across candidate warehouses transactionally, reserves stock,
+ * and releases every reservation in LIFO order if a downstream step fails.
+ */
+export function createAllocateAndReserveStep(inventoryService: InventoryService) {
+  return createStep(
+    "allocate-and-reserve-step",
+    async (inputs: AllocateReservationItemInput[]) => {
+      const created = await inventoryService.allocateAndReserve(inputs);
+      return stepResponse(
+        created,
+        created.map((r) => r.id),
+      );
+    },
+    async (reservationIds) => {
+      for (let i = reservationIds.length - 1; i >= 0; i--) {
+        await inventoryService.deleteReservation(reservationIds[i]!);
+      }
+    },
+  );
 }
 
 /**

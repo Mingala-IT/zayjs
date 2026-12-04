@@ -111,6 +111,7 @@ import {
 import {
   buildCreateFulfillmentWorkflow,
   buildRefundPaymentWorkflow,
+  buildShipFulfillmentWorkflow,
 } from "../workflows/fulfill-and-refund.workflows.js";
 
 export interface ZayCoreModules {
@@ -136,6 +137,7 @@ export interface ZayCoreWorkflows {
   createProducts: ReturnType<typeof buildCreateProductsWorkflow>;
   completeCart: ReturnType<typeof buildCompleteCartWorkflow>;
   createFulfillment: ReturnType<typeof buildCreateFulfillmentWorkflow>;
+  shipFulfillment: ReturnType<typeof buildShipFulfillmentWorkflow>;
   refundPayment: ReturnType<typeof buildRefundPaymentWorkflow>;
   createOrderExchange: ReturnType<typeof buildCreateOrderExchangeWorkflow>;
   createOrderClaim: ReturnType<typeof buildCreateOrderClaimWorkflow>;
@@ -405,6 +407,9 @@ export function createKernelContainer(
       inventoryService,
       stockLocationService,
     }),
+    shipFulfillment: buildShipFulfillmentWorkflow({
+      fulfillmentService,
+    }),
     refundPayment: buildRefundPaymentWorkflow({
       orderService,
       paymentService,
@@ -442,6 +447,7 @@ export function createKernelContainer(
   workflows.registerWorkflow(coreWorkflows.createProducts);
   workflows.registerWorkflow(coreWorkflows.completeCart);
   workflows.registerWorkflow(coreWorkflows.createFulfillment);
+  workflows.registerWorkflow(coreWorkflows.shipFulfillment);
   workflows.registerWorkflow(coreWorkflows.refundPayment);
   workflows.registerWorkflow(coreWorkflows.createOrderExchange);
   workflows.registerWorkflow(coreWorkflows.createOrderClaim);

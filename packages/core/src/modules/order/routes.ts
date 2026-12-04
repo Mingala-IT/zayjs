@@ -20,6 +20,7 @@ import type { WorkflowEngine } from "../../workflow/engine.js";
 import type {
   CreateFulfillmentWorkflowInput,
   RefundPaymentWorkflowInput,
+  ShipFulfillmentWorkflowInput,
 } from "../../workflows/fulfill-and-refund.workflows.js";
 import type { FulfillmentService } from "../fulfillment/service.js";
 import type { PaymentService } from "../payment/service.js";
@@ -34,6 +35,10 @@ export interface OrderRouteDeps {
   createFulfillmentWorkflow: WorkflowDefinition<
     CreateFulfillmentWorkflowInput,
     { order: OrderDTO; fulfillment: FulfillmentDTO }
+  >;
+  shipFulfillmentWorkflow?: WorkflowDefinition<
+    ShipFulfillmentWorkflowInput,
+    FulfillmentDTO
   >;
   refundPaymentWorkflow: WorkflowDefinition<
     RefundPaymentWorkflowInput,
@@ -308,11 +313,23 @@ export function createOrderAdminRouter(deps: OrderRouteDeps): Hono<ZayHonoEnv> {
 
       let fulfillment: FulfillmentDTO | null;
       try {
-        fulfillment = await deps.fulfillmentService.markShipped(
-          fulfillmentId,
-          body.trackingNumber,
-          orderId,
-        );
+        if (deps.shipFulfillmentWorkflow) {
+          const shipped = await deps.workflows.execute(
+            deps.shipFulfillmentWorkflow,
+            {
+              orderId,
+              fulfillmentId,
+              trackingNumber: body.trackingNumber,
+            },
+          );
+          fulfillment = shipped.output;
+        } else {
+          fulfillment = await deps.fulfillmentService.markShipped(
+            fulfillmentId,
+            body.trackingNumber,
+            orderId,
+          );
+        }
       } catch (err) {
         throw new ZayHttpError(
           400,

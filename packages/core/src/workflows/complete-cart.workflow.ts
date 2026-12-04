@@ -15,11 +15,11 @@ import type {
 import { formatOrderNumber } from "@zay/utils";
 import type { CartService } from "../modules/cart/service.js";
 import {
-  planInventoryReservations,
+  buildAtomicAllocationRequests,
   resolvePrioritizedLocationIds,
 } from "../modules/inventory/allocator.js";
 import {
-  createReserveInventoryStep,
+  createAllocateAndReserveStep,
   type InventoryService,
 } from "../modules/inventory/service.js";
 import type { OrderService } from "../modules/order/service.js";
@@ -71,7 +71,7 @@ export function buildCompleteCartWorkflow(deps: CompleteCartWorkflowDeps) {
     },
   );
 
-  const reserveInventoryStep = createReserveInventoryStep(deps.inventoryService);
+  const reserveInventoryStep = createAllocateAndReserveStep(deps.inventoryService);
 
   const createPendingOrderStep = createStep(
     "create-pending-order-step",
@@ -196,7 +196,7 @@ export function buildCompleteCartWorkflow(deps: CompleteCartWorkflowDeps) {
         stockLocationService: deps.stockLocationService,
       });
 
-      const reservationInputs = await planInventoryReservations({
+      const reservationInputs = await buildAtomicAllocationRequests({
         items: cart.items.map((item) => ({
           variantId: item.variantId,
           quantity: item.quantity,
@@ -204,7 +204,6 @@ export function buildCompleteCartWorkflow(deps: CompleteCartWorkflowDeps) {
         })),
         orderedLocationIds,
         linkRegistry: deps.linkRegistry,
-        inventoryService: deps.inventoryService,
         description: `Cart ${cart.id}`,
       });
 

@@ -15,12 +15,14 @@ export interface CreateFulfillmentRecordInput {
   trackingNumber?: string | null;
   items: FulfillmentItemSnapshot[];
   shippingAddress?: CheckoutAddressDTO | null;
+  metadata?: Record<string, unknown> | null;
 }
 
 export interface FulfillmentRepository {
   create(input: CreateFulfillmentRecordInput): Promise<FulfillmentDTO>;
   findById(id: string): Promise<FulfillmentDTO | null>;
   findByIds(ids: string[]): Promise<FulfillmentDTO[]>;
+  updateMetadata(id: string, patch: Record<string, unknown>): Promise<FulfillmentDTO | null>;
   markShipped(id: string, trackingNumber?: string): Promise<FulfillmentDTO | null>;
   markDelivered(id: string): Promise<FulfillmentDTO | null>;
   cancel(id: string): Promise<FulfillmentDTO | null>;
@@ -39,6 +41,7 @@ function toDTO(row: typeof fulfillments.$inferSelect): FulfillmentDTO {
     shippedAt: row.shippedAt ? row.shippedAt.toISOString() : null,
     deliveredAt: row.deliveredAt ? row.deliveredAt.toISOString() : null,
     canceledAt: row.canceledAt ? row.canceledAt.toISOString() : null,
+    metadata: row.metadata ?? null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -62,11 +65,23 @@ export class InMemoryFulfillmentRepository implements FulfillmentRepository {
       shippedAt: null,
       deliveredAt: null,
       canceledAt: null,
+      metadata: input.metadata ?? null,
       createdAt: now,
       updatedAt: now,
     };
     this.items.set(id, dto);
     return dto;
+  }
+
+  async updateMetadata(
+    id: string,
+    patch: Record<string, unknown>,
+  ): Promise<FulfillmentDTO | null> {
+    const existing = this.items.get(id);
+    if (!existing) return null;
+    existing.metadata = { ...(existing.metadata ?? {}), ...patch };
+    existing.updatedAt = new Date().toISOString();
+    return { ...existing };
   }
 
   async findById(id: string): Promise<FulfillmentDTO | null> {
@@ -129,9 +144,27 @@ export class PostgresFulfillmentRepository implements FulfillmentRepository {
         status: "created",
         items: input.items,
         shippingAddress: input.shippingAddress ?? null,
+        metadata: input.metadata ?? null,
       })
       .returning();
     return toDTO(row!);
+  }
+
+  async updateMetadata(
+    id: string,
+    patch: Record<string, unknown>,
+  ): Promise<FulfillmentDTO | null> {
+    const existing = await this.findById(id);
+    if (!existing) return null;
+    const rows = await this.db
+      .update(fulfillments)
+      .set({
+        metadata: { ...(existing.metadata ?? {}), ...patch },
+        updatedAt: new Date(),
+      })
+      .where(eq(fulfillments.id, id))
+      .returning();
+    return rows[0] ? toDTO(rows[0]) : null;
   }
 
   async findById(id: string): Promise<FulfillmentDTO | null> {
