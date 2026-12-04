@@ -1,0 +1,205 @@
+import type { ReactNode } from "react";
+import { Badge } from "../../data-display/badge/badge.js";
+import { Combobox } from "../../forms/combobox/combobox.js";
+import { Card } from "../../layout/card/card.js";
+import { Select } from "../../primitives/select/select.js";
+import { cn } from "../../utils.js";
+import { PriceDisplay } from "../pricing/pricing.js";
+
+export interface ProductCardProps {
+  title: string;
+  subtitle?: string;
+  imageUrl?: string | null;
+  imageAlt?: string;
+  amount: number;
+  originalAmount?: number | null;
+  currencyCode: string;
+  decimalDigits?: number;
+  badge?: string;
+  action?: ReactNode;
+  onSelect?: () => void;
+  className?: string;
+}
+
+export function ProductCard({
+  title,
+  subtitle,
+  imageUrl,
+  imageAlt,
+  amount,
+  originalAmount,
+  currencyCode,
+  decimalDigits = 2,
+  badge,
+  action,
+  onSelect,
+  className,
+}: ProductCardProps) {
+  return (
+    <Card className={cn("overflow-hidden p-0 sm:p-0", className)}>
+      <div className="relative aspect-[4/3] w-full bg-slate-100">
+        {imageUrl ? (
+          <img
+            src={imageUrl}
+            alt={imageAlt ?? title}
+            className="h-full w-full object-cover"
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center text-xs text-slate-400">
+            No image
+          </div>
+        )}
+        {badge && (
+          <Badge variant="accent" size="sm" className="absolute top-3 left-3">
+            {badge}
+          </Badge>
+        )}
+      </div>
+      <div className="space-y-3 p-4">
+        <div>
+          {onSelect ? (
+            <button
+              type="button"
+              onClick={onSelect}
+              className="cursor-pointer text-left text-sm font-semibold text-slate-900 hover:underline"
+            >
+              {title}
+            </button>
+          ) : (
+            <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
+          )}
+          {subtitle && (
+            <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>
+          )}
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          <PriceDisplay
+            amount={amount}
+            originalAmount={originalAmount}
+            currencyCode={currencyCode}
+            decimalDigits={decimalDigits}
+          />
+          {action}
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+export interface ProductSelectorItem {
+  id: string;
+  title: string;
+}
+
+export interface ProductSelectorProps {
+  products: ProductSelectorItem[];
+  value?: string | null;
+  onValueChange?: (productId: string | null) => void;
+  placeholder?: string;
+  disabled?: boolean;
+  className?: string;
+}
+
+export function ProductSelector({
+  products,
+  value,
+  onValueChange,
+  placeholder = "Select product...",
+  disabled,
+  className,
+}: ProductSelectorProps) {
+  return (
+    <Combobox
+      aria-label="Product"
+      options={products.map((p) => ({ value: p.id, label: p.title }))}
+      value={value}
+      onValueChange={onValueChange}
+      placeholder={placeholder}
+      disabled={disabled}
+      className={className}
+    />
+  );
+}
+
+export interface VariantOption {
+  id: string;
+  label: string;
+  disabled?: boolean;
+}
+
+export interface ProductVariantSelectorProps {
+  options: VariantOption[];
+  value?: string;
+  onValueChange?: (variantId: string) => void;
+  label?: string;
+  className?: string;
+}
+
+export function ProductVariantSelector({
+  options,
+  value,
+  onValueChange,
+  label = "Variant",
+  className,
+}: ProductVariantSelectorProps) {
+  return (
+    <div role="radiogroup" aria-label={label} className={cn("flex flex-wrap gap-2", className)}>
+      {options.map((opt) => {
+        const selected = opt.id === value;
+        return (
+          <button
+            key={opt.id}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            disabled={opt.disabled}
+            onClick={() => onValueChange?.(opt.id)}
+            className={cn(
+              "cursor-pointer rounded-xl px-3 py-1.5 text-xs font-medium ring-1 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 disabled:cursor-not-allowed disabled:opacity-40",
+              selected
+                ? "bg-slate-900 text-white ring-slate-900"
+                : "bg-white text-slate-700 ring-slate-200 hover:bg-slate-50",
+            )}
+          >
+            {opt.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export interface WarehouseOption {
+  id: string;
+  name: string;
+}
+
+export interface WarehouseSelectorProps {
+  warehouses: WarehouseOption[];
+  value?: string;
+  onValueChange?: (warehouseId: string) => void;
+  placeholder?: string;
+  disabled?: boolean;
+  className?: string;
+}
+
+export function WarehouseSelector({
+  warehouses,
+  value,
+  onValueChange,
+  placeholder = "Select warehouse...",
+  disabled,
+  className,
+}: WarehouseSelectorProps) {
+  return (
+    <Select
+      aria-label="Warehouse"
+      options={warehouses.map((w) => ({ value: w.id, label: w.name }))}
+      value={value}
+      onValueChange={onValueChange}
+      placeholder={placeholder}
+      disabled={disabled}
+      className={className}
+    />
+  );
+}

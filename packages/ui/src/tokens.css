@@ -1,0 +1,52 @@
+/* ZayUI Design Tokens — Light & Dark Theme */
+:root {
+  --zay-bg: #ffffff;
+  --zay-bg-subtle: #f8fafc;
+  --zay-bg-muted: #f1f5f9;
+  --zay-fg: #0f172a;
+  --zay-fg-muted: #475569;
+  --zay-fg-subtle: #94a3b8;
+  --zay-border: rgba(15, 23, 42, 0.1);
+  --zay-border-subtle: rgba(15, 23, 42, 0.06);
+  --zay-primary: #0f172a;
+  --zay-primary-fg: #ffffff;
+  --zay-accent: #4f46e5;
+  --zay-accent-fg: #ffffff;
+  --zay-success: #059669;
+  --zay-success-bg: #ecfdf5;
+  --zay-warning: #d97706;
+  --zay-warning-bg: #fffbeb;
+  --zay-danger: #e11d48;
+  --zay-danger-bg: #fff1f2;
+  --zay-ring: #0f172a;
+  --zay-radius-sm: 0.5rem;
+  --zay-radius-md: 0.75rem;
+  --zay-radius-lg: 1rem;
+  --zay-shadow-sm: 0 1px 2px 0 rgb(15 23 42 / 0.05);
+  --zay-shadow-lg: 0 10px 25px -5px rgb(15 23 42 / 0.12);
+}
+
+.dark,
+[data-theme="dark"] {
+  --zay-bg: #0f172a;
+  --zay-bg-subtle: #1e293b;
+  --zay-bg-muted: #334155;
+  --zay-fg: #f8fafc;
+  --zay-fg-muted: #cbd5e1;
+  --zay-fg-subtle: #64748b;
+  --zay-border: rgba(248, 250, 252, 0.14);
+  --zay-border-subtle: rgba(248, 250, 252, 0.08);
+  --zay-primary: #f8fafc;
+  --zay-primary-fg: #0f172a;
+  --zay-accent: #6366f1;
+  --zay-accent-fg: #ffffff;
+  --zay-success: #34d399;
+  --zay-success-bg: rgba(16, 185, 129, 0.15);
+  --zay-warning: #fbbf24;
+  --zay-warning-bg: rgba(245, 158, 11, 0.15);
+  --zay-danger: #fb7185;
+  --zay-danger-bg: rgba(244, 63, 94, 0.15);
+  --zay-ring: #e2e8f0;
+  --zay-shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.3);
+  --zay-shadow-lg: 0 10px 25px -5px rgb(0 0 0 / 0.5);
+}

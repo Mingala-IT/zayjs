@@ -1,0 +1,87 @@
+import type { AnchorHTMLAttributes, HTMLAttributes, ReactNode } from "react";
+import { cn } from "../../utils.js";
+
+export function Sidebar({ className, ...props }: HTMLAttributes<HTMLElement>) {
+  return (
+    <aside
+      className={cn(
+        "flex h-full w-64 shrink-0 flex-col border-r border-slate-200 bg-white",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export function SidebarHeader({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div
+      className={cn("border-b border-slate-100 px-4 py-3.5", className)}
+      {...props}
+    />
+  );
+}
+
+export function SidebarContent({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
+  return <div className={cn("flex-1 space-y-4 overflow-y-auto px-3 py-4", className)} {...props} />;
+}
+
+export function SidebarFooter({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div
+      className={cn("border-t border-slate-100 px-4 py-3", className)}
+      {...props}
+    />
+  );
+}
+
+export function SidebarGroup({
+  label,
+  className,
+  children,
+}: {
+  label?: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className={cn("space-y-1", className)}>
+      {label && (
+        <p className="px-2.5 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
+          {label}
+        </p>
+      )}
+      <nav className="space-y-0.5">{children}</nav>
+    </div>
+  );
+}
+
+export interface SidebarItemProps extends AnchorHTMLAttributes<HTMLAnchorElement> {
+  active?: boolean;
+  icon?: ReactNode;
+}
+
+export function SidebarItem({
+  active = false,
+  icon,
+  className,
+  children,
+  ...props
+}: SidebarItemProps) {
+  return (
+    <a
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm font-medium transition-colors",
+        active
+          ? "bg-slate-900 text-white"
+          : "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
+        className,
+      )}
+      {...props}
+    >
+      {icon && <span className="shrink-0">{icon}</span>}
+      <span className="truncate">{children}</span>
+    </a>
+  );
+}

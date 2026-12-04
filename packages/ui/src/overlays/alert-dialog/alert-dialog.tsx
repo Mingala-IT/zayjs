@@ -1,0 +1,75 @@
+import { AlertDialog as BaseAlertDialog } from "@base-ui/react/alert-dialog";
+import { forwardRef, type HTMLAttributes, type ReactNode } from "react";
+import { cn } from "../../utils.js";
+
+export interface AlertDialogProps {
+  open?: boolean;
+  defaultOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  children: ReactNode;
+}
+
+export function AlertDialog({ open, defaultOpen, onOpenChange, children }: AlertDialogProps) {
+  return (
+    <BaseAlertDialog.Root open={open} defaultOpen={defaultOpen} onOpenChange={onOpenChange}>
+      {children}
+    </BaseAlertDialog.Root>
+  );
+}
+
+export const AlertDialogTrigger = BaseAlertDialog.Trigger;
+export const AlertDialogCancel = BaseAlertDialog.Close;
+
+export const AlertDialogContent = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(
+  function AlertDialogContent({ className, children, ...props }, ref) {
+    return (
+      <BaseAlertDialog.Portal>
+        <BaseAlertDialog.Backdrop className="fixed inset-0 z-50 bg-slate-900/35 backdrop-blur-[2px]" />
+        <BaseAlertDialog.Popup
+          ref={ref}
+          className={cn(
+            "fixed top-1/2 left-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-white p-6 shadow-2xl ring-1 ring-slate-900/10 outline-none",
+            className,
+          )}
+          {...props}
+        >
+          {children}
+        </BaseAlertDialog.Popup>
+      </BaseAlertDialog.Portal>
+    );
+  },
+);
+
+export function AlertDialogHeader({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
+  return <div className={cn("space-y-1.5", className)} {...props} />;
+}
+
+export function AlertDialogTitle({ className, ...props }: HTMLAttributes<HTMLHeadingElement>) {
+  return (
+    <BaseAlertDialog.Title
+      className={cn("text-base font-semibold text-slate-900", className)}
+      {...props}
+    />
+  );
+}
+
+export function AlertDialogDescription({
+  className,
+  ...props
+}: HTMLAttributes<HTMLParagraphElement>) {
+  return (
+    <BaseAlertDialog.Description
+      className={cn("text-sm text-slate-500", className)}
+      {...props}
+    />
+  );
+}
+
+export function AlertDialogFooter({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div
+      className={cn("mt-6 flex flex-wrap items-center justify-end gap-2", className)}
+      {...props}
+    />
+  );
+}
