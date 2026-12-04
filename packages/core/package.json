@@ -19,7 +19,7 @@
     "build": "tsup",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:unit": "vitest run src",
+    "test:unit": "vitest run src tests/unit",
     "test:integration": "vitest run .integration.test.ts",
     "test:workflow": "vitest run .workflow.test.ts"
   },

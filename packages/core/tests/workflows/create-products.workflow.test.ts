@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PostgresLinkStore, type LinkStore } from "@zay/db";
 import { WorkflowExecutionError } from "@zay/types";
-import { createTestDbClient, createTestZayKernel } from "./helpers/test-db.js";
+import { createTestDbClient, createTestZayKernel } from "../helpers/test-db.js";
 
 describe("createProductsWorkflow Saga (Hooks + LIFO Compensation Rollback)", () => {
   it("creates product, price sets, links, triggers productsCreated hook, and emits product.created", async () => {

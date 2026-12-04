@@ -2,12 +2,12 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { ConsoleNotificationProvider } from "../src/providers/defaults/console-notification.provider.js";
-import { FlatRateFulfillmentProvider } from "../src/providers/defaults/flat-rate-fulfillment.provider.js";
-import { FlatRateTaxProvider } from "../src/providers/defaults/flat-rate-tax.provider.js";
-import { LocalDiskStorageProvider } from "../src/providers/defaults/local-disk-storage.provider.js";
-import { ManualPaymentProvider } from "../src/providers/defaults/manual-payment.provider.js";
-import { ProviderRegistry } from "../src/providers/registry.js";
+import { ConsoleNotificationProvider } from "../../src/providers/defaults/console-notification.provider.js";
+import { FlatRateFulfillmentProvider } from "../../src/providers/defaults/flat-rate-fulfillment.provider.js";
+import { FlatRateTaxProvider } from "../../src/providers/defaults/flat-rate-tax.provider.js";
+import { LocalDiskStorageProvider } from "../../src/providers/defaults/local-disk-storage.provider.js";
+import { ManualPaymentProvider } from "../../src/providers/defaults/manual-payment.provider.js";
+import { ProviderRegistry } from "../../src/providers/registry.js";
 
 describe("ProviderRegistry & 5 Built-In Default Providers", () => {
   it("handles payment, fulfillment, tax, local disk storage, and notifications with zero plugins", async () => {

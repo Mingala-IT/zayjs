@@ -8,7 +8,7 @@ import type {
   OrderDTO,
   PaymentProvider,
 } from "@zay/types";
-import { createTestZayKernel } from "./helpers/test-db.js";
+import { createTestZayKernel } from "../helpers/test-db.js";
 
 function createTestKernel() {
   return createTestZayKernel(

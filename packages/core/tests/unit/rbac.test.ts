@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
-import { requirePermission, type ZayHonoEnv } from "../src/rbac/middleware.js";
-import { matchPermission, RbacService } from "../src/rbac/rbac-service.js";
+import { requirePermission, type ZayHonoEnv } from "../../src/rbac/middleware.js";
+import { matchPermission, RbacService } from "../../src/rbac/rbac-service.js";
 
 describe("Built-in RBAC Service & Middleware", () => {
   it("evaluates exact, resource wildcard, and global wildcard permissions", () => {

@@ -4,7 +4,9 @@
 
 # ZayJS Commerce Framework
 
-Modular, headless TypeScript commerce framework built with isolated domain modules, decoupled link pivots, Saga workflows, role-based access control, and unified Base UI apps.
+**ZayJS** is a modular, headless commerce framework built with TypeScript. It is designed around isolated domain modules, decoupled cross-module links, Saga workflows, role-based access control, and shared UI foundations.
+
+It provides a foundation for building commerce backends, merchant dashboards, and customer-facing storefronts.
 
 ## System Overview
 
@@ -12,10 +14,10 @@ Modular, headless TypeScript commerce framework built with isolated domain modul
 flowchart LR
   STORE["<b>Storefront</b><br/>Next.js 15 App"]:::entry
   ADMIN["<b>Admin Console</b><br/>Vite + React 19"]:::entry
-  API["<b>Zay Server</b><br/>Hono Edge HTTP"]:::ioc
+  API["<b>Zay Server</b><br/>Hono HTTP Server"]:::ioc
   CORE["<b>Core Modules</b><br/>Saga Workflows & RBAC"]:::app
   DATA["<b>Data Layer</b><br/>Drizzle + Link Pivots"]:::data
-  PG[("<b>PostgreSQL 18</b><br/>Isolated Schemas")]:::db
+  PG[("<b>PostgreSQL</b><br/>Isolated Domain Schemas")]:::db
   OUTBOX["<b>Event Outbox</b><br/>Signed Webhooks"]:::async
 
   STORE -->|"Store API"| API
@@ -33,48 +35,74 @@ flowchart LR
   classDef async fill:#ecfdf5,stroke:#059669,stroke-width:1.5px,color:#065f46,rx:6px,ry:6px;
 ```
 
+## Architecture Principles
+
+- **Isolated domains:** Each commerce domain owns its schema, services, and repositories.
+- **Decoupled relationships:** Cross-domain relationships are represented by link pivots rather than direct foreign-key dependencies between modules.
+- **Remote data access:** Cross-module data is accessed through the remote query layer instead of importing another module's database tables.
+- **Compensating workflows:** Multi-step operations use Saga workflows with compensating actions to handle failures.
+- **Provider-based integrations:** External services such as payments, fulfillment, tax, storage, and notifications are connected through provider interfaces.
+- **Explicit access control:** Admin and storefront access are separated and protected through authentication and permission checks.
+- **Extensible by design:** Plugins and extension points allow integrations and custom functionality without coupling them to the commerce kernel.
+
 ## Workspace Packages
 
-| Package | Role | Key Stack |
+| Package | Responsibility | Main Technologies |
 |---|---|---|
-| `@zay/config` | Centralized env loader, defaults, LAN & CORS helpers | TypeScript, Node ESM |
+| `@zay/config` | Environment loading, defaults, LAN and CORS helpers | TypeScript, Node.js ESM |
 | `@zay/utils` | Isomorphic currency, order, date, and error utilities | TypeScript, Intl |
-| `@zay/types` | Shared DTOs, interfaces, and Zod validation schemas | TypeScript, Zod |
-| `@zay/js-sdk` | Isomorphic typed client for Web, React Native, and server scripts | TypeScript, Fetch |
-| `@zay/db` | Drizzle ORM schemas, decoupled links, repositories | Drizzle ORM, PostgreSQL |
-| `@zay/core` | Commerce kernel, Saga workflows, RBAC, local queues & webhooks | Hono, Better Auth, Vitest |
+| `@zay/types` | Shared DTOs, interfaces, and validation schemas | TypeScript, Zod |
+| `@zay/js-sdk` | Typed client for web, React Native, and server-side use | TypeScript, Fetch |
+| `@zay/db` | Database schemas, link pivots, and repositories | Drizzle ORM, PostgreSQL |
+| `@zay/core` | Commerce modules, workflows, RBAC, queues, and webhooks | Hono, Better Auth |
 | `@zay/ui` | Shared accessible UI primitives | Base UI, Tailwind CSS v4 |
-| `@zay/admin-sdk` | Admin plugin slots, RBAC gates, extension hooks | React 19, TypeScript |
-| `create-zay-plugin` | CLI scaffolding for external commerce plugins | Node.js ESM |
-| `@zay/storage-s3` | Official S3, Cloudflare R2, and MinIO storage plugin | AWS SDK v3 |
-| `@zay/queue-bullmq` | Optional Redis + BullMQ distributed queue & rate-limit plugin | BullMQ, ioredis |
+| `@zay/admin-sdk` | Admin plugin slots, permission gates, and extension hooks | React 19, TypeScript |
+| `create-zay-plugin` | CLI for scaffolding external commerce plugins | Node.js ESM |
+| `@zay/storage-s3` | S3-compatible storage integration for S3, Cloudflare R2, and MinIO | AWS SDK v3 |
+| `@zay/queue-bullmq` | Optional distributed queue and rate-limiting integration | BullMQ, ioredis |
 | `@zay/server` | HTTP server runtime and static upload serving | Hono Node Server |
-| `@zay/admin` | Merchant operations dashboard | Vite, React Router, TanStack Query |
-| `@zay/storefront` | Customer-facing online store | Next.js 15 App Router |
-| `@zay/docs` | Fumadocs developer documentation site | Next.js 15, Fumadocs |
+| `@zay/admin` | Merchant operations dashboard | Vite, React, React Router, TanStack Query |
+| `@zay/storefront` | Customer-facing storefront application | Next.js 15 App Router |
+| `@zay/docs` | Developer documentation site | Next.js 15, Fumadocs |
 
-## Core Capabilities
+## Core Commerce Capabilities
 
-| Domain | Included Out of the Box |
+| Domain | Included Capabilities |
 |---|---|
-| **Catalog & Pricing** | `Products`, `Variants & CSV`, `Types & Tags`, `Multi-Image`, `Collections`, `Price Lists`, `Promotions & Campaigns` |
-| **Inventory & Shipping** | `Stock Locations`, `Reservations`, `Shipping Zones`, `Fulfillments` |
-| **Checkout & Orders** | `Carts`, `Payments`, `Tax Regions`, `Orders`, `Draft Orders`, `Order Edits` |
-| **Platform & Security** | `Regions`, `Sales Channels`, `API Keys & RBAC`, `Durable Outbox`, `OpenAPI 3.1` |
+| **Catalog & Pricing** | Products, variants, CSV operations, product types and tags, multiple images, collections, price lists, promotions, and campaigns |
+| **Inventory & Shipping** | Stock locations, inventory reservations, shipping zones, and fulfillments |
+| **Checkout & Orders** | Carts, payment flows, tax regions, orders, draft orders, and order edits |
+| **Platform & Security** | Regions, sales channels, API keys, RBAC, durable event outbox, and OpenAPI 3.1 |
 
-- **Modular Commerce**: Isolated domain services for catalog, inventory, checkout, orders, and regions.
-- **Zero Cross-Module FKs**: Modules connect via `defineLink(...)` pivots and `RemoteQueryEngine`—zero tangled SQL joins.
-- **Saga Workflows**: Multi-step checkouts, refunds, and fulfillments roll back automatically in reverse order on failure.
-- **Edge Security & Webhooks**: Rate limits, `Idempotency-Key` guards, RBAC, and HMAC-SHA256 webhooks backed by a durable outbox (plus optional BullMQ DLQ retries).
-- **OpenAPI 3.1 Contract**: Live schema served at `GET /openapi.json` alongside `/health` and `/health/ready`.
+## Key Features
+
+### Modular Commerce
+
+Commerce capabilities are organized into domain modules such as catalog, inventory, checkout, orders, and regions. Each module owns its data and business logic.
+
+### Decoupled Domain Relationships
+
+Modules are connected through `defineLink(...)` pivots and queried through `RemoteQueryEngine`. This keeps database ownership within each domain and avoids direct cross-module table dependencies.
+
+### Saga Workflows
+
+Multi-step operations such as checkout, refunds, and fulfillment are coordinated through workflows. When a step fails, completed steps can run their registered compensating actions in reverse order.
+
+### Security and API Reliability
+
+The platform includes authentication, role-based permissions, rate limiting, and `Idempotency-Key` handling. Webhook delivery is backed by a durable outbox and HMAC-SHA256 signatures. The optional BullMQ integration provides distributed queue capabilities.
+
+### API Contract
+
+The server exposes an OpenAPI 3.1 schema at `GET /openapi.json`, along with `/health` and `/health/ready` endpoints.
 
 ## Getting Started
 
 ### Prerequisites
 
-- Node.js 22+
-- pnpm 8+
-- PostgreSQL 16+ (required)
+- Node.js 22 or later
+- pnpm 8 or later
+- PostgreSQL 16 or later
 
 ### Installation
 
@@ -82,30 +110,64 @@ flowchart LR
 # 1. Install workspace dependencies
 pnpm install
 
-# 2. Configure environment variables
+# 2. Create your local environment file
 cp .env.example .env
 
-# 3. Run database migrations and seed demo catalog
+# 3. Run database migrations and seed the demo catalog
 pnpm db:migrate
 pnpm db:seed
 
-# 4. Build all packages and apps
+# 4. Build workspace packages and applications
 pnpm build
 ```
 
+Configure the required database connection and other environment variables in `.env` before running migrations.
+
 ### Development Servers
 
+Run each application in a separate terminal:
+
 ```bash
-# Start API Server (:9000), Admin (:5173), and Storefront (:3000)
+# API server (port 9000)
 pnpm --filter @zay/server dev
+
+# Admin dashboard (port 5173)
 pnpm --filter @zay/admin dev
+
+# Storefront (port 3000)
 pnpm --filter @zay/storefront dev
 ```
 
-### Verification Commands
+## Testing and Verification
+
+ZayJS uses Vitest for automated tests. Tests are organized by the behavior and system boundary they verify.
+
+| Test Type | Naming Convention | Purpose |
+|---|---|---|
+| **Unit** | `*.test.ts` | Verify isolated business logic and utilities |
+| **Integration** | `*.integration.test.ts` | Verify interactions with the database, repositories, and module boundaries |
+| **Workflow** | `*.workflow.test.ts` | Verify multi-step commerce flows, failure handling, and compensating actions |
+
+Run the repository verification commands from the workspace root:
 
 ```bash
-pnpm build      # Build all workspace packages, plugins, and apps
-pnpm typecheck  # Strict TypeScript check across all workspace projects
-pnpm test       # Run all Vitest suites across packages and plugins
+pnpm build      # Build packages, plugins, and applications
+pnpm typecheck  # Type-check workspace projects
+pnpm test       # Run the configured Vitest test suites
 ```
+
+A bug fix should include a regression test where practical. Changes to workflows should cover both successful execution and relevant failure/compensation paths.
+
+## Project Status
+
+ZayJS is an actively developed framework. Review the repository, documentation, and current test results before using it as the foundation for a production commerce deployment.
+
+## Contributing
+
+Contributions, issue reports, and thoughtful technical feedback are welcome. For substantial changes, open an issue first to discuss the proposed design and its impact on the framework's architecture.
+
+Please keep changes consistent with the project's domain boundaries, package responsibilities, and testing conventions.
+
+## License
+
+See the [LICENSE](LICENSE) file.

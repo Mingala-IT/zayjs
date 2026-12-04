@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { PostgresWorkflowExecutionRepository } from "@zay/db";
 import { WorkflowExecutionError } from "@zay/types";
-import { createTestDbClient, createTestZayKernel } from "./helpers/test-db.js";
+import { createTestDbClient, createTestZayKernel } from "../helpers/test-db.js";
 import {
   createStep,
   createWorkflow,
   stepResponse,
   WorkflowEngine,
-} from "../src/workflow/engine.js";
+} from "../../src/workflow/engine.js";
 
 describe("WorkflowEngine (Durable Checkpoints + Saga Compensations + Recovery)", () => {
   it("executes multi-step workflows, persists per-step checkpoints, and emits hooks", async () => {
