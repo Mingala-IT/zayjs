@@ -1,0 +1,33 @@
+---
+title: "@zay/core"
+description: Core headless commerce engine, Saga workflows, Hono routers, Better Auth, and RBAC.
+---
+
+`@zay/core` (`packages/core`) coordinates ZayJS domain services, multi-step Saga workflows, HTTP routing, authentication, RBAC, durable event outbox, and plugin loading.
+
+## Responsibilities
+
+- Boot `createZayKernel(config, options)` and wire all core domain services.
+- Execute multi-step mutations via `WorkflowEngine` (`completeCart`, `createProducts`, `createFulfillment`, `shipFulfillment`, `refundPayment`, `createOrderExchange`, `createOrderClaim`).
+- Isolate `/auth/admin/*` and `/auth/store/*` Better Auth sessions and guard Admin routes with `requirePermission(...)`.
+- Provide zero-Redis single-node defaults (`LocalOutboxQueue`, `LocalCronAdapter`, `InMemoryRateLimitStore`, `InMemoryCacheStore`).
+
+## Usage
+
+```ts
+import { createZayKernel } from "@zay/core";
+import { createDbClient } from "@zay/db";
+
+const dbClient = createDbClient(process.env.DATABASE_URL!);
+const kernel = await createZayKernel({}, { dbClient });
+```
+
+## Development
+
+```bash
+pnpm --filter @zay/core build
+pnpm --filter @zay/core typecheck
+pnpm --filter @zay/core test:unit
+pnpm --filter @zay/core test:integration
+pnpm --filter @zay/core test:workflow
+```

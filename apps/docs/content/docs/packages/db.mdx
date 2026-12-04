@@ -1,0 +1,31 @@
+---
+title: "@zay/db"
+description: PostgreSQL schemas, Drizzle migrations, repositories, module links, and RemoteQueryEngine.
+---
+
+`@zay/db` (`packages/db`) owns all PostgreSQL persistence, isolated domain tables, Drizzle migrations, repositories, `defineLink(...)` pivots, and `RemoteQueryEngine`.
+
+## Responsibilities
+
+- Maintain isolated Drizzle schemas (`src/schemas/*.ts`) and SQL migrations (`drizzle/`).
+- Implement `Postgres*Repository` classes with transaction and `FOR UPDATE` locking support.
+- Manage cross-module pivot tables via `LinkRegistry` / `PostgresLinkStore` and graph queries via `RemoteQueryEngine`.
+
+## Usage
+
+```ts
+import { createDbClient, PostgresOrderRepository } from "@zay/db";
+
+const client = createDbClient(process.env.DATABASE_URL!);
+const orderRepo = new PostgresOrderRepository(client.db);
+```
+
+## Development
+
+```bash
+pnpm --filter @zay/db build
+pnpm --filter @zay/db typecheck
+pnpm --filter @zay/db test:integration
+pnpm --filter @zay/db db:generate
+pnpm --filter @zay/db db:migrate
+```

@@ -1,0 +1,43 @@
+---
+title: Zay Server (@zay/server)
+description: Hono HTTP runtime and worker entrypoint for ZayJS.
+---
+
+`@zay/server` (`apps/server`) is the HTTP server runtime that boots `@zay/core`, connects to PostgreSQL via `@zay/db`, loads plugins from `zay.config.ts`, and serves Store, Admin, Auth, OpenAPI, and health endpoints.
+
+## Responsibilities
+
+- Initialize `createDbClient(DATABASE_URL)` and `createZayKernel(...)`.
+- Apply CORS and trusted origin rules from `@zay/config`.
+- Serve local disk uploads when using `LocalDiskStorageProvider`.
+- Run background queue/cron workers according to `WORKER_MODE`.
+
+## Main Features
+
+- **HTTP Endpoints**: Mounts `/store/*`, `/admin/*`, `/auth/admin/*`, `/auth/store/*`, `/openapi.json`, `/health`, and `/health/ready`.
+- **Horizontal Scaling**: Supports `WORKER_MODE=all | web | worker` when paired with `@zay/queue-bullmq`.
+- **LAN Development**: Supports local network access in non-production environments via `ALLOW_LAN_ORIGINS`.
+
+## Technology Stack & Integrations
+
+- **Runtime**: Node.js 22+, Hono, `@hono/node-server`
+- **Internal Dependencies**: `@zay/core`, `@zay/db`, `@zay/config`
+
+## Local Development
+
+```bash
+pnpm db:migrate
+pnpm db:seed
+pnpm --filter @zay/server dev
+```
+
+### Environment Variables
+
+- `DATABASE_URL` (required)
+- `AUTH_SECRET` (required in production)
+- `AUTH_URL` (default `http://localhost:9000`)
+- `PORT` (default `9000`)
+- `REDIS_URL` (optional, enables `@zay/queue-bullmq`)
+- `WORKER_MODE` (`all | web | worker`, default `all`)
+- `STORAGE_DIR` (default `./uploads`)
+- `CORS_ORIGINS` / `ALLOW_LAN_ORIGINS`

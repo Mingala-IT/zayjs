@@ -1,0 +1,48 @@
+---
+title: Project Structure
+description: Monorepo layout across apps, packages, and first-party plugins.
+---
+
+ZayJS is organized as a **pnpm workspace** monorepo so core commerce logic, persistence, UI components, SDKs, plugins, and applications remain cleanly decoupled.
+
+## Workspace Layout
+
+```text
+zayjs-framework/
+├── apps/
+│   ├── server/         # @zay/server — Hono HTTP API runtime
+│   ├── admin/          # @zay/admin — Vite + React 19 merchant console
+│   ├── storefront/     # @zay/storefront — Next.js 15 customer storefront
+│   └── docs/           # @zay/docs — Fumadocs documentation site
+├── packages/
+│   ├── config/         # @zay/config — Env loading, ports, CORS, origin helpers
+│   ├── utils/          # @zay/utils — Currency, handle, order, and SemVer helpers
+│   ├── types/          # @zay/types — DTOs, provider contracts, plugin types
+│   ├── db/             # @zay/db — Drizzle schemas, migrations, repositories, RemoteQuery
+│   ├── core/           # @zay/core — Commerce kernel, services, Saga workflows, RBAC
+│   ├── js-sdk/         # @zay/js-sdk — Typed HTTP client for web, mobile, and server
+│   ├── admin-sdk/      # @zay/admin-sdk — Admin widget/route extension & RBAC helpers
+│   ├── ui/             # @zay/ui — Base UI + Tailwind v4 component system (ZayUI)
+│   └── create-plugin/  # create-zay-plugin — Plugin scaffolding CLI
+├── plugins/
+│   ├── notify-email/   # @zay/notify-email — Resend, SendGrid, and SMTP email plugin
+│   ├── queue-bullmq/   # @zay/queue-bullmq — Redis + BullMQ scale plugin
+│   └── storage-s3/     # @zay/storage-s3 — S3-compatible object storage plugin
+├── zay.config.ts       # Root plugin and runtime configuration
+├── AGENTS.md           # Engineering and testing constitution
+└── package.json        # Workspace scripts and packageManager (pnpm@8.15.9)
+```
+
+## Dependency Direction
+
+- **Foundation contracts**: `@zay/types`, `@zay/config`, and `@zay/utils` sit at the base with zero runtime framework coupling.
+- **Persistence & Kernel**: `@zay/db` owns PostgreSQL schemas and repositories; `@zay/core` implements domain services, workflows, and HTTP routers.
+- **Plugins**: `@zay/notify-email`, `@zay/queue-bullmq`, and `@zay/storage-s3` depend on `@zay/types` (never internal `@zay/core` or `@zay/db` internals).
+- **Applications**: `@zay/admin` and `@zay/storefront` communicate with `@zay/server` strictly through `@zay/js-sdk` and render components from `@zay/ui`.
+
+## Related Documentation
+
+- [Applications](/docs/applications)
+- [Packages](/docs/packages)
+- [Plugins](/docs/plugins)
+- [Architecture Overview](/docs/concepts/architecture)

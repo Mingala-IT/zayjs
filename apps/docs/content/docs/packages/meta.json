@@ -1,0 +1,15 @@
+{
+  "title": "Packages",
+  "pages": [
+    "index",
+    "core",
+    "db",
+    "ui",
+    "js-sdk",
+    "admin-sdk",
+    "types",
+    "config",
+    "utils",
+    "create-plugin"
+  ]
+}

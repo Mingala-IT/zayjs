@@ -1,0 +1,16 @@
+---
+title: "@zay/config"
+description: Centralized environment loading, default ports, CORS, and origin resolution.
+---
+
+`@zay/config` (`packages/config`) parses runtime environment variables (`loadEnv`), defines default ports (`PORTS`), and resolves CORS and Better Auth trusted origins (`resolveCorsOrigin`, `createTrustedOriginsResolver`).
+
+Client apps use `@zay/config/client` (`resolveClientApiUrl`) to resolve API URLs safely across SSR, localhost, and LAN testing.
+
+## Development
+
+```bash
+pnpm --filter @zay/config build
+pnpm --filter @zay/config typecheck
+pnpm --filter @zay/config test
+```

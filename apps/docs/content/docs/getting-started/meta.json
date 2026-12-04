@@ -3,6 +3,7 @@
   "pages": [
     "installation",
     "first-store",
-    "configuration"
+    "configuration",
+    "project-structure"
   ]
 }

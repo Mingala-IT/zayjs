@@ -1,0 +1,36 @@
+---
+title: Zay Admin (@zay/admin)
+description: Merchant operations dashboard built with Vite, React 19, and TanStack Query.
+---
+
+`@zay/admin` (`apps/admin`) is the merchant dashboard for operating stores, managing catalogs, processing orders, and configuring platform settings.
+
+## Responsibilities
+
+- Provide merchant UI across catalog, pricing, promotions, inventory, orders, customers, and settings.
+- Route all backend requests through `@zay/js-sdk` (no direct `fetch()` in feature components).
+- Enforce UI permission gates via `@zay/admin-sdk` and auto-mount plugin extensions via `virtual:zay-admin-extensions`.
+
+## Main Features
+
+- **Authentication & Team**: First-admin setup, login, password reset, team invitations, and RBAC role management.
+- **Catalog & Pricing**: Products, variants, collections, categories, price lists, promotions, and campaigns.
+- **Orders & Inventory**: Order timelines, split fulfillments, shipments, refunds, draft orders, and stock levels.
+- **Operations**: Regions, tax rates, shipping options, sales channels, API keys, webhooks, and workflow runs.
+
+## Technology Stack & Integrations
+
+- **Stack**: Vite 6, React 19, React Router 7, TanStack Query, React Hook Form, Zod, Tailwind CSS v4
+- **Internal Dependencies**: `@zay/js-sdk`, `@zay/admin-sdk`, `@zay/ui`, `@zay/types`, `@zay/utils`, `@zay/config`
+- **Tailwind CSS v4**: Configured with `@source "../../../packages/ui/src";` to scan `@zay/ui` classes.
+
+## Local Development
+
+```bash
+pnpm --filter @zay/admin dev
+```
+
+### Environment Variables
+
+- `ADMIN_PORT` (optional, default `5173`)
+- `VITE_ZAY_SERVER_URL` (optional explicit API base URL)

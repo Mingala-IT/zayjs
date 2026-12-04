@@ -1,0 +1,31 @@
+---
+title: "@zay/admin-sdk"
+description: Admin UI extension registration and RBAC permission matching helpers.
+---
+
+`@zay/admin-sdk` (`packages/admin-sdk`) lets plugins declare Admin widgets and routes (`defineAdminExtension`) and filter visibility using wildcard-capable RBAC permissions.
+
+```tsx
+import { defineAdminExtension } from "@zay/admin-sdk";
+
+export const adminExtension = defineAdminExtension({
+  pluginName: "loyalty-plugin",
+  widgets: [
+    {
+      id: "loyalty-widget",
+      zone: "order.details.after",
+      order: 50,
+      requiredPermission: "orders:read",
+      component: () => <div>Loyalty Points</div>,
+    },
+  ],
+});
+```
+
+## Development
+
+```bash
+pnpm --filter @zay/admin-sdk build
+pnpm --filter @zay/admin-sdk typecheck
+pnpm --filter @zay/admin-sdk test
+```

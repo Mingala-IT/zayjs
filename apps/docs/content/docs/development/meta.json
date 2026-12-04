@@ -1,0 +1,9 @@
+{
+  "title": "Development",
+  "pages": [
+    "testing",
+    "building-and-ci",
+    "creating-a-package",
+    "contributing"
+  ]
+}

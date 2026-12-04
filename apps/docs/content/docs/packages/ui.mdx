@@ -1,0 +1,37 @@
+---
+title: "@zay/ui"
+description: Accessible, composable React 19 UI library powered by Base UI and Tailwind CSS v4.
+---
+
+`@zay/ui` (`packages/ui`) is the ZayUI React 19 component library built on `@base-ui/react`, `clsx`, `tailwind-merge` (`cn()`), and Tailwind CSS v4.
+
+## Subpath Exports
+
+| Import Path | Included Components |
+|---|---|
+| `@zay/ui` | Root re-exports of primitives, overlays, forms, data display, layout, feedback, `StatusBadge`, `ZayLogo`, `cn` |
+| `@zay/ui/primitives` | `Button`, `IconButton`, `Input`, `Textarea`, `Label`, `Separator`, `Checkbox`, `RadioGroup`, `Switch`, `Select` |
+| `@zay/ui/overlays` | `Dialog`, `DialogModal`, `AlertDialog`, `AlertDialogAction`, `Drawer`, `Popover`, `Tooltip`, `DropdownMenu`, `ContextMenu` |
+| `@zay/ui/forms` | `Field`, `Form`, `NumberInput`, `Combobox`, `DatePicker`, `DateRangePicker` |
+| `@zay/ui/data-display` | `Badge`, `Avatar`, `Table`, `DataTable`, `Pagination`, `Progress`, `Skeleton` |
+| `@zay/ui/layout` | `Card`, `PageHeader`, `EmptyState`, `ScrollArea`, `Breadcrumb`, `StatCard`, `Sidebar`, `Tabs`, `Accordion`, `Collapsible` |
+| `@zay/ui/feedback` | `Alert`, `ToastProvider`, `useToast`, `Spinner` |
+| `@zay/ui/commerce` | `ProductCard`, `ProductSelector`, `ProductVariantSelector`, `WarehouseSelector`, `PriceDisplay`, `DiscountBadge`, `CurrencyInput`, `StatusBadge`, `OrderStatus`, `PaymentStatus`, `InventoryStatus`, `StockIndicator`, `OrderTimeline` |
+| `@zay/ui/tokens.css` | CSS custom properties (`--zay-bg`, `--zay-fg`, `--zay-primary`, `--zay-border`, `--zay-danger`) for light/dark theming |
+
+## Tailwind CSS v4 Setup
+
+Consuming Tailwind v4 apps must declare `@source` so ZayUI utility classes are included:
+
+```css
+@import "tailwindcss";
+@source "../../../packages/ui/src";
+```
+
+## Development
+
+```bash
+pnpm --filter @zay/ui build
+pnpm --filter @zay/ui typecheck
+pnpm --filter @zay/ui test
+```

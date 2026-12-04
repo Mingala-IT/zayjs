@@ -1,0 +1,25 @@
+---
+title: "@zay/js-sdk"
+description: Typed HTTP client SDK for Storefront, Admin, React Native, and server integrations.
+---
+
+`@zay/js-sdk` (`packages/js-sdk`) provides a typed client (`createZaySDK` / `ZaySDK`) covering `.store`, `.admin`, and `.auth` namespaces with cookie, bearer token, and API-key authentication strategies plus automatic `Idempotency-Key` support.
+
+```ts
+import { createZaySDK } from "@zay/js-sdk";
+
+const sdk = createZaySDK({
+  baseUrl: "http://localhost:9000",
+  auth: { type: "cookie" },
+});
+```
+
+See the dedicated [Client SDK guides](/docs/sdk) for Storefront, Admin, and error-handling examples.
+
+## Development
+
+```bash
+pnpm --filter @zay/js-sdk build
+pnpm --filter @zay/js-sdk typecheck
+pnpm --filter @zay/js-sdk test
+```

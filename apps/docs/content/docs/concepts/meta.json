@@ -3,7 +3,9 @@
   "pages": [
     "architecture",
     "domain-isolation",
+    "module-links-and-queries",
     "workflows",
+    "providers",
     "auth-and-rbac",
     "scale-and-queues"
   ]

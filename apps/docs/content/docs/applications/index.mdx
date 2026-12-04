@@ -1,0 +1,20 @@
+---
+title: Applications Overview
+description: Production-ready server, merchant admin, storefront, and documentation apps in ZayJS.
+---
+
+ZayJS includes four applications under `apps/`:
+
+| Application | Package | Stack | Default Port |
+|---|---|---|---|
+| **Zay Server** | `@zay/server` | Hono, Node.js, Drizzle ORM | `9000` |
+| **Zay Admin** | `@zay/admin` | Vite, React 19, React Router, TanStack Query | `5173` |
+| **Zay Storefront** | `@zay/storefront` | Next.js 15 App Router, React 19, Tailwind CSS v4 | `3000` |
+| **Zay Docs** | `@zay/docs` | Next.js 15, Fumadocs v15 | `3001` |
+
+<Cards>
+  <Card title="Zay Server" description="Hono HTTP API runtime and worker entrypoint." href="/docs/applications/server" />
+  <Card title="Zay Admin" description="Merchant operations dashboard." href="/docs/applications/admin" />
+  <Card title="Zay Storefront" description="Customer-facing Next.js 15 storefront." href="/docs/applications/storefront" />
+  <Card title="Zay Docs" description="Fumadocs ecosystem documentation hub." href="/docs/applications/docs" />
+</Cards>

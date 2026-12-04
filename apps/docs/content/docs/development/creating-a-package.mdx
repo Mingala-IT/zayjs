@@ -1,0 +1,14 @@
+---
+title: Creating a Package
+description: Conventions for adding a new workspace package under packages/.
+---
+
+Internal packages live under `packages/<name>` and share `tsconfig.base.json` and `tsup` build conventions.
+
+## Checklist
+
+1. Create `packages/<name>/package.json` with `"type": "module"`, explicit `"exports"`, `"build": "tsup"`, `"typecheck": "tsc --noEmit"`, and `"test": "vitest run"`.
+2. Extend `../../tsconfig.base.json` in `tsconfig.json`.
+3. Configure `tsup.config.ts` with `format: ["esm"]`, `dts: true`, and `clean: true`.
+4. Add unit tests (`*.test.ts`) and a concise `README.md`.
+5. Register the package in root `package.json` build/test scripts if it should run in CI.

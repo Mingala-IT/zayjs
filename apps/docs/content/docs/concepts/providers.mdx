@@ -1,0 +1,44 @@
+---
+title: Providers
+description: Pluggable provider interfaces for payments, fulfillment, tax, storage, notifications, and search.
+---
+
+ZayJS isolates external service integrations behind typed contracts in `@zay/types` and resolves them at runtime through `ProviderRegistry` in `@zay/core`.
+
+## Built-in Default Providers
+
+Out of the box, `@zay/core` registers single-node defaults so you can develop locally without external SaaS accounts:
+
+| Category | Built-in Default | Production Plugin Alternative |
+|---|---|---|
+| **Payment** | `ManualPaymentProvider` (`manual`) | Custom `PaymentProvider` plugin |
+| **Fulfillment** | `FlatRateFulfillmentProvider` (`flat-rate`) | Custom `FulfillmentProvider` plugin |
+| **Tax** | `FlatRateTaxProvider` (`flat-rate`) | Custom `TaxProvider` plugin |
+| **Storage** | `LocalDiskStorageProvider` (`local-disk`) | [`@zay/storage-s3`](/docs/plugins/storage-s3) |
+| **Notification** | `ConsoleNotificationProvider` (`console`) | [`@zay/notify-email`](/docs/plugins/notify-email) |
+| **Search** | `BasicSearchProvider` (`basic`) | Custom `SearchProvider` plugin |
+
+## Registering a Provider in a Plugin
+
+Plugins receive `ctx.providers` during `setup(ctx)` and can register implementations and set defaults:
+
+```ts
+import { definePlugin } from "@zay/types";
+
+export function customStoragePlugin() {
+  return definePlugin({
+    name: "custom-storage",
+    version: "0.1.0",
+    setup(ctx) {
+      ctx.providers.register("storage", myProvider);
+      ctx.providers.setDefault("storage", myProvider.id);
+    },
+  });
+}
+```
+
+## Related Documentation
+
+- [Plugins Overview](/docs/plugins)
+- [Build a Plugin](/docs/plugins/build-a-plugin)
+- [`@zay/types` Package](/docs/packages/types)

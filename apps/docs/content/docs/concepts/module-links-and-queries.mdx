@@ -1,0 +1,48 @@
+---
+title: Module Links and Remote Queries
+description: Decoupled cross-domain relationships using defineLink and RemoteQueryEngine.
+---
+
+In ZayJS, commerce modules never import each other's Drizzle tables or execute cross-module SQL `JOIN`s directly. Instead, relationships are declared as link pivots with `defineLink(...)` and queried through `RemoteQueryEngine`.
+
+## Defining Module Links
+
+`defineLink(...)` in `@zay/db` binds two module entities via an independent Drizzle pivot table (for example, `product_variant` to `inventory_item`, or `sales_channel` to `stock_location`).
+
+```ts
+import { defineLink } from "@zay/db";
+import { products } from "../schemas/product.js";
+import { salesChannels } from "../schemas/sales-channel.js";
+
+export const productSalesChannelLink = defineLink(
+  { module: "product", table: products, field: "id" },
+  { module: "sales_channel", table: salesChannels, field: "id" },
+);
+```
+
+## Querying Across Modules (`RemoteQueryEngine`)
+
+`ctx.remoteQuery.graph(...)` and `graphWithCount(...)` resolve nested entity graphs across module boundaries in batches without coupling domain services:
+
+```ts
+const orders = await ctx.remoteQuery.graph<{
+  id: string;
+  displayId?: number;
+  email?: string | null;
+}>({
+  entity: "order",
+  filters: { id: orderId },
+  fields: ["id", "displayId", "email"],
+});
+```
+
+## Supported Capabilities
+
+- Nested graph traversal (for example `variants.price_set`).
+- Operator filters (`$in`, `$gt`, `$contains`).
+- Dot-path field projection, multi-key sorting, and paginated queries (`graphWithCount`).
+
+## Related Documentation
+
+- [Domain Isolation](/docs/concepts/domain-isolation)
+- [`@zay/db` Package](/docs/packages/db)

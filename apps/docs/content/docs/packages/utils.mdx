@@ -1,0 +1,18 @@
+---
+title: "@zay/utils"
+description: Isomorphic currency, handle slugification, order formatting, and SemVer helpers.
+---
+
+`@zay/utils` (`packages/utils`) provides zero-dependency pure helpers shared across server and browser packages:
+
+- **Currency**: `toMajorAmount`, `toMinorAmount`, `formatCurrencyAmount`, `getCurrencyDecimals` (with zero-decimal `MMK`/`JPY` and three-decimal `BHD`/`KWD` support).
+- **Handles**: `slugifyHandle`, `isValidHandle` (Unicode/Myanmar-safe).
+- **Orders & SemVer**: `formatOrderNumber`, `parseSemver`, `compareSemver`, `satisfiesSemverRange`.
+
+## Development
+
+```bash
+pnpm --filter @zay/utils build
+pnpm --filter @zay/utils typecheck
+pnpm --filter @zay/utils test
+```

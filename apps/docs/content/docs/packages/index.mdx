@@ -1,0 +1,18 @@
+---
+title: Packages Overview
+description: Modular TypeScript packages powering the ZayJS ecosystem.
+---
+
+All nine packages under `packages/` have focused responsibilities and strict dependency boundaries:
+
+| Package | Responsibility |
+|---|---|
+| [`@zay/core`](/docs/packages/core) | Commerce kernel, domain services, Saga workflows, Hono routers, Better Auth, RBAC |
+| [`@zay/db`](/docs/packages/db) | Drizzle schemas, migrations, PostgreSQL repositories, `defineLink`, `RemoteQueryEngine` |
+| [`@zay/ui`](/docs/packages/ui) | Base UI + Tailwind CSS v4 React 19 component library (ZayUI) |
+| [`@zay/js-sdk`](/docs/packages/js-sdk) | Typed HTTP client for Storefront, Admin, React Native, and server scripts |
+| [`@zay/admin-sdk`](/docs/packages/admin-sdk) | Admin extension registration and RBAC permission helpers |
+| [`@zay/types`](/docs/packages/types) | Shared DTOs, provider interfaces, plugin contracts, and workflow types |
+| [`@zay/config`](/docs/packages/config) | Centralized env parsing, default ports, CORS, and origin resolution |
+| [`@zay/utils`](/docs/packages/utils) | Currency math, handle slugification, order formatting, and SemVer helpers |
+| [`create-zay-plugin`](/docs/packages/create-plugin) | CLI scaffolder for standalone ZayJS plugins |

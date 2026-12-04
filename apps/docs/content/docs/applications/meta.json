@@ -1,0 +1,10 @@
+{
+  "title": "Applications",
+  "pages": [
+    "index",
+    "server",
+    "admin",
+    "storefront",
+    "docs"
+  ]
+}

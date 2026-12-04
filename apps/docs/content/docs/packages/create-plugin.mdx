@@ -1,0 +1,22 @@
+---
+title: "create-zay-plugin"
+description: CLI tool for scaffolding standalone ZayJS commerce plugins.
+---
+
+`create-zay-plugin` (`packages/create-plugin`) scaffolds a TypeScript plugin package pre-configured with a Hono backend entrypoint (`src/index.ts`), an Admin UI extension (`src/admin.tsx`), `tsup` build config, and `AGENTS.md` guidelines.
+
+## Usage
+
+```bash
+npx create-zay-plugin zay-plugin-loyalty
+cd zay-plugin-loyalty
+pnpm install && pnpm build
+```
+
+## Development
+
+```bash
+pnpm --filter create-zay-plugin build
+pnpm --filter create-zay-plugin typecheck
+pnpm --filter create-zay-plugin test
+```

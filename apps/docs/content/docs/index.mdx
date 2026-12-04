@@ -1,41 +1,41 @@
 ---
 title: Introduction
-description: Open-source TypeScript commerce engine with Admin, Storefront, and SDK.
+description: Open-source TypeScript commerce engine with Admin, Storefront, SDK, UI system, and plugins.
 ---
 
 **ZayJS** is an open-source headless commerce framework written in **TypeScript**.
 
-It ships with a fast Hono API backed by PostgreSQL + Drizzle ORM, a merchant Admin Console, a customer Next.js Storefront, and an end-to-end typed `@zay/js-sdk` for web, React Native, and backend scripts. Every commerce domain stays cleanly decoupled, and you can extend payments, media storage, search, queues, or Admin screens through `zay.config.ts` without modifying core code.
+It ships with a Hono API backed by PostgreSQL + Drizzle ORM, a Vite + React 19 Admin Console, a Next.js 15 Storefront, a Base UI component library (`@zay/ui`), and an end-to-end typed `@zay/js-sdk` for web, React Native, and backend scripts. Every commerce domain stays cleanly decoupled, and you can extend storage, notifications, queues, payments, or Admin screens through `zay.config.ts` without modifying core code.
 
 ## What You Get
 
-- **Modular Database**: Domain schemas stay isolated and link cleanly with `defineLink(...)`.
-- **Safe Checkouts**: Multi-step workflows automatically roll back if any step fails.
-- **Scale on Demand**: Start with PostgreSQL, or add `@zay/queue-bullmq` for Redis workers.
-- **Zero-Touch Plugins**: Add storage, payments, search, or Admin UI directly in `zay.config.ts`.
-- **Web & Mobile Ready**: Isolated Admin and Customer auth with web cookies and mobile Bearer tokens.
+- **Modular Database**: Domain schemas stay isolated in `@zay/db` and link cleanly with `defineLink(...)`.
+- **Safe Checkouts**: Multi-step Saga workflows in `@zay/core` roll back in reverse order if any step fails.
+- **Scale on Demand**: Start with zero-Redis PostgreSQL, or add `@zay/queue-bullmq` for Redis workers.
+- **Zero-Touch Plugins**: Add S3 storage, email notifications, queues, or Admin extensions in `zay.config.ts`.
+- **Web & Mobile Ready**: Isolated Admin and Customer auth with web cookies, mobile Bearer tokens, and API keys.
 
-## Start Here
+## Explore the Ecosystem
 
 <Cards>
   <Card
-    title="Installation"
-    description="Set up PostgreSQL and run ZayJS locally in minutes."
+    title="Getting Started"
+    description="Install dependencies, configure PostgreSQL, and launch your first store."
     href="/docs/getting-started/installation"
   />
   <Card
-    title="Your First Store"
-    description="Create a store, add a product, and place a test order."
-    href="/docs/getting-started/first-store"
+    title="Applications"
+    description="Explore @zay/server, @zay/admin, @zay/storefront, and @zay/docs."
+    href="/docs/applications"
   />
   <Card
-    title="Client SDK (@zay/js-sdk)"
-    description="Connect Next.js, React Native, or Node scripts with full types."
-    href="/docs/sdk"
+    title="Packages"
+    description="Reference @zay/core, @zay/db, @zay/ui, @zay/js-sdk, and foundation packages."
+    href="/docs/packages"
   />
   <Card
-    title="Plugins & Providers"
-    description="Add custom payments, S3 storage, BullMQ queues, or Admin screens."
+    title="Plugins"
+    description="Configure @zay/notify-email, @zay/storage-s3, @zay/queue-bullmq, or build your own."
     href="/docs/plugins"
   />
 </Cards>

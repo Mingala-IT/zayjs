@@ -1,0 +1,27 @@
+---
+title: Building and CI
+description: Workspace build commands, type checking, and GitHub Actions CI pipeline.
+---
+
+ZayJS builds packages with `tsup`, Admin with Vite, and Storefront/Docs with Next.js 15.
+
+## Workspace Commands
+
+```bash
+pnpm install
+pnpm build
+pnpm typecheck
+pnpm test:unit
+pnpm test:integration
+pnpm test:workflow
+```
+
+## GitHub Actions CI
+
+`.github/workflows/ci.yml` runs on every `push` and `pull_request` targeting `main` and `develop`:
+
+1. Installs dependencies using the repository's declared `"packageManager": "pnpm@8.15.9"` (`pnpm install --frozen-lockfile`).
+2. Builds all 16 workspace targets (`pnpm build`).
+3. Runs `pnpm typecheck` across all workspace projects.
+4. Verifies all `packages/core/tests/` files are classified into unit, integration, or workflow suites.
+5. Executes `pnpm test:unit`, `pnpm test:integration`, and `pnpm test:workflow`.

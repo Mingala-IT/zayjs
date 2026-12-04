@@ -1,0 +1,29 @@
+---
+title: Testing Standards
+description: Mandatory Unit, Integration, and Workflow testing conventions across ZayJS.
+---
+
+ZayJS uses **Vitest** across all packages and plugins, paired with isolated **PGlite** (`@electric-sql/pglite`) instances running real Drizzle migrations for database and workflow suites.
+
+## Test Categories
+
+| Category | Naming Convention | Purpose |
+|---|---|---|
+| **Unit** | `*.test.ts` | Colocated with source modules (or `packages/core/tests/unit/`) to verify isolated business logic, utilities, and UI components |
+| **Integration** | `*.integration.test.ts` | Placed in `packages/*/tests/` to verify real PGlite CRUD, SQL constraints, transactions, concurrency, and Better Auth + RBAC boundaries |
+| **Workflow** | `*.workflow.test.ts` | Placed in `packages/core/tests/workflows/` to verify Saga execution, step failures, LIFO compensation, and HTTP `Idempotency-Key` replay |
+
+## Running Tests
+
+```bash
+pnpm test:unit
+pnpm test:integration
+pnpm test:workflow
+pnpm test
+```
+
+## Regression & Quality Rules
+
+- Every bug fix must include a regression test reproducing the original issue.
+- Never delete tests, weaken assertions, or mock database calls in integration tests to make CI pass.
+- Every test file in `packages/core/tests/` must belong to `tests/unit/`, `*.integration.test.ts`, or `*.workflow.test.ts` (enforced by CI).
