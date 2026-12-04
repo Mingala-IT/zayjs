@@ -40,82 +40,6 @@ export interface OutboxRepository {
   ): Promise<{ events: OutboxEventDTO[]; count: number }>;
 }
 
-export class InMemoryOutboxRepository implements OutboxRepository {
-  private readonly items = new Map<string, OutboxEventDTO>();
-
-  async enqueue(eventName: string, payload: unknown): Promise<OutboxEventDTO> {
-    const now = new Date().toISOString();
-    const dto: OutboxEventDTO = {
-      id: generateEntityId("evt"),
-      eventName,
-      payload,
-      status: "pending",
-      attempts: 0,
-      lastError: null,
-      nextRetryAt: now,
-      createdAt: now,
-      deliveredAt: null,
-    };
-    this.items.set(dto.id, dto);
-    return dto;
-  }
-
-  async claimDue(limit = 25): Promise<OutboxEventDTO[]> {
-    const now = Date.now();
-    return Array.from(this.items.values())
-      .filter(
-        (item) =>
-          item.status === "pending" && new Date(item.nextRetryAt).getTime() <= now,
-      )
-      .slice(0, limit);
-  }
-
-  async markDelivered(id: string): Promise<void> {
-    const item = this.items.get(id);
-    if (!item) return;
-    item.status = "delivered";
-    item.deliveredAt = new Date().toISOString();
-  }
-
-  async markRetryOrFailed(
-    id: string,
-    attempts: number,
-    errorMessage: string,
-    maxAttempts = 5,
-  ): Promise<void> {
-    const item = this.items.get(id);
-    if (!item) return;
-    item.attempts = attempts;
-    item.lastError = errorMessage;
-    if (attempts >= maxAttempts) {
-      item.status = "failed";
-      return;
-    }
-    const backoffMs = Math.min(60_000, 1000 * 2 ** attempts);
-    item.nextRetryAt = new Date(Date.now() + backoffMs).toISOString();
-  }
-
-  async list(limit = 50): Promise<OutboxEventDTO[]> {
-    const { events } = await this.listPaginated({ limit, offset: 0 });
-    return events;
-  }
-
-  async listPaginated(
-    params: OutboxListParams = {},
-  ): Promise<{ events: OutboxEventDTO[]; count: number }> {
-    const limit = params.limit ?? 20;
-    const offset = params.offset ?? 0;
-    const filtered = Array.from(this.items.values())
-      .filter((item) => (!params.status ? true : item.status === params.status))
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-
-    return {
-      events: filtered.slice(offset, offset + limit),
-      count: filtered.length,
-    };
-  }
-}
-
 export class PostgresOutboxRepository implements OutboxRepository {
   constructor(private readonly db: NodePgDatabase<Record<string, unknown>>) {}
 
@@ -244,56 +168,6 @@ function matchesEventPattern(patterns: string[], eventName: string): boolean {
     }
     return false;
   });
-}
-
-export class InMemoryWebhookRepository implements WebhookRepository {
-  private readonly items = new Map<string, WebhookEndpointDTO>();
-
-  async list(): Promise<WebhookEndpointDTO[]> {
-    return Array.from(this.items.values());
-  }
-
-  async listActiveForEvent(eventName: string): Promise<WebhookEndpointDTO[]> {
-    return Array.from(this.items.values()).filter(
-      (wh) => wh.isActive && matchesEventPattern(wh.events, eventName),
-    );
-  }
-
-  async create(input: CreateWebhookInput): Promise<WebhookEndpointDTO> {
-    const { secret, redactedSecret } = generateWebhookSecret();
-    const now = new Date().toISOString();
-    const dto: WebhookEndpointDTO = {
-      id: generateEntityId("wh"),
-      url: input.url,
-      events: [...input.events],
-      secret,
-      redactedSecret,
-      isActive: input.isActive ?? true,
-      description: input.description ?? null,
-      createdAt: now,
-      updatedAt: now,
-    };
-    this.items.set(dto.id, dto);
-    return dto;
-  }
-
-  async update(
-    id: string,
-    input: UpdateWebhookInput,
-  ): Promise<WebhookEndpointDTO | null> {
-    const existing = this.items.get(id);
-    if (!existing) return null;
-    if (input.url !== undefined) existing.url = input.url;
-    if (input.events !== undefined) existing.events = [...input.events];
-    if (input.isActive !== undefined) existing.isActive = input.isActive;
-    if (input.description !== undefined) existing.description = input.description ?? null;
-    existing.updatedAt = new Date().toISOString();
-    return { ...existing };
-  }
-
-  async delete(id: string): Promise<boolean> {
-    return this.items.delete(id);
-  }
 }
 
 export class PostgresWebhookRepository implements WebhookRepository {

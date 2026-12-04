@@ -7,7 +7,6 @@ import type {
 } from "@zay/types";
 import { generateEntityId } from "../id.js";
 import { stockLocations } from "../schemas/stock-location.js";
-import { SoftDeletableMemoryMap } from "./in-memory-helpers.js";
 
 export interface StockLocationRepository {
   list(): Promise<StockLocationDTO[]>;
@@ -27,76 +26,6 @@ function toDTO(row: typeof stockLocations.$inferSelect): StockLocationDTO {
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
-}
-
-export class InMemoryStockLocationRepository implements StockLocationRepository {
-  private readonly locations = new SoftDeletableMemoryMap<StockLocationDTO>();
-
-  async list(): Promise<StockLocationDTO[]> {
-    return this.locations.values();
-  }
-
-  async findById(id: string): Promise<StockLocationDTO | null> {
-    return this.locations.get(id) ?? null;
-  }
-
-  async findByIds(ids: string[]): Promise<StockLocationDTO[]> {
-    return ids.map((id) => this.locations.get(id)).filter((l): l is StockLocationDTO => Boolean(l));
-  }
-
-  async create(input: CreateStockLocationInput): Promise<StockLocationDTO> {
-    const id = generateEntityId("sloc");
-    const now = new Date().toISOString();
-    const dto: StockLocationDTO = {
-      id,
-      name: input.name,
-      address: input.address
-        ? {
-            address1: input.address.address1,
-            address2: input.address.address2 ?? null,
-            city: input.address.city,
-            province: input.address.province ?? null,
-            postalCode: input.address.postalCode ?? null,
-            countryCode: input.address.countryCode.toLowerCase(),
-          }
-        : null,
-      metadata: input.metadata ?? null,
-      createdAt: now,
-      updatedAt: now,
-    };
-    this.locations.set(id, dto);
-    return dto;
-  }
-
-  async update(id: string, input: UpdateStockLocationInput): Promise<StockLocationDTO | null> {
-    const existing = this.locations.get(id);
-    if (!existing) return null;
-    const updated: StockLocationDTO = {
-      ...existing,
-      name: input.name ?? existing.name,
-      address:
-        input.address !== undefined
-          ? input.address
-            ? {
-                address1: input.address.address1,
-                address2: input.address.address2 ?? null,
-                city: input.address.city,
-                province: input.address.province ?? null,
-                postalCode: input.address.postalCode ?? null,
-                countryCode: input.address.countryCode.toLowerCase(),
-              }
-            : null
-          : existing.address,
-      metadata: input.metadata !== undefined ? input.metadata : existing.metadata,
-      updatedAt: new Date().toISOString(),
-    };
-    this.locations.set(id, updated);
-    return updated;
-  }
-
-  async softDelete(id: string): Promise<boolean> {
-    return this.locations.softDelete(id);
-  }
 }
 
 export class PostgresStockLocationRepository implements StockLocationRepository {

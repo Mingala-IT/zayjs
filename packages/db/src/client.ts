@@ -2,8 +2,12 @@ import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { allCoreTables } from "./schemas/index.js";
 
+export interface ZayQueryExecutor {
+  query(sql: string, params?: unknown[]): Promise<{ rows: unknown[] }>;
+}
+
 export interface ZayDbClient<TSchema extends Record<string, unknown> = Record<string, unknown>> {
-  readonly pool: Pool;
+  readonly pool: ZayQueryExecutor;
   readonly db: NodePgDatabase<TSchema>;
   close(): Promise<void>;
 }

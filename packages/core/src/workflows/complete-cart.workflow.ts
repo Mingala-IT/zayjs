@@ -5,7 +5,6 @@ import {
 } from "@zay/db";
 import type {
   CartDTO,
-  CreateReservationInput,
   EventBusLike,
   OrderDTO,
   PaymentCollectionDTO,

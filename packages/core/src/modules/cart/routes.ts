@@ -17,7 +17,6 @@ import type {
   CompleteCartInput,
   CompleteCartResult,
 } from "../../workflows/complete-cart.workflow.js";
-import type { FulfillmentService } from "../fulfillment/service.js";
 import type { ShippingService } from "../fulfillment/shipping-service.js";
 import type { PaymentService } from "../payment/service.js";
 import type { RegionService } from "../region/service.js";

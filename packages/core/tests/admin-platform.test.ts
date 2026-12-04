@@ -10,10 +10,10 @@ import type {
   RoleDefinition,
   StoreSettingsDTO,
 } from "@zay/types";
-import { createZayKernel } from "../src/kernel/create-kernel.js";
+import { createTestZayKernel } from "./helpers/test-db.js";
 
 function createTestKernel(storageDir?: string) {
-  return createZayKernel(
+  return createTestZayKernel(
     {
       providerOptions: {
         localStorageDir: storageDir,

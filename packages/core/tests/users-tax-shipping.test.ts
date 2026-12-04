@@ -1,6 +1,7 @@
 import type { MiddlewareHandler } from "hono";
 import { describe, expect, it } from "vitest";
-import { createZayKernel, type ZayHonoEnv } from "../src/index.js";
+import { type ZayHonoEnv } from "../src/index.js";
+import { createTestZayKernel } from "./helpers/test-db.js";
 
 const adminTestAuth: MiddlewareHandler<ZayHonoEnv> = async (c, next) => {
   const role = c.req.header("x-test-role");
@@ -16,7 +17,7 @@ const adminTestAuth: MiddlewareHandler<ZayHonoEnv> = async (c, next) => {
 
 describe("Operations (Staff Invites, Tax Regions, Shipping Zones)", () => {
   it("invites staff, accepts invite into RBAC-roled user, and updates user roles", async () => {
-    const kernel = await createZayKernel(
+    const kernel = await createTestZayKernel(
       {},
       { silentNotifications: true, authMiddleware: adminTestAuth },
     );
@@ -75,7 +76,7 @@ describe("Operations (Staff Invites, Tax Regions, Shipping Zones)", () => {
   });
 
   it("calculates regional taxes with product override rates and falls back cleanly", async () => {
-    const kernel = await createZayKernel(
+    const kernel = await createTestZayKernel(
       {},
       { silentNotifications: true, authMiddleware: adminTestAuth },
     );
@@ -126,7 +127,7 @@ describe("Operations (Staff Invites, Tax Regions, Shipping Zones)", () => {
   });
 
   it("quotes dynamic store shipping options from configured fulfillment sets and service zones", async () => {
-    const kernel = await createZayKernel(
+    const kernel = await createTestZayKernel(
       {},
       { silentNotifications: true, authMiddleware: adminTestAuth },
     );

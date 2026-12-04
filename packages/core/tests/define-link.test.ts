@@ -4,7 +4,9 @@ import {
   defineLink,
   getLinkTableName,
   LinkRegistry,
+  PostgresLinkStore,
 } from "@zay/db";
+import { createTestDbClient } from "./helpers/test-db.js";
 
 describe("defineLink + RemoteQueryEngine (Domain Isolation)", () => {
   it("generates a decoupled Drizzle pivot table and hydrates cross-module graphs", async () => {
@@ -18,7 +20,8 @@ describe("defineLink + RemoteQueryEngine (Domain Isolation)", () => {
       "link_product_sales_channel",
     );
 
-    const registry = new LinkRegistry();
+    const dbClient = await createTestDbClient();
+    const registry = new LinkRegistry(new PostgresLinkStore(dbClient.db));
     registry.register(productSalesChannelLink);
 
     await registry.createLink(productSalesChannelLink, "prod_1", "sc_web");

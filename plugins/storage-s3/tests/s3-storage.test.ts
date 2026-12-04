@@ -4,8 +4,8 @@ import {
   GetObjectCommand,
   PutObjectCommand,
 } from "@aws-sdk/client-s3";
-import { createZayKernel } from "@zay/core";
 import { describe, expect, it, vi } from "vitest";
+import { createTestZayKernel } from "../../../packages/core/tests/helpers/test-db.js";
 import {
   s3StoragePlugin,
   S3StorageProvider,
@@ -155,7 +155,7 @@ describe("@zay/storage-s3", () => {
     const fake = createFakeS3Client();
     const presigner: S3PresignerFn = async () => "https://signed.example.com/upload-url";
 
-    const kernel = await createZayKernel(
+    const kernel = await createTestZayKernel(
       {
         plugins: [
           s3StoragePlugin({
@@ -212,7 +212,7 @@ describe("@zay/storage-s3", () => {
 
   it("supports declarative `{ resolve, options }` plugin loading", async () => {
     const fake = createFakeS3Client();
-    const kernel = await createZayKernel(
+    const kernel = await createTestZayKernel(
       {
         plugins: [
           {

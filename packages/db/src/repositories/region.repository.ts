@@ -9,7 +9,6 @@ import type {
 } from "@zay/types";
 import { generateEntityId } from "../id.js";
 import { currencies, regionCountries, regions } from "../schemas/region.js";
-import { SoftDeletableMemoryMap } from "./in-memory-helpers.js";
 
 export interface RegionRepository {
   listCurrencies(): Promise<CurrencyDTO[]>;
@@ -20,108 +19,6 @@ export interface RegionRepository {
   create(input: Required<Omit<CreateRegionInput, "metadata">> & { metadata?: Record<string, unknown> }): Promise<RegionDTO>;
   update(id: string, input: UpdateRegionInput): Promise<RegionDTO | null>;
   softDelete(id: string): Promise<boolean>;
-}
-
-const DEFAULT_CURRENCIES: CurrencyDTO[] = [
-  { code: "usd", symbol: "$", symbolNative: "$", name: "US Dollar", decimalDigits: 2 },
-  { code: "mmk", symbol: "MMK", symbolNative: "Ks", name: "Myanmar Kyat", decimalDigits: 0 },
-  { code: "thb", symbol: "THB", symbolNative: "฿", name: "Thai Baht", decimalDigits: 2 },
-];
-
-export class InMemoryRegionRepository implements RegionRepository {
-  private readonly currencyMap = new Map<string, CurrencyDTO>();
-  private readonly regionMap = new SoftDeletableMemoryMap<RegionDTO>();
-
-  constructor() {
-    for (const c of DEFAULT_CURRENCIES) {
-      this.currencyMap.set(c.code, c);
-    }
-  }
-
-  async listCurrencies(): Promise<CurrencyDTO[]> {
-    return Array.from(this.currencyMap.values());
-  }
-
-  async upsertCurrency(currency: CurrencyDTO): Promise<CurrencyDTO> {
-    const normalized = { ...currency, code: currency.code.toLowerCase() };
-    this.currencyMap.set(normalized.code, normalized);
-    return normalized;
-  }
-
-  async list(): Promise<RegionDTO[]> {
-    return this.regionMap.values();
-  }
-
-  async findById(id: string): Promise<RegionDTO | null> {
-    return this.regionMap.get(id) ?? null;
-  }
-
-  async findByIds(ids: string[]): Promise<RegionDTO[]> {
-    return ids.map((id) => this.regionMap.get(id)).filter((r): r is RegionDTO => Boolean(r));
-  }
-
-  async create(
-    input: Required<Omit<CreateRegionInput, "metadata">> & {
-      metadata?: Record<string, unknown>;
-    },
-  ): Promise<RegionDTO> {
-    const id = generateEntityId("reg");
-    const now = new Date().toISOString();
-    const currencyCode = input.currencyCode.toLowerCase();
-    if (!this.currencyMap.has(currencyCode)) {
-      this.currencyMap.set(currencyCode, {
-        code: currencyCode,
-        symbol: currencyCode.toUpperCase(),
-        symbolNative: currencyCode.toUpperCase(),
-        name: currencyCode.toUpperCase(),
-        decimalDigits: 2,
-      });
-    }
-
-    const dto: RegionDTO = {
-      id,
-      name: input.name,
-      currencyCode,
-      taxInclusive: input.taxInclusive,
-      automaticTaxes: input.automaticTaxes,
-      paymentProviderIds: [...input.paymentProviderIds],
-      fulfillmentProviderIds: [...input.fulfillmentProviderIds],
-      countries: input.countries.map((c) => ({
-        iso2: c.iso2.toLowerCase(),
-        iso3: (c.iso3 ?? `${c.iso2}x`).toLowerCase(),
-        name: c.name.toUpperCase(),
-        displayName: c.displayName ?? c.name,
-        regionId: id,
-      })),
-      metadata: input.metadata ?? null,
-      createdAt: now,
-      updatedAt: now,
-    };
-    this.regionMap.set(id, dto);
-    return dto;
-  }
-
-  async update(id: string, input: UpdateRegionInput): Promise<RegionDTO | null> {
-    const existing = this.regionMap.get(id);
-    if (!existing) return null;
-    const updated: RegionDTO = {
-      ...existing,
-      name: input.name ?? existing.name,
-      currencyCode: input.currencyCode?.toLowerCase() ?? existing.currencyCode,
-      taxInclusive: input.taxInclusive ?? existing.taxInclusive,
-      automaticTaxes: input.automaticTaxes ?? existing.automaticTaxes,
-      paymentProviderIds: input.paymentProviderIds ?? existing.paymentProviderIds,
-      fulfillmentProviderIds: input.fulfillmentProviderIds ?? existing.fulfillmentProviderIds,
-      metadata: input.metadata !== undefined ? input.metadata : existing.metadata,
-      updatedAt: new Date().toISOString(),
-    };
-    this.regionMap.set(id, updated);
-    return updated;
-  }
-
-  async softDelete(id: string): Promise<boolean> {
-    return this.regionMap.softDelete(id);
-  }
 }
 
 export class PostgresRegionRepository implements RegionRepository {

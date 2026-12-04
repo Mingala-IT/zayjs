@@ -1,14 +1,13 @@
 import type { MiddlewareHandler } from "hono";
 import { describe, expect, it } from "vitest";
-import { InMemoryRbacRepository } from "@zay/db";
 import {
   createStep,
   createWorkflow,
-  createZayKernel,
   stepResponse,
   verifyWebhookSignature,
   type ZayHonoEnv,
 } from "../src/index.js";
+import { createTestDbClient, createTestZayKernel } from "./helpers/test-db.js";
 
 const testAuthMiddleware: MiddlewareHandler<ZayHonoEnv> = async (c, next) => {
   if (!c.get("principal")) {
@@ -35,7 +34,7 @@ const testAuthMiddleware: MiddlewareHandler<ZayHonoEnv> = async (c, next) => {
 
 describe("Enterprise Server (Idempotency, Rate Limiting, Webhooks, Outbox, OpenAPI)", () => {
   it("B1: attaches X-Request-Id, security headers, readiness probe, and enforces rate limiting", async () => {
-    const kernel = await createZayKernel(
+    const kernel = await createTestZayKernel(
       {
         server: {
           rateLimit: { windowMs: 60_000, maxRequests: 2 },
@@ -96,13 +95,13 @@ describe("Enterprise Server (Idempotency, Rate Limiting, Webhooks, Outbox, OpenA
   });
 
   it("B2: persists custom RBAC roles across boots, enforces Publishable/Secret API keys, and guarantees Idempotency-Key replays", async () => {
-    const sharedRbacRepo = new InMemoryRbacRepository();
-    const kernel1 = await createZayKernel(
+    const sharedDb = await createTestDbClient();
+    const kernel1 = await createTestZayKernel(
       { server: { requirePublishableKey: true } },
       {
         silentNotifications: true,
         authMiddleware: testAuthMiddleware,
-        rbacRepo: sharedRbacRepo,
+        dbClient: sharedDb,
       },
     );
 
@@ -118,9 +117,9 @@ describe("Enterprise Server (Idempotency, Rate Limiting, Webhooks, Outbox, OpenA
     });
     expect(roleRes.status).toBe(201);
 
-    const kernel2 = await createZayKernel(
+    const kernel2 = await createTestZayKernel(
       {},
-      { silentNotifications: true, rbacRepo: sharedRbacRepo },
+      { silentNotifications: true, dbClient: sharedDb },
     );
     expect(kernel2.rbac.listRoles().some((r) => r.id === "catalog_auditor")).toBe(true);
 
@@ -248,7 +247,7 @@ describe("Enterprise Server (Idempotency, Rate Limiting, Webhooks, Outbox, OpenA
   });
 
   it("B3 & B4: records workflow ledger, supports full fulfillment lifecycle, order timeline, and expanded store APIs", async () => {
-    const kernel = await createZayKernel(
+    const kernel = await createTestZayKernel(
       {},
       { silentNotifications: true, authMiddleware: testAuthMiddleware },
     );
@@ -474,7 +473,7 @@ describe("Enterprise Server (Idempotency, Rate Limiting, Webhooks, Outbox, OpenA
       body: string;
     }> = [];
 
-    const kernel = await createZayKernel(
+    const kernel = await createTestZayKernel(
       {},
       {
         silentNotifications: true,

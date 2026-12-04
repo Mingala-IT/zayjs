@@ -36,14 +36,16 @@ function getLanIpv4Addresses(): string[] {
 async function bootstrap(): Promise<void> {
   const env = loadEnv();
   const dbUrl = zayConfig.database?.url ?? env.databaseUrl;
-  const useMemory = env.persistence === "memory";
   const port = zayConfig.server?.port ?? env.port;
   const authBaseUrl = env.authBaseUrl;
 
-  let dbClient: ZayDbClient<Record<string, unknown>> | undefined;
-  if (!useMemory && dbUrl) {
-    dbClient = createDbClient(dbUrl) as unknown as ZayDbClient<Record<string, unknown>>;
+  if (!dbUrl) {
+    throw new Error(
+      "[zay:server] DATABASE_URL (or zayConfig.database.url) is required for PostgreSQL persistence.",
+    );
   }
+
+  const dbClient = createDbClient(dbUrl) as unknown as ZayDbClient<Record<string, unknown>>;
 
   const kernel = await createZayKernel(zayConfig, {
     dbClient,
@@ -106,13 +108,11 @@ async function bootstrap(): Promise<void> {
         console.info(`[zay:server] LAN access:   ${buildOriginUrl(port, ip)}`);
       }
     }
-    console.info(`[zay:server] Persistence: ${dbClient ? "postgres" : "memory"}`);
+    console.info("[zay:server] Persistence: postgres");
     console.info(
       `[zay:server] Queue/Scale: ${kernel.queueMode} (role=${kernel.workerMode})`,
     );
-    console.info(
-      `[zay:server] Auth:        ${kernel.adminAuth ? "enabled (/auth/*)" : "disabled"}`,
-    );
+    console.info("[zay:server] Auth:        enabled (/auth/*)");
     console.info(`[zay:server] Loaded plugins: ${kernel.plugins.length}`);
   });
 

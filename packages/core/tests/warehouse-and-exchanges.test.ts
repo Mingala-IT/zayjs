@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { WorkflowExecutionError, type OrderClaimDTO, type OrderDTO, type OrderExchangeDTO } from "@zay/types";
-import { createZayKernel } from "../src/kernel/create-kernel.js";
+import { createTestZayKernel } from "./helpers/test-db.js";
 
 function createTestKernel() {
-  return createZayKernel(
+  return createTestZayKernel(
     {},
     {
       silentNotifications: true,

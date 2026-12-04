@@ -21,43 +21,6 @@ export interface RbacRepository {
   setUserRoles(userId: string, roleIds: string[]): Promise<void>;
 }
 
-export class InMemoryRbacRepository implements RbacRepository {
-  private readonly roles = new Map<string, RoleDefinition>();
-  private readonly userRoles = new Map<string, string[]>();
-
-  async listRoles(): Promise<RoleDefinition[]> {
-    return Array.from(this.roles.values()).map((r) => ({
-      ...r,
-      permissions: [...r.permissions],
-    }));
-  }
-
-  async upsertPermissions(_definitions: PermissionDefinition[]): Promise<void> {
-    // In-memory RbacService tracks permissions directly.
-  }
-
-  async upsertRole(role: RoleDefinition): Promise<RoleDefinition> {
-    const copy: RoleDefinition = {
-      ...role,
-      permissions: [...role.permissions],
-    };
-    this.roles.set(role.id, copy);
-    return copy;
-  }
-
-  async deleteRole(id: string): Promise<boolean> {
-    return this.roles.delete(id);
-  }
-
-  async getUserRoleIds(userId: string): Promise<string[]> {
-    return [...(this.userRoles.get(userId) ?? [])];
-  }
-
-  async setUserRoles(userId: string, roleIds: string[]): Promise<void> {
-    this.userRoles.set(userId, [...new Set(roleIds)]);
-  }
-}
-
 export class PostgresRbacRepository implements RbacRepository {
   constructor(private readonly db: NodePgDatabase<Record<string, unknown>>) {}
 

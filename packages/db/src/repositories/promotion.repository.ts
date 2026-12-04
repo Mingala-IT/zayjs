@@ -10,7 +10,6 @@ import type {
 } from "@zay/types";
 import { generateEntityId } from "../id.js";
 import { promotions } from "../schemas/promotion.js";
-import { SoftDeletableMemoryMap } from "./in-memory-helpers.js";
 
 export interface PromotionRepository {
   list(): Promise<PromotionDTO[]>;
@@ -39,79 +38,6 @@ function toDTO(row: typeof promotions.$inferSelect): PromotionDTO {
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
-}
-
-export class InMemoryPromotionRepository implements PromotionRepository {
-  private readonly items = new SoftDeletableMemoryMap<PromotionDTO>();
-
-  async list(): Promise<PromotionDTO[]> {
-    return this.items.values();
-  }
-
-  async findById(id: string): Promise<PromotionDTO | null> {
-    return this.items.get(id) ?? null;
-  }
-
-  async findByCode(code: string): Promise<PromotionDTO | null> {
-    const upper = code.trim().toUpperCase();
-    return this.items.values().find((p) => p.code === upper) ?? null;
-  }
-
-  async create(input: CreatePromotionInput): Promise<PromotionDTO> {
-    const id = generateEntityId("promo");
-    const now = new Date().toISOString();
-    const dto: PromotionDTO = {
-      id,
-      code: input.code.trim().toUpperCase(),
-      type: input.type ?? "standard",
-      valueType: input.valueType,
-      value: input.value,
-      currencyCode: input.currencyCode?.toLowerCase() ?? null,
-      status: input.status ?? "active",
-      usageLimit: input.usageLimit ?? null,
-      usageCount: 0,
-      startsAt: input.startsAt ?? null,
-      endsAt: input.endsAt ?? null,
-      metadata: input.metadata ?? null,
-      createdAt: now,
-      updatedAt: now,
-    };
-    this.items.set(id, dto);
-    return dto;
-  }
-
-  async update(id: string, input: UpdatePromotionInput): Promise<PromotionDTO | null> {
-    const existing = this.items.get(id);
-    if (!existing) return null;
-    const updated: PromotionDTO = {
-      ...existing,
-      code: input.code ? input.code.trim().toUpperCase() : existing.code,
-      type: input.type ?? existing.type,
-      valueType: input.valueType ?? existing.valueType,
-      value: input.value ?? existing.value,
-      currencyCode:
-        input.currencyCode !== undefined
-          ? input.currencyCode?.toLowerCase() ?? null
-          : existing.currencyCode,
-      status: input.status ?? existing.status,
-      usageLimit: input.usageLimit !== undefined ? input.usageLimit : existing.usageLimit,
-      startsAt: input.startsAt !== undefined ? input.startsAt : existing.startsAt,
-      endsAt: input.endsAt !== undefined ? input.endsAt : existing.endsAt,
-      metadata: input.metadata !== undefined ? input.metadata : existing.metadata,
-      updatedAt: new Date().toISOString(),
-    };
-    this.items.set(id, updated);
-    return updated;
-  }
-
-  async incrementUsage(id: string): Promise<void> {
-    const existing = this.items.get(id);
-    if (existing) existing.usageCount += 1;
-  }
-
-  async softDelete(id: string): Promise<boolean> {
-    return this.items.softDelete(id);
-  }
 }
 
 export class PostgresPromotionRepository implements PromotionRepository {

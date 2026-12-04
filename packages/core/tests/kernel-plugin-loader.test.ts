@@ -2,8 +2,8 @@ import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { defineLink } from "@zay/db";
 import { definePlugin } from "@zay/types";
-import { createZayKernel } from "../src/kernel/create-kernel.js";
 import { requirePermission, type ZayHonoEnv } from "../src/rbac/middleware.js";
+import { createTestZayKernel } from "./helpers/test-db.js";
 
 describe("createZayKernel & PluginLoader Integration", () => {
   it("loads plugins, merges links/permissions, mounts store/admin routes, and runs cron/events", async () => {
@@ -46,7 +46,7 @@ describe("createZayKernel & PluginLoader Integration", () => {
       },
     });
 
-    const kernel = await createZayKernel(
+    const kernel = await createTestZayKernel(
       { plugins: [loyaltyPlugin] },
       {
         silentNotifications: true,

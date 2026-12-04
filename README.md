@@ -74,7 +74,7 @@ flowchart LR
 
 - Node.js 22+
 - pnpm 8+
-- PostgreSQL 16+ (optional; falls back cleanly to in-memory mode with `PERSISTENCE=memory`)
+- PostgreSQL 16+ (required)
 
 ### Installation
 

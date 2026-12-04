@@ -25,59 +25,6 @@ export interface IdempotencyRepository {
 
 const DEFAULT_TTL_MS = 24 * 60 * 60 * 1000;
 
-export class InMemoryIdempotencyRepository implements IdempotencyRepository {
-  private readonly records = new Map<string, IdempotencyRecordDTO>();
-
-  async acquire(input: AcquireIdempotencyInput): Promise<AcquireIdempotencyResult> {
-    const now = Date.now();
-    const existing = this.records.get(input.key);
-    if (existing && new Date(existing.expiresAt).getTime() > now) {
-      if (
-        existing.requestHash !== input.requestHash ||
-        existing.method !== input.method ||
-        existing.path !== input.path
-      ) {
-        return { state: "mismatch", record: existing };
-      }
-      if (existing.status === "completed") {
-        return { state: "replay", record: existing };
-      }
-      return { state: "in_progress", record: existing };
-    }
-
-    const createdAt = new Date(now).toISOString();
-    const expiresAt = new Date(now + (input.ttlMs ?? DEFAULT_TTL_MS)).toISOString();
-    this.records.set(input.key, {
-      key: input.key,
-      method: input.method,
-      path: input.path,
-      requestHash: input.requestHash,
-      status: "in_progress",
-      responseStatus: null,
-      responseBody: null,
-      createdAt,
-      expiresAt,
-    });
-    return { state: "acquired" };
-  }
-
-  async complete(
-    key: string,
-    responseStatus: number,
-    responseBody: unknown,
-  ): Promise<void> {
-    const existing = this.records.get(key);
-    if (!existing) return;
-    existing.status = "completed";
-    existing.responseStatus = responseStatus;
-    existing.responseBody = responseBody;
-  }
-
-  async release(key: string): Promise<void> {
-    this.records.delete(key);
-  }
-}
-
 export class PostgresIdempotencyRepository implements IdempotencyRepository {
   constructor(private readonly db: NodePgDatabase<Record<string, unknown>>) {}
 

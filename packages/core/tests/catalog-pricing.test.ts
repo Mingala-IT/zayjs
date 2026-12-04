@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { ProductDTO, RegionDTO, SalesChannelDTO } from "@zay/types";
-import { createZayKernel } from "../src/kernel/create-kernel.js";
+import { createTestZayKernel } from "./helpers/test-db.js";
 
 function createTestKernel() {
-  return createZayKernel(
+  return createTestZayKernel(
     {},
     {
       silentNotifications: true,

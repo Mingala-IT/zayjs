@@ -2,30 +2,6 @@ import {
   allCoreTables,
   coreLinks,
   createRemoteQuery,
-  InMemoryCampaignRepository,
-  InMemoryCartRepository,
-  InMemoryCatalogExtRepository,
-  InMemoryCustomerRepository,
-  InMemoryFulfillmentRepository,
-  InMemoryIdempotencyRepository,
-  InMemoryInventoryRepository,
-  InMemoryOrderExtRepository,
-  InMemoryOrderRepository,
-  InMemoryOutboxRepository,
-  InMemoryPaymentRepository,
-  InMemoryPlatformRepository,
-  InMemoryPricingRepository,
-  InMemoryProductRepository,
-  InMemoryPromotionRepository,
-  InMemoryRbacRepository,
-  InMemoryRegionRepository,
-  InMemorySalesChannelRepository,
-  InMemoryShippingRepository,
-  InMemoryStockLocationRepository,
-  InMemoryTaxRepository,
-  InMemoryUserInviteRepository,
-  InMemoryWebhookRepository,
-  InMemoryWorkflowExecutionRepository,
   LinkRegistry,
   PostgresCampaignRepository,
   PostgresCartRepository,
@@ -144,7 +120,7 @@ export interface ZayCoreWorkflows {
 }
 
 export interface KernelContainerOptions {
-  dbClient?: ZayDbClient<Record<string, unknown>>;
+  dbClient: ZayDbClient<Record<string, unknown>>;
   linkStore?: LinkStore;
   rbacRepo?: RbacRepository;
   silentNotifications?: boolean;
@@ -193,32 +169,17 @@ export function createKernelContainer(
   config: ZayConfig,
   options: KernelContainerOptions,
 ): KernelContainer {
-  const db = options.dbClient?.db;
+  const db = options.dbClient.db;
 
-  const idempotencyRepo: IdempotencyRepository = db
-    ? new PostgresIdempotencyRepository(db)
-    : new InMemoryIdempotencyRepository();
-  const workflowExecutionRepo: WorkflowExecutionRepository = db
-    ? new PostgresWorkflowExecutionRepository(db)
-    : new InMemoryWorkflowExecutionRepository();
-  const outboxRepo: OutboxRepository = db
-    ? new PostgresOutboxRepository(db)
-    : new InMemoryOutboxRepository();
-  const webhookRepo: WebhookRepository = db
-    ? new PostgresWebhookRepository(db)
-    : new InMemoryWebhookRepository();
-  const rbacRepo: RbacRepository =
-    options.rbacRepo ??
-    (db ? new PostgresRbacRepository(db) : new InMemoryRbacRepository());
-  const catalogExtRepo: CatalogExtRepository = db
-    ? new PostgresCatalogExtRepository(db)
-    : new InMemoryCatalogExtRepository();
-  const campaignRepo: CampaignRepository = db
-    ? new PostgresCampaignRepository(db)
-    : new InMemoryCampaignRepository();
-  const orderExtRepo: OrderExtRepository = db
-    ? new PostgresOrderExtRepository(db)
-    : new InMemoryOrderExtRepository();
+  const idempotencyRepo: IdempotencyRepository = new PostgresIdempotencyRepository(db);
+  const workflowExecutionRepo: WorkflowExecutionRepository =
+    new PostgresWorkflowExecutionRepository(db);
+  const outboxRepo: OutboxRepository = new PostgresOutboxRepository(db);
+  const webhookRepo: WebhookRepository = new PostgresWebhookRepository(db);
+  const rbacRepo: RbacRepository = options.rbacRepo ?? new PostgresRbacRepository(db);
+  const catalogExtRepo: CatalogExtRepository = new PostgresCatalogExtRepository(db);
+  const campaignRepo: CampaignRepository = new PostgresCampaignRepository(db);
+  const orderExtRepo: OrderExtRepository = new PostgresOrderExtRepository(db);
 
   const workerMode: WorkerMode = options.workerMode ?? "all";
   const runWorker = workerMode !== "web";
@@ -258,9 +219,7 @@ export function createKernelContainer(
   const flatTaxFallback = new FlatRateTaxProvider(
     config.providerOptions?.flatRateTaxRate,
   );
-  const taxService = new TaxService(
-    db ? new PostgresTaxRepository(db) : new InMemoryTaxRepository(),
-  );
+  const taxService = new TaxService(new PostgresTaxRepository(db));
 
   // Register built-in zero-plugin providers early so domain services can resolve them
   providers.register("payment", new ManualPaymentProvider());
@@ -282,8 +241,7 @@ export function createKernelContainer(
 
   const publicPluginConfig: Record<string, Record<string, unknown>> = {};
 
-  const resolvedLinkStore =
-    options.linkStore ?? (db ? new PostgresLinkStore(db) : undefined);
+  const resolvedLinkStore = options.linkStore ?? new PostgresLinkStore(db);
 
   const linkRegistry = new LinkRegistry(resolvedLinkStore);
   for (const link of coreLinks) {
@@ -293,42 +251,32 @@ export function createKernelContainer(
   const remoteQuery = createRemoteQuery(linkRegistry);
   const tables: Record<string, unknown> = { ...allCoreTables };
 
-  const regionService = new RegionService(
-    db ? new PostgresRegionRepository(db) : new InMemoryRegionRepository(),
-    events,
-  );
+  const regionService = new RegionService(new PostgresRegionRepository(db), events);
   const salesChannelService = new SalesChannelService(
-    db ? new PostgresSalesChannelRepository(db) : new InMemorySalesChannelRepository(),
+    new PostgresSalesChannelRepository(db),
     events,
   );
-  const productService = new ProductService(
-    db ? new PostgresProductRepository(db) : new InMemoryProductRepository(),
-    events,
-  );
-  const pricingService = new PricingService(
-    db ? new PostgresPricingRepository(db) : new InMemoryPricingRepository(),
-  );
+  const productService = new ProductService(new PostgresProductRepository(db), events);
+  const pricingService = new PricingService(new PostgresPricingRepository(db));
   const stockLocationService = new StockLocationService(
-    db ? new PostgresStockLocationRepository(db) : new InMemoryStockLocationRepository(),
+    new PostgresStockLocationRepository(db),
     events,
   );
   const inventoryService = new InventoryService(
-    db ? new PostgresInventoryRepository(db) : new InMemoryInventoryRepository(),
+    new PostgresInventoryRepository(db),
     events,
   );
   const customerService = new CustomerService(
-    db ? new PostgresCustomerRepository(db) : new InMemoryCustomerRepository(),
+    new PostgresCustomerRepository(db),
     events,
   );
-  const promotionService = new PromotionService(
-    db ? new PostgresPromotionRepository(db) : new InMemoryPromotionRepository(),
-  );
+  const promotionService = new PromotionService(new PostgresPromotionRepository(db));
   const shippingService = new ShippingService(
-    db ? new PostgresShippingRepository(db) : new InMemoryShippingRepository(),
+    new PostgresShippingRepository(db),
     linkRegistry,
   );
   const cartService = new CartService({
-    repo: db ? new PostgresCartRepository(db) : new InMemoryCartRepository(),
+    repo: new PostgresCartRepository(db),
     regionService,
     productService,
     pricingService,
@@ -339,27 +287,20 @@ export function createKernelContainer(
     events,
   });
   const paymentService = new PaymentService(
-    db ? new PostgresPaymentRepository(db) : new InMemoryPaymentRepository(),
+    new PostgresPaymentRepository(db),
     providers,
     events,
   );
   const fulfillmentService = new FulfillmentService(
-    db ? new PostgresFulfillmentRepository(db) : new InMemoryFulfillmentRepository(),
+    new PostgresFulfillmentRepository(db),
     providers,
     events,
     inventoryService,
     linkRegistry,
   );
-  const userInviteService = new UserInviteService(
-    db ? new PostgresUserInviteRepository(db) : new InMemoryUserInviteRepository(),
-  );
-  const orderService = new OrderService(
-    db ? new PostgresOrderRepository(db) : new InMemoryOrderRepository(),
-    events,
-  );
-  const platformService = new PlatformService(
-    db ? new PostgresPlatformRepository(db) : new InMemoryPlatformRepository(),
-  );
+  const userInviteService = new UserInviteService(new PostgresUserInviteRepository(db));
+  const orderService = new OrderService(new PostgresOrderRepository(db), events);
+  const platformService = new PlatformService(new PostgresPlatformRepository(db));
 
   const modules: ZayCoreModules = {
     region: regionService,

@@ -43,7 +43,7 @@ import { createKernelApps, ZAY_KERNEL_VERSION } from "./router-bootstrap.js";
 export type { ZayCoreModules, ZayCoreWorkflows } from "./container.js";
 
 export interface ZayKernelOptions {
-  dbClient?: ZayDbClient<Record<string, unknown>>;
+  dbClient: ZayDbClient<Record<string, unknown>>;
   linkStore?: LinkStore;
   rbacRepo?: RbacRepository;
   silentNotifications?: boolean;
@@ -62,8 +62,8 @@ export interface ZayKernel {
   readonly app: Hono<ZayHonoEnv>;
   readonly storeApp: Hono<ZayHonoEnv>;
   readonly adminApp: Hono<ZayHonoEnv>;
-  readonly adminAuth: ZayAuthInstance | null;
-  readonly customerAuth: ZayAuthInstance | null;
+  readonly adminAuth: ZayAuthInstance;
+  readonly customerAuth: ZayAuthInstance;
   readonly providers: ProviderRegistry;
   readonly workflows: WorkflowEngine;
   readonly coreWorkflows: ZayCoreWorkflows;
@@ -89,8 +89,14 @@ export interface ZayKernel {
 
 export async function createZayKernel(
   config: ZayConfig = {},
-  options: ZayKernelOptions = {},
+  options: ZayKernelOptions,
 ): Promise<ZayKernel> {
+  if (!options?.dbClient) {
+    throw new Error(
+      "[zay:core] createZayKernel requires options.dbClient (PostgreSQL connection).",
+    );
+  }
+
   const container = createKernelContainer(config, {
     dbClient: options.dbClient,
     linkStore: options.linkStore,
@@ -132,23 +138,19 @@ export async function createZayKernel(
     }
   };
 
-  const adminAuth = options.dbClient
-    ? createAdminAuth({
-        dbClient: options.dbClient,
-        baseUrl: options.authBaseUrl,
-        trustedOrigins: config.server?.corsOrigins,
-        onSendResetPassword: (payload) => sendResetNotification("admin", payload),
-      })
-    : null;
+  const adminAuth = createAdminAuth({
+    dbClient: options.dbClient,
+    baseUrl: options.authBaseUrl,
+    trustedOrigins: config.server?.corsOrigins,
+    onSendResetPassword: (payload) => sendResetNotification("admin", payload),
+  });
 
-  const customerAuth = options.dbClient
-    ? createCustomerAuth({
-        dbClient: options.dbClient,
-        baseUrl: options.authBaseUrl,
-        trustedOrigins: config.server?.corsOrigins,
-        onSendResetPassword: (payload) => sendResetNotification("storefront", payload),
-      })
-    : null;
+  const customerAuth = createCustomerAuth({
+    dbClient: options.dbClient,
+    baseUrl: options.authBaseUrl,
+    trustedOrigins: config.server?.corsOrigins,
+    onSendResetPassword: (payload) => sendResetNotification("storefront", payload),
+  });
 
   const { app, storeApp, adminApp } = createKernelApps({
     config,
@@ -254,8 +256,8 @@ export async function createZayKernel(
       c.json({
         framework: "zay",
         version: ZAY_KERNEL_VERSION,
-        persistence: options.dbClient ? "postgres" : "memory",
-        authEnabled: Boolean(adminAuth && customerAuth),
+        persistence: "postgres",
+        authEnabled: true,
         distributed: {
           queueMode: container.queueMode,
           workerMode: container.workerMode,

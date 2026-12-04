@@ -92,9 +92,9 @@ export const ZAY_KERNEL_VERSION = "0.4.0";
 export interface RouterBootstrapOptions {
   config: ZayConfig;
   container: KernelContainer;
-  adminAuth: ZayAuthInstance | null;
-  customerAuth: ZayAuthInstance | null;
-  dbClient?: ZayDbClient<Record<string, unknown>>;
+  adminAuth: ZayAuthInstance;
+  customerAuth: ZayAuthInstance;
+  dbClient: ZayDbClient<Record<string, unknown>>;
   authMiddleware?: MiddlewareHandler<ZayHonoEnv>;
 }
 
@@ -171,29 +171,25 @@ export function createKernelApps(opts: RouterBootstrapOptions): {
   });
 
   adminApp.use("*", async (c, next) => {
-    if (adminAuth) {
-      const sessionUser = await adminAuth.resolveUser(c.req.raw.headers);
-      if (sessionUser) {
-        c.set("authUser", sessionUser);
-        const roles = await resolveAdminRoles(sessionUser.id, sessionUser.role);
-        if (roles.length > 0) {
-          c.set("principal", {
-            id: sessionUser.id,
-            email: sessionUser.email,
-            roles,
-          });
-        }
+    const sessionUser = await adminAuth.resolveUser(c.req.raw.headers);
+    if (sessionUser) {
+      c.set("authUser", sessionUser);
+      const roles = await resolveAdminRoles(sessionUser.id, sessionUser.role);
+      if (roles.length > 0) {
+        c.set("principal", {
+          id: sessionUser.id,
+          email: sessionUser.email,
+          roles,
+        });
       }
     }
     await next();
   });
 
   storeApp.use("*", async (c, next) => {
-    if (customerAuth) {
-      const customerUser = await customerAuth.resolveUser(c.req.raw.headers);
-      if (customerUser) {
-        c.set("authUser", customerUser);
-      }
+    const customerUser = await customerAuth.resolveUser(c.req.raw.headers);
+    if (customerUser) {
+      c.set("authUser", customerUser);
     }
     await next();
   });
@@ -257,11 +253,6 @@ export function createKernelApps(opts: RouterBootstrapOptions): {
     }
     if (new Date(invite.expiresAt).getTime() < Date.now()) {
       throw new ZayHttpError(400, "INVITE_EXPIRED", "Invite token has expired.");
-    }
-
-    if (!adminAuth) {
-      const result = await modules.users.acceptInvite(input);
-      return c.json(result, 201);
     }
 
     const reqUrl = new URL(c.req.url);
@@ -358,12 +349,6 @@ export function createKernelApps(opts: RouterBootstrapOptions): {
   });
 
   app.get("/auth/admin/me", async (c) => {
-    if (!adminAuth) {
-      return c.json(
-        { error: "AUTH_DISABLED", message: "Authentication is not enabled." },
-        503,
-      );
-    }
     const sessionUser = await adminAuth.resolveUser(c.req.raw.headers);
     if (!sessionUser) {
       return c.json(
@@ -392,13 +377,6 @@ export function createKernelApps(opts: RouterBootstrapOptions): {
   });
 
   app.post("/auth/admin/setup", async (c) => {
-    if (!adminAuth) {
-      throw new ZayHttpError(
-        503,
-        "AUTH_DISABLED",
-        "Authentication requires PostgreSQL persistence.",
-      );
-    }
     const existingStaff = await modules.users.listUsers();
     if (existingStaff.length > 0) {
       throw new ZayHttpError(
@@ -483,12 +461,8 @@ export function createKernelApps(opts: RouterBootstrapOptions): {
     );
   });
 
-  if (adminAuth) {
-    app.on(["GET", "POST"], "/auth/admin/*", (c) => adminAuth.handler(c.req.raw));
-  }
-  if (customerAuth) {
-    app.on(["GET", "POST"], "/auth/store/*", (c) => customerAuth.handler(c.req.raw));
-  }
+  app.on(["GET", "POST"], "/auth/admin/*", (c) => adminAuth.handler(c.req.raw));
+  app.on(["GET", "POST"], "/auth/store/*", (c) => customerAuth.handler(c.req.raw));
 
   // Liveness, readiness, and OpenAPI 3.1 contract
   app.get("/health", (c) =>
@@ -496,51 +470,41 @@ export function createKernelApps(opts: RouterBootstrapOptions): {
       status: "ok",
       framework: "zay",
       version: ZAY_KERNEL_VERSION,
-      persistence: dbClient ? "postgres" : "memory",
-      authEnabled: Boolean(adminAuth && customerAuth),
+      persistence: "postgres",
+      authEnabled: true,
       timestamp: new Date().toISOString(),
     }),
   );
 
   app.get("/health/ready", async (c) => {
     const started = Date.now();
-    if (dbClient?.pool) {
-      try {
-        await dbClient.pool.query("SELECT 1");
-        return c.json({
-          status: "ready",
+    try {
+      await dbClient.pool.query("SELECT 1");
+      return c.json({
+        status: "ready",
+        framework: "zay",
+        version: ZAY_KERNEL_VERSION,
+        persistence: "postgres",
+        db: { ok: true, latencyMs: Date.now() - started },
+        timestamp: new Date().toISOString(),
+      });
+    } catch (err) {
+      return c.json(
+        {
+          status: "not_ready",
           framework: "zay",
           version: ZAY_KERNEL_VERSION,
           persistence: "postgres",
-          db: { ok: true, latencyMs: Date.now() - started },
-          timestamp: new Date().toISOString(),
-        });
-      } catch (err) {
-        return c.json(
-          {
-            status: "not_ready",
-            framework: "zay",
-            version: ZAY_KERNEL_VERSION,
-            persistence: "postgres",
-            db: {
-              ok: false,
-              latencyMs: Date.now() - started,
-              error: err instanceof Error ? err.message : String(err),
-            },
-            timestamp: new Date().toISOString(),
+          db: {
+            ok: false,
+            latencyMs: Date.now() - started,
+            error: err instanceof Error ? err.message : String(err),
           },
-          503,
-        );
-      }
+          timestamp: new Date().toISOString(),
+        },
+        503,
+      );
     }
-    return c.json({
-      status: "ready",
-      framework: "zay",
-      version: ZAY_KERNEL_VERSION,
-      persistence: "memory",
-      db: { ok: true, latencyMs: 0 },
-      timestamp: new Date().toISOString(),
-    });
   });
 
   app.get("/openapi.json", (c) =>

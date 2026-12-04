@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  createZayKernel,
   InMemoryCacheStore,
   projectFields,
 } from "../src/index.js";
+import { createTestZayKernel } from "./helpers/test-db.js";
 
 describe("Response Caching & Field Projection", () => {
   it("supports TTL caching, prefix invalidation, and ?fields= projection on /store/products", async () => {
@@ -19,7 +19,7 @@ describe("Response Caching & Field Projection", () => {
     );
     expect(projected).toEqual([{ id: "p1", handle: "tee" }]);
 
-    const kernel = await createZayKernel({}, { silentNotifications: true });
+    const kernel = await createTestZayKernel({}, { silentNotifications: true });
     await kernel.workflows.execute(kernel.coreWorkflows.createProducts, {
       title: "Studio Mug",
       handle: "studio-mug",

@@ -7,7 +7,6 @@ import type {
 } from "@zay/types";
 import { generateEntityId } from "../id.js";
 import { salesChannels } from "../schemas/sales-channel.js";
-import { SoftDeletableMemoryMap } from "./in-memory-helpers.js";
 
 export interface SalesChannelRepository {
   list(): Promise<SalesChannelDTO[]>;
@@ -30,63 +29,6 @@ function toDTO(row: typeof salesChannels.$inferSelect): SalesChannelDTO {
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
-}
-
-export class InMemorySalesChannelRepository implements SalesChannelRepository {
-  private readonly channels = new SoftDeletableMemoryMap<SalesChannelDTO>();
-
-  async list(): Promise<SalesChannelDTO[]> {
-    return this.channels.values();
-  }
-
-  async findById(id: string): Promise<SalesChannelDTO | null> {
-    return this.channels.get(id) ?? null;
-  }
-
-  async findByIds(ids: string[]): Promise<SalesChannelDTO[]> {
-    return ids.map((id) => this.channels.get(id)).filter((c): c is SalesChannelDTO => Boolean(c));
-  }
-
-  async findDefault(): Promise<SalesChannelDTO | null> {
-    return this.channels.values().find((c) => c.isDefault) ?? null;
-  }
-
-  async create(input: CreateSalesChannelInput): Promise<SalesChannelDTO> {
-    const id = generateEntityId("sc");
-    const now = new Date().toISOString();
-    const dto: SalesChannelDTO = {
-      id,
-      name: input.name,
-      description: input.description ?? null,
-      isDisabled: input.isDisabled ?? false,
-      isDefault: input.isDefault ?? false,
-      metadata: input.metadata ?? null,
-      createdAt: now,
-      updatedAt: now,
-    };
-    this.channels.set(id, dto);
-    return dto;
-  }
-
-  async update(id: string, input: UpdateSalesChannelInput): Promise<SalesChannelDTO | null> {
-    const existing = this.channels.get(id);
-    if (!existing) return null;
-    const updated: SalesChannelDTO = {
-      ...existing,
-      name: input.name ?? existing.name,
-      description: input.description !== undefined ? input.description : existing.description,
-      isDisabled: input.isDisabled ?? existing.isDisabled,
-      isDefault: input.isDefault ?? existing.isDefault,
-      metadata: input.metadata !== undefined ? input.metadata : existing.metadata,
-      updatedAt: new Date().toISOString(),
-    };
-    this.channels.set(id, updated);
-    return updated;
-  }
-
-  async softDelete(id: string): Promise<boolean> {
-    return this.channels.softDelete(id);
-  }
 }
 
 export class PostgresSalesChannelRepository implements SalesChannelRepository {

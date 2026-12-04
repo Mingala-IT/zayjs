@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { InMemoryLinkStore, type LinkStore } from "@zay/db";
+import { PostgresLinkStore, type LinkStore } from "@zay/db";
 import { WorkflowExecutionError } from "@zay/types";
-import { createZayKernel } from "../src/kernel/create-kernel.js";
+import { createTestDbClient, createTestZayKernel } from "./helpers/test-db.js";
 
 describe("createProductsWorkflow Saga (Hooks + LIFO Compensation Rollback)", () => {
   it("creates product, price sets, links, triggers productsCreated hook, and emits product.created", async () => {
-    const kernel = await createZayKernel({}, { silentNotifications: true });
+    const kernel = await createTestZayKernel({}, { silentNotifications: true });
 
     const defaultChannel = await kernel.modules.salesChannel.create({
       name: "Default Web",
@@ -55,7 +55,8 @@ describe("createProductsWorkflow Saga (Hooks + LIFO Compensation Rollback)", () 
   });
 
   it("rolls back created PriceSets and Product in LIFO order if linking fails", async () => {
-    const baseStore = new InMemoryLinkStore();
+    const dbClient = await createTestDbClient();
+    const baseStore = new PostgresLinkStore(dbClient.db);
     const failingLinkStore: LinkStore = {
       async create() {
         throw new Error("Simulated link pivot write failure");
@@ -65,9 +66,9 @@ describe("createProductsWorkflow Saga (Hooks + LIFO Compensation Rollback)", () 
       findByRightIds: (link, ids) => baseStore.findByRightIds(link, ids),
     };
 
-    const kernel = await createZayKernel(
+    const kernel = await createTestZayKernel(
       {},
-      { linkStore: failingLinkStore, silentNotifications: true },
+      { dbClient, linkStore: failingLinkStore, silentNotifications: true },
     );
 
     let caught: unknown;

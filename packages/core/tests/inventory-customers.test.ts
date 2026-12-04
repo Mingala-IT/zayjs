@@ -7,12 +7,12 @@ import {
   type ReservationItemDTO,
   type StockLocationDTO,
 } from "@zay/types";
-import { createZayKernel } from "../src/kernel/create-kernel.js";
+import { createTestZayKernel } from "./helpers/test-db.js";
 import { createReserveInventoryStep } from "../src/modules/inventory/service.js";
 import { createStep, createWorkflow } from "../src/workflow/engine.js";
 
 function createTestKernel() {
-  return createZayKernel(
+  return createTestZayKernel(
     {},
     {
       silentNotifications: true,

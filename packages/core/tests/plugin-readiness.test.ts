@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { definePlugin, type PaymentProvider, type NotificationProvider } from "@zay/types";
-import { createZayKernel } from "../src/index.js";
+import { createTestZayKernel } from "./helpers/test-db.js";
 
 describe("Zero-touch plugin readiness primitives", () => {
   it("routes notifications by channel (email vs sms) with automatic default fallback", async () => {
@@ -26,7 +26,7 @@ describe("Zero-touch plugin readiness primitives", () => {
       send: smsSpy,
     };
 
-    const kernel = await createZayKernel(
+    const kernel = await createTestZayKernel(
       {
         plugins: [
           definePlugin({
@@ -59,7 +59,7 @@ describe("Zero-touch plugin readiness primitives", () => {
   });
 
   it("auto-indexes products to SearchProvider and serves GET /store/search", async () => {
-    const kernel = await createZayKernel({}, { silentNotifications: true });
+    const kernel = await createTestZayKernel({}, { silentNotifications: true });
 
     const product = await kernel.modules.product.create({
       title: "Shan Highland Coffee",
@@ -121,7 +121,7 @@ describe("Zero-touch plugin readiness primitives", () => {
       },
     };
 
-    const kernel = await createZayKernel(
+    const kernel = await createTestZayKernel(
       {
         plugins: [
           definePlugin({

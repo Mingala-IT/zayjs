@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { createZayKernel } from "../src/index.js";
+import { createTestZayKernel } from "./helpers/test-db.js";
 
 async function buildTestKernel() {
-  const kernel = await createZayKernel(
+  const kernel = await createTestZayKernel(
     {},
     {
       silentNotifications: true,

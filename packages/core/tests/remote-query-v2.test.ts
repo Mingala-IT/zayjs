@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { productSalesChannelLink, variantPriceSetLink } from "@zay/db";
-import { createZayKernel } from "../src/kernel/create-kernel.js";
+import { createTestZayKernel } from "./helpers/test-db.js";
 
 describe("RemoteQuery v2 (Nested Graphs, Operators, Sorting, Pagination)", () => {
   it("hydrates multi-hop product -> variants -> price_set alongside sales_channel links with dot-path field projection", async () => {
-    const kernel = await createZayKernel({}, { silentNotifications: true });
+    const kernel = await createTestZayKernel({}, { silentNotifications: true });
     const { product, pricing, salesChannel } = kernel.modules;
 
     const webChannel = await salesChannel.create({ name: "Web Store", isDefault: true });
@@ -81,7 +81,7 @@ describe("RemoteQuery v2 (Nested Graphs, Operators, Sorting, Pagination)", () =>
   });
 
   it("supports linked-entity filters, operator predicates, multi-key sorting, and graphWithCount pagination", async () => {
-    const kernel = await createZayKernel({}, { silentNotifications: true });
+    const kernel = await createTestZayKernel({}, { silentNotifications: true });
     const { product, salesChannel } = kernel.modules;
 
     const web = await salesChannel.create({ name: "Web" });

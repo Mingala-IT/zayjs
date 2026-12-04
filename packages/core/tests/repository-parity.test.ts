@@ -1,19 +1,23 @@
 import { describe, expect, it } from "vitest";
 import {
-  defineLink,
-  InMemoryCustomerRepository,
-  InMemoryInventoryRepository,
-  InMemoryProductRepository,
-  InMemoryPromotionRepository,
-  InMemoryRegionRepository,
-  InMemorySalesChannelRepository,
-  InMemoryStockLocationRepository,
+  cartPaymentCollectionLink,
   LinkRegistry,
+  PostgresCustomerRepository,
+  PostgresInventoryRepository,
+  PostgresLinkStore,
+  PostgresProductRepository,
+  PostgresPromotionRepository,
+  PostgresRegionRepository,
+  PostgresSalesChannelRepository,
+  PostgresStockLocationRepository,
+  productSalesChannelLink,
 } from "@zay/db";
+import { createTestDbClient } from "./helpers/test-db.js";
 
-describe("Dual Repository Soft-Delete Parity & Concurrent-Safe Links", () => {
-  it("stamps deletedAt in InMemoryProductRepository across products, variants, collections, and categories while preserving handle uniqueness", async () => {
-    const repo = new InMemoryProductRepository();
+describe("Postgres Repository Soft-Delete Semantics & Concurrent-Safe Links", () => {
+  it("stamps deletedAt in PostgresProductRepository across products, variants, collections, and categories while preserving handle uniqueness", async () => {
+    const { db } = await createTestDbClient();
+    const repo = new PostgresProductRepository(db);
 
     const col = await repo.createCollection({ title: "Summer", handle: "summer" });
     const cat = await repo.createCategory({ name: "Teas", handle: "teas" });
@@ -33,7 +37,7 @@ describe("Dual Repository Soft-Delete Parity & Concurrent-Safe Links", () => {
     expect(refreshed?.variants.map((v) => v.id)).toEqual([prod.variants[1]!.id]);
     expect(await repo.findVariantsByIds([varToDelete.id, prod.variants[1]!.id])).toHaveLength(1);
 
-    // Soft-delete product — hidden from active reads, repeat returns false, yet unique handle stays reserved (Postgres parity)
+    // Soft-delete product — hidden from active reads, repeat returns false, yet unique handle stays reserved
     expect(await repo.softDelete(prod.id)).toBe(true);
     expect(await repo.softDelete(prod.id)).toBe(false);
     expect(await repo.findById(prod.id)).toBeNull();
@@ -53,15 +57,16 @@ describe("Dual Repository Soft-Delete Parity & Concurrent-Safe Links", () => {
     expect(await repo.hasHandle("category", "teas")).toBe(true);
   });
 
-  it("enforces softDelete parity in SalesChannel, Region, Promotion, StockLocation, Customer, and Inventory repositories", async () => {
-    const scRepo = new InMemorySalesChannelRepository();
+  it("enforces softDelete semantics in SalesChannel, Region, Promotion, StockLocation, Customer, and Inventory Postgres repositories", async () => {
+    const { db } = await createTestDbClient();
+    const scRepo = new PostgresSalesChannelRepository(db);
     const sc = await scRepo.create({ name: "Web", isDefault: true });
     expect(await scRepo.softDelete(sc.id)).toBe(true);
     expect(await scRepo.softDelete(sc.id)).toBe(false);
     expect(await scRepo.findDefault()).toBeNull();
     expect(await scRepo.list()).toHaveLength(0);
 
-    const regRepo = new InMemoryRegionRepository();
+    const regRepo = new PostgresRegionRepository(db);
     const reg = await regRepo.create({
       name: "ASEAN",
       currencyCode: "mmk",
@@ -75,7 +80,7 @@ describe("Dual Repository Soft-Delete Parity & Concurrent-Safe Links", () => {
     expect(await regRepo.softDelete(reg.id)).toBe(false);
     expect(await regRepo.findById(reg.id)).toBeNull();
 
-    const promoRepo = new InMemoryPromotionRepository();
+    const promoRepo = new PostgresPromotionRepository(db);
     const promo = await promoRepo.create({
       code: "ZAY10",
       valueType: "percentage",
@@ -85,13 +90,13 @@ describe("Dual Repository Soft-Delete Parity & Concurrent-Safe Links", () => {
     expect(await promoRepo.softDelete(promo.id)).toBe(false);
     expect(await promoRepo.findByCode("ZAY10")).toBeNull();
 
-    const locRepo = new InMemoryStockLocationRepository();
+    const locRepo = new PostgresStockLocationRepository(db);
     const loc = await locRepo.create({ name: "Yangon Hub" });
     expect(await locRepo.softDelete(loc.id)).toBe(true);
     expect(await locRepo.softDelete(loc.id)).toBe(false);
     expect(await locRepo.findById(loc.id)).toBeNull();
 
-    const custRepo = new InMemoryCustomerRepository();
+    const custRepo = new PostgresCustomerRepository(db);
     const cust = await custRepo.create({ email: "aye@example.com", firstName: "Aye" });
     const addr = await custRepo.addAddress(cust.id, {
       address1: "123 Pyay Rd",
@@ -105,7 +110,7 @@ describe("Dual Repository Soft-Delete Parity & Concurrent-Safe Links", () => {
     expect(await custRepo.softDelete(cust.id)).toBe(false);
     expect(await custRepo.findByEmail("aye@example.com")).toBeNull();
 
-    const invRepo = new InMemoryInventoryRepository();
+    const invRepo = new PostgresInventoryRepository(db);
     const item = await invRepo.createItem({ sku: "SKU-1" });
     await invRepo.upsertLevel(item.id, { locationId: loc.id, stockedQuantity: 10 });
     const res = await invRepo.createReservation({
@@ -121,17 +126,11 @@ describe("Dual Repository Soft-Delete Parity & Concurrent-Safe Links", () => {
   });
 
   it("handles concurrent LinkRegistry creates, soft-deleted reactivation, and isList: false transitions", async () => {
-    const manyLink = defineLink(
-      { module: "product", entity: "product" },
-      { module: "sales_channel", entity: "sales_channel" },
-    );
-    const oneLink = defineLink(
-      { module: "order", entity: "order" },
-      { module: "cart", entity: "cart" },
-      { isList: false },
-    );
+    const { db } = await createTestDbClient();
+    const manyLink = productSalesChannelLink;
+    const oneLink = cartPaymentCollectionLink;
 
-    const registry = new LinkRegistry();
+    const registry = new LinkRegistry(new PostgresLinkStore(db));
     registry.register(manyLink);
     registry.register(oneLink);
 
@@ -154,9 +153,9 @@ describe("Dual Repository Soft-Delete Parity & Concurrent-Safe Links", () => {
     expect(reactivated.metadata).toEqual({ restored: true });
 
     // Single-target link (isList: false) dismisses prior rightId automatically
-    await registry.createLink(oneLink, "ord_1", "cart_old");
-    await registry.createLink(oneLink, "ord_1", "cart_new");
-    const { map } = await registry.findLinkedIds("order", "cart", ["ord_1"]);
-    expect(map.get("ord_1")).toEqual(["cart_new"]);
+    await registry.createLink(oneLink, "cart_1", "paycol_old");
+    await registry.createLink(oneLink, "cart_1", "paycol_new");
+    const { map } = await registry.findLinkedIds("cart", "payment_collection", ["cart_1"]);
+    expect(map.get("cart_1")).toEqual(["paycol_new"]);
   });
 });

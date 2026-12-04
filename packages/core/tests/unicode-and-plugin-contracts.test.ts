@@ -1,12 +1,12 @@
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { definePlugin } from "@zay/types";
-import { createZayKernel } from "../src/kernel/create-kernel.js";
 import type { ZayHonoEnv } from "../src/rbac/middleware.js";
+import { createTestZayKernel } from "./helpers/test-db.js";
 
 describe("Unicode Handles & Standardized Plugin Contracts", () => {
   it("generates Myanmar/Unicode handles and resolves duplicate collisions safely", async () => {
-    const kernel = await createZayKernel({}, { silentNotifications: true });
+    const kernel = await createTestZayKernel({}, { silentNotifications: true });
     const { product } = kernel.modules;
 
     const p1 = await product.create({ title: "မြန်မာ့ လက်ဖက်" });
@@ -76,7 +76,7 @@ describe("Unicode Handles & Standardized Plugin Contracts", () => {
       },
     });
 
-    const kernel = await createZayKernel(
+    const kernel = await createTestZayKernel(
       {
         // Passed dependent before dependency on purpose to prove topological ordering
         plugins: [pluginB, pluginA],
@@ -113,7 +113,7 @@ describe("Unicode Handles & Standardized Plugin Contracts", () => {
       setup() {},
     });
     await expect(
-      createZayKernel({ plugins: [incompatible] }, { silentNotifications: true }),
+      createTestZayKernel({ plugins: [incompatible] }, { silentNotifications: true }),
     ).rejects.toThrow(/requires @zay\/core matching/i);
 
     const missingDep = definePlugin({
@@ -123,7 +123,7 @@ describe("Unicode Handles & Standardized Plugin Contracts", () => {
       setup() {},
     });
     await expect(
-      createZayKernel({ plugins: [missingDep] }, { silentNotifications: true }),
+      createTestZayKernel({ plugins: [missingDep] }, { silentNotifications: true }),
     ).rejects.toThrow(/missing plugin dependency/i);
 
     const mismatchBase = definePlugin({
@@ -138,7 +138,7 @@ describe("Unicode Handles & Standardized Plugin Contracts", () => {
       setup() {},
     });
     await expect(
-      createZayKernel(
+      createTestZayKernel(
         { plugins: [mismatchBase, mismatchConsumer] },
         { silentNotifications: true },
       ),
@@ -157,7 +157,7 @@ describe("Unicode Handles & Standardized Plugin Contracts", () => {
       setup() {},
     });
     await expect(
-      createZayKernel({ plugins: [cycle1, cycle2] }, { silentNotifications: true }),
+      createTestZayKernel({ plugins: [cycle1, cycle2] }, { silentNotifications: true }),
     ).rejects.toThrow(/Circular plugin dependency detected/i);
   });
 });

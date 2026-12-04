@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createZayKernel } from "@zay/core";
+import { createTestZayKernel } from "../../../packages/core/tests/helpers/test-db.js";
 import {
   EmailNotificationProvider,
   notifyEmailPlugin,
@@ -223,7 +223,7 @@ describe("@zay/notify-email", () => {
       };
     };
 
-    const kernel = await createZayKernel(
+    const kernel = await createTestZayKernel(
       {
         plugins: [
           notifyEmailPlugin({
@@ -275,12 +275,20 @@ describe("@zay/notify-email", () => {
       regionId: region.id,
       email: "customer@example.com",
       currencyCode: "mmk",
+      subtotal: 5000,
+      discountTotal: 0,
+      shippingTotal: 0,
+      taxTotal: 0,
+      total: 5000,
       items: [
         {
+          productId: "prod_tea_1",
+          variantId: "var_tea_100g",
           title: "Green Tea",
           variantTitle: "100g",
           quantity: 1,
           unitPrice: 5000,
+          subtotal: 5000,
         },
       ],
     });
@@ -295,7 +303,7 @@ describe("@zay/notify-email", () => {
     ).toBe(true);
 
     // Declarative resolve config test
-    const resolvedKernel = await createZayKernel(
+    const resolvedKernel = await createTestZayKernel(
       {
         plugins: [
           {

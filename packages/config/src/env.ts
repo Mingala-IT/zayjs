@@ -20,7 +20,7 @@ export interface EnvConfig {
   databaseUrl: string;
   redisUrl?: string;
   workerMode: WorkerMode;
-  persistence: "postgres" | "memory";
+  persistence: "postgres";
   storageDir: string;
   authBaseUrl: string;
   authSecret: string;
@@ -72,7 +72,7 @@ export function loadEnv(
   const databaseUrl = rawEnv.DATABASE_URL?.trim() || DEFAULTS.databaseUrl;
   const redisUrl = rawEnv.REDIS_URL?.trim() || undefined;
   const workerMode = parseWorkerMode(rawEnv.WORKER_MODE);
-  const persistence = rawEnv.PERSISTENCE === "memory" ? "memory" : "postgres";
+  const persistence = "postgres" as const;
   const storageDir = rawEnv.STORAGE_DIR?.trim() || DEFAULTS.storageDir;
 
   const authBaseUrl = rawEnv.AUTH_URL?.trim() || buildOriginUrl(port);

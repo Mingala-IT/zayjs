@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { InMemoryWorkflowExecutionRepository } from "@zay/db";
+import { PostgresWorkflowExecutionRepository } from "@zay/db";
 import { WorkflowExecutionError } from "@zay/types";
-import { createZayKernel } from "../src/kernel/create-kernel.js";
+import { createTestDbClient, createTestZayKernel } from "./helpers/test-db.js";
 import {
   createStep,
   createWorkflow,
@@ -11,7 +11,8 @@ import {
 
 describe("WorkflowEngine (Durable Checkpoints + Saga Compensations + Recovery)", () => {
   it("executes multi-step workflows, persists per-step checkpoints, and emits hooks", async () => {
-    const repo = new InMemoryWorkflowExecutionRepository();
+    const dbClient = await createTestDbClient();
+    const repo = new PostgresWorkflowExecutionRepository(dbClient.db);
     const engine = new WorkflowEngine(repo);
     const trace: string[] = [];
 
@@ -94,7 +95,8 @@ describe("WorkflowEngine (Durable Checkpoints + Saga Compensations + Recovery)",
   });
 
   it("retries transient step failures, enforces step timeouts, and rolls back LIFO", async () => {
-    const repo = new InMemoryWorkflowExecutionRepository();
+    const dbClient = await createTestDbClient();
+    const repo = new PostgresWorkflowExecutionRepository(dbClient.db);
     const engine = new WorkflowEngine(repo);
     let flakyAttempts = 0;
 
@@ -161,7 +163,8 @@ describe("WorkflowEngine (Durable Checkpoints + Saga Compensations + Recovery)",
   });
 
   it("recovers crashed running executions across restarts via persisted step checkpoints", async () => {
-    const repo = new InMemoryWorkflowExecutionRepository();
+    const dbClient = await createTestDbClient();
+    const repo = new PostgresWorkflowExecutionRepository(dbClient.db);
     const compensatedLog: string[] = [];
 
     const buildWorkflow = () => {
@@ -267,7 +270,8 @@ describe("WorkflowEngine (Durable Checkpoints + Saga Compensations + Recovery)",
       [s1, s2],
     );
 
-    const repo = new InMemoryWorkflowExecutionRepository();
+    const dbClient = await createTestDbClient();
+    const repo = new PostgresWorkflowExecutionRepository(dbClient.db);
     await repo.recordStart({ id: "wfr_resume_1", workflowName: "resumableFlow" });
     await repo.recordStepStart({
       id: "wfr_resume_1:0:step-1",
@@ -288,7 +292,7 @@ describe("WorkflowEngine (Durable Checkpoints + Saga Compensations + Recovery)",
     expect(res.output).toBe("r2:r1:abc");
 
     // Admin endpoint check for /admin/workflows/executions/:id/compensate
-    const kernel = await createZayKernel(
+    const kernel = await createTestZayKernel(
       {},
       {
         silentNotifications: true,

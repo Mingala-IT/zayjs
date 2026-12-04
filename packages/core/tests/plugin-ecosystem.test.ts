@@ -6,8 +6,8 @@ import { promisify } from "node:util";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { definePlugin } from "@zay/types";
-import { createZayKernel } from "../src/kernel/create-kernel.js";
 import { requirePermission, type ZayHonoEnv } from "../src/rbac/middleware.js";
+import { createTestZayKernel } from "./helpers/test-db.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -64,7 +64,7 @@ describe("Plugin Ecosystem & CLI Scaffolding", () => {
       },
     });
 
-    const kernel = await createZayKernel(
+    const kernel = await createTestZayKernel(
       { plugins: [rewardsPlugin] },
       {
         silentNotifications: true,

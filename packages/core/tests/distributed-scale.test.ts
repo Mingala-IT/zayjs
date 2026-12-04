@@ -12,12 +12,12 @@ import {
 import {
   CronScheduler,
   createRateLimitMiddleware,
-  createZayKernel,
   InMemoryRateLimitStore,
   normalizeCronPattern,
   verifyWebhookSignature,
   type ZayHonoEnv,
 } from "../src/index.js";
+import { createTestZayKernel } from "./helpers/test-db.js";
 
 function createFakeOutboxQueue() {
   const enqueued: OutboxWebhookJobData[] = [];
@@ -138,7 +138,7 @@ function createFakeCronAdapter() {
 
 describe("Pluggable queues, cron, and rate limiting", () => {
   it("boots cleanly with zero external queue/Redis dependencies in local mode", async () => {
-    const kernel = await createZayKernel(
+    const kernel = await createTestZayKernel(
       {},
       {
         silentNotifications: true,
@@ -223,7 +223,7 @@ describe("Pluggable queues, cron, and rate limiting", () => {
       },
     });
 
-    const kernel = await createZayKernel(
+    const kernel = await createTestZayKernel(
       { plugins: [scalePlugin] },
       {
         silentNotifications: true,
