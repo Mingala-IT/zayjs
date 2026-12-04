@@ -1,0 +1,212 @@
+import { fileURLToPath } from "node:url";
+import { PGlite } from "@electric-sql/pglite";
+import { eq } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/pglite";
+import { migrate } from "drizzle-orm/pglite/migrator";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  allCoreTables,
+  orderEvents,
+  orderItems,
+  orders,
+  PostgresInventoryRepository,
+  PostgresOrderRepository,
+  PostgresPromotionRepository,
+  PostgresRegionRepository,
+  PostgresStockLocationRepository,
+  stockLocations,
+  type ZayDbClient,
+} from "../src/index.js";
+
+const MIGRATIONS_DIR = fileURLToPath(new URL("../drizzle", import.meta.url));
+
+async function createIsolatedDb() {
+  const pg = new PGlite();
+  const db = drizzle(pg, { schema: allCoreTables }) as unknown as ZayDbClient<
+    Record<string, unknown>
+  >["db"];
+  await migrate(db, { migrationsFolder: MIGRATIONS_DIR });
+  return { pg, db };
+}
+
+describe("Postgres repositories integration (PGlite)", () => {
+  let pg: PGlite;
+  let db: ZayDbClient<Record<string, unknown>>["db"];
+
+  beforeAll(async () => {
+    const setup = await createIsolatedDb();
+    pg = setup.pg;
+    db = setup.db;
+  });
+
+  afterAll(async () => {
+    await pg.close();
+  });
+
+  it("enforces database constraints (NOT NULL and UNIQUE) and cascades order deletes", async () => {
+    const regionRepo = new PostgresRegionRepository(db);
+    const orderRepo = new PostgresOrderRepository(db);
+    const promoRepo = new PostgresPromotionRepository(db);
+
+    const region = await regionRepo.create({
+      name: "US East",
+      currencyCode: "usd",
+      countries: [{ iso2: "us", iso3: "usa", name: "United States" }],
+    });
+    expect(region.currencyCode).toBe("usd");
+
+    // UNIQUE constraint on promotion code
+    await promoRepo.create({
+      code: "UNIQUE10",
+      type: "standard",
+      valueType: "percentage",
+      value: 10,
+      status: "active",
+    });
+    await expect(
+      promoRepo.create({
+        code: "UNIQUE10",
+        type: "standard",
+        valueType: "percentage",
+        value: 20,
+        status: "active",
+      }),
+    ).rejects.toThrow();
+
+    // NOT NULL constraint on orders.currency_code
+    await expect(
+      pg.query(`INSERT INTO "order" (id, region_id) VALUES ('ord_bad', $1)`, [region.id]),
+    ).rejects.toThrow();
+
+    // Order CRUD + FK cascade delete
+    const createdOrder = await orderRepo.create({
+      regionId: region.id,
+      currencyCode: "usd",
+      subtotal: 2000,
+      discountTotal: 0,
+      shippingTotal: 500,
+      taxTotal: 0,
+      total: 2500,
+      items: [
+        {
+          productId: "prod_1",
+          variantId: "var_1",
+          title: "Classic Tee",
+          unitPrice: 1000,
+          quantity: 2,
+          subtotal: 2000,
+        },
+      ],
+    });
+    await orderRepo.addEvent(createdOrder.id, {
+      type: "order.placed",
+      message: "Order created",
+    });
+
+    const loaded = await orderRepo.findById(createdOrder.id);
+    expect(loaded?.items).toHaveLength(1);
+
+    // Deleting parent order cascades to order_item and order_event
+    await db.delete(orders).where(eq(orders.id, createdOrder.id));
+    const remainingItems = await db
+      .select()
+      .from(orderItems)
+      .where(eq(orderItems.orderId, createdOrder.id));
+    const remainingEvents = await db
+      .select()
+      .from(orderEvents)
+      .where(eq(orderEvents.orderId, createdOrder.id));
+
+    expect(remainingItems).toHaveLength(0);
+    expect(remainingEvents).toHaveLength(0);
+  });
+
+  it("rolls back failed transactions and commits successful transactions", async () => {
+    await expect(
+      db.transaction(async (tx) => {
+        await tx.insert(stockLocations).values({
+          id: "sloc_rollback",
+          name: "Rollback Warehouse",
+        });
+        throw new Error("Simulated failure");
+      }),
+    ).rejects.toThrow("Simulated failure");
+
+    const rolledBack = await db
+      .select()
+      .from(stockLocations)
+      .where(eq(stockLocations.id, "sloc_rollback"));
+    expect(rolledBack).toHaveLength(0);
+
+    await db.transaction(async (tx) => {
+      await tx.insert(stockLocations).values({
+        id: "sloc_commit",
+        name: "Committed Warehouse",
+      });
+    });
+
+    const committed = await db
+      .select()
+      .from(stockLocations)
+      .where(eq(stockLocations.id, "sloc_commit"));
+    expect(committed).toHaveLength(1);
+  });
+
+  it("prevents concurrent inventory oversell and commits shipment stock atomically", async () => {
+    const locationRepo = new PostgresStockLocationRepository(db);
+    const inventoryRepo = new PostgresInventoryRepository(db);
+
+    const loc = await locationRepo.create({ name: "Yangon Warehouse" });
+    const item = await inventoryRepo.createItem({
+      sku: "CONC-SKU-001",
+      title: "Limited Sneaker",
+      requiresShipping: true,
+    });
+    await inventoryRepo.upsertLevel(item.id, {
+      locationId: loc.id,
+      stockedQuantity: 5,
+    });
+
+    const results = await Promise.allSettled([
+      inventoryRepo.allocateAndReserve([
+        {
+          inventoryItemId: item.id,
+          lineItemId: "li_conc_1",
+          quantity: 4,
+          candidateLocationIds: [loc.id],
+          allowBackorder: false,
+        },
+      ]),
+      inventoryRepo.allocateAndReserve([
+        {
+          inventoryItemId: item.id,
+          lineItemId: "li_conc_2",
+          quantity: 4,
+          candidateLocationIds: [loc.id],
+          allowBackorder: false,
+        },
+      ]),
+    ]);
+
+    const fulfilled = results.filter((r) => r.status === "fulfilled");
+    const rejected = results.filter((r) => r.status === "rejected");
+
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+
+    const reservations = await inventoryRepo.listReservations({ inventoryItemId: item.id });
+    expect(reservations).toHaveLength(1);
+    expect(reservations[0]?.quantity).toBe(4);
+
+    // Commit shipment stock for 4 units
+    const commitRes = await inventoryRepo.commitShipmentStock({
+      inventoryItemId: item.id,
+      locationId: loc.id,
+      quantity: 4,
+      lineItemId: reservations[0]?.lineItemId ?? undefined,
+    });
+    expect(commitRes.level?.stockedQuantity).toBe(1);
+    expect(commitRes.level?.reservedQuantity).toBe(0);
+    expect(commitRes.level?.availableQuantity).toBe(1);
+  });
+});

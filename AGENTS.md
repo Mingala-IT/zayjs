@@ -95,13 +95,32 @@ flowchart LR
 
 ---
 
+## Mandatory Testing Standards
+
+All meaningful business logic, database repositories, module boundaries, and Saga workflows must be backed by automated tests using **Vitest** and isolated **PGlite** (`@electric-sql/pglite`) instances.
+
+### Test Classification & File Naming
+- **Unit Tests (`*.test.ts`)**: Colocated next to source modules (e.g., `packages/core/src/modules/<domain>/*.test.ts`). Cover business logic, boundary conditions, invalid inputs, and error handling with mocked external dependencies. Do not create unit test files for pure types, static constants, or passive config.
+- **Integration Tests (`*.integration.test.ts`)**: Placed under `packages/*/tests/*.integration.test.ts`. Test real PostgreSQL/PGlite CRUD, Drizzle constraints (`NOT NULL`, `UNIQUE`, foreign keys/cascades), transaction commit/rollback, concurrency/oversell prevention, and real Better Auth + RBAC boundaries. Never mock database calls in integration tests.
+- **Workflow Tests (`*.workflow.test.ts`)**: Placed under `packages/core/tests/workflows/*.workflow.test.ts`. Test Saga workflow execution, step failures, LIFO compensation, retries, HTTP `Idempotency-Key` replay, and post-failure data consistency.
+
+### Regression & Quality Rules
+- Every bug fix **must** include a regression test reproducing the original failure.
+- **Never** delete tests, weaken assertions, skip failing tests without documented justification, or mock critical business logic to make CI pass.
+- All PRs and merges must pass `.github/workflows/ci.yml` (`build`, `typecheck`, `test:unit`, `test:integration`, `test:workflow`).
+
+---
+
 ## Verification Commands
 
 ```bash
 pnpm install
 pnpm build
 pnpm typecheck
+pnpm test:unit
+pnpm test:integration
+pnpm test:workflow
 pnpm test
 ```
 
-Never merge changes unless all four commands exit with code `0`.
+Never merge changes unless all verification commands exit with code `0`.

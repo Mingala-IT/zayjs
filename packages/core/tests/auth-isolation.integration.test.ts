@@ -1,0 +1,109 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { createTestZayKernel } from "./helpers/test-db.js";
+import type { ZayKernel } from "../src/kernel/create-kernel.js";
+
+function extractCookieHeader(res: Response): string {
+  const raw = res.headers.getSetCookie?.() ?? [];
+  if (raw.length > 0) {
+    return raw.map((c) => c.split(";")[0]).join("; ");
+  }
+  const single = res.headers.get("set-cookie");
+  return single ? single.split(";")[0]! : "";
+}
+
+describe("Better Auth & Admin/Store isolation integration", () => {
+  const kernels: ZayKernel[] = [];
+
+  afterEach(async () => {
+    while (kernels.length > 0) {
+      await kernels.pop()?.shutdown();
+    }
+  });
+
+  it("blocks unauthenticated admin requests, allows one-time admin setup, and isolates customer sessions", async () => {
+    const kernel = await createTestZayKernel();
+    kernels.push(kernel);
+
+    // 1. Unauthenticated access must fail with 401
+    const unauthMe = await kernel.app.request("/auth/admin/me");
+    expect(unauthMe.status).toBe(401);
+
+    const unauthAdmin = await kernel.app.request("/admin/products");
+    expect(unauthAdmin.status).toBe(401);
+
+    // 2. First-time admin setup succeeds
+    const setupRes = await kernel.app.request("/auth/admin/setup", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: "http://localhost:3000",
+      },
+      body: JSON.stringify({
+        name: "Store Owner",
+        email: "owner@example.com",
+        password: "SuperSecurePassword123!",
+      }),
+    });
+    expect([200, 201]).toContain(setupRes.status);
+    const adminCookie = extractCookieHeader(setupRes);
+    expect(adminCookie).not.toBe("");
+
+    // 3. Second admin setup attempt must fail with 403 ADMIN_EXISTS
+    const secondSetup = await kernel.app.request("/auth/admin/setup", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: "http://localhost:3000",
+      },
+      body: JSON.stringify({
+        name: "Attacker",
+        email: "attacker@example.com",
+        password: "SuperSecurePassword123!",
+      }),
+    });
+    expect(secondSetup.status).toBe(403);
+    await expect(secondSetup.json()).resolves.toMatchObject({ error: "ADMIN_EXISTS" });
+
+    // 4. Authenticated admin can access /auth/admin/me and /admin/products
+    const adminMe = await kernel.app.request("/auth/admin/me", {
+      headers: { Cookie: adminCookie },
+    });
+    expect(adminMe.status).toBe(200);
+    await expect(adminMe.json()).resolves.toMatchObject({
+      user: { email: "owner@example.com" },
+    });
+
+    const adminProducts = await kernel.app.request("/admin/products", {
+      headers: { Cookie: adminCookie },
+    });
+    expect(adminProducts.status).toBe(200);
+
+    // 5. Storefront customer sign-up creates an isolated customer session
+    const customerSignUp = await kernel.app.request("/auth/store/sign-up/email", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: "http://localhost:3000",
+      },
+      body: JSON.stringify({
+        name: "Alice Customer",
+        email: "alice@example.com",
+        password: "CustomerPassword123!",
+      }),
+    });
+    expect([200, 201]).toContain(customerSignUp.status);
+    const customerCookie = extractCookieHeader(customerSignUp);
+    expect(customerCookie).not.toBe("");
+
+    // Customer cookie MUST NOT grant admin access
+    const customerToAdminMe = await kernel.app.request("/auth/admin/me", {
+      headers: { Cookie: customerCookie },
+    });
+    expect([401, 403]).toContain(customerToAdminMe.status);
+
+    const customerToAdminProducts = await kernel.app.request("/admin/products", {
+      headers: { Cookie: customerCookie },
+    });
+    expect([401, 403]).toContain(customerToAdminProducts.status);
+  });
+});
