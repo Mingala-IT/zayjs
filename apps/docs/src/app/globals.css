@@ -36,15 +36,34 @@
   }
 
   #nd-nav .fd-scroll-container > a {
-    display: inline-flex;
+    display: flex;
+    width: 100%;
     align-items: center;
-    justify-content: center;
+    justify-content: space-between;
+    gap: 0.5rem;
     border-radius: 0.5rem;
     background: color-mix(in srgb, var(--color-fd-muted) 75%, transparent);
     padding: 0.625rem 0.75rem;
     font-weight: 500;
-    text-align: center;
+    text-align: left;
     transition: background-color 150ms ease, color 150ms ease;
+  }
+
+  #nd-nav .fd-scroll-container > a::after {
+    content: "";
+    width: 0.875rem;
+    height: 0.875rem;
+    flex-shrink: 0;
+    opacity: 0.6;
+    background-color: currentColor;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14'/%3E%3Cpath d='m12 5 7 7-7 7'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+    transition: opacity 150ms ease, transform 150ms ease;
+  }
+
+  #nd-nav .fd-scroll-container > a:hover::after,
+  #nd-nav .fd-scroll-container > a[data-active="true"]::after {
+    opacity: 0.9;
   }
 
   #nd-nav .fd-scroll-container > a:hover,
@@ -68,11 +87,32 @@
 }
 
 #nd-sidebar-mobile [data-radix-scroll-area-viewport] > div > a:nth-child(-n+4) {
-  justify-content: center;
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
   border-radius: 0.5rem;
   padding: 0.5rem 0.75rem;
   font-weight: 500;
-  text-align: center;
+  text-align: left;
+}
+
+#nd-sidebar-mobile [data-radix-scroll-area-viewport] > div > a:nth-child(-n+4)::after {
+  content: "";
+  width: 0.875rem;
+  height: 0.875rem;
+  flex-shrink: 0;
+  opacity: 0.6;
+  background-color: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14'/%3E%3Cpath d='m12 5 7 7-7 7'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  transition: opacity 150ms ease;
+}
+
+#nd-sidebar-mobile [data-radix-scroll-area-viewport] > div > a:nth-child(-n+4):hover::after,
+#nd-sidebar-mobile [data-radix-scroll-area-viewport] > div > a:nth-child(-n+4)[data-active="true"]::after {
+  opacity: 0.9;
 }
 
 #nd-sidebar-mobile [data-radix-scroll-area-viewport] > div > a:nth-child(-n+4):not([data-active="true"]) {

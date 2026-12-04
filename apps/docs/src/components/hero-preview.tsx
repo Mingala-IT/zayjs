@@ -78,8 +78,8 @@ export function HeroPreview() {
 
   return (
     <div className="mx-auto mt-8 w-full max-w-3xl overflow-hidden rounded-2xl border border-fd-border bg-neutral-950 text-left shadow-xl">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-neutral-900/90 px-4 py-2.5">
-        <div className="flex items-center gap-1.5">
+      <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-neutral-900/90 px-3 py-2 sm:px-4 sm:py-2.5">
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {TABS.map((tab) => {
             const isActive = tab.id === active.id;
             return (
@@ -87,7 +87,7 @@ export function HeroPreview() {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveId(tab.id)}
-                className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
+                className={`shrink-0 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition ${
                   isActive
                     ? "bg-white/12 text-white"
                     : "text-neutral-400 hover:text-neutral-200"
@@ -102,7 +102,7 @@ export function HeroPreview() {
         <button
           type="button"
           onClick={() => void handleCopy()}
-          className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-neutral-400 transition hover:bg-white/10 hover:text-white"
+          className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1 text-xs text-neutral-400 transition hover:bg-white/10 hover:text-white"
         >
           {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
           <span>{copied ? "Copied" : "Copy"}</span>

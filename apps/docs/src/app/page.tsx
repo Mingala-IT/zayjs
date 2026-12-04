@@ -18,7 +18,7 @@ const STATS = [
   { value: "TypeScript", label: "End-to-end type safety" },
   { value: "Modular", label: "Isolated database schemas" },
   { value: "Lightweight", label: "Minimal dependencies, maximum flexibility" },
-  { value: "MIT Licensed", label: "Open source, zero vendor lock-in" },
+  { value: "MIT", label: "Open source, zero vendor lock-in" },
 ];
 
 const CAPABILITIES = [
