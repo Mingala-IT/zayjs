@@ -11,6 +11,9 @@ import type {
   CheckoutAddressDTO,
   DraftOrderItemDTO,
   OrderChangeActionDTO,
+  OrderClaimItemDTO,
+  OrderExchangeAdditionalItemDTO,
+  OrderExchangeReturnItemDTO,
 } from "@zay/types";
 
 export const orders = pgTable(
@@ -162,6 +165,63 @@ export const orderChanges = pgTable(
   (table) => [index("idx_order_change_order").on(table.orderId)],
 );
 
+export const orderExchanges = pgTable(
+  "order_exchange",
+  {
+    id: text("id").primaryKey(),
+    orderId: text("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    status: text("status").notNull().default("requested"),
+    returnId: text("return_id"),
+    fulfillmentId: text("fulfillment_id"),
+    returnItems: jsonb("return_items")
+      .$type<OrderExchangeReturnItemDTO[]>()
+      .notNull()
+      .default([]),
+    additionalItems: jsonb("additional_items")
+      .$type<OrderExchangeAdditionalItemDTO[]>()
+      .notNull()
+      .default([]),
+    differenceAmount: integer("difference_amount").notNull().default(0),
+    paymentCollectionId: text("payment_collection_id"),
+    refundId: text("refund_id"),
+    note: text("note"),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("idx_order_exchange_order").on(table.orderId)],
+);
+
+export const orderClaims = pgTable(
+  "order_claim",
+  {
+    id: text("id").primaryKey(),
+    orderId: text("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    type: text("type").notNull(),
+    status: text("status").notNull().default("open"),
+    claimItems: jsonb("claim_items")
+      .$type<OrderClaimItemDTO[]>()
+      .notNull()
+      .default([]),
+    additionalItems: jsonb("additional_items")
+      .$type<OrderExchangeAdditionalItemDTO[]>()
+      .notNull()
+      .default([]),
+    refundAmount: integer("refund_amount").notNull().default(0),
+    refundId: text("refund_id"),
+    fulfillmentId: text("fulfillment_id"),
+    note: text("note"),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("idx_order_claim_order").on(table.orderId)],
+);
+
 export const orderTables = {
   orders,
   orderItems,
@@ -171,4 +231,6 @@ export const orderTables = {
   refundReasons,
   draftOrders,
   orderChanges,
+  orderExchanges,
+  orderClaims,
 };

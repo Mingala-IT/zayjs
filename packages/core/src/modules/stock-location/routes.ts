@@ -5,8 +5,16 @@ import type { RbacServiceLike } from "@zay/types";
 import { requirePermission, type ZayHonoEnv } from "../../rbac/middleware.js";
 import type { StockLocationService } from "./service.js";
 
+const salesChannelEntrySchema = z.union([
+  z.string().min(1),
+  z.object({
+    salesChannelId: z.string().min(1),
+    priority: z.number().int().min(0).optional(),
+  }),
+]);
+
 const batchSalesChannelsSchema = z.object({
-  add: z.array(z.string().min(1)).optional().default([]),
+  add: z.array(salesChannelEntrySchema).optional().default([]),
   remove: z.array(z.string().min(1)).optional().default([]),
 });
 
@@ -70,8 +78,18 @@ export function createStockLocationAdminRouter(
           return c.json({ error: "NOT_FOUND", message: "Stock location not found" }, 404);
         }
         const body = batchSalesChannelsSchema.parse(await c.req.json());
-        for (const scId of body.add) {
-          await linkRegistry.createLink(salesChannelStockLocationLink, scId, locationId);
+        for (const entry of body.add) {
+          const scId = typeof entry === "string" ? entry : entry.salesChannelId;
+          const metadata =
+            typeof entry === "object" && entry.priority !== undefined
+              ? { priority: entry.priority }
+              : undefined;
+          await linkRegistry.createLink(
+            salesChannelStockLocationLink,
+            scId,
+            locationId,
+            metadata,
+          );
         }
         for (const scId of body.remove) {
           await linkRegistry.dismissLink(salesChannelStockLocationLink, scId, locationId);

@@ -6,6 +6,8 @@ import type {
   CreateDraftOrderInput,
   CreateFulfillmentSetInput,
   CreateInviteInput,
+  CreateOrderClaimInput,
+  CreateOrderExchangeInput,
   CreatePriceListInput,
   CreateProductCategoryInput,
   CreateProductCollectionInput,
@@ -25,7 +27,9 @@ import type {
   DraftOrderDTO,
   FulfillmentSetDTO,
   InventoryItemDTO,
+  OrderClaimDTO,
   OrderDTO,
+  OrderExchangeDTO,
   OutboxEventDTO,
   OutboxStatus,
   PriceListDTO,
@@ -220,6 +224,69 @@ export function createAdminNamespace(client: ZayHttpClient) {
           options,
         );
       },
+
+      listExchanges(orderId: string, options?: ZayRequestOptions) {
+        return client.get<{ exchanges: OrderExchangeDTO[]; count: number }>(
+          `/admin/orders/${encodeURIComponent(orderId)}/exchanges`,
+          options,
+        );
+      },
+
+      createExchange(
+        orderId: string,
+        payload: CreateOrderExchangeInput,
+        options?: ZayRequestOptions,
+      ) {
+        return client.post<{ exchange: OrderExchangeDTO }>(
+          `/admin/orders/${encodeURIComponent(orderId)}/exchanges`,
+          payload,
+          options,
+        );
+      },
+
+      cancelExchange(
+        orderId: string,
+        exchangeId: string,
+        options?: ZayRequestOptions,
+      ) {
+        return client.post<{ exchange: OrderExchangeDTO }>(
+          `/admin/orders/${encodeURIComponent(orderId)}/exchanges/${encodeURIComponent(exchangeId)}/cancel`,
+          undefined,
+          options,
+        );
+      },
+
+      listClaims(orderId: string, options?: ZayRequestOptions) {
+        return client.get<{ claims: OrderClaimDTO[]; count: number }>(
+          `/admin/orders/${encodeURIComponent(orderId)}/claims`,
+          options,
+        );
+      },
+
+      createClaim(
+        orderId: string,
+        payload: CreateOrderClaimInput,
+        options?: ZayRequestOptions,
+      ) {
+        return client.post<{ claim: OrderClaimDTO }>(
+          `/admin/orders/${encodeURIComponent(orderId)}/claims`,
+          payload,
+          options,
+        );
+      },
+
+      resolveClaim(
+        orderId: string,
+        claimId: string,
+        payload: { note?: string | null } = {},
+        options?: ZayRequestOptions,
+      ) {
+        return client.post<{ claim: OrderClaimDTO }>(
+          `/admin/orders/${encodeURIComponent(orderId)}/claims/${encodeURIComponent(claimId)}/resolve`,
+          payload,
+          options,
+        );
+      },
     },
 
     draftOrders: {
@@ -322,6 +389,25 @@ export function createAdminNamespace(client: ZayHttpClient) {
       createLocation(payload: CreateStockLocationInput, options?: ZayRequestOptions) {
         return client.post<{ stock_location: StockLocationDTO }>(
           "/admin/stock-locations",
+          payload,
+          options,
+        );
+      },
+
+      updateLocationSalesChannels(
+        locationId: string,
+        payload: {
+          add?: Array<string | { salesChannelId: string; priority?: number }>;
+          remove?: string[];
+        },
+        options?: ZayRequestOptions,
+      ) {
+        return client.post<{
+          stock_location: StockLocationDTO;
+          added: number;
+          removed: number;
+        }>(
+          `/admin/stock-locations/${encodeURIComponent(locationId)}/sales-channels`,
           payload,
           options,
         );

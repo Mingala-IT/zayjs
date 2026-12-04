@@ -173,6 +173,30 @@ export class LinkRegistry {
     link: ModuleLinkDefinition;
     map: Map<string, string[]>;
   }> {
+    const { link, recordsBySource } = await this.findLinkedRecords(
+      sourceEntity,
+      targetEntity,
+      sourceIds,
+    );
+    const map = new Map<string, string[]>();
+    for (const [fromId, recs] of recordsBySource.entries()) {
+      map.set(
+        fromId,
+        recs.map((r) => (r.leftId === fromId ? r.rightId : r.leftId)),
+      );
+    }
+    return { link, map };
+  }
+
+  async findLinkedRecords(
+    sourceEntity: string,
+    targetEntity: string,
+    sourceIds: string[],
+  ): Promise<{
+    link: ModuleLinkDefinition;
+    direction: "forward" | "reverse";
+    recordsBySource: Map<string, LinkRecord[]>;
+  }> {
     const found = this.findLinkBetween(sourceEntity, targetEntity);
     if (!found) {
       throw new Error(
@@ -186,15 +210,14 @@ export class LinkRegistry {
         ? await this.store.findByLeftIds(link, sourceIds)
         : await this.store.findByRightIds(link, sourceIds);
 
-    const map = new Map<string, string[]>();
+    const recordsBySource = new Map<string, LinkRecord[]>();
     for (const row of rows) {
       const fromId = direction === "forward" ? row.leftId : row.rightId;
-      const toId = direction === "forward" ? row.rightId : row.leftId;
-      const existing = map.get(fromId) ?? [];
-      existing.push(toId);
-      map.set(fromId, existing);
+      const existing = recordsBySource.get(fromId) ?? [];
+      existing.push(row);
+      recordsBySource.set(fromId, existing);
     }
 
-    return { link, map };
+    return { link, direction, recordsBySource };
   }
 }

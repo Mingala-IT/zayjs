@@ -816,7 +816,11 @@ export function createKernelApps(opts: RouterBootstrapOptions): {
       orderExtRepo: container.orderExtRepo,
       orderService: modules.order,
       inventoryService: modules.inventory,
+      fulfillmentService: modules.fulfillment,
       linkRegistry,
+      events: container.events,
+      workflows: container.workflows,
+      coreWorkflows: container.coreWorkflows,
       rbac,
     }),
   );

@@ -14,6 +14,10 @@ export interface ZayEventMap {
   "order.payment_failed": { orderId: string; paymentId?: string; reason?: string };
   "order.canceled": { orderId: string; reason?: string };
   "order.refunded": { orderId: string; paymentId: string; amount: number };
+  "order.exchange_created": { orderId: string; exchangeId: string; differenceAmount: number };
+  "order.exchange_canceled": { orderId: string; exchangeId: string };
+  "order.claim_created": { orderId: string; claimId: string; type: string; refundAmount: number };
+  "order.claim_resolved": { orderId: string; claimId: string };
   "payment.captured": { paymentId: string; amount: number };
   "fulfillment.created": { shipmentId: string; orderId: string };
   "fulfillment.shipped": { shipmentId: string; orderId: string; trackingNumber?: string | null };

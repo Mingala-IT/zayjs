@@ -1,4 +1,4 @@
-import type { InventoryRepository } from "@zay/db";
+import type { CommitShipmentStockInput, InventoryRepository } from "@zay/db";
 import {
   adjustInventoryLevelSchema,
   createInventoryItemSchema,
@@ -84,6 +84,12 @@ export class InventoryService {
       await this.events?.emit("inventory.released", { reservationId: id });
     }
     return deleted;
+  }
+
+  commitShipmentStock(
+    input: CommitShipmentStockInput,
+  ): Promise<{ level: InventoryLevelDTO | null; consumedFromReservations: number }> {
+    return this.repo.commitShipmentStock(input);
   }
 }
 

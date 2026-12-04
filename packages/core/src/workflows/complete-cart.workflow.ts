@@ -15,6 +15,10 @@ import type {
 import { formatOrderNumber } from "@zay/utils";
 import type { CartService } from "../modules/cart/service.js";
 import {
+  planInventoryReservations,
+  resolvePrioritizedLocationIds,
+} from "../modules/inventory/allocator.js";
+import {
   createReserveInventoryStep,
   type InventoryService,
 } from "../modules/inventory/service.js";
@@ -185,43 +189,24 @@ export function buildCompleteCartWorkflow(deps: CompleteCartWorkflowDeps) {
     async (input: CompleteCartInput, helper): Promise<CompleteCartResult> => {
       const cart = await helper.runStep(validateCartStep, input.cartId);
 
-      // Resolve inventory reservations for any cart variant linked to an inventory_item
-      const variantIds = cart.items.map((i) => i.variantId);
-      const { map: variantInvMap } = await deps.linkRegistry.findLinkedIds(
-        "product_variant",
-        "inventory_item",
-        variantIds,
-      );
+      // Allocate inventory reservations using SalesChannel <-> StockLocation priority & stock availability
+      const orderedLocationIds = await resolvePrioritizedLocationIds({
+        salesChannelId: cart.salesChannelId,
+        linkRegistry: deps.linkRegistry,
+        stockLocationService: deps.stockLocationService,
+      });
 
-      let defaultLocationId: string | null = null;
-      if (cart.salesChannelId) {
-        const { map: scLocMap } = await deps.linkRegistry.findLinkedIds(
-          "sales_channel",
-          "stock_location",
-          [cart.salesChannelId],
-        );
-        defaultLocationId = scLocMap.get(cart.salesChannelId)?.[0] ?? null;
-      }
-      if (!defaultLocationId) {
-        const locs = await deps.stockLocationService.list();
-        defaultLocationId = locs[0]?.id ?? null;
-      }
-
-      const reservationInputs: CreateReservationInput[] = [];
-      if (defaultLocationId) {
-        for (const item of cart.items) {
-          const invItemId = variantInvMap.get(item.variantId)?.[0];
-          if (invItemId) {
-            reservationInputs.push({
-              inventoryItemId: invItemId,
-              locationId: defaultLocationId,
-              quantity: item.quantity,
-              lineItemId: item.id,
-              description: `Cart ${cart.id}`,
-            });
-          }
-        }
-      }
+      const reservationInputs = await planInventoryReservations({
+        items: cart.items.map((item) => ({
+          variantId: item.variantId,
+          quantity: item.quantity,
+          lineItemId: item.id,
+        })),
+        orderedLocationIds,
+        linkRegistry: deps.linkRegistry,
+        inventoryService: deps.inventoryService,
+        description: `Cart ${cart.id}`,
+      });
 
       const reservations =
         reservationInputs.length > 0

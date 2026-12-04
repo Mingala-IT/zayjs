@@ -35,7 +35,15 @@ const reserveStockStep = createStep(
 
 ## Order-First Checkout
 
-`complete-cart` reserves inventory, creates a `"pending"` order with `reservationIds`, locks the cart, and authorizes payment with `referenceId: order.id`. Failed authorizations cancel the order audit-safely, unlock the cart, release stock, and emit `order.payment_failed`.
+`complete-cart` allocates stock by warehouse priority, creates a `"pending"` order, and authorizes payment with `referenceId: order.id`. Failed payments cancel the order, unlock the cart, release stock, and emit `order.payment_failed`.
+
+## Warehouse Allocation
+
+Checkout ranks linked `SalesChannel <-> StockLocation` warehouses by `priority` metadata and splits across locations when needed. Shipping any fulfillment atomically decrements `stockedQuantity` and consumes active reservations.
+
+## Exchanges & Claims
+
+`createOrderExchange` reserves replacement items, creates a return, ships replacements, and settles positive charges or negative refunds. `createOrderClaim` handles `refund` or `replace` claims without restocking damaged items.
 
 ## Workflow Hooks
 

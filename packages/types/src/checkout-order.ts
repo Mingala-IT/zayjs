@@ -205,6 +205,7 @@ export interface PaymentCollectionDTO {
 
 export interface FulfillmentItemSnapshot {
   orderItemId: string;
+  variantId?: string | null;
   sku: string | null;
   title: string;
   quantity: number;

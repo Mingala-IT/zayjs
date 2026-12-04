@@ -45,6 +45,10 @@ export function verifyZayWebhook(
 | `order.payment_failed` | Payment authorization failed or canceled via webhook |
 | `payment.captured` | Payment captured by admin or webhook |
 | `order.refunded` | Refund issued on an order |
+| `order.exchange_created` | Exchange initiated with replacement shipment or diff |
+| `order.exchange_canceled` | Exchange canceled and replacement stock released |
+| `order.claim_created` | Damage or missing-item claim opened |
+| `order.claim_resolved` | Open claim marked resolved |
 | `fulfillment.*` | Fulfillment created, shipped, or delivered |
 | `order.canceled` | Order canceled and inventory released |
 

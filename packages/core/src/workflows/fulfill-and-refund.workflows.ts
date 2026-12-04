@@ -11,8 +11,11 @@ import type {
   PaymentRefundDTO,
 } from "@zay/types";
 import type { FulfillmentService } from "../modules/fulfillment/service.js";
+import { resolvePrioritizedLocationIds } from "../modules/inventory/allocator.js";
+import type { InventoryService } from "../modules/inventory/service.js";
 import type { OrderService } from "../modules/order/service.js";
 import type { PaymentService } from "../modules/payment/service.js";
+import type { StockLocationService } from "../modules/stock-location/service.js";
 import { createStep, createWorkflow, stepResponse } from "../workflow/engine.js";
 
 export interface FulfillmentWorkflowDeps {
@@ -20,6 +23,8 @@ export interface FulfillmentWorkflowDeps {
   fulfillmentService: FulfillmentService;
   linkRegistry: LinkRegistry;
   events: EventBusLike;
+  inventoryService?: InventoryService;
+  stockLocationService?: StockLocationService;
 }
 
 export interface CreateFulfillmentWorkflowInput {
@@ -96,16 +101,36 @@ export function buildCreateFulfillmentWorkflow(deps: FulfillmentWorkflowDeps) {
         if (!line) throw new Error(`Order item "${req.orderItemId}" not found`);
         return {
           orderItemId: line.id,
+          variantId: line.variantId,
           sku: line.sku,
           title: line.title,
           quantity: req.quantity,
         };
       });
 
+      let resolvedLocationId: string | null = input.locationId ?? null;
+      if (!resolvedLocationId && deps.inventoryService) {
+        const firstLineId = requested[0]?.orderItemId;
+        if (firstLineId) {
+          const lineRes = await deps.inventoryService.listReservations({
+            lineItemId: firstLineId,
+          });
+          resolvedLocationId = lineRes[0]?.locationId ?? null;
+        }
+      }
+      if (!resolvedLocationId && deps.stockLocationService) {
+        const ordered = await resolvePrioritizedLocationIds({
+          salesChannelId: order.salesChannelId,
+          linkRegistry: deps.linkRegistry,
+          stockLocationService: deps.stockLocationService,
+        });
+        resolvedLocationId = ordered[0] ?? null;
+      }
+
       const fulfillment = await helper.runStep(createShipmentStep, {
         order,
         providerId: input.providerId ?? "flat-rate",
-        locationId: input.locationId ?? null,
+        locationId: resolvedLocationId,
         snapshots,
       });
 

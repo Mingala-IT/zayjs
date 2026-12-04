@@ -6,15 +6,22 @@ import {
 } from "@zay/db";
 import {
   createDraftOrderSchema,
+  createOrderClaimSchema,
   createOrderEditSchema,
+  createOrderExchangeSchema,
   createRefundReasonSchema,
   createReturnReasonSchema,
   receiveReturnSchema,
+  resolveOrderClaimSchema,
+  WorkflowExecutionError,
   type EventBusLike,
   type RbacServiceLike,
 } from "@zay/types";
 import { parseJsonBody, ZayHttpError } from "../../http/utils.js";
 import { requirePermission, type ZayHonoEnv } from "../../rbac/middleware.js";
+import type { WorkflowEngine } from "../../workflow/engine.js";
+import type { ZayCoreWorkflows } from "../../kernel/container.js";
+import type { FulfillmentService } from "../fulfillment/service.js";
 import type { InventoryService } from "../inventory/service.js";
 import type { PaymentService } from "../payment/service.js";
 import type { OrderService } from "./service.js";
@@ -191,7 +198,11 @@ export function createOrderAdvancedRouter(deps: {
   orderExtRepo: OrderExtRepository;
   orderService: OrderService;
   inventoryService: InventoryService;
+  fulfillmentService?: FulfillmentService;
   linkRegistry: LinkRegistry;
+  events: EventBusLike;
+  workflows: WorkflowEngine;
+  coreWorkflows: Pick<ZayCoreWorkflows, "createOrderExchange" | "createOrderClaim">;
   rbac: RbacServiceLike;
 }): Hono<ZayHonoEnv> {
   const router = new Hono<ZayHonoEnv>();
@@ -280,6 +291,135 @@ export function createOrderAdvancedRouter(deps: {
     const updatedOrder = await deps.orderService.retrieve(orderId);
     return c.json({ order_change: change, order: updatedOrder }, 201);
   });
+
+  // Exchanges
+  router.get("/:id/exchanges", requirePermission(deps.rbac, "orders:read"), async (c) => {
+    const orderId = c.req.param("id");
+    const order = await deps.orderService.retrieve(orderId);
+    if (!order) throw new ZayHttpError(404, "NOT_FOUND", "Order not found");
+    const exchanges = await deps.orderExtRepo.listExchanges(orderId);
+    return c.json({ exchanges, count: exchanges.length });
+  });
+
+  router.post("/:id/exchanges", requirePermission(deps.rbac, "orders:write"), async (c) => {
+    const orderId = c.req.param("id");
+    const body = await parseJsonBody(c, createOrderExchangeSchema);
+    const actor = c.get("principal")?.email ?? c.get("principal")?.id ?? null;
+    try {
+      const res = await deps.workflows.execute(deps.coreWorkflows.createOrderExchange, {
+        orderId,
+        actor,
+        ...body,
+      });
+      return c.json({ exchange: res.output }, 201);
+    } catch (err) {
+      if (err instanceof WorkflowExecutionError) {
+        throw new ZayHttpError(400, "EXCHANGE_FAILED", err.message);
+      }
+      throw err;
+    }
+  });
+
+  router.post(
+    "/:id/exchanges/:exchangeId/cancel",
+    requirePermission(deps.rbac, "orders:write"),
+    async (c) => {
+      const orderId = c.req.param("id");
+      const exchangeId = c.req.param("exchangeId");
+      const existing = await deps.orderExtRepo.findExchangeById(exchangeId);
+      if (!existing || existing.orderId !== orderId) {
+        throw new ZayHttpError(404, "NOT_FOUND", "Exchange not found for this order");
+      }
+      if (existing.status === "canceled") {
+        return c.json({ exchange: existing });
+      }
+
+      const reservationIds = Array.isArray(existing.metadata?.reservationIds)
+        ? (existing.metadata.reservationIds as string[])
+        : [];
+      for (const resId of reservationIds) {
+        await deps.inventoryService.deleteReservation(resId).catch(() => {});
+      }
+      if (existing.fulfillmentId && deps.fulfillmentService) {
+        const ful = await deps.fulfillmentService.retrieve(existing.fulfillmentId);
+        if (ful && ful.status === "created") {
+          await deps.fulfillmentService.cancelFulfillment(ful.id, orderId).catch(() => {});
+        }
+      }
+
+      const canceled = await deps.orderExtRepo.updateExchange(exchangeId, {
+        status: "canceled",
+      });
+      const actor = c.get("principal")?.email ?? c.get("principal")?.id ?? null;
+      await deps.orderService
+        .addEvent(orderId, {
+          type: "order.exchange_canceled",
+          actor,
+          message: `Exchange ${exchangeId} canceled`,
+          metadata: { exchangeId },
+        })
+        .catch(() => {});
+      await deps.events.emit("order.exchange_canceled", { orderId, exchangeId });
+      return c.json({ exchange: canceled });
+    },
+  );
+
+  // Damage / Missing-Item Claims
+  router.get("/:id/claims", requirePermission(deps.rbac, "orders:read"), async (c) => {
+    const orderId = c.req.param("id");
+    const order = await deps.orderService.retrieve(orderId);
+    if (!order) throw new ZayHttpError(404, "NOT_FOUND", "Order not found");
+    const claims = await deps.orderExtRepo.listClaims(orderId);
+    return c.json({ claims, count: claims.length });
+  });
+
+  router.post("/:id/claims", requirePermission(deps.rbac, "orders:write"), async (c) => {
+    const orderId = c.req.param("id");
+    const body = await parseJsonBody(c, createOrderClaimSchema);
+    const actor = c.get("principal")?.email ?? c.get("principal")?.id ?? null;
+    try {
+      const res = await deps.workflows.execute(deps.coreWorkflows.createOrderClaim, {
+        orderId,
+        actor,
+        ...body,
+      });
+      return c.json({ claim: res.output }, 201);
+    } catch (err) {
+      if (err instanceof WorkflowExecutionError) {
+        throw new ZayHttpError(400, "CLAIM_FAILED", err.message);
+      }
+      throw err;
+    }
+  });
+
+  router.post(
+    "/:id/claims/:claimId/resolve",
+    requirePermission(deps.rbac, "orders:write"),
+    async (c) => {
+      const orderId = c.req.param("id");
+      const claimId = c.req.param("claimId");
+      const existing = await deps.orderExtRepo.findClaimById(claimId);
+      if (!existing || existing.orderId !== orderId) {
+        throw new ZayHttpError(404, "NOT_FOUND", "Claim not found for this order");
+      }
+      const body = await parseJsonBody(c, resolveOrderClaimSchema, { allowEmpty: true });
+      const resolved = await deps.orderExtRepo.updateClaim(claimId, {
+        status: "resolved",
+        ...(body.note !== undefined ? { note: body.note } : {}),
+      });
+      const actor = c.get("principal")?.email ?? c.get("principal")?.id ?? null;
+      await deps.orderService
+        .addEvent(orderId, {
+          type: "order.claim_resolved",
+          actor,
+          message: `Claim ${claimId} resolved`,
+          metadata: { claimId },
+        })
+        .catch(() => {});
+      await deps.events.emit("order.claim_resolved", { orderId, claimId });
+      return c.json({ claim: resolved });
+    },
+  );
 
   return router;
 }

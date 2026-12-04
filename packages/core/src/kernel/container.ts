@@ -105,6 +105,10 @@ import { WorkflowEngine } from "../workflow/engine.js";
 import { buildCompleteCartWorkflow } from "../workflows/complete-cart.workflow.js";
 import { buildCreateProductsWorkflow } from "../workflows/create-products.workflow.js";
 import {
+  buildCreateOrderClaimWorkflow,
+  buildCreateOrderExchangeWorkflow,
+} from "../workflows/exchange-and-claim.workflows.js";
+import {
   buildCreateFulfillmentWorkflow,
   buildRefundPaymentWorkflow,
 } from "../workflows/fulfill-and-refund.workflows.js";
@@ -133,6 +137,8 @@ export interface ZayCoreWorkflows {
   completeCart: ReturnType<typeof buildCompleteCartWorkflow>;
   createFulfillment: ReturnType<typeof buildCreateFulfillmentWorkflow>;
   refundPayment: ReturnType<typeof buildRefundPaymentWorkflow>;
+  createOrderExchange: ReturnType<typeof buildCreateOrderExchangeWorkflow>;
+  createOrderClaim: ReturnType<typeof buildCreateOrderClaimWorkflow>;
 }
 
 export interface KernelContainerOptions {
@@ -339,6 +345,8 @@ export function createKernelContainer(
     db ? new PostgresFulfillmentRepository(db) : new InMemoryFulfillmentRepository(),
     providers,
     events,
+    inventoryService,
+    linkRegistry,
   );
   const userInviteService = new UserInviteService(
     db ? new PostgresUserInviteRepository(db) : new InMemoryUserInviteRepository(),
@@ -394,10 +402,38 @@ export function createKernelContainer(
       fulfillmentService,
       linkRegistry,
       events,
+      inventoryService,
+      stockLocationService,
     }),
     refundPayment: buildRefundPaymentWorkflow({
       orderService,
       paymentService,
+      linkRegistry,
+      events,
+    }),
+    createOrderExchange: buildCreateOrderExchangeWorkflow({
+      orderService,
+      orderExtRepo,
+      productService,
+      pricingService,
+      regionService,
+      inventoryService,
+      stockLocationService,
+      paymentService,
+      fulfillmentService,
+      linkRegistry,
+      events,
+    }),
+    createOrderClaim: buildCreateOrderClaimWorkflow({
+      orderService,
+      orderExtRepo,
+      productService,
+      pricingService,
+      regionService,
+      inventoryService,
+      stockLocationService,
+      paymentService,
+      fulfillmentService,
       linkRegistry,
       events,
     }),
@@ -407,6 +443,8 @@ export function createKernelContainer(
   workflows.registerWorkflow(coreWorkflows.completeCart);
   workflows.registerWorkflow(coreWorkflows.createFulfillment);
   workflows.registerWorkflow(coreWorkflows.refundPayment);
+  workflows.registerWorkflow(coreWorkflows.createOrderExchange);
+  workflows.registerWorkflow(coreWorkflows.createOrderClaim);
 
   return {
     providers,

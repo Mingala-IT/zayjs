@@ -39,6 +39,13 @@ export class InsufficientInventoryError extends Error {
   }
 }
 
+export interface CommitShipmentStockInput {
+  inventoryItemId: string;
+  locationId: string;
+  lineItemId?: string | null;
+  quantity: number;
+}
+
 export interface InventoryRepository {
   listItems(): Promise<InventoryItemDTO[]>;
   findItemById(id: string): Promise<InventoryItemDTO | null>;
@@ -50,6 +57,9 @@ export interface InventoryRepository {
   listReservations(filters?: { inventoryItemId?: string; lineItemId?: string }): Promise<ReservationItemDTO[]>;
   createReservation(input: CreateReservationInput): Promise<ReservationItemDTO>;
   deleteReservation(id: string): Promise<boolean>;
+  commitShipmentStock(
+    input: CommitShipmentStockInput,
+  ): Promise<{ level: InventoryLevelDTO | null; consumedFromReservations: number }>;
 }
 
 function toLevelDTO(row: typeof inventoryLevels.$inferSelect): InventoryLevelDTO {
@@ -232,6 +242,59 @@ export class InMemoryInventoryRepository implements InventoryRepository {
       level.availableQuantity = level.stockedQuantity - level.reservedQuantity;
     }
     return this.reservations.softDelete(id);
+  }
+
+  async commitShipmentStock(
+    input: CommitShipmentStockInput,
+  ): Promise<{ level: InventoryLevelDTO | null; consumedFromReservations: number }> {
+    const qty = Math.max(0, input.quantity);
+    if (qty === 0) {
+      const existing = this.levels.get(this.levelKey(input.inventoryItemId, input.locationId));
+      return { level: existing ? { ...existing } : null, consumedFromReservations: 0 };
+    }
+
+    const candidates = this.reservations
+      .values()
+      .filter(
+        (r) =>
+          r.inventoryItemId === input.inventoryItemId && r.locationId === input.locationId,
+      )
+      .sort((a, b) => {
+        if (input.lineItemId) {
+          const aMatch = a.lineItemId === input.lineItemId ? 0 : 1;
+          const bMatch = b.lineItemId === input.lineItemId ? 0 : 1;
+          if (aMatch !== bMatch) return aMatch - bMatch;
+        }
+        return a.createdAt.localeCompare(b.createdAt);
+      });
+
+    let remainingToConsume = qty;
+    let consumed = 0;
+    const now = new Date().toISOString();
+
+    for (const res of candidates) {
+      if (remainingToConsume <= 0) break;
+      const take = Math.min(res.quantity, remainingToConsume);
+      if (take >= res.quantity) {
+        this.reservations.softDelete(res.id);
+      } else {
+        res.quantity -= take;
+        res.updatedAt = now;
+      }
+      remainingToConsume -= take;
+      consumed += take;
+    }
+
+    const key = this.levelKey(input.inventoryItemId, input.locationId);
+    const level = this.levels.get(key);
+    if (!level) {
+      return { level: null, consumedFromReservations: consumed };
+    }
+
+    level.stockedQuantity = Math.max(0, level.stockedQuantity - qty);
+    level.reservedQuantity = Math.max(0, level.reservedQuantity - consumed);
+    level.availableQuantity = level.stockedQuantity - level.reservedQuantity;
+    return { level: { ...level }, consumedFromReservations: consumed };
   }
 }
 
@@ -505,6 +568,78 @@ export class PostgresInventoryRepository implements InventoryRepository {
         );
 
       return true;
+    });
+  }
+
+  async commitShipmentStock(
+    input: CommitShipmentStockInput,
+  ): Promise<{ level: InventoryLevelDTO | null; consumedFromReservations: number }> {
+    const qty = Math.max(0, input.quantity);
+    if (qty === 0) return { level: null, consumedFromReservations: 0 };
+
+    return this.db.transaction(async (tx) => {
+      const candidates = await tx
+        .select()
+        .from(reservationItems)
+        .where(
+          and(
+            eq(reservationItems.inventoryItemId, input.inventoryItemId),
+            eq(reservationItems.locationId, input.locationId),
+            isNull(reservationItems.deletedAt),
+          ),
+        );
+
+      const ordered = [...candidates].sort((a, b) => {
+        if (input.lineItemId) {
+          const aMatch = a.lineItemId === input.lineItemId ? 0 : 1;
+          const bMatch = b.lineItemId === input.lineItemId ? 0 : 1;
+          if (aMatch !== bMatch) return aMatch - bMatch;
+        }
+        return a.createdAt.getTime() - b.createdAt.getTime();
+      });
+
+      let remaining = qty;
+      let consumed = 0;
+      const now = new Date();
+
+      for (const res of ordered) {
+        if (remaining <= 0) break;
+        const take = Math.min(res.quantity, remaining);
+        if (take >= res.quantity) {
+          await tx
+            .update(reservationItems)
+            .set({ deletedAt: now, updatedAt: now })
+            .where(eq(reservationItems.id, res.id));
+        } else {
+          await tx
+            .update(reservationItems)
+            .set({ quantity: res.quantity - take, updatedAt: now })
+            .where(eq(reservationItems.id, res.id));
+        }
+        remaining -= take;
+        consumed += take;
+      }
+
+      const [updatedLevel] = await tx
+        .update(inventoryLevels)
+        .set({
+          stockedQuantity: sql`GREATEST(0, ${inventoryLevels.stockedQuantity} - ${qty})`,
+          reservedQuantity: sql`GREATEST(0, ${inventoryLevels.reservedQuantity} - ${consumed})`,
+          updatedAt: now,
+        })
+        .where(
+          and(
+            eq(inventoryLevels.inventoryItemId, input.inventoryItemId),
+            eq(inventoryLevels.locationId, input.locationId),
+            isNull(inventoryLevels.deletedAt),
+          ),
+        )
+        .returning();
+
+      return {
+        level: updatedLevel ? toLevelDTO(updatedLevel) : null,
+        consumedFromReservations: consumed,
+      };
     });
   }
 }

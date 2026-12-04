@@ -47,16 +47,37 @@ if (jobs[0]) {
 }
 ```
 
-## Workflows
+## Workflows & Orders
 
-```ts
-// List workflow executions and inspect per-step checkpoints
-const { executions } = await zay.admin.workflows.listExecutions({ status: "failed" });
-const { execution } = await zay.admin.workflows.retrieveExecution(executions[0]!.id);
+<Tabs items={["Workflow Checkpoints", "Warehouse Priority", "Exchanges & Claims"]}>
+  <Tab value="Workflow Checkpoints">
+    ```ts
+    const { executions } = await zay.admin.workflows.listExecutions({ status: "failed" });
+    const { execution } = await zay.admin.workflows.retrieveExecution(executions[0]!.id);
+    await zay.admin.workflows.compensateExecution(execution.id);
+    ```
+  </Tab>
+  <Tab value="Warehouse Priority">
+    ```ts
+    await zay.admin.inventory.updateLocationSalesChannels(locationId, {
+      add: [{ salesChannelId: webChannelId, priority: 1 }],
+    });
+    ```
+  </Tab>
+  <Tab value="Exchanges & Claims">
+    ```ts
+    await zay.admin.orders.createExchange(orderId, {
+      returnItems: [{ orderItemId, quantity: 1 }],
+      additionalItems: [{ variantId: replacementVariantId, quantity: 1 }],
+    });
 
-// Trigger LIFO compensation on a stuck run
-await zay.admin.workflows.compensateExecution(execution.id);
-```
+    await zay.admin.orders.createClaim(orderId, {
+      type: "replace",
+      claimItems: [{ orderItemId, quantity: 1, reason: "damaged" }],
+    });
+    ```
+  </Tab>
+</Tabs>
 
 ## Custom Routes
 

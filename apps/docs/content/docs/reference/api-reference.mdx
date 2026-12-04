@@ -146,5 +146,12 @@ All resources below support standard `GET`, `POST`, `PATCH`, and `DELETE` operat
 | `GET` | `/admin/workflows/executions` | List workflow runs and statuses |
 | `GET` | `/admin/workflows/executions/:id` | Get workflow run and per-step checkpoints |
 | `POST` | `/admin/workflows/executions/:id/compensate` | Roll back a stuck workflow execution |
+| `POST` | `/admin/stock-locations/:id/sales-channels` | Link sales channels with warehouse priority |
+| `GET` | `/admin/orders/:id/exchanges` | List item exchanges for an order |
+| `POST` | `/admin/orders/:id/exchanges` | Exchange returned items with settlement |
+| `POST` | `/admin/orders/:id/exchanges/:exchangeId/cancel` | Cancel an exchange and release stock |
+| `GET` | `/admin/orders/:id/claims` | List damage or missing-item claims |
+| `POST` | `/admin/orders/:id/claims` | Create a refund or replacement claim |
+| `POST` | `/admin/orders/:id/claims/:claimId/resolve` | Mark an open claim resolved |
 | `POST` | `/admin/notify-email/test` | Send a test email (`@zay/notify-email`) |
 | `POST` | `/admin/storage-s3/presign` | Create presigned S3 upload URL (`@zay/storage-s3`) |

@@ -88,6 +88,10 @@ export type OrderEventType =
   | "fulfillment.canceled"
   | "order.canceled"
   | "order.return_requested"
+  | "order.exchange_created"
+  | "order.exchange_canceled"
+  | "order.claim_created"
+  | "order.claim_resolved"
   | "order.note";
 
 export interface OrderEventDTO {

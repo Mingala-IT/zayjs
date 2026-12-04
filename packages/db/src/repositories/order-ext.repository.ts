@@ -9,6 +9,14 @@ import type {
   DraftOrderStatus,
   OrderChangeActionDTO,
   OrderChangeDTO,
+  OrderClaimDTO,
+  OrderClaimItemDTO,
+  OrderClaimStatus,
+  OrderClaimType,
+  OrderExchangeAdditionalItemDTO,
+  OrderExchangeDTO,
+  OrderExchangeReturnItemDTO,
+  OrderExchangeStatus,
   OrderReturnDTO,
   RefundReasonDTO,
   ReturnReasonDTO,
@@ -17,6 +25,8 @@ import { generateEntityId } from "../id.js";
 import {
   draftOrders,
   orderChanges,
+  orderClaims,
+  orderExchanges,
   orderItems,
   orderReturns,
   orders,
@@ -54,6 +64,59 @@ export interface OrderExtRepository {
     actions: OrderChangeActionDTO[],
     createdBy?: string | null,
   ): Promise<OrderChangeDTO>;
+
+  listExchanges(orderId: string): Promise<OrderExchangeDTO[]>;
+  findExchangeById(id: string): Promise<OrderExchangeDTO | null>;
+  createExchange(input: {
+    orderId: string;
+    status?: OrderExchangeStatus;
+    returnId?: string | null;
+    fulfillmentId?: string | null;
+    returnItems: OrderExchangeReturnItemDTO[];
+    additionalItems: OrderExchangeAdditionalItemDTO[];
+    differenceAmount: number;
+    paymentCollectionId?: string | null;
+    refundId?: string | null;
+    note?: string | null;
+    metadata?: Record<string, unknown> | null;
+  }): Promise<OrderExchangeDTO>;
+  updateExchange(
+    id: string,
+    patch: Partial<{
+      status: OrderExchangeStatus;
+      returnId: string | null;
+      fulfillmentId: string | null;
+      paymentCollectionId: string | null;
+      refundId: string | null;
+      note: string | null;
+      metadata: Record<string, unknown> | null;
+    }>,
+  ): Promise<OrderExchangeDTO | null>;
+
+  listClaims(orderId: string): Promise<OrderClaimDTO[]>;
+  findClaimById(id: string): Promise<OrderClaimDTO | null>;
+  createClaim(input: {
+    orderId: string;
+    type: OrderClaimType;
+    status?: OrderClaimStatus;
+    claimItems: OrderClaimItemDTO[];
+    additionalItems?: OrderExchangeAdditionalItemDTO[];
+    refundAmount?: number;
+    refundId?: string | null;
+    fulfillmentId?: string | null;
+    note?: string | null;
+    metadata?: Record<string, unknown> | null;
+  }): Promise<OrderClaimDTO>;
+  updateClaim(
+    id: string,
+    patch: Partial<{
+      status: OrderClaimStatus;
+      refundId: string | null;
+      fulfillmentId: string | null;
+      note: string | null;
+      metadata: Record<string, unknown> | null;
+    }>,
+  ): Promise<OrderClaimDTO | null>;
 }
 
 export class InMemoryOrderExtRepository implements OrderExtRepository {
@@ -62,6 +125,8 @@ export class InMemoryOrderExtRepository implements OrderExtRepository {
   private readonly refundReasonMap = new Map<string, RefundReasonDTO>();
   private readonly draftMap = new Map<string, DraftOrderDTO>();
   private readonly changeMap = new Map<string, OrderChangeDTO[]>();
+  private readonly exchangeMap = new Map<string, OrderExchangeDTO>();
+  private readonly claimMap = new Map<string, OrderClaimDTO>();
 
   async listReturnReasons(): Promise<ReturnReasonDTO[]> {
     return Array.from(this.returnReasonMap.values());
@@ -224,6 +289,138 @@ export class InMemoryOrderExtRepository implements OrderExtRepository {
     existing.unshift(dto);
     this.changeMap.set(orderId, existing);
     return dto;
+  }
+
+  async listExchanges(orderId: string): Promise<OrderExchangeDTO[]> {
+    return Array.from(this.exchangeMap.values())
+      .filter((e) => e.orderId === orderId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async findExchangeById(id: string): Promise<OrderExchangeDTO | null> {
+    const found = this.exchangeMap.get(id);
+    return found ? { ...found } : null;
+  }
+
+  async createExchange(input: {
+    orderId: string;
+    status?: OrderExchangeStatus;
+    returnId?: string | null;
+    fulfillmentId?: string | null;
+    returnItems: OrderExchangeReturnItemDTO[];
+    additionalItems: OrderExchangeAdditionalItemDTO[];
+    differenceAmount: number;
+    paymentCollectionId?: string | null;
+    refundId?: string | null;
+    note?: string | null;
+    metadata?: Record<string, unknown> | null;
+  }): Promise<OrderExchangeDTO> {
+    const now = new Date().toISOString();
+    const dto: OrderExchangeDTO = {
+      id: generateEntityId("exch"),
+      orderId: input.orderId,
+      status: input.status ?? "awaiting_return",
+      returnId: input.returnId ?? null,
+      fulfillmentId: input.fulfillmentId ?? null,
+      returnItems: [...input.returnItems],
+      additionalItems: [...input.additionalItems],
+      differenceAmount: input.differenceAmount,
+      paymentCollectionId: input.paymentCollectionId ?? null,
+      refundId: input.refundId ?? null,
+      note: input.note ?? null,
+      metadata: input.metadata ?? null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.exchangeMap.set(dto.id, dto);
+    return { ...dto };
+  }
+
+  async updateExchange(
+    id: string,
+    patch: Partial<{
+      status: OrderExchangeStatus;
+      returnId: string | null;
+      fulfillmentId: string | null;
+      paymentCollectionId: string | null;
+      refundId: string | null;
+      note: string | null;
+      metadata: Record<string, unknown> | null;
+    }>,
+  ): Promise<OrderExchangeDTO | null> {
+    const existing = this.exchangeMap.get(id);
+    if (!existing) return null;
+    const updated: OrderExchangeDTO = {
+      ...existing,
+      ...patch,
+      updatedAt: new Date().toISOString(),
+    };
+    this.exchangeMap.set(id, updated);
+    return { ...updated };
+  }
+
+  async listClaims(orderId: string): Promise<OrderClaimDTO[]> {
+    return Array.from(this.claimMap.values())
+      .filter((c) => c.orderId === orderId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async findClaimById(id: string): Promise<OrderClaimDTO | null> {
+    const found = this.claimMap.get(id);
+    return found ? { ...found } : null;
+  }
+
+  async createClaim(input: {
+    orderId: string;
+    type: OrderClaimType;
+    status?: OrderClaimStatus;
+    claimItems: OrderClaimItemDTO[];
+    additionalItems?: OrderExchangeAdditionalItemDTO[];
+    refundAmount?: number;
+    refundId?: string | null;
+    fulfillmentId?: string | null;
+    note?: string | null;
+    metadata?: Record<string, unknown> | null;
+  }): Promise<OrderClaimDTO> {
+    const now = new Date().toISOString();
+    const dto: OrderClaimDTO = {
+      id: generateEntityId("clm"),
+      orderId: input.orderId,
+      type: input.type,
+      status: input.status ?? "open",
+      claimItems: [...input.claimItems],
+      additionalItems: [...(input.additionalItems ?? [])],
+      refundAmount: input.refundAmount ?? 0,
+      refundId: input.refundId ?? null,
+      fulfillmentId: input.fulfillmentId ?? null,
+      note: input.note ?? null,
+      metadata: input.metadata ?? null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.claimMap.set(dto.id, dto);
+    return { ...dto };
+  }
+
+  async updateClaim(
+    id: string,
+    patch: Partial<{
+      status: OrderClaimStatus;
+      refundId: string | null;
+      fulfillmentId: string | null;
+      note: string | null;
+      metadata: Record<string, unknown> | null;
+    }>,
+  ): Promise<OrderClaimDTO | null> {
+    const existing = this.claimMap.get(id);
+    if (!existing) return null;
+    const updated: OrderClaimDTO = {
+      ...existing,
+      ...patch,
+      updatedAt: new Date().toISOString(),
+    };
+    this.claimMap.set(id, updated);
+    return { ...updated };
   }
 }
 
@@ -560,5 +757,186 @@ export class PostgresOrderExtRepository implements OrderExtRepository {
       confirmedAt: now.toISOString(),
       createdAt: changeRow!.createdAt.toISOString(),
     };
+  }
+
+  private toExchangeDTO(row: typeof orderExchanges.$inferSelect): OrderExchangeDTO {
+    return {
+      id: row.id,
+      orderId: row.orderId,
+      status: row.status as OrderExchangeStatus,
+      returnId: row.returnId ?? null,
+      fulfillmentId: row.fulfillmentId ?? null,
+      returnItems: row.returnItems ?? [],
+      additionalItems: row.additionalItems ?? [],
+      differenceAmount: row.differenceAmount,
+      paymentCollectionId: row.paymentCollectionId ?? null,
+      refundId: row.refundId ?? null,
+      note: row.note ?? null,
+      metadata: row.metadata ?? null,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+    };
+  }
+
+  private toClaimDTO(row: typeof orderClaims.$inferSelect): OrderClaimDTO {
+    return {
+      id: row.id,
+      orderId: row.orderId,
+      type: row.type as OrderClaimType,
+      status: row.status as OrderClaimStatus,
+      claimItems: row.claimItems ?? [],
+      additionalItems: row.additionalItems ?? [],
+      refundAmount: row.refundAmount,
+      refundId: row.refundId ?? null,
+      fulfillmentId: row.fulfillmentId ?? null,
+      note: row.note ?? null,
+      metadata: row.metadata ?? null,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+    };
+  }
+
+  async listExchanges(orderId: string): Promise<OrderExchangeDTO[]> {
+    const rows = await this.db
+      .select()
+      .from(orderExchanges)
+      .where(eq(orderExchanges.orderId, orderId))
+      .orderBy(desc(orderExchanges.createdAt));
+    return rows.map((r) => this.toExchangeDTO(r));
+  }
+
+  async findExchangeById(id: string): Promise<OrderExchangeDTO | null> {
+    const rows = await this.db
+      .select()
+      .from(orderExchanges)
+      .where(eq(orderExchanges.id, id))
+      .limit(1);
+    return rows[0] ? this.toExchangeDTO(rows[0]) : null;
+  }
+
+  async createExchange(input: {
+    orderId: string;
+    status?: OrderExchangeStatus;
+    returnId?: string | null;
+    fulfillmentId?: string | null;
+    returnItems: OrderExchangeReturnItemDTO[];
+    additionalItems: OrderExchangeAdditionalItemDTO[];
+    differenceAmount: number;
+    paymentCollectionId?: string | null;
+    refundId?: string | null;
+    note?: string | null;
+    metadata?: Record<string, unknown> | null;
+  }): Promise<OrderExchangeDTO> {
+    const now = new Date();
+    const [row] = await this.db
+      .insert(orderExchanges)
+      .values({
+        id: generateEntityId("exch"),
+        orderId: input.orderId,
+        status: input.status ?? "awaiting_return",
+        returnId: input.returnId ?? null,
+        fulfillmentId: input.fulfillmentId ?? null,
+        returnItems: input.returnItems,
+        additionalItems: input.additionalItems,
+        differenceAmount: input.differenceAmount,
+        paymentCollectionId: input.paymentCollectionId ?? null,
+        refundId: input.refundId ?? null,
+        note: input.note ?? null,
+        metadata: input.metadata ?? null,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .returning();
+    return this.toExchangeDTO(row!);
+  }
+
+  async updateExchange(
+    id: string,
+    patch: Partial<{
+      status: OrderExchangeStatus;
+      returnId: string | null;
+      fulfillmentId: string | null;
+      paymentCollectionId: string | null;
+      refundId: string | null;
+      note: string | null;
+      metadata: Record<string, unknown> | null;
+    }>,
+  ): Promise<OrderExchangeDTO | null> {
+    const rows = await this.db
+      .update(orderExchanges)
+      .set({ ...patch, updatedAt: new Date() })
+      .where(eq(orderExchanges.id, id))
+      .returning();
+    return rows[0] ? this.toExchangeDTO(rows[0]) : null;
+  }
+
+  async listClaims(orderId: string): Promise<OrderClaimDTO[]> {
+    const rows = await this.db
+      .select()
+      .from(orderClaims)
+      .where(eq(orderClaims.orderId, orderId))
+      .orderBy(desc(orderClaims.createdAt));
+    return rows.map((r) => this.toClaimDTO(r));
+  }
+
+  async findClaimById(id: string): Promise<OrderClaimDTO | null> {
+    const rows = await this.db
+      .select()
+      .from(orderClaims)
+      .where(eq(orderClaims.id, id))
+      .limit(1);
+    return rows[0] ? this.toClaimDTO(rows[0]) : null;
+  }
+
+  async createClaim(input: {
+    orderId: string;
+    type: OrderClaimType;
+    status?: OrderClaimStatus;
+    claimItems: OrderClaimItemDTO[];
+    additionalItems?: OrderExchangeAdditionalItemDTO[];
+    refundAmount?: number;
+    refundId?: string | null;
+    fulfillmentId?: string | null;
+    note?: string | null;
+    metadata?: Record<string, unknown> | null;
+  }): Promise<OrderClaimDTO> {
+    const now = new Date();
+    const [row] = await this.db
+      .insert(orderClaims)
+      .values({
+        id: generateEntityId("clm"),
+        orderId: input.orderId,
+        type: input.type,
+        status: input.status ?? "open",
+        claimItems: input.claimItems,
+        additionalItems: input.additionalItems ?? [],
+        refundAmount: input.refundAmount ?? 0,
+        refundId: input.refundId ?? null,
+        fulfillmentId: input.fulfillmentId ?? null,
+        note: input.note ?? null,
+        metadata: input.metadata ?? null,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .returning();
+    return this.toClaimDTO(row!);
+  }
+
+  async updateClaim(
+    id: string,
+    patch: Partial<{
+      status: OrderClaimStatus;
+      refundId: string | null;
+      fulfillmentId: string | null;
+      note: string | null;
+      metadata: Record<string, unknown> | null;
+    }>,
+  ): Promise<OrderClaimDTO | null> {
+    const rows = await this.db
+      .update(orderClaims)
+      .set({ ...patch, updatedAt: new Date() })
+      .where(eq(orderClaims.id, id))
+      .returning();
+    return rows[0] ? this.toClaimDTO(rows[0]) : null;
   }
 }

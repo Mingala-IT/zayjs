@@ -267,3 +267,135 @@ export type CreateRefundReasonInput = z.input<typeof createRefundReasonSchema>;
 export type ReceiveReturnInput = z.input<typeof receiveReturnSchema>;
 export type CreateDraftOrderInput = z.input<typeof createDraftOrderSchema>;
 export type CreateOrderEditInput = z.input<typeof createOrderEditSchema>;
+
+// ============================================================================
+// M5: Order Exchanges & Damage / Missing-Item Claims
+// ============================================================================
+
+export type OrderExchangeStatus =
+  | "requested"
+  | "awaiting_return"
+  | "shipped"
+  | "completed"
+  | "canceled";
+
+export interface OrderExchangeReturnItemDTO {
+  orderItemId: string;
+  quantity: number;
+  reason?: string | null;
+}
+
+export interface OrderExchangeAdditionalItemDTO {
+  variantId: string;
+  productId?: string | null;
+  title: string;
+  variantTitle?: string | null;
+  sku?: string | null;
+  unitPrice: number;
+  quantity: number;
+  locationId?: string | null;
+}
+
+export interface OrderExchangeDTO {
+  id: string;
+  orderId: string;
+  status: OrderExchangeStatus;
+  returnId: string | null;
+  fulfillmentId: string | null;
+  returnItems: OrderExchangeReturnItemDTO[];
+  additionalItems: OrderExchangeAdditionalItemDTO[];
+  /** Positive: additional customer charge; Negative: store refund owed; 0: even swap */
+  differenceAmount: number;
+  paymentCollectionId: string | null;
+  refundId: string | null;
+  note: string | null;
+  metadata: Record<string, unknown> | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type OrderClaimType = "refund" | "replace";
+export type OrderClaimReason = "missing_item" | "damaged" | "wrong_item" | "other";
+export type OrderClaimStatus = "open" | "resolved" | "canceled";
+
+export interface OrderClaimItemDTO {
+  orderItemId: string;
+  quantity: number;
+  reason: OrderClaimReason;
+  note?: string | null;
+  images?: string[];
+}
+
+export interface OrderClaimDTO {
+  id: string;
+  orderId: string;
+  type: OrderClaimType;
+  status: OrderClaimStatus;
+  claimItems: OrderClaimItemDTO[];
+  additionalItems: OrderExchangeAdditionalItemDTO[];
+  refundAmount: number;
+  refundId: string | null;
+  fulfillmentId: string | null;
+  note: string | null;
+  metadata: Record<string, unknown> | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const orderExchangeReturnItemSchema = z.object({
+  orderItemId: z.string().trim().min(1),
+  quantity: z.number().int().positive(),
+  reason: z.string().trim().max(300).nullable().optional(),
+});
+
+export const orderExchangeAdditionalItemSchema = z.object({
+  variantId: z.string().trim().min(1),
+  productId: z.string().trim().nullable().optional(),
+  title: z.string().trim().min(1).optional(),
+  variantTitle: z.string().trim().nullable().optional(),
+  sku: z.string().trim().nullable().optional(),
+  unitPrice: z.number().int().min(0).optional(),
+  quantity: z.number().int().positive(),
+  locationId: z.string().trim().nullable().optional(),
+});
+
+export const createOrderExchangeSchema = z.object({
+  returnItems: z.array(orderExchangeReturnItemSchema).min(1, "Select at least one item to return"),
+  additionalItems: z
+    .array(orderExchangeAdditionalItemSchema)
+    .min(1, "Select at least one replacement item"),
+  locationId: z.string().trim().nullable().optional(),
+  autoCreateFulfillment: z.boolean().optional().default(true),
+  autoSettlePayment: z.boolean().optional().default(true),
+  paymentProviderId: z.string().trim().min(1).optional(),
+  fulfillmentProviderId: z.string().trim().min(1).optional(),
+  note: z.string().trim().max(500).nullable().optional(),
+});
+
+export const orderClaimItemSchema = z.object({
+  orderItemId: z.string().trim().min(1),
+  quantity: z.number().int().positive(),
+  reason: z.enum(["missing_item", "damaged", "wrong_item", "other"]),
+  note: z.string().trim().max(500).nullable().optional(),
+  images: z.array(z.string().trim().url()).optional().default([]),
+});
+
+export const createOrderClaimSchema = z.object({
+  type: z.enum(["refund", "replace"]),
+  claimItems: z.array(orderClaimItemSchema).min(1, "Select at least one claim item"),
+  additionalItems: z.array(orderExchangeAdditionalItemSchema).optional().default([]),
+  refundAmount: z.number().int().min(0).optional(),
+  locationId: z.string().trim().nullable().optional(),
+  autoFulfillReplacement: z.boolean().optional().default(true),
+  paymentId: z.string().trim().optional(),
+  fulfillmentProviderId: z.string().trim().min(1).optional(),
+  note: z.string().trim().max(500).nullable().optional(),
+});
+
+export const resolveOrderClaimSchema = z.object({
+  note: z.string().trim().max(500).nullable().optional(),
+});
+
+export type CreateOrderExchangeInput = z.input<typeof createOrderExchangeSchema>;
+export type CreateOrderClaimInput = z.input<typeof createOrderClaimSchema>;
+export type ResolveOrderClaimInput = z.input<typeof resolveOrderClaimSchema>;
