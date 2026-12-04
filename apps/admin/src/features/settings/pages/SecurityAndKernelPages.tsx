@@ -182,7 +182,7 @@ export function RolesSettingsPage() {
         error={rolesQuery.error}
         onRetry={() => void rolesQuery.refetch()}
         emptyTitle="No roles defined"
-        emptyDescription="Create a role to customize access."
+        emptyDescription="Create custom roles to manage team permissions."
       />
 
       <Drawer
@@ -441,7 +441,7 @@ export function ApiKeysSettingsPage() {
         error={keysQuery.error}
         onRetry={() => void keysQuery.refetch()}
         emptyTitle="No API keys yet"
-        emptyDescription="Create a key to connect your storefront."
+        emptyDescription="Create an API key for storefront access."
       />
 
       <Drawer

@@ -43,7 +43,7 @@ export function CartDrawer() {
       {items.length === 0 ? (
         <EmptyState
           title="Your bag is empty"
-          description="Explore the catalog to add essentials to your bag."
+          description="Explore the catalog to add your items."
           action={
             <Button variant="secondary" onClick={closeDrawer}>
               <ShoppingBag className="h-4 w-4" />

@@ -19,7 +19,7 @@ export function OrdersTab({ orders, isLoading }: { orders: OrderDTO[]; isLoading
         <Card>
           <EmptyState
             title="No orders yet"
-            description="Orders placed with your account email appear here."
+            description="Orders placed with your account appear here."
             action={
               <Link href="/#catalog">
                 <Button>Browse catalog</Button>

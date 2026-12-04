@@ -201,7 +201,7 @@ export function TaxSettingsPage() {
         error={query.error}
         onRetry={() => void query.refetch()}
         emptyTitle="No tax regions configured"
-        emptyDescription="Add a country tax region to replace the default flat rate."
+        emptyDescription="Add a country tax region for checkout."
       />
 
       <Drawer

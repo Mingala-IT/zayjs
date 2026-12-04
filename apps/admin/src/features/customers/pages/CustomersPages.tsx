@@ -171,7 +171,7 @@ export function CustomersPage() {
         offset={offset}
         onPageChange={setOffset}
         emptyTitle="No customers found"
-        emptyDescription="Customers appear here after checkout or when added."
+        emptyDescription="Customers appear here after checkout or creation."
       />
 
       <Drawer
@@ -643,7 +643,7 @@ export function CustomerGroupsPage() {
         error={groupsQuery.error}
         onRetry={() => void groupsQuery.refetch()}
         emptyTitle="No customer groups"
-        emptyDescription="Create a group like VIP or Wholesale."
+        emptyDescription="Create customer groups for targeted pricing rules."
       />
 
       <Drawer

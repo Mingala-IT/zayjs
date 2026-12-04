@@ -57,7 +57,7 @@ export function DataTable<T>({
   offset = 0,
   onPageChange,
   emptyTitle = "No records found",
-  emptyDescription = "Try adjusting your search or create a new item.",
+  emptyDescription = "Try adjusting your search or filter criteria.",
   emptyAction,
 }: DataTableProps<T>) {
   const totalCount = count ?? rows.length;

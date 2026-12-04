@@ -129,8 +129,8 @@ export function CatalogSection({
               title={query || selectedCollectionId !== "all" ? "No matching products" : "No published products yet"}
               description={
                 query || selectedCollectionId !== "all"
-                  ? "Try clearing your search or choosing another collection."
-                  : "Publish a product in Admin to display it here."
+                  ? "Try clearing your search or collection filter."
+                  : "Publish a product in Admin to display."
               }
             />
           </div>

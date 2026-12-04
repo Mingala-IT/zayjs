@@ -127,7 +127,7 @@ export function CampaignsPage() {
         error={query.error}
         onRetry={() => void query.refetch()}
         emptyTitle="No campaigns yet"
-        emptyDescription="Group promo codes under campaigns with usage or spend budgets."
+        emptyDescription="Group promo codes under campaigns with budgets."
       />
 
       <Drawer

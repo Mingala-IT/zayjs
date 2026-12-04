@@ -199,7 +199,7 @@ export function DraftOrdersPage() {
         error={draftsQuery.error}
         onRetry={() => void draftsQuery.refetch()}
         emptyTitle="No draft orders yet"
-        emptyDescription="Create a draft order for phone, wholesale, or custom invoice quotes."
+        emptyDescription="Create a draft order for custom quotes."
       />
 
       <Drawer

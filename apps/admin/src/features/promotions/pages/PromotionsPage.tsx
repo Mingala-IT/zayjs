@@ -212,7 +212,7 @@ export function PromotionsPage() {
         activeFilter={statusFilter}
         onFilterChange={setStatusFilter}
         emptyTitle="No promotions found"
-        emptyDescription="Create a promo code like WELCOME15."
+        emptyDescription="Create a promo code to offer discounts."
       />
 
       <Drawer

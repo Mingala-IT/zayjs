@@ -480,7 +480,7 @@ export function ReservationsPage() {
         error={resQuery.error}
         onRetry={() => void resQuery.refetch()}
         emptyTitle="No active reservations"
-        emptyDescription="Reserved stock for orders appears here."
+        emptyDescription="Reserved stock for active orders appears here."
       />
 
       <Drawer

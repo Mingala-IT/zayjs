@@ -153,7 +153,7 @@ export function SalesChannelsSettingsPage() {
         error={channelsQuery.error}
         onRetry={() => void channelsQuery.refetch()}
         emptyTitle="No sales channels"
-        emptyDescription="Create a channel to publish products."
+        emptyDescription="Create a sales channel to publish products."
       />
 
       <Drawer
@@ -358,7 +358,7 @@ export function LocationsSettingsPage() {
         error={locationsQuery.error}
         onRetry={() => void locationsQuery.refetch()}
         emptyTitle="No stock locations"
-        emptyDescription="Add a warehouse to track inventory."
+        emptyDescription="Add a warehouse location to track inventory."
       />
 
       <Drawer

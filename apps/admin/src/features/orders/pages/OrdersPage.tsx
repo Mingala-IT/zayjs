@@ -110,7 +110,7 @@ export function OrdersPage() {
         }}
         onPageChange={setOffset}
         emptyTitle="No orders found"
-        emptyDescription="New orders will appear here."
+        emptyDescription="New customer orders will appear right here."
         columns={ORDER_COLUMNS}
       />
 

@@ -234,7 +234,7 @@ export function UsersSettingsPage() {
         error={usersQuery.error}
         onRetry={() => void usersQuery.refetch()}
         emptyTitle="No staff users yet"
-        emptyDescription="Invite team members to grant role-scoped admin access."
+        emptyDescription="Invite team members with role-scoped admin access."
       />
 
       <div className="space-y-3">
@@ -253,7 +253,7 @@ export function UsersSettingsPage() {
           error={invitesQuery.error}
           onRetry={() => void invitesQuery.refetch()}
           emptyTitle="No pending invites"
-          emptyDescription="Invited operators appear here until they accept."
+          emptyDescription="Pending team invitations appear here until accepted."
         />
       </div>
 

@@ -180,7 +180,7 @@ export function RegionsSettingsPage() {
         error={error}
         onRetry={() => void refetch()}
         emptyTitle="No regions configured"
-        emptyDescription="Add a region to configure checkout currencies."
+        emptyDescription="Add a region to configure store currencies."
       />
 
       <Drawer

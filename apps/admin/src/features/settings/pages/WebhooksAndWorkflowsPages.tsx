@@ -253,7 +253,7 @@ export function WebhooksSettingsPage() {
         error={webhooksQuery.error}
         onRetry={() => void webhooksQuery.refetch()}
         emptyTitle="No webhooks registered"
-        emptyDescription="Add an endpoint to receive signed order and fulfillment events."
+        emptyDescription="Add an endpoint to receive signed events."
       />
 
       <div className="space-y-4">
@@ -309,7 +309,7 @@ export function WebhooksSettingsPage() {
           offset={outboxOffset}
           onPageChange={setOutboxOffset}
           emptyTitle="Outbox is empty"
-          emptyDescription="Domain events appear here as orders, payments, and products change."
+          emptyDescription="Domain events appear here as records change."
         />
       </div>
 
@@ -531,7 +531,7 @@ export function WorkflowExecutionsPage() {
         error={query.error}
         onRetry={() => void query.refetch()}
         emptyTitle="No workflow executions yet"
-        emptyDescription="Completed checkouts, product creations, shipments, and refunds are logged here."
+        emptyDescription="Recent checkouts, shipments, and refunds appear here."
       />
 
       <Drawer

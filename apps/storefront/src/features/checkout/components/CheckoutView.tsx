@@ -159,7 +159,7 @@ export function CheckoutView() {
         <Card>
           <EmptyState
             title="Your bag is empty"
-            description="Add items from the catalog before checking out."
+            description="Add items from the catalog before checkout."
             action={
               <Link href="/#catalog">
                 <Button>Browse catalog</Button>

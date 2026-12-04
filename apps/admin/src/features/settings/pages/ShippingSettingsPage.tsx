@@ -207,7 +207,7 @@ export function ShippingSettingsPage() {
         <Card>
           <EmptyState
             title="No fulfillment sets configured"
-            description="Create a fulfillment set with service zones and shipping options to customize checkout delivery rates."
+            description="Add service zones and checkout shipping rates."
             action={
               <PermissionGate permission="settings:manage">
                 <Button onClick={() => setSetDrawerOpen(true)}>
