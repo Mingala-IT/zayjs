@@ -14,15 +14,15 @@ export interface ButtonProps extends ComponentPropsWithoutRef<typeof BaseButton>
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    "bg-slate-900 text-white hover:bg-slate-800 active:bg-slate-950",
+    "bg-[var(--zay-primary,#0f172a)] text-[var(--zay-primary-fg,#ffffff)] hover:opacity-90 active:opacity-95",
   secondary:
-    "bg-slate-100 text-slate-900 hover:bg-slate-200/80 active:bg-slate-200",
+    "bg-[var(--zay-bg-muted,#f1f5f9)] text-[var(--zay-fg,#0f172a)] hover:bg-slate-200/80 active:bg-slate-200",
   outline:
-    "border border-slate-200 bg-white text-slate-900 hover:bg-slate-50 active:bg-slate-100",
+    "border border-[var(--zay-border,rgba(15,23,42,0.1))] bg-[var(--zay-bg,#ffffff)] text-[var(--zay-fg,#0f172a)] hover:bg-[var(--zay-bg-subtle,#f8fafc)] active:bg-[var(--zay-bg-muted,#f1f5f9)]",
   ghost:
-    "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
-  danger: "bg-rose-600 text-white hover:bg-rose-700 active:bg-rose-800",
-  link: "text-slate-900 underline-offset-4 hover:underline",
+    "text-[var(--zay-fg-muted,#475569)] hover:bg-[var(--zay-bg-muted,#f1f5f9)] hover:text-[var(--zay-fg,#0f172a)]",
+  danger: "bg-[var(--zay-danger,#e11d48)] text-white hover:opacity-90 active:opacity-95",
+  link: "text-[var(--zay-fg,#0f172a)] underline-offset-4 hover:underline",
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {

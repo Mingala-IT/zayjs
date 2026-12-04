@@ -54,7 +54,7 @@ export function Drawer({
         <BaseDialog.Backdrop className="fixed inset-0 z-50 bg-slate-900/25 backdrop-blur-[2px] transition-opacity" />
         <BaseDialog.Popup
           className={cn(
-            "fixed z-50 flex flex-col bg-white shadow-2xl outline-none",
+            "fixed z-50 flex flex-col bg-[var(--zay-bg,#ffffff)] text-[var(--zay-fg,#0f172a)] shadow-2xl outline-none",
             SIDE_CLASSES[side],
             isHorizontal && width,
             className,

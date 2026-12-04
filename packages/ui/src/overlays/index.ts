@@ -21,8 +21,10 @@ export {
   AlertDialogTitle,
   AlertDialogDescription,
   AlertDialogFooter,
+  AlertDialogAction,
   AlertDialogCancel,
   type AlertDialogProps,
+  type AlertDialogActionProps,
 } from "./alert-dialog/alert-dialog.js";
 export { Drawer, type DrawerProps, type DrawerSide } from "./drawer/drawer.js";
 export {

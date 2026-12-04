@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Badge } from "../../data-display/badge/badge.js";
+import { Skeleton } from "../../data-display/skeleton/skeleton.js";
 import { Combobox } from "../../forms/combobox/combobox.js";
 import { Card } from "../../layout/card/card.js";
 import { Select } from "../../primitives/select/select.js";
@@ -17,6 +18,8 @@ export interface ProductCardProps {
   decimalDigits?: number;
   badge?: string;
   action?: ReactNode;
+  loading?: boolean;
+  disabled?: boolean;
   onSelect?: () => void;
   className?: string;
 }
@@ -32,11 +35,26 @@ export function ProductCard({
   decimalDigits = 2,
   badge,
   action,
+  loading = false,
+  disabled = false,
   onSelect,
   className,
 }: ProductCardProps) {
+  if (loading) {
+    return (
+      <Card className={cn("overflow-hidden p-0 sm:p-0", className)}>
+        <Skeleton className="aspect-[4/3] w-full rounded-none" />
+        <div className="space-y-3 p-4">
+          <Skeleton className="h-4 w-3/4" />
+          <Skeleton className="h-3 w-1/2" />
+          <Skeleton className="h-5 w-1/3" />
+        </div>
+      </Card>
+    );
+  }
+
   return (
-    <Card className={cn("overflow-hidden p-0 sm:p-0", className)}>
+    <Card className={cn("overflow-hidden p-0 sm:p-0", disabled && "opacity-60", className)}>
       <div className="relative aspect-[4/3] w-full bg-slate-100">
         {imageUrl ? (
           <img
@@ -60,13 +78,14 @@ export function ProductCard({
           {onSelect ? (
             <button
               type="button"
+              disabled={disabled}
               onClick={onSelect}
-              className="cursor-pointer text-left text-sm font-semibold text-slate-900 hover:underline"
+              className="cursor-pointer text-left text-sm font-semibold text-[var(--zay-fg,#0f172a)] hover:underline disabled:cursor-not-allowed"
             >
               {title}
             </button>
           ) : (
-            <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
+            <h3 className="text-sm font-semibold text-[var(--zay-fg,#0f172a)]">{title}</h3>
           )}
           {subtitle && (
             <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>
@@ -96,6 +115,7 @@ export interface ProductSelectorProps {
   value?: string | null;
   onValueChange?: (productId: string | null) => void;
   placeholder?: string;
+  emptyMessage?: string;
   disabled?: boolean;
   className?: string;
 }
@@ -105,6 +125,7 @@ export function ProductSelector({
   value,
   onValueChange,
   placeholder = "Select product...",
+  emptyMessage = "No products found.",
   disabled,
   className,
 }: ProductSelectorProps) {
@@ -115,6 +136,7 @@ export function ProductSelector({
       value={value}
       onValueChange={onValueChange}
       placeholder={placeholder}
+      emptyMessage={emptyMessage}
       disabled={disabled}
       className={className}
     />
@@ -132,6 +154,7 @@ export interface ProductVariantSelectorProps {
   value?: string;
   onValueChange?: (variantId: string) => void;
   label?: string;
+  disabled?: boolean;
   className?: string;
 }
 
@@ -140,6 +163,7 @@ export function ProductVariantSelector({
   value,
   onValueChange,
   label = "Variant",
+  disabled = false,
   className,
 }: ProductVariantSelectorProps) {
   return (
@@ -152,7 +176,7 @@ export function ProductVariantSelector({
             type="button"
             role="radio"
             aria-checked={selected}
-            disabled={opt.disabled}
+            disabled={disabled || opt.disabled}
             onClick={() => onValueChange?.(opt.id)}
             className={cn(
               "cursor-pointer rounded-xl px-3 py-1.5 text-xs font-medium ring-1 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 disabled:cursor-not-allowed disabled:opacity-40",

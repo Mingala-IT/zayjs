@@ -32,7 +32,7 @@ describe("ZayUI Phase 1 Primitives", () => {
 
       const btn = screen.getByRole("button", { name: "Delete" });
       expect(btn).toHaveAttribute("type", "button");
-      expect(btn.className).toContain("bg-rose-600");
+      expect(btn.className).toContain("var(--zay-danger");
       await user.click(btn);
       expect(onClick).toHaveBeenCalledTimes(1);
 

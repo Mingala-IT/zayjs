@@ -71,9 +71,11 @@ describe("ZayUI Phase 3 Forms & Data Display", () => {
     expect(onRange).toHaveBeenCalledWith({ from: "2026-12-01" });
   });
 
-  it("renders Avatar, Progress, DataTable sorting, and Pagination", async () => {
+  it("renders Avatar, Progress, DataTable sorting, keyboard row activation, and Pagination", async () => {
     const user = userEvent.setup();
     const onPageChange = vi.fn();
+    const onRowClick = vi.fn();
+    const onSortChange = vi.fn();
 
     render(
       <div>
@@ -85,6 +87,7 @@ describe("ZayUI Phase 3 Forms & Data Display", () => {
             { id: "2", name: "Alpha", price: 100 },
           ]}
           getRowKey={(r) => r.id}
+          onRowClick={onRowClick}
           columns={[
             {
               id: "name",
@@ -99,6 +102,20 @@ describe("ZayUI Phase 3 Forms & Data Display", () => {
             },
           ]}
         />
+        <DataTable
+          data={[{ id: "s1", name: "Server Row" }]}
+          getRowKey={(r) => r.id}
+          sort={null}
+          onSortChange={onSortChange}
+          columns={[
+            {
+              id: "serverName",
+              header: "Server Name",
+              cell: (r) => r.name,
+              sortable: true,
+            },
+          ]}
+        />
         <Pagination page={1} totalPages={3} onPageChange={onPageChange} />
       </div>,
     );
@@ -110,6 +127,15 @@ describe("ZayUI Phase 3 Forms & Data Display", () => {
     await user.click(screen.getByRole("button", { name: "Name" }));
     const rows = screen.getAllByRole("row");
     expect(rows[1]).toHaveTextContent("Alpha");
+
+    // Keyboard row activation via Enter
+    rows[1]!.focus();
+    await user.keyboard("{Enter}");
+    expect(onRowClick).toHaveBeenCalledWith({ id: "2", name: "Alpha", price: 100 });
+
+    // Controlled server-side sort callback
+    await user.click(screen.getByRole("button", { name: "Server Name" }));
+    expect(onSortChange).toHaveBeenCalledWith({ id: "serverName", dir: "asc" });
 
     await user.click(screen.getByRole("button", { name: "2" }));
     expect(onPageChange).toHaveBeenCalledWith(2);

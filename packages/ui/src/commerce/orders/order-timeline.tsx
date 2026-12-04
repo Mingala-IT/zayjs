@@ -10,6 +10,7 @@ export interface OrderTimelineEvent {
 
 export interface OrderTimelineProps {
   events: OrderTimelineEvent[];
+  emptyMessage?: string;
   className?: string;
 }
 
@@ -20,7 +21,19 @@ const TONE_DOT: Record<NonNullable<OrderTimelineEvent["tone"]>, string> = {
   danger: "bg-rose-500",
 };
 
-export function OrderTimeline({ events, className }: OrderTimelineProps) {
+export function OrderTimeline({
+  events,
+  emptyMessage = "No order activity yet.",
+  className,
+}: OrderTimelineProps) {
+  if (events.length === 0) {
+    return (
+      <p className={cn("text-xs text-[var(--zay-fg-muted,#475569)]", className)}>
+        {emptyMessage}
+      </p>
+    );
+  }
+
   return (
     <ol className={cn("relative space-y-4 border-l border-slate-200 pl-5", className)}>
       {events.map((ev) => (

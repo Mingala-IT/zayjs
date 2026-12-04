@@ -5,11 +5,17 @@ import { Pagination } from "../pagination/pagination.js";
 import { Skeleton } from "../skeleton/skeleton.js";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../table/table.js";
 
+export interface DataTableSort {
+  id: string;
+  dir: "asc" | "desc";
+}
+
 export interface DataTableColumn<T> {
   id: string;
   header: ReactNode;
   cell: (row: T) => ReactNode;
   sortValue?: (row: T) => string | number;
+  sortable?: boolean;
   className?: string;
 }
 
@@ -20,6 +26,8 @@ export interface DataTableProps<T> {
   loading?: boolean;
   emptyState?: ReactNode;
   pageSize?: number;
+  sort?: DataTableSort | null;
+  onSortChange?: (sort: DataTableSort | null) => void;
   onRowClick?: (row: T) => void;
   className?: string;
 }
@@ -31,15 +39,19 @@ export function DataTable<T>({
   loading = false,
   emptyState,
   pageSize,
+  sort: controlledSort,
+  onSortChange,
   onRowClick,
   className,
 }: DataTableProps<T>) {
-  const [sort, setSort] = useState<{ id: string; dir: "asc" | "desc" } | null>(null);
+  const [internalSort, setInternalSort] = useState<DataTableSort | null>(null);
   const [page, setPage] = useState(1);
 
+  const activeSort = controlledSort !== undefined ? controlledSort : internalSort;
+
   const sortedData = useMemo(() => {
-    if (!sort) return data;
-    const col = columns.find((c) => c.id === sort.id);
+    if (!activeSort || onSortChange) return data;
+    const col = columns.find((c) => c.id === activeSort.id);
     if (!col?.sortValue) return data;
     const getVal = col.sortValue;
     return [...data].sort((a, b) => {
@@ -47,9 +59,9 @@ export function DataTable<T>({
       const bv = getVal(b);
       if (av === bv) return 0;
       const cmp = av < bv ? -1 : 1;
-      return sort.dir === "asc" ? cmp : -cmp;
+      return activeSort.dir === "asc" ? cmp : -cmp;
     });
-  }, [data, columns, sort]);
+  }, [data, columns, activeSort, onSortChange]);
 
   const totalPages = pageSize ? Math.max(1, Math.ceil(sortedData.length / pageSize)) : 1;
   const safePage = Math.min(page, totalPages);
@@ -73,11 +85,17 @@ export function DataTable<T>({
 
   const toggleSort = (colId: string) => {
     setPage(1);
-    setSort((prev) => {
-      if (!prev || prev.id !== colId) return { id: colId, dir: "asc" };
-      if (prev.dir === "asc") return { id: colId, dir: "desc" };
-      return null;
-    });
+    const nextSort: DataTableSort | null =
+      !activeSort || activeSort.id !== colId
+        ? { id: colId, dir: "asc" }
+        : activeSort.dir === "asc"
+          ? { id: colId, dir: "desc" }
+          : null;
+
+    if (controlledSort === undefined) {
+      setInternalSort(nextSort);
+    }
+    onSortChange?.(nextSort);
   };
 
   return (
@@ -85,38 +103,56 @@ export function DataTable<T>({
       <Table>
         <TableHeader>
           <TableRow>
-            {columns.map((col) => (
-              <TableHead key={col.id} className={col.className}>
-                {col.sortValue ? (
-                  <button
-                    type="button"
-                    onClick={() => toggleSort(col.id)}
-                    className="inline-flex cursor-pointer items-center gap-1 hover:text-slate-900"
-                  >
-                    <span>{col.header}</span>
-                    {sort?.id === col.id ? (
-                      sort.dir === "asc" ? (
-                        <ArrowUp className="h-3 w-3" />
+            {columns.map((col) => {
+              const isSortable = Boolean(col.sortValue || col.sortable);
+              return (
+                <TableHead key={col.id} className={col.className}>
+                  {isSortable ? (
+                    <button
+                      type="button"
+                      onClick={() => toggleSort(col.id)}
+                      className="inline-flex cursor-pointer items-center gap-1 hover:text-[var(--zay-fg,#0f172a)]"
+                    >
+                      <span>{col.header}</span>
+                      {activeSort?.id === col.id ? (
+                        activeSort.dir === "asc" ? (
+                          <ArrowUp className="h-3 w-3" />
+                        ) : (
+                          <ArrowDown className="h-3 w-3" />
+                        )
                       ) : (
-                        <ArrowDown className="h-3 w-3" />
-                      )
-                    ) : (
-                      <ArrowUpDown className="h-3 w-3 opacity-50" />
-                    )}
-                  </button>
-                ) : (
-                  col.header
-                )}
-              </TableHead>
-            ))}
+                        <ArrowUpDown className="h-3 w-3 opacity-50" />
+                      )}
+                    </button>
+                  ) : (
+                    col.header
+                  )}
+                </TableHead>
+              );
+            })}
           </TableRow>
         </TableHeader>
         <TableBody>
           {pagedData.map((row, index) => (
             <TableRow
               key={getRowKey(row, index)}
+              tabIndex={onRowClick ? 0 : undefined}
               onClick={onRowClick ? () => onRowClick(row) : undefined}
-              className={onRowClick ? "cursor-pointer" : undefined}
+              onKeyDown={
+                onRowClick
+                  ? (e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        onRowClick(row);
+                      }
+                    }
+                  : undefined
+              }
+              className={
+                onRowClick
+                  ? "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zay-ring,#0f172a)] focus-visible:ring-inset"
+                  : undefined
+              }
             >
               {columns.map((col) => (
                 <TableCell key={col.id} className={col.className}>

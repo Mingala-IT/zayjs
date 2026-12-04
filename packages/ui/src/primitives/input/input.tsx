@@ -16,7 +16,7 @@ const SIZE_CLASSES: Record<ControlSize, string> = {
 };
 
 export const CONTROL_BASE_CLASSES =
-  "w-full rounded-xl bg-slate-50 text-slate-900 placeholder:text-slate-400 ring-1 ring-slate-900/10 transition focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900 data-[invalid]:ring-rose-500 aria-[invalid=true]:ring-rose-500 disabled:cursor-not-allowed disabled:opacity-50";
+  "w-full rounded-xl bg-[var(--zay-bg-subtle,#f8fafc)] text-[var(--zay-fg,#0f172a)] placeholder:text-[var(--zay-fg-subtle,#94a3b8)] ring-1 ring-[var(--zay-border,rgba(15,23,42,0.1))] transition focus:bg-[var(--zay-bg,#ffffff)] focus:outline-none focus:ring-2 focus:ring-[var(--zay-ring,#0f172a)] data-[invalid]:ring-[var(--zay-danger,#e11d48)] aria-[invalid=true]:ring-[var(--zay-danger,#e11d48)] disabled:cursor-not-allowed disabled:opacity-50";
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
   { className, size = "md", invalid, "aria-invalid": ariaInvalid, ...props },

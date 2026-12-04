@@ -1,8 +1,8 @@
 # ZayUI (`@zay/ui`)
 
-Accessible, composable, framework-agnostic React 19 UI component system powered by **Base UI** (`@base-ui/react`) and **Tailwind CSS**.
+Accessible, composable **React 19 UI library** powered by **Base UI** (`@base-ui/react`) and **Tailwind CSS v4**.
 
-ZayUI serves as the UI foundation for ZayJS Admin, Storefront, and independent React applications.
+ZayUI serves as the UI foundation for ZayJS Admin, Storefront, and standalone React applications.
 
 ---
 
@@ -16,7 +16,19 @@ ZayUI serves as the UI foundation for ZayJS Admin, Storefront, and independent R
 pnpm add @zay/ui
 ```
 
-Import the optional CSS design tokens once in your app entry:
+### Tailwind CSS v4 Setup (`@source` Required)
+
+Tailwind v4 must scan `@zay/ui` source/dist files so utility classes used inside components are generated in your app CSS:
+
+```css
+@import "tailwindcss";
+/* In a monorepo pointing to workspace source: */
+@source "../../../packages/ui/src";
+/* Or when installed from npm: */
+/* @source "../node_modules/@zay/ui/dist"; */
+```
+
+Import the CSS design tokens in your app entry to enable theming and `.dark` / `[data-theme="dark"]` overrides:
 
 ```ts
 import "@zay/ui/tokens.css";
@@ -56,7 +68,7 @@ import { PriceDisplay, CurrencyInput, ProductCard, OrderTimeline } from "@zay/ui
 
 ### Overlays (`@zay/ui/overlays`)
 - `Dialog`, `DialogTrigger`, `DialogContent`, `DialogHeader`, `DialogTitle`, `DialogDescription`, `DialogFooter`, `DialogClose`, plus backward-compatible `DialogModal`
-- `AlertDialog`, `AlertDialogTrigger`, `AlertDialogContent`, `AlertDialogHeader`, `AlertDialogTitle`, `AlertDialogDescription`, `AlertDialogFooter`, `AlertDialogCancel`
+- `AlertDialog`, `AlertDialogTrigger`, `AlertDialogContent`, `AlertDialogHeader`, `AlertDialogTitle`, `AlertDialogDescription`, `AlertDialogFooter`, `AlertDialogAction`, `AlertDialogCancel`
 - `Drawer` (`side`: `left | right | top | bottom`, controlled & uncontrolled)
 - `Popover`, `PopoverTrigger`, `PopoverContent`, `PopoverClose`
 - `TooltipProvider`, `Tooltip`, `TooltipTrigger`, `TooltipContent`
@@ -68,13 +80,13 @@ import { PriceDisplay, CurrencyInput, ProductCard, OrderTimeline } from "@zay/ui
 - `Form` (Base UI form validation wrapper)
 - `NumberInput` (`min`, `max`, `step`, increment/decrement controls)
 - `Combobox` (searchable filterable dropdown)
-- `DatePicker` & `DateRangePicker`
+- `DatePicker` & `DateRangePicker` (built on native `<input type="date">` for reliable mobile and desktop picker behavior)
 
 ### Data Display (`@zay/ui/data-display`)
 - `Badge` (`neutral | success | accent | warning | danger | outline`)
 - `Avatar` (`src`, `alt`, `fallback`, `size`: `sm | md | lg`)
 - `Table`, `TableHeader`, `TableBody`, `TableFooter`, `TableRow`, `TableHead`, `TableCell`, `TableCaption`
-- `DataTable` (typed columns, sorting, loading skeleton, pagination)
+- `DataTable` (typed columns, client-side sorting or controlled server-side sorting via `sort` + `onSortChange`, keyboard-accessible rows, loading skeleton, pagination)
 - `Pagination`
 - `Progress`
 - `Skeleton` (`default | circular | text`)

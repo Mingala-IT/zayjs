@@ -109,5 +109,8 @@ describe("ZayUI Phase 5 Commerce Components", () => {
     expect(onWarehouse).toHaveBeenCalledWith("wh_1");
 
     expect(screen.getByText("Order placed")).toBeInTheDocument();
+
+    render(<OrderTimeline events={[]} emptyMessage="Nothing recorded yet." />);
+    expect(screen.getByText("Nothing recorded yet.")).toBeInTheDocument();
   });
 });

@@ -8,6 +8,7 @@ import {
   AccordionTrigger,
   Alert,
   AlertDialog,
+  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -90,6 +91,7 @@ describe("ZayUI Phase 2 Overlays, Navigation & Feedback", () => {
   it("renders AlertDialog and Drawer with configurable side", async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
+    const onConfirm = vi.fn();
 
     const { unmount } = render(
       <AlertDialog>
@@ -101,6 +103,9 @@ describe("ZayUI Phase 2 Overlays, Navigation & Feedback", () => {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction variant="danger" onClick={onConfirm}>
+              Confirm
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>,
@@ -108,7 +113,8 @@ describe("ZayUI Phase 2 Overlays, Navigation & Feedback", () => {
 
     await user.click(screen.getByRole("button", { name: "Delete Item" }));
     expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
     unmount();
 
     render(

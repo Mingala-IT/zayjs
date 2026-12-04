@@ -33,7 +33,7 @@ export const DialogContent = forwardRef<HTMLDivElement, DialogContentProps>(
         <BaseDialog.Popup
           ref={ref}
           className={cn(
-            "fixed top-10 left-1/2 z-50 max-h-[calc(100dvh-5rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl ring-1 ring-slate-900/10 outline-none sm:top-24",
+            "fixed top-10 left-1/2 z-50 max-h-[calc(100dvh-5rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 overflow-y-auto rounded-2xl bg-[var(--zay-bg,#ffffff)] p-6 text-[var(--zay-fg,#0f172a)] shadow-2xl ring-1 ring-[var(--zay-border,rgba(15,23,42,0.1))] outline-none sm:top-24",
             className,
           )}
           {...props}

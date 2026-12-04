@@ -13,4 +13,9 @@ export {
   TableCaption,
 } from "./table/table.js";
 export { Pagination, type PaginationProps } from "./pagination/pagination.js";
-export { DataTable, type DataTableColumn, type DataTableProps } from "./data-table/data-table.js";
+export {
+  DataTable,
+  type DataTableColumn,
+  type DataTableProps,
+  type DataTableSort,
+} from "./data-table/data-table.js";
