@@ -2,7 +2,7 @@
   <img src=".github/cover.png" alt="ZayJS Commerce Framework" width="100%" />
 </p>
 
-# ZayJS Commerce Framework
+# ZayJS
 
 **ZayJS** is a modular, headless commerce framework built with TypeScript. It is designed around isolated domain modules, decoupled cross-module links, Saga workflows, role-based access control, and shared UI foundations.
 
