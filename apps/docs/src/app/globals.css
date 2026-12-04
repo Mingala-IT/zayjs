@@ -27,3 +27,72 @@
   padding: 0.15rem 0.4rem;
   font-size: 0.8em;
 }
+
+@media (max-width: 639.98px) {
+  #nd-nav .fd-scroll-container {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  #nd-nav .fd-scroll-container > a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.5rem;
+    background: color-mix(in srgb, var(--color-fd-muted) 75%, transparent);
+    padding: 0.625rem 0.75rem;
+    font-weight: 500;
+    text-align: center;
+    transition: background-color 150ms ease, color 150ms ease;
+  }
+
+  #nd-nav .fd-scroll-container > a:hover,
+  #nd-nav .fd-scroll-container > a[data-active="true"] {
+    background: var(--color-fd-accent);
+    color: var(--color-fd-accent-foreground);
+  }
+
+  #nd-nav .fd-scroll-container > div {
+    grid-column: 1 / -1;
+    margin-inline-start: 0;
+    padding-top: 0.25rem;
+  }
+}
+
+#nd-sidebar-mobile [data-radix-scroll-area-viewport] > div {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 0.5rem;
+  row-gap: 0;
+}
+
+#nd-sidebar-mobile [data-radix-scroll-area-viewport] > div > a:nth-child(-n+4) {
+  justify-content: center;
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  font-weight: 500;
+  text-align: center;
+}
+
+#nd-sidebar-mobile [data-radix-scroll-area-viewport] > div > a:nth-child(-n+4):not([data-active="true"]) {
+  background: color-mix(in srgb, var(--color-fd-muted) 75%, transparent);
+}
+
+#nd-sidebar-mobile [data-radix-scroll-area-viewport] > div > a:nth-child(-n+4):hover {
+  background: var(--color-fd-accent);
+  color: var(--color-fd-accent-foreground);
+}
+
+#nd-sidebar-mobile [data-radix-scroll-area-viewport] > div > a:nth-child(-n+2) {
+  margin-bottom: 0.5rem;
+}
+
+#nd-sidebar-mobile [data-radix-scroll-area-viewport] > div > a:nth-child(3),
+#nd-sidebar-mobile [data-radix-scroll-area-viewport] > div > a:nth-child(4) {
+  margin-bottom: 1rem;
+}
+
+#nd-sidebar-mobile [data-radix-scroll-area-viewport] > div > :nth-child(n+5) {
+  grid-column: 1 / -1;
+}
