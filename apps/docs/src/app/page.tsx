@@ -11,7 +11,6 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { baseOptions } from "@/app/layout.config";
-import { HeroPreview } from "@/components/hero-preview";
 import { HeroShowcase } from "@/components/hero-showcase";
 
 const STATS = [
@@ -166,19 +165,6 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Interactive Code Preview */}
-        <section className="mx-auto w-full max-w-5xl px-4 pt-16 sm:px-6">
-          <div className="text-center">
-            <h2 className="text-2xl font-semibold tracking-tight text-fd-foreground sm:text-3xl">
-              Configure, query, and extend in TypeScript.
-            </h2>
-            <p className="mx-auto mt-2.5 max-w-lg text-sm text-fd-muted-foreground">
-              Clean declarative config, isomorphic SDK calls, and event-driven plugins.
-            </p>
-          </div>
-          <HeroPreview />
-        </section>
-
         {/* Capabilities Grid */}
         <section className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -237,10 +223,6 @@ export default function HomePage() {
             <h2 className="text-2xl font-semibold tracking-tight text-fd-foreground">
               Own your commerce stack.
             </h2>
-            <p className="mx-auto mt-3 max-w-lg text-sm text-fd-muted-foreground">
-              Start on one server. Split into web and BullMQ worker replicas when traffic
-              grows.
-            </p>
             <div className="mt-6 flex flex-wrap justify-center gap-3">
               <Link
                 href="/docs/getting-started/first-store"
