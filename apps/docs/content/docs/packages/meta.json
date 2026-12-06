@@ -1,6 +1,6 @@
 {
   "title": "Packages",
-  "description": "Modular TypeScript packages under packages/ covering the commerce kernel, Drizzle database layer, UI primitives, SDKs, contracts, and tooling.",
+  "description": "Reference the modular TypeScript packages under packages/ powering the ZayJS ecosystem, covering the commerce kernel, Drizzle PostgreSQL layer, Base UI primitives, Storefront and Admin SDKs, shared DTO contracts, environment config, utilities, and CLI scaffolders.",
   "pages": [
     "index",
     "core",

@@ -1,6 +1,6 @@
 ---
 title: Saga Workflows
-description: Orchestrate multi-step commerce operations such as cart completion, fulfillment, refunds, and exchanges with durable step checkpoints, retries, and automatic reverse-order compensation on failure.
+description: "Orchestrate multi-step commerce mutations—such as cart completion, product creation, fulfillment, refunds, exchanges, and claims—with WorkflowEngine, durable step checkpoints, retry policies, stale-run recovery, workflow hooks, and automatic reverse-order LIFO compensation on failure."
 ---
 
 Multi-step operations like checkout must never leave partial state when a downstream call fails. ZayJS orchestrates them with **`WorkflowEngine`**, persisting step checkpoints and running LIFO compensations automatically.

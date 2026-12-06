@@ -1,6 +1,6 @@
 ---
 title: Webhooks & Events
-description: Subscribe to domain events inside plugins or custom modules, verify HMAC-SHA256 webhook signatures in external receivers, and inspect outbox retries and dead-letter queues.
+description: "Subscribe to domain events inside ZayPlugin or ZayModule handlers, verify HMAC-SHA256 X-Zay-Signature webhook headers with timing-safe comparison and delivery ID deduplication, and inspect outbox retries and BullMQ dead-letter queues."
 ---
 
 Every outbound webhook from ZayJS's BullMQ `zay-webhooks` worker includes:

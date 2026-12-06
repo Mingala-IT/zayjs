@@ -1,6 +1,6 @@
 {
   "title": "Applications",
-  "description": "Deployable ZayJS applications for the Hono API server, merchant Admin Console, Next.js Storefront, and Fumadocs portal.",
+  "description": "Run, configure, and deploy the four ZayJS workspace applications: the Hono HTTP API and worker server (@zay/server), Vite merchant Admin Console (@zay/admin), Next.js 15 App Router Storefront (@zay/storefront), and Fumadocs developer documentation portal (@zay/docs).",
   "pages": [
     "index",
     "server",

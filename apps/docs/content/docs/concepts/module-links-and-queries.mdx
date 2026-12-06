@@ -1,6 +1,6 @@
 ---
 title: Module Links and Remote Queries
-description: Define many-to-many pivot relationships between isolated core modules or custom modules with defineLink() and resolve cross-domain data in batched queries using RemoteQueryEngine.
+description: "Define decoupled many-to-many pivot relationships between isolated core commerce modules or custom business modules with defineLink() in @zay/db, and resolve nested cross-domain data in batched queries with operator filters and pagination using RemoteQueryEngine."
 ---
 
 In ZayJS, commerce modules never import each other's Drizzle tables or execute cross-module SQL `JOIN`s directly. Instead, relationships are declared as link pivots with `defineLink(...)` and queried through `RemoteQueryEngine`.

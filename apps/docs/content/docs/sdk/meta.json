@@ -1,6 +1,6 @@
 {
   "title": "Client SDK",
-  "description": "Configure and use @zay/js-sdk for Storefront checkouts, Admin operations, typed errors, and React Native or server integrations.",
+  "description": "Configure and use @zay/js-sdk across Next.js web browsers, React Native mobile apps, and Node.js server jobs for Storefront catalog browsing, cart and checkout flows, Admin operations, media uploads, and typed ZayApiError error handling.",
   "pages": [
     "index",
     "storefront-guide",

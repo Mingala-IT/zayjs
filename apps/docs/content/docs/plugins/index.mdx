@@ -1,6 +1,6 @@
 ---
 title: Plugin System
-description: Extend ZayJS infrastructure—such as BullMQ Redis queues (@zay/queue-bullmq) and custom storage, payment, or notification provider adapters—via ZayPlugin packages configured in zay.config.ts without modifying core.
+description: "Extend ZayJS infrastructure—such as BullMQ Redis queues (@zay/queue-bullmq) and custom storage, payment, notification, search, tax, or fulfillment provider adapters—via ZayPlugin packages configured in zay.config.ts without modifying core framework code."
 ---
 
 Plugins hook into ZayJS purely through `zay.config.ts`—never edit `@zay/core`, `@zay/admin`, or `@zay/storefront`. Today, **`@zay/queue-bullmq`** is the implemented official plugin in `plugins/`, while `@zay/storage-s3` and `@zay/notify-email` are **planned**.

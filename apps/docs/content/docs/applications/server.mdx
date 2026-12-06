@@ -1,6 +1,6 @@
 ---
 title: Zay Server (@zay/server)
-description: Run and configure the Hono HTTP server entrypoint that initializes @zay/core, mounts Storefront and Admin APIs, loads plugins and custom modules, and runs background workers.
+description: "Run and configure the Hono HTTP server entrypoint (@zay/server) that initializes PostgreSQL via @zay/db, boots the @zay/core kernel, mounts Storefront, Admin, Auth, and OpenAPI routes, loads plugins, and runs background workers by WORKER_MODE."
 ---
 
 `@zay/server` (`apps/server`) is the HTTP server runtime that boots `@zay/core`, connects to PostgreSQL via `@zay/db`, loads plugins from `zay.config.ts`, and serves Store, Admin, Auth, OpenAPI, and health endpoints.

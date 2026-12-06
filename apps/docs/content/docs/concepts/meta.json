@@ -1,6 +1,6 @@
 {
   "title": "Core Concepts",
-  "description": "Understand ZayJS architectural boundaries, domain isolation, module links, Saga workflows, provider interfaces, RBAC, scaling, and API stability.",
+  "description": "Understand ZayJS architectural layers, strict domain isolation, defineLink module pivots and RemoteQueryEngine graphs, durable Saga workflows, pluggable provider contracts, isolated Better Auth with RBAC permissions, Redis BullMQ horizontal scaling, and public API SemVer stability guarantees.",
   "pages": [
     "architecture",
     "domain-isolation",

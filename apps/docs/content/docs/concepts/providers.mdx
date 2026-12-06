@@ -1,6 +1,6 @@
 ---
 title: Providers
-description: Swap payment gateways, fulfillment calculators, tax engines, file storage, notifications, and search backends by implementing ZayJS provider interfaces and registering them in zay.config.ts.
+description: "Swap payment gateways, fulfillment calculators, tax engines, file storage, notification channels, and search backends by implementing typed provider interfaces from @zay/types and registering them through ProviderRegistry in zay.config.ts without modifying core code."
 ---
 
 ZayJS isolates external service integrations behind typed contracts in `@zay/types` and resolves them at runtime through `ProviderRegistry` in `@zay/core`.

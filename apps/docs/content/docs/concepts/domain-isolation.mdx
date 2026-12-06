@@ -1,6 +1,6 @@
 ---
 title: Domain Isolation
-description: Learn how ZayJS prevents cross-domain foreign-key coupling by keeping commerce module tables independent and connecting records through defineLink pivots and batched remoteQuery.graph() queries.
+description: "Learn how ZayJS prevents cross-domain foreign-key coupling by isolating each module's Drizzle schema and domain service, disallowing cross-module SQL joins, and connecting independent entities through defineLink pivot tables and batched remoteQuery.graphWithCount() graph queries."
 ---
 
 In a monolithic backend, tables tangle with foreign keys across unrelated domains. ZayJS prevents coupling by enforcing **strict domain isolation**.

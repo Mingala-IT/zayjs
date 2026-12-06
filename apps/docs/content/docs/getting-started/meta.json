@@ -1,6 +1,6 @@
 {
   "title": "Getting Started",
-  "description": "Set up PostgreSQL, configure zay.config.ts, launch your first store, and explore the ZayJS monorepo layout.",
+  "description": "Set up PostgreSQL 18, install monorepo dependencies, configure environment variables and zay.config.ts, seed your initial Super Admin account, publish products, and navigate the ZayJS workspace structure before building custom modules, plugins, or client storefront integrations.",
   "pages": [
     "installation",
     "first-store",
