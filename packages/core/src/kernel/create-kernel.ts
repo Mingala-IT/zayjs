@@ -252,6 +252,7 @@ export async function createZayKernel(
   const moduleLoader = new ModuleLoader({
     coreVersion: ZAY_KERNEL_VERSION,
     baseDir: options.moduleBaseDir ?? process.cwd(),
+    dbClient: options.dbClient,
     storeApp,
     adminApp,
     providers: container.providers,

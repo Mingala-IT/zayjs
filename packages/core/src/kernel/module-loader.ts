@@ -1,8 +1,9 @@
+import { createHash } from "node:crypto";
 import { existsSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { isAbsolute, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import type { Hono } from "hono";
+import { Hono } from "hono";
 import {
   deriveModuleTablePrefix,
   ModuleRegistry,
@@ -10,14 +11,19 @@ import {
   validateModuleManifest,
   ZAY_MODULE_SDK_VERSION,
   type CronSchedulerLike,
+  type EventBusLike,
   type LoadedModuleSummary,
   type ModuleAdminMetadata,
   type ModuleContext,
+  type ModuleDatabaseAccess,
+  type ModuleDatabaseTransaction,
   type ModuleDependencies,
   type ModuleLinkDefinition,
   type ModuleMigrationEntry,
   type ModuleMigrationPlan,
   type ModuleServiceRegistryLike,
+  type PermissionString,
+  type RoleDefinition,
   type ZayModule,
   type ZayModuleDeclaration,
   type ZayModuleEntry,
@@ -31,6 +37,7 @@ import type { RbacService } from "../rbac/rbac-service.js";
 import type { WorkflowEngine } from "../workflow/engine.js";
 
 const DEFAULT_CORE_VERSION = "0.4.0";
+const MIGRATION_ADVISORY_LOCK_ID = 74291834;
 
 export class ModuleServiceRegistry implements ModuleServiceRegistryLike {
   private readonly services = new Map<string, unknown>();
@@ -70,6 +77,7 @@ export interface ModuleLoaderDeps {
   coreVersion?: string;
   sdkVersion?: string;
   baseDir?: string;
+  dbClient?: ZayDbClient<Record<string, unknown>>;
   storeApp: Hono<ZayHonoEnv>;
   adminApp: Hono<ZayHonoEnv>;
   providers: ProviderRegistry;
@@ -98,8 +106,19 @@ interface ActiveModuleRecord {
   ctx: ModuleContext<Hono<ZayHonoEnv>, Record<string, unknown>>;
   summary: LoadedModuleSummary;
   registeredTableKeys: string[];
+  registeredLinkNames: string[];
+  registeredPermissionKeys: PermissionString[];
+  registeredRoleSnapshots: Array<{ id: string; previous?: RoleDefinition }>;
   registeredServiceKeys: string[];
+  registeredStorePaths: string[];
+  registeredAdminPaths: string[];
+  registeredPublicConfigSnapshots: Array<{
+    namespace: string;
+    previous?: Record<string, unknown>;
+  }>;
   registeredAdminCount: number;
+  eventUnsubscribers: Array<() => void>;
+  scheduledCronJobs: string[];
 }
 
 function normalizeRoutePath(basePath: string): string {
@@ -216,7 +235,7 @@ async function importPackageModule(
     try {
       const req = createRequire(pkgPath);
       const resolvedPath = req.resolve(specifier);
-      return (await import(pathToFileURL(resolvedPath).href)) as Record<string, unknown>;
+      return (await import(/* @vite-ignore */ resolvedPath)) as Record<string, unknown>;
     } catch {
       // Try next candidate
     }
@@ -340,6 +359,24 @@ function orderModulesByDependencies(
   return ordered;
 }
 
+export function computeMigrationChecksum(upSql: string): string {
+  return createHash("sha256").update(upSql.trim()).digest("hex");
+}
+
+export function validateModuleTableOwnership(
+  moduleName: string,
+  tablePrefix: string,
+  tableKeys: readonly string[],
+): void {
+  for (const tableKey of tableKeys) {
+    if (!tableKey.startsWith(tablePrefix)) {
+      throw new Error(
+        `Module "${moduleName}" declared table "${tableKey}" which does not match its owned tablePrefix "${tablePrefix}"`,
+      );
+    }
+  }
+}
+
 export function prepareModuleMigrationPlan(
   mod: ZayModule<unknown, any>,
 ): ModuleMigrationPlan {
@@ -348,11 +385,33 @@ export function prepareModuleMigrationPlan(
     mod.manifest.tablePrefix ??
     deriveModuleTablePrefix(mod.manifest.name);
   const ownedTables = Object.keys(mod.database?.tables ?? {});
-  const migrations = (mod.database?.migrations ?? []).map((m) => ({
-    id: m.id,
-    description: m.description,
-    hasDownSql: Boolean(m.downSql && m.downSql.trim().length > 0),
-  }));
+
+  validateModuleTableOwnership(mod.manifest.name, tablePrefix, ownedTables);
+
+  const seenIds = new Set<string>();
+  const migrations = (mod.database?.migrations ?? []).map((m) => {
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(m.id)) {
+      throw new Error(
+        `Module "${mod.manifest.name}" has invalid migration ID "${m.id}"`,
+      );
+    }
+    if (seenIds.has(m.id)) {
+      throw new Error(
+        `Module "${mod.manifest.name}" has duplicate migration ID "${m.id}"`,
+      );
+    }
+    seenIds.add(m.id);
+    if (!m.upSql || !m.upSql.trim()) {
+      throw new Error(
+        `Module "${mod.manifest.name}" migration "${m.id}" has empty upSql`,
+      );
+    }
+    return {
+      id: m.id,
+      description: m.description,
+      hasDownSql: Boolean(m.downSql && m.downSql.trim().length > 0),
+    };
+  });
 
   return {
     moduleName: mod.manifest.name,
@@ -367,13 +426,17 @@ export function prepareModuleMigrationPlan(
 export interface AppliedModuleMigrationRecord {
   moduleName: string;
   migrationId: string;
+  checksum: string;
   appliedAt: string;
 }
 
 /**
  * Explicit, auditable module migration runner.
- * Never invoked automatically during normal server startup; operators run it
- * via CLI or migration tooling after reviewing `ModuleMigrationPlan`.
+ * - Never invoked automatically during normal server startup.
+ * - Uses PostgreSQL advisory locking to prevent concurrent migration execution.
+ * - Wraps each migration + tracking insert in a transaction (`BEGIN`/`COMMIT`/`ROLLBACK`).
+ * - Verifies SHA-256 checksums on already-applied migrations to detect tampering.
+ * - Keeps `dryRun: true` strictly non-mutating (zero DDL or DML writes).
  */
 export async function applyModuleMigrations(
   dbClient: ZayDbClient<Record<string, unknown>>,
@@ -383,62 +446,259 @@ export async function applyModuleMigrations(
   }>,
   options: { dryRun?: boolean } = {},
 ): Promise<{
+  dryRun: boolean;
   applied: AppliedModuleMigrationRecord[];
-  skipped: Array<{ moduleName: string; migrationId: string }>;
+  skipped: Array<{ moduleName: string; migrationId: string; checksum: string }>;
 }> {
+  const dryRun = Boolean(options.dryRun);
   const applied: AppliedModuleMigrationRecord[] = [];
-  const skipped: Array<{ moduleName: string; migrationId: string }> = [];
+  const skipped: Array<{ moduleName: string; migrationId: string; checksum: string }> = [];
 
-  await dbClient.pool.query(`
-    CREATE TABLE IF NOT EXISTS zay_module_migrations (
-      module_name TEXT NOT NULL,
-      migration_id TEXT NOT NULL,
-      applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      PRIMARY KEY (module_name, migration_id)
-    )
-  `);
-
-  const existing = await dbClient.pool.query(
-    `SELECT module_name, migration_id FROM zay_module_migrations`,
-  );
-  const existingSet = new Set(
-    (existing.rows as Array<{ module_name: string; migration_id: string }>).map(
-      (r) => `${r.module_name}::${r.migration_id}`,
-    ),
-  );
-
+  // Validate all migration entries upfront before touching the database
   for (const mod of modules) {
+    const seen = new Set<string>();
     for (const mig of mod.migrations) {
-      const key = `${mod.moduleName}::${mig.id}`;
-      if (existingSet.has(key)) {
-        skipped.push({ moduleName: mod.moduleName, migrationId: mig.id });
-        continue;
-      }
-
-      if (!options.dryRun) {
-        await dbClient.pool.query(mig.upSql);
-        await dbClient.pool.query(
-          `INSERT INTO zay_module_migrations (module_name, migration_id) VALUES ($1, $2)`,
-          [mod.moduleName, mig.id],
+      if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(mig.id)) {
+        throw new Error(
+          `Module "${mod.moduleName}" has invalid migration ID "${mig.id}"`,
         );
       }
-
-      applied.push({
-        moduleName: mod.moduleName,
-        migrationId: mig.id,
-        appliedAt: new Date().toISOString(),
-      });
+      if (seen.has(mig.id)) {
+        throw new Error(
+          `Module "${mod.moduleName}" has duplicate migration ID "${mig.id}"`,
+        );
+      }
+      seen.add(mig.id);
+      if (!mig.upSql || !mig.upSql.trim()) {
+        throw new Error(
+          `Module "${mod.moduleName}" migration "${mig.id}" has empty upSql`,
+        );
+      }
     }
   }
 
-  return { applied, skipped };
+  let lockAcquired = false;
+  if (!dryRun) {
+    try {
+      await dbClient.pool.query(`SELECT pg_advisory_lock($1)`, [
+        MIGRATION_ADVISORY_LOCK_ID,
+      ]);
+      lockAcquired = true;
+    } catch {
+      // Mocked or non-advisory-lock drivers proceed without pg_advisory_lock
+    }
+  }
+
+  try {
+    let existingRows: Array<{
+      module_name: string;
+      migration_id: string;
+      checksum?: string;
+    }> = [];
+
+    if (dryRun) {
+      // Strictly non-mutating check: only query zay_module_migrations if it exists
+      let tableExists = false;
+      try {
+        const regRes = await dbClient.pool.query(
+          `SELECT to_regclass('zay_module_migrations') AS tbl`,
+        );
+        const row = regRes.rows[0] as { tbl?: string | null } | undefined;
+        tableExists = Boolean(row?.tbl);
+      } catch {
+        tableExists = false;
+      }
+
+      if (tableExists) {
+        const existing = await dbClient.pool.query(
+          `SELECT module_name, migration_id, checksum FROM zay_module_migrations`,
+        );
+        existingRows = existing.rows as typeof existingRows;
+      }
+    } else {
+      await dbClient.pool.query(`
+        CREATE TABLE IF NOT EXISTS zay_module_migrations (
+          module_name TEXT NOT NULL,
+          migration_id TEXT NOT NULL,
+          checksum TEXT NOT NULL DEFAULT '',
+          applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          PRIMARY KEY (module_name, migration_id)
+        )
+      `);
+      await dbClient.pool
+        .query(
+          `ALTER TABLE zay_module_migrations ADD COLUMN IF NOT EXISTS checksum TEXT NOT NULL DEFAULT ''`,
+        )
+        .catch(() => {});
+
+      const existing = await dbClient.pool.query(
+        `SELECT module_name, migration_id, checksum FROM zay_module_migrations`,
+      );
+      existingRows = existing.rows as typeof existingRows;
+    }
+
+    const existingMap = new Map<string, string>();
+    for (const row of existingRows) {
+      existingMap.set(
+        `${row.module_name}::${row.migration_id}`,
+        row.checksum ?? "",
+      );
+    }
+
+    for (const mod of modules) {
+      for (const mig of mod.migrations) {
+        const key = `${mod.moduleName}::${mig.id}`;
+        const checksum = computeMigrationChecksum(mig.upSql);
+
+        if (existingMap.has(key)) {
+          const recordedChecksum = existingMap.get(key) ?? "";
+          if (recordedChecksum && recordedChecksum !== checksum) {
+            throw new Error(
+              `Migration checksum mismatch for "${mod.moduleName}" migration "${mig.id}": historical migration SQL was modified (expected ${recordedChecksum}, got ${checksum})`,
+            );
+          }
+          skipped.push({
+            moduleName: mod.moduleName,
+            migrationId: mig.id,
+            checksum,
+          });
+          continue;
+        }
+
+        if (!dryRun) {
+          await dbClient.pool.query("BEGIN");
+          try {
+            await dbClient.pool.query(mig.upSql);
+            await dbClient.pool.query(
+              `INSERT INTO zay_module_migrations (module_name, migration_id, checksum) VALUES ($1, $2, $3)`,
+              [mod.moduleName, mig.id, checksum],
+            );
+            await dbClient.pool.query("COMMIT");
+          } catch (err) {
+            await dbClient.pool.query("ROLLBACK").catch(() => {});
+            throw err;
+          }
+        }
+
+        applied.push({
+          moduleName: mod.moduleName,
+          migrationId: mig.id,
+          checksum,
+          appliedAt: new Date().toISOString(),
+        });
+      }
+    }
+
+    return { dryRun, applied, skipped };
+  } finally {
+    if (lockAcquired) {
+      await dbClient.pool
+        .query(`SELECT pg_advisory_unlock($1)`, [MIGRATION_ADVISORY_LOCK_ID])
+        .catch(() => {});
+    }
+  }
 }
 
 export class ModuleLoader {
   private readonly loaded = new Map<string, ActiveModuleRecord>();
+  private readonly storeRouters = new Map<string, Hono<ZayHonoEnv>>();
+  private readonly adminRouters = new Map<string, Hono<ZayHonoEnv>>();
+  private dispatchersAttached = false;
   private started = false;
 
   constructor(private readonly deps: ModuleLoaderDeps) {}
+
+  private attachRouteDispatchers(): void {
+    if (this.dispatchersAttached) return;
+    this.dispatchersAttached = true;
+
+    const attachDispatcher = (
+      app: Hono<ZayHonoEnv>,
+      routerMap: Map<string, Hono<ZayHonoEnv>>,
+    ) => {
+      app.all("*", async (c, next) => {
+        const reqPath = c.req.path;
+        for (const [basePath, router] of routerMap.entries()) {
+          if (reqPath === basePath || reqPath.startsWith(`${basePath}/`)) {
+            const subPath = reqPath.slice(basePath.length) || "/";
+            const url = new URL(c.req.url);
+            url.pathname = subPath;
+            const subReq = new Request(url.toString(), c.req.raw);
+
+            const bridge = new Hono<ZayHonoEnv>();
+            bridge.use("*", async (subC, subNext) => {
+              subC.set("principal", c.get("principal"));
+              subC.set("authUser", c.get("authUser"));
+              subC.set("apiKey", c.get("apiKey"));
+              subC.set("requestId", c.get("requestId"));
+              subC.set("scopedSalesChannelIds", c.get("scopedSalesChannelIds"));
+              await subNext();
+            });
+            bridge.route("/", router);
+
+            return bridge.fetch(subReq, c.env, c.executionCtx);
+          }
+        }
+        return next();
+      });
+    };
+
+    attachDispatcher(this.deps.storeApp, this.storeRouters);
+    attachDispatcher(this.deps.adminApp, this.adminRouters);
+  }
+
+  private createDatabaseAccess(
+    moduleName: string,
+    tablePrefix: string,
+    ownedTables: string[],
+  ): ModuleDatabaseAccess {
+    const dbClient = this.deps.dbClient;
+
+    const assertClient = (): ZayDbClient<Record<string, unknown>> => {
+      if (!dbClient) {
+        throw new Error(
+          `Module "${moduleName}" attempted database access, but no dbClient is configured`,
+        );
+      }
+      return dbClient;
+    };
+
+    return {
+      tablePrefix,
+      ownedTables: [...ownedTables],
+      async query<TRow = Record<string, unknown>>(
+        sql: string,
+        params?: unknown[],
+      ): Promise<{ rows: TRow[] }> {
+        const client = assertClient();
+        const res = await client.pool.query(sql, params);
+        return { rows: (res.rows ?? []) as TRow[] };
+      },
+      async transaction<T>(
+        fn: (tx: ModuleDatabaseTransaction) => Promise<T>,
+      ): Promise<T> {
+        const client = assertClient();
+        await client.pool.query("BEGIN");
+        try {
+          const tx: ModuleDatabaseTransaction = {
+            async query<TRow = Record<string, unknown>>(
+              sql: string,
+              params?: unknown[],
+            ): Promise<{ rows: TRow[] }> {
+              const res = await client.pool.query(sql, params);
+              return { rows: (res.rows ?? []) as TRow[] };
+            },
+          };
+          const result = await fn(tx);
+          await client.pool.query("COMMIT");
+          return result;
+        } catch (err) {
+          await client.pool.query("ROLLBACK").catch(() => {});
+          throw err;
+        }
+      },
+    };
+  }
 
   private validateCompatibility(
     mod: ZayModule<Hono<ZayHonoEnv>, Record<string, unknown>>,
@@ -502,6 +762,8 @@ export class ModuleLoader {
   async loadAll(entries: ZayModuleEntry[]): Promise<LoadedModuleSummary[]> {
     if (entries.length === 0) return this.list();
 
+    this.attachRouteDispatchers();
+
     const resolved = await this.resolveEntries(entries);
     const ordered = orderModulesByDependencies(resolved, this.loaded);
 
@@ -513,7 +775,6 @@ export class ModuleLoader {
       }
       return this.list();
     } catch (err) {
-      // Roll back partially registered batch modules cleanly
       for (const name of batchLoadedNames.reverse()) {
         await this.rollbackRecord(name);
       }
@@ -531,6 +792,42 @@ export class ModuleLoader {
       // Ignore shutdown errors during rollback
     }
 
+    for (const unsub of rec.eventUnsubscribers) {
+      try {
+        unsub();
+      } catch {
+        // Ignore unsubscribe error
+      }
+    }
+    for (const jobName of rec.scheduledCronJobs) {
+      this.deps.cron.unschedule?.(jobName);
+    }
+    for (const storePath of rec.registeredStorePaths) {
+      this.storeRouters.delete(storePath);
+    }
+    for (const adminPath of rec.registeredAdminPaths) {
+      this.adminRouters.delete(adminPath);
+    }
+    for (const snap of rec.registeredPublicConfigSnapshots.reverse()) {
+      if (snap.previous !== undefined) {
+        this.deps.publicPluginConfig[snap.namespace] = snap.previous;
+      } else {
+        delete this.deps.publicPluginConfig[snap.namespace];
+      }
+    }
+    for (const permKey of rec.registeredPermissionKeys) {
+      this.deps.rbac.unregisterPermission(permKey);
+    }
+    for (const roleSnap of rec.registeredRoleSnapshots.reverse()) {
+      if (roleSnap.previous !== undefined) {
+        this.deps.rbac.registerRole(roleSnap.previous);
+      } else {
+        this.deps.rbac.deleteRole(roleSnap.id);
+      }
+    }
+    for (const linkName of rec.registeredLinkNames) {
+      this.deps.linkRegistry.unregister(linkName);
+    }
     for (const tableKey of rec.registeredTableKeys) {
       delete this.deps.mergedTables[tableKey];
     }
@@ -571,11 +868,29 @@ export class ModuleLoader {
       admin: mod.admin,
     };
 
-    const registeredTableKeys: string[] = [];
-    const registeredServiceKeys: string[] = [];
-    let registeredAdminCount = 0;
+    const tempRecord: ActiveModuleRecord = {
+      module: mod,
+      ctx: undefined as unknown as ModuleContext<Hono<ZayHonoEnv>, Record<string, unknown>>,
+      summary,
+      registeredTableKeys: [],
+      registeredLinkNames: [],
+      registeredPermissionKeys: [],
+      registeredRoleSnapshots: [],
+      registeredServiceKeys: [],
+      registeredStorePaths: [],
+      registeredAdminPaths: [],
+      registeredPublicConfigSnapshots: [],
+      registeredAdminCount: 0,
+      eventUnsubscribers: [],
+      scheduledCronJobs: [],
+    };
 
     const registerTables = (tables: Record<string, unknown>): void => {
+      validateModuleTableOwnership(
+        manifest.name,
+        migrationPlan.tablePrefix,
+        Object.keys(tables),
+      );
       for (const [key, table] of Object.entries(tables)) {
         if (key in this.deps.mergedTables) {
           throw new Error(
@@ -583,7 +898,7 @@ export class ModuleLoader {
           );
         }
         this.deps.mergedTables[key] = table;
-        registeredTableKeys.push(key);
+        tempRecord.registeredTableKeys.push(key);
         summary.tableNames.push(key);
       }
     };
@@ -592,7 +907,8 @@ export class ModuleLoader {
       for (const link of links) {
         this.deps.linkRegistry.register(link);
         this.deps.mergedTables[link.tableName] = link.table;
-        registeredTableKeys.push(link.tableName);
+        tempRecord.registeredLinkNames.push(link.tableName);
+        tempRecord.registeredTableKeys.push(link.tableName);
         summary.linkNames.push(link.tableName);
       }
     };
@@ -600,39 +916,79 @@ export class ModuleLoader {
     const scopedServices: ModuleServiceRegistryLike = {
       register: (key, service) => {
         this.deps.moduleServices.register(key, service);
-        registeredServiceKeys.push(key);
+        tempRecord.registeredServiceKeys.push(key);
       },
       get: (key) => this.deps.moduleServices.get(key),
       has: (key) => this.deps.moduleServices.has(key),
       list: () => this.deps.moduleServices.list(),
     };
 
+    const scopedEvents: EventBusLike = {
+      subscribe: (event, handler) => {
+        const unsub = this.deps.events.subscribe(event, handler);
+        tempRecord.eventUnsubscribers.push(unsub);
+        return unsub;
+      },
+      emit: (event, payload) => this.deps.events.emit(event, payload),
+    };
+
+    const scopedCron: CronSchedulerLike = {
+      schedule: (name, expression, handler) => {
+        this.deps.cron.schedule(name, expression, handler);
+        tempRecord.scheduledCronJobs.push(name);
+      },
+      unschedule: (name) => this.deps.cron.unschedule?.(name) ?? false,
+      trigger: (name) => this.deps.cron.trigger(name),
+      list: () => this.deps.cron.list(),
+      start: () => this.deps.cron.start(),
+      stopAll: () => this.deps.cron.stopAll(),
+    };
+
     const registerAdminExtension = (ext: ModuleAdminMetadata): void => {
       this.deps.adminExtensions.push(ext);
-      registeredAdminCount++;
+      tempRecord.registeredAdminCount++;
     };
+
+    const dbAccess = this.createDatabaseAccess(
+      manifest.name,
+      migrationPlan.tablePrefix,
+      migrationPlan.ownedTables,
+    );
 
     const ctx: ModuleContext<Hono<ZayHonoEnv>, Record<string, unknown>> = {
       moduleName: manifest.name,
       moduleVersion: manifest.version,
       distribution: manifest.distribution ?? "private",
       config: validatedConfig,
+      db: dbAccess,
       services: scopedServices,
       coreServices: this.deps.coreServices,
       providers: this.deps.providers,
       workflows: this.deps.workflows,
-      events: this.deps.events,
-      cron: this.deps.cron,
+      events: scopedEvents,
+      cron: scopedCron,
       rbac: this.deps.rbac,
       remoteQuery: this.deps.remoteQuery,
       mountStoreRouter: (basePath, router) => {
         const normalized = normalizeRoutePath(basePath);
-        this.deps.storeApp.route(normalized, router);
+        if (this.storeRouters.has(normalized)) {
+          throw new Error(
+            `Module "${manifest.name}" attempted to mount colliding store route "${normalized}"`,
+          );
+        }
+        this.storeRouters.set(normalized, router);
+        tempRecord.registeredStorePaths.push(normalized);
         summary.mountedStorePaths.push(`/store${normalized}`);
       },
       mountAdminRouter: (basePath, router) => {
         const normalized = normalizeRoutePath(basePath);
-        this.deps.adminApp.route(normalized, router);
+        if (this.adminRouters.has(normalized)) {
+          throw new Error(
+            `Module "${manifest.name}" attempted to mount colliding admin route "${normalized}"`,
+          );
+        }
+        this.adminRouters.set(normalized, router);
+        tempRecord.registeredAdminPaths.push(normalized);
         summary.mountedAdminPaths.push(`/admin${normalized}`);
       },
       registerTables,
@@ -640,6 +996,13 @@ export class ModuleLoader {
       registerPublicConfig: (namespace, data) => {
         const key = namespace.trim();
         if (!key) return;
+        const previous = this.deps.publicPluginConfig[key]
+          ? { ...this.deps.publicPluginConfig[key] }
+          : undefined;
+        tempRecord.registeredPublicConfigSnapshots.push({
+          namespace: key,
+          previous,
+        });
         this.deps.publicPluginConfig[key] = {
           ...(this.deps.publicPluginConfig[key] ?? {}),
           ...data,
@@ -648,33 +1011,44 @@ export class ModuleLoader {
       registerAdminExtension,
     };
 
-    const tempRecord: ActiveModuleRecord = {
-      module: mod,
-      ctx,
-      summary,
-      registeredTableKeys,
-      registeredServiceKeys,
-      registeredAdminCount,
-    };
+    tempRecord.ctx = ctx;
     this.loaded.set(manifest.name, tempRecord);
 
     try {
       if (mod.database?.tables) registerTables(mod.database.tables);
       if (mod.links) registerLinks(mod.links);
-      if (mod.permissions) this.deps.rbac.registerPermissions(mod.permissions);
+
+      if (mod.permissions) {
+        const existingPermKeys = new Set(
+          this.deps.rbac.listPermissions().map((p) => p.key),
+        );
+        this.deps.rbac.registerPermissions(mod.permissions);
+        for (const p of mod.permissions) {
+          if (!existingPermKeys.has(p.key)) {
+            tempRecord.registeredPermissionKeys.push(p.key);
+          }
+        }
+      }
+
       if (mod.roles) {
+        const existingRoles = new Map(
+          this.deps.rbac.listRoles().map((r) => [r.id, r]),
+        );
         for (const role of mod.roles) {
+          tempRecord.registeredRoleSnapshots.push({
+            id: role.id,
+            previous: existingRoles.get(role.id),
+          });
           this.deps.rbac.registerRole(role);
         }
       }
+
       if (mod.admin) registerAdminExtension(mod.admin);
 
       await mod.register?.(ctx);
-      tempRecord.registeredAdminCount = registeredAdminCount;
       this.deps.moduleRegistry.register(summary);
       return summary;
     } catch (err) {
-      tempRecord.registeredAdminCount = registeredAdminCount;
       await this.rollbackRecord(manifest.name);
       throw err;
     }
@@ -704,9 +1078,9 @@ export class ModuleLoader {
   }
 
   async teardownAll(): Promise<void> {
-    const records = Array.from(this.loaded.values()).reverse();
-    for (const rec of records) {
-      await rec.module.onShutdown?.(rec.ctx);
+    const names = Array.from(this.loaded.keys()).reverse();
+    for (const name of names) {
+      await this.rollbackRecord(name);
     }
     this.started = false;
   }

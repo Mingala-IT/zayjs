@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import type { Plugin } from "vite";
@@ -12,7 +12,7 @@ function stripComments(source: string): string {
     .replace(/(^|[^:])\/\/.*$/gm, "$1");
 }
 
-function extractResolvedPluginSpecifiers(configFilePath: string): string[] {
+export function extractResolvedSpecifiers(configFilePath: string): string[] {
   if (!existsSync(configFilePath)) return [];
   const raw = readFileSync(configFilePath, "utf8");
   const stripped = stripComments(raw);
@@ -27,16 +27,62 @@ function extractResolvedPluginSpecifiers(configFilePath: string): string[] {
   return Array.from(specifiers);
 }
 
+function isLocalSpecifier(specifier: string): boolean {
+  return (
+    specifier.startsWith("./") ||
+    specifier.startsWith("../") ||
+    path.isAbsolute(specifier)
+  );
+}
+
+function resolveLocalAdminEntry(
+  specifier: string,
+  repoRoot: string,
+): string | null {
+  const absDir = path.isAbsolute(specifier)
+    ? specifier
+    : path.resolve(repoRoot, specifier);
+
+  const candidates = [
+    path.join(absDir, "src/admin.tsx"),
+    path.join(absDir, "src/admin.ts"),
+    path.join(absDir, "admin.tsx"),
+    path.join(absDir, "admin.ts"),
+    path.join(absDir, "dist/admin.js"),
+  ];
+
+  for (const candidate of candidates) {
+    if (existsSync(candidate) && statSync(candidate).isFile()) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
 function hasAdminSubpathExport(specifier: string, repoRoot: string): boolean {
   try {
     const req = createRequire(path.join(repoRoot, "package.json"));
-    const pkgJsonPath = req.resolve(`${specifier}/package.json`);
-    const pkgJson = JSON.parse(readFileSync(pkgJsonPath, "utf8")) as {
-      exports?: Record<string, unknown>;
-    };
-    return Boolean(pkgJson.exports && "./admin" in pkgJson.exports);
+    try {
+      req.resolve(`${specifier}/admin`);
+      return true;
+    } catch {
+      const pkgJsonPath = req.resolve(`${specifier}/package.json`);
+      const pkgJson = JSON.parse(readFileSync(pkgJsonPath, "utf8")) as {
+        exports?: Record<string, unknown>;
+      };
+      return Boolean(pkgJson.exports && "./admin" in pkgJson.exports);
+    }
   } catch {
-    return false;
+    const directPkg = path.join(repoRoot, "node_modules", specifier, "package.json");
+    if (!existsSync(directPkg)) return false;
+    try {
+      const pkgJson = JSON.parse(readFileSync(directPkg, "utf8")) as {
+        exports?: Record<string, unknown>;
+      };
+      return Boolean(pkgJson.exports && "./admin" in pkgJson.exports);
+    } catch {
+      return false;
+    }
   }
 }
 
@@ -49,15 +95,35 @@ function discoverLocalExtensionFiles(adminSrcDir: string): string[] {
     .map((f) => path.join(extDir, f));
 }
 
+export function discoverAdminExtensionTargets(options?: {
+  repoRoot?: string;
+  adminSrcDir?: string;
+}): string[] {
+  const repoRoot = options?.repoRoot ?? path.resolve(__dirname, "../..");
+  const adminSrcDir = options?.adminSrcDir ?? path.resolve(__dirname, "./src");
+  const configFilePath = path.join(repoRoot, "zay.config.ts");
+
+  const targets = new Set<string>();
+
+  for (const specifier of extractResolvedSpecifiers(configFilePath)) {
+    if (isLocalSpecifier(specifier)) {
+      const localAdmin = resolveLocalAdminEntry(specifier, repoRoot);
+      if (localAdmin) targets.add(localAdmin);
+    } else if (hasAdminSubpathExport(specifier, repoRoot)) {
+      targets.add(`${specifier}/admin`);
+    }
+  }
+
+  for (const localFile of discoverLocalExtensionFiles(adminSrcDir)) {
+    targets.add(localFile);
+  }
+
+  return Array.from(targets);
+}
+
 /**
- * Vite plugin implementing Admin UI extension auto-discovery.
- *
- * Scans:
- * 1. Active `{ resolve: "<pkg>" }` declarations in `zay.config.ts` whose
- *    `package.json` exposes an `"./admin"` subpath export.
- * 2. Local project extensions in `apps/admin/src/extensions/*.{ts,tsx}`.
- *
- * Exposes `virtual:zay-admin-extensions` exporting `discoveredAdminExtensions`.
+ * Vite plugin implementing Admin UI extension auto-discovery for both
+ * official plugins and custom business modules (local & package).
  */
 export function zayAdminPlugins(options?: {
   repoRoot?: string;
@@ -80,17 +146,10 @@ export function zayAdminPlugins(options?: {
     load(id) {
       if (id !== RESOLVED_VIRTUAL_ID) return null;
 
-      const pluginImports: string[] = [];
-
-      for (const specifier of extractResolvedPluginSpecifiers(configFilePath)) {
-        if (hasAdminSubpathExport(specifier, repoRoot)) {
-          pluginImports.push(`${specifier}/admin`);
-        }
-      }
-
-      for (const localFile of discoverLocalExtensionFiles(adminSrcDir)) {
-        pluginImports.push(localFile);
-      }
+      const pluginImports = discoverAdminExtensionTargets({
+        repoRoot,
+        adminSrcDir,
+      });
 
       if (pluginImports.length === 0) {
         return "export const discoveredAdminExtensions = [];\n";
@@ -100,7 +159,8 @@ export function zayAdminPlugins(options?: {
         (target, idx) => `import * as ext_${idx} from ${JSON.stringify(target)};`,
       );
       const listItems = pluginImports.map(
-        (_target, idx) => `ext_${idx}.default ?? ext_${idx}.adminExtension`,
+        (_target, idx) =>
+          `ext_${idx}.default ?? ext_${idx}.adminExtension ?? ext_${idx}.moduleAdminExtension`,
       );
 
       return [

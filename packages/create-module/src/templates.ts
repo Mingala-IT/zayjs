@@ -121,32 +121,64 @@ export const ${camelName}Migrations: ModuleMigrationEntry[] = [
   },
 ];
 `,
-    "src/service.ts": `export interface ${pascalName}Record {
+    "src/service.ts": `import type { ModuleDatabaseAccess } from "@zay/module-sdk";
+
+export interface ${pascalName}Record {
   id: string;
   name: string;
-  status: "active" | "archived";
+  status: string;
   createdAt: string;
 }
 
 export class ${pascalName}Service {
-  private readonly items = new Map<string, ${pascalName}Record>();
+  constructor(
+    private readonly db: ModuleDatabaseAccess,
+    private readonly defaultStatus: "active" | "archived" = "active",
+  ) {}
 
-  constructor(private readonly defaultStatus: "active" | "archived" = "active") {}
-
-  list(): ${pascalName}Record[] {
-    return Array.from(this.items.values());
+  async list(): Promise<${pascalName}Record[]> {
+    const res = await this.db.query<{
+      id: string;
+      name: string;
+      status: string;
+      created_at: Date | string;
+    }>(
+      \`SELECT id, name, status, created_at FROM ${tableName} ORDER BY created_at DESC\`,
+    );
+    return res.rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      status: row.status,
+      createdAt:
+        row.created_at instanceof Date
+          ? row.created_at.toISOString()
+          : String(row.created_at),
+    }));
   }
 
-  create(input: { name: string }): ${pascalName}Record {
+  async create(input: { name: string }): Promise<${pascalName}Record> {
     const id = \`${snake}_\${Date.now()}_\${Math.random().toString(36).slice(2, 7)}\`;
-    const record: ${pascalName}Record = {
-      id,
-      name: input.name.trim(),
-      status: this.defaultStatus,
-      createdAt: new Date().toISOString(),
-    };
-    this.items.set(id, record);
-    return record;
+    return this.db.transaction(async (tx) => {
+      const res = await tx.query<{
+        id: string;
+        name: string;
+        status: string;
+        created_at: Date | string;
+      }>(
+        \`INSERT INTO ${tableName} (id, name, status) VALUES ($1, $2, $3) RETURNING id, name, status, created_at\`,
+        [id, input.name.trim(), this.defaultStatus],
+      );
+      const row = res.rows[0]!;
+      return {
+        id: row.id,
+        name: row.name,
+        status: row.status,
+        createdAt:
+          row.created_at instanceof Date
+            ? row.created_at.toISOString()
+            : String(row.created_at),
+      };
+    });
   }
 }
 `,
@@ -160,14 +192,14 @@ const createRecordSchema = z.object({
 
 export function create${pascalName}StoreRouter(service: ${pascalName}Service): Hono {
   const router = new Hono();
-  router.get("/", (c) => c.json({ items: service.list() }));
+  router.get("/", async (c) => c.json({ items: await service.list() }));
   return router;
 }
 
 export function create${pascalName}AdminRouter(service: ${pascalName}Service): Hono {
   const router = new Hono();
 
-  router.get("/", (c) => c.json({ items: service.list() }));
+  router.get("/", async (c) => c.json({ items: await service.list() }));
 
   router.post("/", async (c) => {
     const body = await c.req.json().catch(() => null);
@@ -181,7 +213,7 @@ export function create${pascalName}AdminRouter(service: ${pascalName}Service): H
         400,
       );
     }
-    const created = service.create(parsed.data);
+    const created = await service.create(parsed.data);
     return c.json({ item: created }, 201);
   });
 
@@ -272,7 +304,7 @@ export function create${pascalName}Module(
       ],
     },
     register(ctx) {
-      const service = new ${pascalName}Service(options.defaultStatus);
+      const service = new ${pascalName}Service(ctx.db, options.defaultStatus);
       ctx.services.register("${slug}.service", service);
       ctx.mountStoreRouter("${slug}", create${pascalName}StoreRouter(service));
       ctx.mountAdminRouter("${slug}", create${pascalName}AdminRouter(service));

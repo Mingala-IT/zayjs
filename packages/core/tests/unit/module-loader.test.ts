@@ -204,17 +204,72 @@ describe("ModuleLoader & Module Lifecycle", () => {
     await expect(loader.loadAll([withConfig])).rejects.toThrow(/Invalid configuration for module "cfg-mod"/);
   });
 
-  it("rolls back partially registered modules when a later module fails", async () => {
-    const { loader, mergedTables, moduleRegistry, moduleServices, adminExtensions } =
-      createTestLoaderDeps();
+  it("rolls back all registered resources (routes, RBAC, links, events, cron, config, tables, services) on failure", async () => {
+    const storeApp = new Hono<ZayHonoEnv>();
+    const adminApp = new Hono<ZayHonoEnv>();
+    const rbac = new RbacService({} as any);
+    const { InMemoryEventBus } = await import("../../src/events/event-bus.js");
+    const events = new InMemoryEventBus() as unknown as DurableEventBus;
+    const cron = new CronScheduler({ runWorker: false });
+    const linkRegistry = new LinkRegistry([] as any);
+    const remoteQuery = { graph: async () => [] } as any;
+    const mergedTables: Record<string, unknown> = {};
+    const publicPluginConfig: Record<string, Record<string, unknown>> = {};
+    const moduleRegistry = new ModuleRegistry();
+    const moduleServices = new ModuleServiceRegistry();
+    const adminExtensions: any[] = [];
+
+    const loader = new ModuleLoader({
+      coreVersion: "0.4.0",
+      sdkVersion: "0.1.0",
+      storeApp,
+      adminApp,
+      providers: new ProviderRegistry(),
+      workflows: new WorkflowEngine(),
+      events,
+      cron,
+      rbac,
+      linkRegistry,
+      remoteQuery,
+      coreServices: {},
+      mergedTables,
+      publicPluginConfig,
+      moduleRegistry,
+      moduleServices,
+      adminExtensions,
+    });
 
     let shutdownCalled = false;
-    const goodMod = defineModule({
+    let eventFired = false;
+
+    const goodMod = defineModule<Hono<ZayHonoEnv>>({
       manifest: { name: "good-mod", version: "1.0.0" },
-      database: { tables: { mod_good_items: { name: "mod_good_items" } } },
+      database: { tables: { mod_good_mod_items: { name: "mod_good_mod_items" } } },
+      permissions: [{ key: "good:read", description: "Read good", module: "good-mod" }],
+      roles: [{ id: "good_role", name: "Good", description: "Good role", permissions: ["good:read"] }],
+      links: [
+        {
+          name: "good_product",
+          tableName: "mod_good_mod_link",
+          table: {},
+          left: { module: "good", entity: "item" },
+          right: { module: "product", entity: "product" },
+        } as any,
+      ],
       admin: { navigation: [{ id: "g", label: "Good", path: "/good" }] },
       register(ctx) {
         ctx.services.register("good.svc", {});
+        ctx.registerPublicConfig("good", { enabled: true });
+
+        const router = new Hono<ZayHonoEnv>();
+        router.get("/ping", (c) => c.json({ ok: true }));
+        ctx.mountStoreRouter("good", router);
+        ctx.mountAdminRouter("good", router);
+
+        ctx.events.subscribe("kernel.booted", () => {
+          eventFired = true;
+        });
+        ctx.cron.schedule("good:tick", "*/5 * * * *", () => {});
       },
       onShutdown() {
         shutdownCalled = true;
@@ -230,10 +285,34 @@ describe("ModuleLoader & Module Lifecycle", () => {
 
     await expect(loader.loadAll([goodMod, failingMod])).rejects.toThrow(/boom during register/);
     expect(shutdownCalled).toBe(true);
-    expect(mergedTables.mod_good_items).toBeUndefined();
+    expect(mergedTables.mod_good_mod_items).toBeUndefined();
+    expect(mergedTables.mod_good_mod_link).toBeUndefined();
+    expect(linkRegistry.list()).toHaveLength(0);
+    expect(rbac.listPermissions().some((p) => p.key === "good:read")).toBe(false);
+    expect(rbac.listRoles().some((r) => r.id === "good_role")).toBe(false);
+    expect(publicPluginConfig.good).toBeUndefined();
+    expect(cron.list()).toHaveLength(0);
     expect(moduleRegistry.has("good-mod")).toBe(false);
     expect(moduleServices.has("good.svc")).toBe(false);
     expect(adminExtensions).toHaveLength(0);
+
+    await events.emit("kernel.booted", { pluginCount: 0, moduleCount: 0 });
+    expect(eventFired).toBe(false);
+
+    expect((await storeApp.request("/good/ping")).status).toBe(404);
+    expect((await adminApp.request("/good/ping")).status).toBe(404);
+  });
+
+  it("rejects tables that do not match the module tablePrefix", () => {
+    const badTableMod = defineModule({
+      manifest: { name: "rogue", version: "0.1.0" },
+      database: {
+        tables: { orders: {} },
+      },
+    });
+    expect(() => prepareModuleMigrationPlan(badTableMod)).toThrow(
+      /does not match its owned tablePrefix "mod_rogue_"/,
+    );
   });
 
   it("discovers and loads local project modules via relative path", async () => {

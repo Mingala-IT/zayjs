@@ -175,6 +175,10 @@ export class CronScheduler implements CronSchedulerLike {
     }
   }
 
+  unschedule(name: string): boolean {
+    return this.jobs.delete(name);
+  }
+
   async trigger(name: string): Promise<void> {
     const job = this.jobs.get(name);
     if (!job) {

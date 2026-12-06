@@ -49,6 +49,7 @@ export interface CronJobInfo {
 
 export interface CronSchedulerLike {
   schedule(name: string, expression: string, handler: () => Promise<void> | void): void;
+  unschedule?(name: string): boolean;
   list(): CronJobInfo[];
   trigger(name: string): Promise<void>;
   start(): void;

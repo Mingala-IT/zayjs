@@ -135,6 +135,10 @@ export class RbacService implements RbacServiceLike {
     }
   }
 
+  unregisterPermission(key: PermissionString): boolean {
+    return this.permissions.delete(key);
+  }
+
   registerRole(role: RoleDefinition): void {
     this.roles.set(role.id, role);
   }

@@ -137,6 +137,21 @@ export interface ModuleAdminMetadata {
   }>;
 }
 
+export interface ModuleDatabaseTransaction {
+  query<TRow = Record<string, unknown>>(
+    sql: string,
+    params?: unknown[],
+  ): Promise<{ rows: TRow[] }>;
+}
+
+export interface ModuleDatabaseAccess extends ModuleDatabaseTransaction {
+  readonly tablePrefix: string;
+  readonly ownedTables: string[];
+  transaction<T>(
+    fn: (tx: ModuleDatabaseTransaction) => Promise<T>,
+  ): Promise<T>;
+}
+
 export interface ModuleServiceRegistryLike {
   register<T = unknown>(key: string, service: T): void;
   get<T = unknown>(key: string): T;
@@ -152,6 +167,7 @@ export interface ModuleContext<
   readonly moduleVersion: string;
   readonly distribution: ModuleDistribution;
   readonly config: TConfig;
+  readonly db: ModuleDatabaseAccess;
   readonly services: ModuleServiceRegistryLike;
   readonly coreServices: Record<string, unknown>;
   readonly providers: ProviderRegistryLike;

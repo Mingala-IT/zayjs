@@ -24,6 +24,10 @@ export class LinkRegistry {
     this.definitions.set(link.tableName, link);
   }
 
+  unregister(tableName: string): boolean {
+    return this.definitions.delete(tableName);
+  }
+
   list(): ModuleLinkDefinition[] {
     return Array.from(this.definitions.values());
   }
