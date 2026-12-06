@@ -1,0 +1,220 @@
+import { z } from "zod";
+import type { AdminZoneName } from "./admin.js";
+import type { CronSchedulerLike, EventBusLike } from "./events.js";
+import type { ModuleLinkDefinition, RemoteQueryEngineLike } from "./links.js";
+import type { ProviderRegistryLike } from "./plugin.js";
+import type { PermissionDefinition, PermissionString, RbacServiceLike, RoleDefinition } from "./rbac.js";
+import type { WorkflowEngineLike } from "./workflow.js";
+
+export type ModuleDistribution = "private" | "public";
+
+export type ModuleAuthor =
+  | string
+  | {
+      name: string;
+      email?: string;
+      url?: string;
+    };
+
+export interface ModuleCompatibility {
+  /** SemVer range of compatible `@zay/core` versions (e.g. `"^0.4.0"`). */
+  core?: string;
+  /** SemVer range of compatible `@zay/module-sdk` versions (e.g. `"^0.1.0"`). */
+  sdk?: string;
+}
+
+export type ModuleDependencies = string[] | Record<string, string>;
+
+export interface ModuleManifest {
+  /** Unique module identifier (e.g. `"restaurant"` or `"@acme/zay-module-loyalty"`). */
+  readonly name: string;
+  /** SemVer version of this module. */
+  readonly version: string;
+  readonly description?: string;
+  readonly author?: ModuleAuthor;
+  /** Distribution visibility (`"private"` or `"public"`). Uses the exact same runtime contract. */
+  readonly distribution?: ModuleDistribution;
+  readonly compatibility?: ModuleCompatibility;
+  /** Required peer modules (array of names or map of module name -> SemVer range). */
+  readonly dependencies?: ModuleDependencies;
+  /** Optional peer modules ordered before this module when both are installed. */
+  readonly optionalDependencies?: string[];
+  /** Capabilities exposed by this module (e.g. `["reservations", "menu"]`). */
+  readonly capabilities?: string[];
+  /** Explicit database table prefix owned by this module (defaults to `mod_<slug>_`). */
+  readonly tablePrefix?: string;
+}
+
+export const moduleManifestSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, "Module name is required")
+    .regex(
+      /^(@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/,
+      "Module name must be a valid package or slug identifier",
+    ),
+  version: z.string().trim().min(1, "Module version is required"),
+  description: z.string().optional(),
+  author: z
+    .union([
+      z.string().min(1),
+      z.object({
+        name: z.string().min(1),
+        email: z.string().email().optional(),
+        url: z.string().url().optional(),
+      }),
+    ])
+    .optional(),
+  distribution: z.enum(["private", "public"]).optional().default("private"),
+  compatibility: z
+    .object({
+      core: z.string().min(1).optional(),
+      sdk: z.string().min(1).optional(),
+    })
+    .optional(),
+  dependencies: z
+    .union([z.array(z.string().min(1)), z.record(z.string().min(1))])
+    .optional(),
+  optionalDependencies: z.array(z.string().min(1)).optional(),
+  capabilities: z.array(z.string().min(1)).optional(),
+  tablePrefix: z
+    .string()
+    .trim()
+    .regex(/^[a-z][a-z0-9_]*_$/, "tablePrefix must match ^[a-z][a-z0-9_]*_$")
+    .optional(),
+});
+
+export interface ModuleMigrationEntry {
+  readonly id: string;
+  readonly description?: string;
+  readonly upSql: string;
+  readonly downSql?: string;
+}
+
+export interface ModuleDatabaseDeclaration {
+  readonly tablePrefix?: string;
+  readonly tables?: Record<string, unknown>;
+  readonly migrations?: ModuleMigrationEntry[];
+}
+
+export interface ModuleMigrationPlan {
+  readonly moduleName: string;
+  readonly moduleVersion: string;
+  readonly tablePrefix: string;
+  readonly ownedTables: string[];
+  readonly migrations: Array<{
+    id: string;
+    description?: string;
+    hasDownSql: boolean;
+  }>;
+  readonly autoRunAtStartup: false;
+}
+
+export interface ModuleAdminNavItem {
+  readonly id: string;
+  readonly label: string;
+  readonly path: string;
+  readonly icon?: string;
+  readonly order?: number;
+  readonly requiredPermission?: PermissionString;
+}
+
+export interface ModuleAdminMetadata {
+  readonly navigation?: ModuleAdminNavItem[];
+  readonly widgets?: Array<{
+    id: string;
+    zone: AdminZoneName;
+    order?: number;
+    requiredPermission?: PermissionString;
+  }>;
+  readonly routes?: Array<{
+    id: string;
+    path: string;
+    label: string;
+    icon?: string;
+    requiredPermission?: PermissionString;
+  }>;
+}
+
+export interface ModuleServiceRegistryLike {
+  register<T = unknown>(key: string, service: T): void;
+  get<T = unknown>(key: string): T;
+  has(key: string): boolean;
+  list(): string[];
+}
+
+export interface ModuleContext<
+  TRouter = unknown,
+  TConfig = Record<string, unknown>,
+> {
+  readonly moduleName: string;
+  readonly moduleVersion: string;
+  readonly distribution: ModuleDistribution;
+  readonly config: TConfig;
+  readonly services: ModuleServiceRegistryLike;
+  readonly coreServices: Record<string, unknown>;
+  readonly providers: ProviderRegistryLike;
+  readonly workflows: WorkflowEngineLike;
+  readonly events: EventBusLike;
+  readonly cron: CronSchedulerLike;
+  readonly rbac: RbacServiceLike;
+  readonly remoteQuery: RemoteQueryEngineLike;
+  /** Mount a Hono sub-router under /store/<basePath> */
+  mountStoreRouter(basePath: string, router: TRouter): void;
+  /** Mount a Hono sub-router under /admin/<basePath> */
+  mountAdminRouter(basePath: string, router: TRouter): void;
+  /** Register Drizzle tables owned by this module */
+  registerTables(tables: Record<string, unknown>): void;
+  /** Register defineLink cross-module links */
+  registerLinks(links: ModuleLinkDefinition[]): void;
+  /** Expose safe public configuration to storefronts via `GET /store/store` */
+  registerPublicConfig(namespace: string, data: Record<string, unknown>): void;
+  /** Register Admin UI navigation, routes, and widget metadata */
+  registerAdminExtension(extension: ModuleAdminMetadata): void;
+}
+
+export interface ZayModule<
+  TRouter = unknown,
+  TConfig = Record<string, unknown>,
+> {
+  readonly manifest: ModuleManifest;
+  readonly configSchema?: z.ZodType<TConfig>;
+  readonly database?: ModuleDatabaseDeclaration;
+  readonly links?: ModuleLinkDefinition[];
+  readonly permissions?: PermissionDefinition[];
+  readonly roles?: RoleDefinition[];
+  readonly admin?: ModuleAdminMetadata;
+  register?(ctx: ModuleContext<TRouter, TConfig>): Promise<void> | void;
+  onStart?(ctx: ModuleContext<TRouter, TConfig>): Promise<void> | void;
+  onHealthCheck?(ctx: ModuleContext<TRouter, TConfig>): Promise<void> | void;
+  onShutdown?(ctx: ModuleContext<TRouter, TConfig>): Promise<void> | void;
+}
+
+export interface ZayModuleDeclaration {
+  /** Local path (e.g. `"./src/modules/restaurant"`) or package name (e.g. `"@acme/zay-module-loyalty"`). */
+  resolve: string;
+  /** Module options validated against `module.configSchema` (if provided). */
+  options?: Record<string, unknown>;
+}
+
+export type ZayModuleEntry<TRouter = unknown> =
+  | ZayModule<TRouter, any>
+  | ZayModuleDeclaration;
+
+export interface LoadedModuleSummary {
+  readonly name: string;
+  readonly version: string;
+  readonly description?: string;
+  readonly author?: ModuleAuthor;
+  readonly distribution: ModuleDistribution;
+  readonly capabilities: string[];
+  readonly dependencies: string[];
+  readonly mountedStorePaths: string[];
+  readonly mountedAdminPaths: string[];
+  readonly tableNames: string[];
+  readonly linkNames: string[];
+  readonly permissions: string[];
+  readonly migrationPlan: ModuleMigrationPlan;
+  readonly admin?: ModuleAdminMetadata;
+}

@@ -46,7 +46,8 @@ export interface AdminRouteDefinition<TComponent = unknown> {
 }
 
 export interface AdminExtension<TComponent = unknown> {
-  pluginName: string;
+  pluginName?: string;
+  moduleName?: string;
   widgets?: AdminWidgetDefinition<TComponent>[];
   routes?: AdminRouteDefinition<TComponent>[];
 }

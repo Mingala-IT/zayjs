@@ -15,11 +15,14 @@ import type {
   CacheStore,
   CronQueueAdapter,
   CronSchedulerLike,
+  LoadedModuleSummary,
+  ModuleAdminMetadata,
+  ModuleMigrationPlan,
   OutboxQueueAdapter,
   ProviderKind,
   RateLimitStore,
   ZayConfig,
-} from "@zay/types";
+} from "@zay/module-sdk";
 import {
   createAdminAuth,
   createCustomerAuth,
@@ -36,6 +39,8 @@ import {
   type ZayCoreModules,
   type ZayCoreWorkflows,
 } from "./container.js";
+import { ModuleLoader, type ModuleServiceRegistry } from "./module-loader.js";
+import type { ModuleRegistry } from "@zay/module-sdk";
 import { PluginLoader, type LoadedPluginSummary } from "./plugin-loader.js";
 import { registerRemoteQueryAdapters } from "./remote-query-bootstrap.js";
 import { createKernelApps, ZAY_KERNEL_VERSION } from "./router-bootstrap.js";
@@ -55,6 +60,7 @@ export interface ZayKernelOptions {
   cronAdapter?: CronQueueAdapter;
   rateLimitStore?: RateLimitStore;
   cacheStore?: CacheStore;
+  moduleBaseDir?: string;
 }
 
 export interface ZayKernel {
@@ -76,6 +82,11 @@ export interface ZayKernel {
   readonly linkRegistry: LinkRegistry;
   readonly remoteQuery: RemoteQueryEngine;
   readonly modules: ZayCoreModules;
+  readonly customModules: LoadedModuleSummary[];
+  readonly moduleRegistry: ModuleRegistry;
+  readonly moduleServices: ModuleServiceRegistry;
+  readonly moduleMigrationPlans: ModuleMigrationPlan[];
+  readonly adminExtensions: ModuleAdminMetadata[];
   readonly tables: Record<string, unknown>;
   readonly plugins: LoadedPluginSummary[];
   readonly idempotencyRepo: IdempotencyRepository;
@@ -238,7 +249,29 @@ export async function createZayKernel(
 
   const loadedPlugins = await loader.loadAll(config.plugins ?? []);
 
-  // Hydrate persistent RBAC roles & permissions AFTER plugins have registered any custom permissions
+  const moduleLoader = new ModuleLoader({
+    coreVersion: ZAY_KERNEL_VERSION,
+    baseDir: options.moduleBaseDir ?? process.cwd(),
+    storeApp,
+    adminApp,
+    providers: container.providers,
+    workflows: container.workflows,
+    events: container.events,
+    cron: container.cron,
+    rbac: container.rbac,
+    linkRegistry: container.linkRegistry,
+    remoteQuery: container.remoteQuery,
+    coreServices: container.modules as unknown as Record<string, unknown>,
+    mergedTables: container.tables,
+    publicPluginConfig: container.publicPluginConfig,
+    moduleRegistry: container.moduleRegistry,
+    moduleServices: container.moduleServices,
+    adminExtensions: container.adminExtensions,
+  });
+
+  const loadedModules = await moduleLoader.loadAll(config.modules ?? []);
+
+  // Hydrate persistent RBAC roles & permissions AFTER plugins and modules have registered custom permissions
   await container.rbac.hydrateFromStore();
 
   if (config.providers) {
@@ -263,6 +296,9 @@ export async function createZayKernel(
           workerMode: container.workerMode,
         },
         plugins: loadedPlugins,
+        customModules: loadedModules,
+        moduleMigrationPlans: container.moduleRegistry.getMigrationPlans(),
+        adminExtensions: container.adminExtensions,
         providers: container.providers.list(),
         permissions: container.rbac.listPermissions(),
         roles: container.rbac.listRoles(),
@@ -300,6 +336,11 @@ export async function createZayKernel(
     linkRegistry: container.linkRegistry,
     remoteQuery: container.remoteQuery,
     modules: container.modules,
+    customModules: loadedModules,
+    moduleRegistry: container.moduleRegistry,
+    moduleServices: container.moduleServices,
+    moduleMigrationPlans: container.moduleRegistry.getMigrationPlans(),
+    adminExtensions: container.adminExtensions,
     tables: container.tables,
     plugins: loadedPlugins,
     idempotencyRepo: container.idempotencyRepo,
@@ -310,15 +351,19 @@ export async function createZayKernel(
       for (const check of container.runtimeHealthChecks) {
         await check();
       }
+      await moduleLoader.healthCheckAll();
     },
     async start() {
       await container.cron.start();
       container.events.startWorker();
+      await moduleLoader.startAll();
       await container.events.emit("kernel.booted", {
         pluginCount: loadedPlugins.length,
+        moduleCount: loadedModules.length,
       });
     },
     async shutdown() {
+      await moduleLoader.teardownAll();
       await container.events.stopWorker();
       await container.cron.stopAll();
       for (const hook of container.runtimeShutdownHooks) {

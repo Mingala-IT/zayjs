@@ -1,8 +1,8 @@
 {
-  "name": "@zay/storage-s3",
+  "name": "@zay/module-sdk",
   "version": "0.1.0",
   "type": "module",
-  "description": "Official S3-compatible storage provider plugin for ZayJS (AWS S3, Cloudflare R2, MinIO, DigitalOcean Spaces)",
+  "description": "Official SDK for building private and public custom business modules on the ZayJS commerce framework",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -13,22 +13,22 @@
       "default": "./dist/index.js"
     }
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsup",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.750.0",
-    "@aws-sdk/s3-request-presigner": "^3.750.0",
     "@zay/types": "workspace:*",
-    "hono": "^4.6.20",
     "zod": "^3.24.2"
   },
   "devDependencies": {
     "@types/node": "^22.10.5",
-    "@zay/core": "workspace:*",
+    "tsup": "^8.3.5",
+    "typescript": "^5.7.3",
     "vitest": "^3.0.5"
   }
 }

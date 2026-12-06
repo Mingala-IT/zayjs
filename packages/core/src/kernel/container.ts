@@ -41,6 +41,7 @@ import {
   type ZayDbClient,
 } from "@zay/db";
 import type { WorkerMode } from "@zay/config";
+import { ModuleRegistry, type ModuleAdminMetadata } from "@zay/module-sdk";
 import type {
   CacheStore,
   CronQueueAdapter,
@@ -49,6 +50,7 @@ import type {
   ZayConfig,
 } from "@zay/types";
 import { CronScheduler } from "../cron/scheduler.js";
+import { ModuleServiceRegistry } from "./module-loader.js";
 import { DurableEventBus, type WebhookFetchFn } from "../events/durable-event-bus.js";
 import { LocalOutboxQueue } from "../events/local-outbox-queue.js";
 import { InMemoryCacheStore } from "../http/cache.js";
@@ -153,6 +155,9 @@ export interface KernelContainer {
   linkRegistry: LinkRegistry;
   remoteQuery: RemoteQueryEngine;
   modules: ZayCoreModules;
+  moduleRegistry: ModuleRegistry;
+  moduleServices: ModuleServiceRegistry;
+  adminExtensions: ModuleAdminMetadata[];
   tables: Record<string, unknown>;
   publicPluginConfig: Record<string, Record<string, unknown>>;
   idempotencyRepo: IdempotencyRepository;
@@ -409,6 +414,9 @@ export function createKernelContainer(
     linkRegistry,
     remoteQuery,
     modules,
+    moduleRegistry: new ModuleRegistry(),
+    moduleServices: new ModuleServiceRegistry(),
+    adminExtensions: [],
     tables,
     publicPluginConfig,
     idempotencyRepo,

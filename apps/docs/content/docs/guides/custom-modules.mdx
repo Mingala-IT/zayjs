@@ -1,0 +1,50 @@
+---
+title: Custom Business Modules
+description: Build private or public business capabilities on ZayJS using @zay/module-sdk.
+---
+
+**ZayJS** separates platform infrastructure from business capabilities:
+
+- **Core Modules** (`Products`, `Orders`, `Customers`, `Inventory`): Maintained by **ZayCore**.
+- **Official Plugins** (`@zay/storage-s3`, `@zay/queue-bullmq`, `@zay/notify-email`): Infrastructure integrations maintained by **ZayCore**.
+- **Custom Business Modules** (`Restaurant`, `Booking`, `Loyalty`, `Subscription`): Business features built by **ZayJS developers** using `@zay/module-sdk`.
+
+Private and public modules share the **exact same runtime contract** (`defineModule`).
+
+## Scaffold a Module
+
+```bash
+# Private local module inside your project
+npx create-zay-module restaurant ./src/modules/restaurant
+
+# Public npm package module
+npx create-zay-module @acme/zay-module-loyalty --public
+```
+
+## Register in `zay.config.ts`
+
+```ts
+import { defineConfig } from "@zay/types";
+
+export default defineConfig({
+  modules: [
+    {
+      resolve: "./src/modules/restaurant",
+      options: { defaultTurnMinutes: 90, maxPartySize: 12 },
+    },
+  ],
+});
+```
+
+## Module Lifecycle
+
+1. Discover local or package modules.
+2. Validate `manifest` and `configSchema`.
+3. Check `compatibility.core` and `compatibility.sdk` SemVer ranges.
+4. Detect duplicate IDs and dependency cycles.
+5. Sort modules topologically by `dependencies` and `optionalDependencies`.
+6. Register services (`ctx.services`) and capabilities.
+7. Prepare auditable `ModuleMigrationPlan` (`autoRunAtStartup: false`).
+8. Register Store/Admin routes, RBAC permissions, links, events, and Admin extensions.
+9. Run `onStart(ctx)` hooks.
+10. Execute `onHealthCheck(ctx)` and reverse-order `onShutdown(ctx)`.

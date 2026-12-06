@@ -43,7 +43,34 @@ flowchart LR
 - **Compensating workflows:** Multi-step operations use Saga workflows with compensating actions to handle failures.
 - **Provider-based integrations:** External services such as payments, fulfillment, tax, storage, and notifications are connected through provider interfaces.
 - **Explicit access control:** Admin and storefront access are separated and protected through authentication and permission checks.
-- **Extensible by design:** Plugins and extension points allow integrations and custom functionality without coupling them to the commerce kernel.
+- **Extensible by design:** ZayCore maintains core commerce domains and official infrastructure plugins (`ZayPlugin`), while developers build business capabilities as private or public custom modules (`ZayModule`) via `@zay/module-sdk`.
+
+## Ownership & Extension Model
+
+ZayJS separates platform foundation from merchant and developer business logic:
+
+- **ZayCore Team** owns the runtime kernel, core commerce modules (`Products`, `Orders`, `Customers`, `Inventory`), `@zay/module-sdk`, and official infrastructure plugins (`@zay/storage-s3`, `@zay/queue-bullmq`, `@zay/notify-email`).
+- **ZayJS Developers** build **custom business modules** (`Restaurant`, `Booking`, `Loyalty`, `Subscription`, `School`, `Rental`) using `@zay/module-sdk` and `create-zay-module`. Private and public modules use the exact same runtime contract.
+
+```mermaid
+flowchart LR
+  ZAYCORE["<b>ZayCore Foundation</b><br/>Kernel, SDK & Core Domains"]:::ioc
+  PLUGINS["<b>Official Plugins</b><br/>S3, BullMQ, Email, Payments"]:::data
+  RUNTIME["<b>ZayJS Runtime</b><br/>ModuleLoader & PluginLoader"]:::app
+  PRIV["<b>Private Modules</b><br/>./src/modules/*"]:::entry
+  PUB["<b>Public Modules</b><br/>@org/zay-module-*"]:::async
+
+  ZAYCORE --> RUNTIME
+  PLUGINS -->|"ZayPlugin (Infra)"| RUNTIME
+  PRIV -->|"ZayModule (Business)"| RUNTIME
+  PUB -->|"ZayModule (Business)"| RUNTIME
+
+  classDef entry fill:#e0f2fe,stroke:#0284c7,stroke-width:1.5px,color:#0369a1,rx:6px,ry:6px;
+  classDef ioc fill:#fef3c7,stroke:#d97706,stroke-width:1.5px,color:#92400e,rx:6px,ry:6px;
+  classDef app fill:#ede9fe,stroke:#7c3aed,stroke-width:1.5px,color:#5b21b6,rx:6px,ry:6px;
+  classDef data fill:#f1f5f9,stroke:#475569,stroke-width:1.5px,color:#1e293b,rx:6px,ry:6px;
+  classDef async fill:#ecfdf5,stroke:#059669,stroke-width:1.5px,color:#065f46,rx:6px,ry:6px;
+```
 
 ## Workspace Packages
 
@@ -56,8 +83,10 @@ flowchart LR
 | `@zay/db` | Database schemas, link pivots, and repositories | Drizzle ORM, PostgreSQL |
 | `@zay/core` | Commerce modules, workflows, RBAC, queues, and webhooks | Hono, Better Auth |
 | `@zay/ui` | Shared accessible UI primitives | Base UI, Tailwind CSS v4 |
-| `@zay/admin-sdk` | Admin plugin slots, permission gates, and extension hooks | React 19, TypeScript |
-| `create-zay-plugin` | CLI for scaffolding external commerce plugins | Node.js ESM |
+| `@zay/admin-sdk` | Admin slots, module/plugin extensions, and permission gates | React 19, TypeScript |
+| `@zay/module-sdk` | Official SDK (`defineModule`, `ModuleRegistry`) for custom business modules | TypeScript, Zod |
+| `create-zay-module` | Developer CLI for scaffolding private or public custom business modules | Node.js ESM |
+| `create-zay-plugin` | ZayCore CLI for scaffolding official infrastructure plugins | Node.js ESM |
 | `@zay/storage-s3` | S3-compatible storage integration for S3, Cloudflare R2, and MinIO | AWS SDK v3 |
 | `@zay/queue-bullmq` | Optional distributed queue and rate-limiting integration | BullMQ, ioredis |
 | `@zay/server` | HTTP server runtime and static upload serving | Hono Node Server |

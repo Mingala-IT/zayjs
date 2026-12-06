@@ -26,7 +26,6 @@ ZayJS is a strict pnpm monorepo split into **`packages/*`**, **`plugins/*`**, an
       <Folder name="ui" />
     </Folder>
     <Folder name="plugins">
-      <Folder name="storage-s3" />
       <Folder name="queue-bullmq" />
     </Folder>
     <File name="zay.config.ts" />
@@ -43,9 +42,11 @@ ZayJS is a strict pnpm monorepo split into **`packages/*`**, **`plugins/*`**, an
 | `@zay/js-sdk` | Typed client for web, mobile, and server | React hooks, Node APIs |
 | `@zay/db` | Isolated Drizzle schemas, links, repositories | HTTP routes, workflows |
 | `@zay/core` | Kernel, workflows, auth, RBAC, local queues | Vendor SDKs (Stripe, S3, Redis) |
-| `@zay/admin-sdk` | Plugin slots and permission gates | App-specific pages |
+| `@zay/admin-sdk` | Admin slots, module/plugin extensions, and RBAC gates | App-specific pages |
+| `@zay/module-sdk` | Official SDK (`defineModule`, `ModuleRegistry`) for business modules | Kernel internals |
 | `@zay/ui` | Shared Base UI + Tailwind components | Feature API calls |
-| `plugins/*` | Optional plugins (`@zay/storage-s3`, `@zay/queue-bullmq`) | Edits to `@zay/core` |
+| `create-zay-module` | CLI scaffolder for private and public business modules | Runtime coupling |
+| `plugins/*` | Official ZayCore infrastructure plugins (`@zay/queue-bullmq`) | Business domains |
 
 ## Feature Layers
 

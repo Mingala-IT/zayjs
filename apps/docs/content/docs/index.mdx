@@ -5,14 +5,14 @@ description: Open-source TypeScript commerce engine with Admin, Storefront, SDK,
 
 **ZayJS** is an open-source headless commerce framework written in **TypeScript**.
 
-It ships with a Hono API backed by PostgreSQL + Drizzle ORM, a Vite + React 19 Admin Console, a Next.js 15 Storefront, a Base UI component library (`@zay/ui`), and an end-to-end typed `@zay/js-sdk` for web, React Native, and backend scripts. Every commerce domain stays cleanly decoupled, and you can extend storage, notifications, queues, payments, or Admin screens through `zay.config.ts` without modifying core code.
+It ships with a Hono API backed by PostgreSQL + Drizzle ORM, a Vite + React 19 Admin Console, a Next.js 15 Storefront, a Base UI component library (`@zay/ui`), an end-to-end typed `@zay/js-sdk`, and `@zay/module-sdk` for building custom business modules. ZayCore maintains the core commerce engine and official infrastructure plugins, while developers build business capabilities in private or public custom modules without modifying core code.
 
 ## What You Get
 
-- **Modular Database**: Domain schemas stay isolated in `@zay/db` and link cleanly with `defineLink(...)`.
+- **Modular Database**: Core schemas stay isolated in `@zay/db` and custom modules own their own `mod_*` tables and auditable migrations.
+- **Custom Business Modules**: Build Restaurant, Booking, Loyalty, or Subscription modules with `@zay/module-sdk` and `create-zay-module`.
+- **Official Infrastructure Plugins**: Enable S3 storage, BullMQ Redis queues, or email notifications via `zay.config.ts`.
 - **Safe Checkouts**: Multi-step Saga workflows in `@zay/core` roll back in reverse order if any step fails.
-- **Scale on Demand**: Start with zero-Redis PostgreSQL, or add `@zay/queue-bullmq` for Redis workers.
-- **Zero-Touch Plugins**: Add S3 storage, email notifications, queues, or Admin extensions in `zay.config.ts`.
 - **Web & Mobile Ready**: Isolated Admin and Customer auth with web cookies, mobile Bearer tokens, and API keys.
 
 ## Explore the Ecosystem

@@ -173,3 +173,8 @@ export function PluginSlot({ name, context, className }: PluginSlotProps) {
     </div>
   );
 }
+
+export type ReactModuleAdminExtension = ReactAdminExtension;
+export const defineModuleAdminExtension = defineAdminExtension;
+export const ModuleRegistryProvider = PluginRegistryProvider;
+export const ModuleSlot = PluginSlot;

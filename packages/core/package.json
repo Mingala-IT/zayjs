@@ -26,6 +26,7 @@
   "dependencies": {
     "@zay/config": "workspace:*",
     "@zay/db": "workspace:*",
+    "@zay/module-sdk": "workspace:*",
     "@zay/types": "workspace:*",
     "@zay/utils": "workspace:*",
     "better-auth": "^1.2.5",

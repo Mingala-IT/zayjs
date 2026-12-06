@@ -1,6 +1,9 @@
 # `create-zay-plugin`
 
-CLI scaffolder for generating standalone ZayJS commerce plugins.
+Internal / ZayCore CLI scaffolder for generating **official infrastructure plugins** (`ZayPlugin`: storage, queues, email, payment, search).
+
+> **Building a business feature (e.g. Restaurant, Booking, Loyalty, Subscription)?**
+> Use [`create-zay-module`](../create-module/README.md) and `@zay/module-sdk` instead. Custom business capabilities belong in **custom business modules**, not plugins.
 
 ## Overview
 

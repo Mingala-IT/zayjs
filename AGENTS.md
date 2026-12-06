@@ -110,8 +110,16 @@ Never bypass the `WorkflowEngine` for multi-step business mutations without a do
 - `@zay/core`: business logic, kernel, services, workflows, authentication, RBAC, and event infrastructure.
 - `@zay/js-sdk`: typed API clients.
 - `@zay/admin-sdk`: admin extension and permission interfaces.
+- `@zay/module-sdk`: official SDK (`defineModule`, `ModuleRegistry`, manifest/config validation) for private and public custom business modules.
 - `@zay/ui`: shared UI primitives.
-- `create-zay-plugin`: plugin scaffolding.
+- `create-zay-module`: developer CLI for scaffolding custom business modules.
+- `create-zay-plugin`: ZayCore CLI for scaffolding official infrastructure plugins.
+
+## 3.1.1 Ownership & Extension Model
+
+- **ZayCore** owns the framework, core packages, core commerce domains, and official infrastructure plugins (`ZayPlugin` such as `@zay/storage-s3`, `@zay/queue-bullmq`, `@zay/notify-email`).
+- **Developers** build **custom business modules** (`ZayModule` via `@zay/module-sdk`) — never competing custom plugin systems. Private and public modules use the exact same runtime contract.
+- Custom modules own their own `mod_<slug>_*` tables and explicit auditable migrations; never silently run arbitrary third-party migrations at normal startup.
 
 Do not move responsibilities between packages without understanding the architectural consequences.
 

@@ -1,0 +1,325 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Hono } from "hono";
+import { describe, expect, it } from "vitest";
+import { z } from "zod";
+import { LinkRegistry } from "@zay/db";
+import { defineModule, ModuleRegistry } from "@zay/module-sdk";
+import { CronScheduler } from "../../src/cron/scheduler.js";
+import { DurableEventBus } from "../../src/events/durable-event-bus.js";
+import {
+  applyModuleMigrations,
+  ModuleLoader,
+  ModuleServiceRegistry,
+  prepareModuleMigrationPlan,
+} from "../../src/kernel/module-loader.js";
+import { ProviderRegistry } from "../../src/providers/registry.js";
+import type { ZayHonoEnv } from "../../src/rbac/middleware.js";
+import { RbacService } from "../../src/rbac/rbac-service.js";
+import { WorkflowEngine } from "../../src/workflow/engine.js";
+
+function createTestLoaderDeps(baseDir?: string) {
+  const storeApp = new Hono<ZayHonoEnv>();
+  const adminApp = new Hono<ZayHonoEnv>();
+  const rbac = new RbacService({} as any);
+  const events = {} as DurableEventBus;
+  const cron = {} as CronScheduler;
+  const linkRegistry = new LinkRegistry([] as any);
+  const remoteQuery = { graph: async () => [] } as any;
+  const mergedTables: Record<string, unknown> = {};
+  const publicPluginConfig: Record<string, Record<string, unknown>> = {};
+  const moduleRegistry = new ModuleRegistry();
+  const moduleServices = new ModuleServiceRegistry();
+  const adminExtensions: any[] = [];
+
+  const loader = new ModuleLoader({
+    coreVersion: "0.4.0",
+    sdkVersion: "0.1.0",
+    baseDir,
+    storeApp,
+    adminApp,
+    providers: new ProviderRegistry(),
+    workflows: new WorkflowEngine(),
+    events,
+    cron,
+    rbac,
+    linkRegistry,
+    remoteQuery,
+    coreServices: { product: { name: "ProductService" } },
+    mergedTables,
+    publicPluginConfig,
+    moduleRegistry,
+    moduleServices,
+    adminExtensions,
+  });
+
+  return {
+    loader,
+    storeApp,
+    adminApp,
+    rbac,
+    mergedTables,
+    moduleRegistry,
+    moduleServices,
+    adminExtensions,
+  };
+}
+
+describe("ModuleLoader & Module Lifecycle", () => {
+  it("orders modules by dependencies, shares services, mounts routes, and runs lifecycle hooks", async () => {
+    const { loader, storeApp, adminApp, rbac, moduleServices, adminExtensions } =
+      createTestLoaderDeps();
+
+    const order: string[] = [];
+
+    const baseMod = defineModule<Hono<ZayHonoEnv>>({
+      manifest: {
+        name: "base-reservations",
+        version: "1.2.0",
+        distribution: "public",
+        capabilities: ["reservations"],
+      },
+      permissions: [
+        { key: "reservations:read", description: "Read reservations", module: "base-reservations" },
+      ],
+      admin: {
+        navigation: [{ id: "nav-res", label: "Reservations", path: "/reservations" }],
+      },
+      register(ctx) {
+        order.push("register:base");
+        ctx.services.register("reservations.service", { maxSeats: 40 });
+        const router = new Hono<ZayHonoEnv>();
+        router.get("/ping", (c) => c.json({ ok: true }));
+        ctx.mountStoreRouter("reservations", router);
+      },
+      onStart() {
+        order.push("start:base");
+      },
+      onHealthCheck() {
+        order.push("health:base");
+      },
+      onShutdown() {
+        order.push("shutdown:base");
+      },
+    });
+
+    const dependentMod = defineModule<Hono<ZayHonoEnv>>({
+      manifest: {
+        name: "dining-loyalty",
+        version: "0.1.0",
+        distribution: "private",
+        dependencies: { "base-reservations": "^1.0.0" },
+      },
+      register(ctx) {
+        order.push("register:loyalty");
+        const baseSvc = ctx.services.get<{ maxSeats: number }>("reservations.service");
+        expect(baseSvc.maxSeats).toBe(40);
+        expect(ctx.coreServices.product).toBeDefined();
+
+        const adminRouter = new Hono<ZayHonoEnv>();
+        adminRouter.get("/summary", (c) => c.json({ seats: baseSvc.maxSeats }));
+        ctx.mountAdminRouter("loyalty", adminRouter);
+      },
+      onStart() {
+        order.push("start:loyalty");
+      },
+      onHealthCheck() {
+        order.push("health:loyalty");
+      },
+      onShutdown() {
+        order.push("shutdown:loyalty");
+      },
+    });
+
+    // Pass in reverse order to verify topological dependency sorting
+    const loaded = await loader.loadAll([dependentMod, baseMod]);
+    expect(loaded.map((m) => m.name)).toEqual(["base-reservations", "dining-loyalty"]);
+    expect(rbac.listPermissions().some((p) => p.key === "reservations:read")).toBe(true);
+    expect(adminExtensions).toHaveLength(1);
+    expect(moduleServices.has("reservations.service")).toBe(true);
+
+    const storeRes = await storeApp.request("/reservations/ping");
+    expect(storeRes.status).toBe(200);
+    const adminRes = await adminApp.request("/loyalty/summary");
+    expect(adminRes.status).toBe(200);
+    expect(await adminRes.json()).toEqual({ seats: 40 });
+
+    await loader.startAll();
+    await loader.healthCheckAll();
+    await loader.teardownAll();
+
+    expect(order).toEqual([
+      "register:base",
+      "register:loyalty",
+      "start:base",
+      "start:loyalty",
+      "health:base",
+      "health:loyalty",
+      "shutdown:loyalty",
+      "shutdown:base",
+    ]);
+  });
+
+  it("rejects duplicate IDs, missing dependencies, and circular dependencies", async () => {
+    const { loader } = createTestLoaderDeps();
+
+    const modA = defineModule({ manifest: { name: "mod-a", version: "1.0.0" } });
+    await expect(loader.loadAll([modA, modA])).rejects.toThrow(/Duplicate Zay module/);
+
+    const modMissing = defineModule({
+      manifest: {
+        name: "mod-missing",
+        version: "1.0.0",
+        dependencies: ["non-existent"],
+      },
+    });
+    await expect(loader.loadAll([modMissing])).rejects.toThrow(/missing module dependency/);
+
+    const cyc1 = defineModule({
+      manifest: { name: "cyc-1", version: "1.0.0", dependencies: ["cyc-2"] },
+    });
+    const cyc2 = defineModule({
+      manifest: { name: "cyc-2", version: "1.0.0", dependencies: ["cyc-1"] },
+    });
+    await expect(loader.loadAll([cyc1, cyc2])).rejects.toThrow(/Circular module dependency/);
+  });
+
+  it("enforces core & SDK compatibility and validates configSchema", async () => {
+    const { loader } = createTestLoaderDeps();
+
+    const incompatible = defineModule({
+      manifest: {
+        name: "future-mod",
+        version: "1.0.0",
+        compatibility: { core: ">=9.0.0" },
+      },
+    });
+    await expect(loader.loadAll([incompatible])).rejects.toThrow(/requires @zay\/core/);
+
+    const withConfig = defineModule({
+      manifest: { name: "cfg-mod", version: "1.0.0" },
+      configSchema: z.object({ apiKey: z.string().min(5) }),
+    });
+    await expect(loader.loadAll([withConfig])).rejects.toThrow(/Invalid configuration for module "cfg-mod"/);
+  });
+
+  it("rolls back partially registered modules when a later module fails", async () => {
+    const { loader, mergedTables, moduleRegistry, moduleServices, adminExtensions } =
+      createTestLoaderDeps();
+
+    let shutdownCalled = false;
+    const goodMod = defineModule({
+      manifest: { name: "good-mod", version: "1.0.0" },
+      database: { tables: { mod_good_items: { name: "mod_good_items" } } },
+      admin: { navigation: [{ id: "g", label: "Good", path: "/good" }] },
+      register(ctx) {
+        ctx.services.register("good.svc", {});
+      },
+      onShutdown() {
+        shutdownCalled = true;
+      },
+    });
+
+    const failingMod = defineModule({
+      manifest: { name: "failing-mod", version: "1.0.0", dependencies: ["good-mod"] },
+      register() {
+        throw new Error("boom during register");
+      },
+    });
+
+    await expect(loader.loadAll([goodMod, failingMod])).rejects.toThrow(/boom during register/);
+    expect(shutdownCalled).toBe(true);
+    expect(mergedTables.mod_good_items).toBeUndefined();
+    expect(moduleRegistry.has("good-mod")).toBe(false);
+    expect(moduleServices.has("good.svc")).toBe(false);
+    expect(adminExtensions).toHaveLength(0);
+  });
+
+  it("discovers and loads local project modules via relative path", async () => {
+    const tempDir = await mkdtemp(join(tmpdir(), "zay-local-mod-"));
+    try {
+      await writeFile(
+        join(tempDir, "local-mod.mjs"),
+        `export default function createLocalModule(options) {
+          return {
+            manifest: { name: "local-demo", version: "0.2.0", distribution: "private" },
+            register(ctx) {
+              ctx.services.register("local.greeting", options.greeting || "hi");
+            },
+          };
+        }`,
+        "utf8",
+      );
+
+      const { loader, moduleServices } = createTestLoaderDeps(tempDir);
+      const loaded = await loader.loadAll([
+        { resolve: "./local-mod.mjs", options: { greeting: "hello-zay" } },
+      ]);
+      expect(loaded).toHaveLength(1);
+      expect(loaded[0]?.name).toBe("local-demo");
+      expect(moduleServices.get("local.greeting")).toBe("hello-zay");
+    } finally {
+      await rm(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it("prepares auditable migration plans and runs explicit migrations idempotently", async () => {
+    const mod = defineModule({
+      manifest: { name: "bookings", version: "0.1.0" },
+      database: {
+        tables: { mod_bookings_slots: {} },
+        migrations: [
+          {
+            id: "0001_create_slots",
+            description: "Create booking slots table",
+            upSql: "CREATE TABLE IF NOT EXISTS mod_bookings_slots (id TEXT PRIMARY KEY);",
+            downSql: "DROP TABLE IF EXISTS mod_bookings_slots;",
+          },
+        ],
+      },
+    });
+
+    const plan = prepareModuleMigrationPlan(mod);
+    expect(plan.autoRunAtStartup).toBe(false);
+    expect(plan.tablePrefix).toBe("mod_bookings_");
+    expect(plan.ownedTables).toEqual(["mod_bookings_slots"]);
+    expect(plan.migrations).toEqual([
+      { id: "0001_create_slots", description: "Create booking slots table", hasDownSql: true },
+    ]);
+
+    const executedSql: string[] = [];
+    const appliedRows: Array<{ module_name: string; migration_id: string }> = [];
+    const fakeDbClient = {
+      pool: {
+        async query(sql: string, params?: unknown[]) {
+          executedSql.push(sql.trim());
+          if (sql.includes("SELECT module_name, migration_id")) {
+            return { rows: [...appliedRows] };
+          }
+          if (sql.includes("INSERT INTO zay_module_migrations") && params) {
+            appliedRows.push({
+              module_name: String(params[0]),
+              migration_id: String(params[1]),
+            });
+          }
+          return { rows: [] };
+        },
+      },
+      db: {} as any,
+      async close() {},
+    };
+
+    const first = await applyModuleMigrations(fakeDbClient, [
+      { moduleName: "bookings", migrations: mod.database!.migrations! },
+    ]);
+    expect(first.applied).toHaveLength(1);
+    expect(first.skipped).toHaveLength(0);
+
+    const second = await applyModuleMigrations(fakeDbClient, [
+      { moduleName: "bookings", migrations: mod.database!.migrations! },
+    ]);
+    expect(second.applied).toHaveLength(0);
+    expect(second.skipped).toHaveLength(1);
+  });
+});

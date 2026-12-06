@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { networkInterfaces } from "node:os";
-import { extname, resolve } from "node:path";
+import { dirname, extname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { serve } from "@hono/node-server";
 import { buildOriginUrl, loadEnv, resolveCorsOrigin } from "@zay/config";
 import { Hono } from "hono";
@@ -47,10 +48,13 @@ async function bootstrap(): Promise<void> {
 
   const dbClient = createDbClient(dbUrl) as unknown as ZayDbClient<Record<string, unknown>>;
 
+  const workspaceRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
+
   const kernel = await createZayKernel(zayConfig, {
     dbClient,
     authBaseUrl,
     workerMode: env.workerMode,
+    moduleBaseDir: workspaceRoot,
   });
 
   const allowedOrigins = zayConfig.server?.corsOrigins ?? env.corsOrigins;
@@ -114,6 +118,7 @@ async function bootstrap(): Promise<void> {
     );
     console.info("[zay:server] Auth:        enabled (/auth/*)");
     console.info(`[zay:server] Loaded plugins: ${kernel.plugins.length}`);
+    console.info(`[zay:server] Loaded modules: ${kernel.customModules.length}`);
   });
 
   const shutdown = async () => {

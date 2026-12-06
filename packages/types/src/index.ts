@@ -6,6 +6,7 @@ export * from "./events.js";
 export * from "./runtime.js";
 export * from "./admin.js";
 export * from "./plugin.js";
+export * from "./module.js";
 export * from "./commerce.js";
 export * from "./inventory-customer.js";
 export * from "./checkout-order.js";

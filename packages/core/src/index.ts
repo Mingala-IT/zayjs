@@ -12,6 +12,7 @@ export * from "./providers/defaults/flat-rate-tax.provider.js";
 export * from "./providers/defaults/local-disk-storage.provider.js";
 export * from "./providers/defaults/console-notification.provider.js";
 export * from "./kernel/plugin-loader.js";
+export * from "./kernel/module-loader.js";
 export * from "./kernel/container.js";
 export * from "./kernel/create-kernel.js";
 export * from "./modules/region/service.js";

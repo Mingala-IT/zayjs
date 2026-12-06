@@ -1,0 +1,120 @@
+import { z } from "zod";
+import {
+  moduleManifestSchema,
+  type LoadedModuleSummary,
+  type ModuleManifest,
+  type ModuleMigrationPlan,
+  type ZayModule,
+} from "@zay/types";
+
+export const ZAY_MODULE_SDK_VERSION = "0.1.0";
+
+export * from "@zay/types";
+
+/**
+ * Derive a deterministic SQL table prefix for a custom business module.
+ * Example: `"restaurant"` -> `"mod_restaurant_"`,
+ * `"@acme/zay-module-loyalty"` -> `"mod_acme_zay_module_loyalty_"`.
+ */
+export function deriveModuleTablePrefix(moduleName: string): string {
+  const sanitized = moduleName
+    .trim()
+    .toLowerCase()
+    .replace(/^@/, "")
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+  return `mod_${sanitized || "custom"}_`;
+}
+
+/**
+ * Validate a module manifest against the official `@zay/module-sdk` schema.
+ */
+export function validateModuleManifest(manifest: ModuleManifest): ModuleManifest {
+  const parsed = moduleManifestSchema.parse(manifest);
+  return {
+    ...manifest,
+    ...parsed,
+    distribution: parsed.distribution ?? "private",
+    tablePrefix:
+      parsed.tablePrefix ??
+      manifest.tablePrefix ??
+      deriveModuleTablePrefix(parsed.name),
+  };
+}
+
+/**
+ * Validate module options against an optional Zod configuration schema.
+ * Produces actionable error messages naming the failing module and field paths.
+ */
+export function validateModuleConfig<TConfig>(
+  schema: z.ZodType<TConfig> | undefined,
+  rawConfig: unknown,
+  moduleName: string,
+): TConfig {
+  if (!schema) {
+    return (rawConfig ?? {}) as TConfig;
+  }
+
+  const parsed = schema.safeParse(rawConfig ?? {});
+  if (!parsed.success) {
+    const details = parsed.error.issues
+      .map((issue) => `${issue.path.join(".") || "root"}: ${issue.message}`)
+      .join("; ");
+    throw new Error(
+      `Invalid configuration for module "${moduleName}": ${details}`,
+    );
+  }
+  return parsed.data;
+}
+
+/**
+ * Define a custom ZayJS business module (private or public) using the unified SDK contract.
+ */
+export function defineModule<
+  TRouter = unknown,
+  TConfig = Record<string, unknown>,
+>(moduleDef: ZayModule<TRouter, TConfig>): ZayModule<TRouter, TConfig> {
+  const normalizedManifest = validateModuleManifest(moduleDef.manifest);
+  return {
+    ...moduleDef,
+    manifest: normalizedManifest,
+  };
+}
+
+/**
+ * Read/write registry tracking loaded custom business modules and their migration plans.
+ */
+export class ModuleRegistry {
+  private readonly summaries = new Map<string, LoadedModuleSummary>();
+
+  register(summary: LoadedModuleSummary): void {
+    if (this.summaries.has(summary.name)) {
+      throw new Error(`Duplicate module registration in ModuleRegistry: "${summary.name}"`);
+    }
+    this.summaries.set(summary.name, summary);
+  }
+
+  unregister(name: string): void {
+    this.summaries.delete(name);
+  }
+
+  has(name: string): boolean {
+    return this.summaries.has(name);
+  }
+
+  get(name: string): LoadedModuleSummary | undefined {
+    return this.summaries.get(name);
+  }
+
+  list(): LoadedModuleSummary[] {
+    return Array.from(this.summaries.values());
+  }
+
+  getMigrationPlans(): ModuleMigrationPlan[] {
+    return this.list().map((m) => m.migrationPlan);
+  }
+
+  clear(): void {
+    this.summaries.clear();
+  }
+}

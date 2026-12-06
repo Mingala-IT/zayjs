@@ -1,5 +1,5 @@
 export interface ZayEventMap {
-  "kernel.booted": { pluginCount: number };
+  "kernel.booted": { pluginCount: number; moduleCount?: number };
   "region.created": { regionId: string; currencyCode: string };
   "sales_channel.created": { salesChannelId: string; name: string };
   "product.created": { productId: string; handle: string };

@@ -23,6 +23,17 @@ export default defineConfig({
     flatRateTaxRate: 0.05,
     localStorageDir: env.storageDir,
   },
+  // Custom business modules built with @zay/module-sdk (private local or public packages):
+  modules: [
+    // {
+    //   resolve: "./src/modules/restaurant",
+    //   options: {
+    //     defaultTurnMinutes: 90,
+    //     maxPartySize: 12,
+    //   },
+    // },
+  ],
+  // Official infrastructure plugins maintained by ZayCore:
   plugins: [
     // Enable Redis + BullMQ automatically when REDIS_URL is configured
     ...(env.redisUrl
@@ -35,17 +46,5 @@ export default defineConfig({
           },
         ]
       : []),
-    // Optional S3 / Cloudflare R2 / MinIO storage plugin:
-    // {
-    //   resolve: "@zay/storage-s3",
-    //   options: {
-    //     bucket: process.env.S3_BUCKET!,
-    //     region: process.env.S3_REGION!,
-    //     fileUrl: process.env.S3_FILE_URL,
-    //     endpoint: process.env.S3_ENDPOINT,
-    //     accessKeyId: process.env.S3_ACCESS_KEY_ID,
-    //     secretAccessKey: process.env.S3_SECRET_ACCESS_KEY,
-    //   },
-    // },
   ],
 });

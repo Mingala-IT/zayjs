@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { ZayModuleEntry } from "./module.js";
 import type { CronSchedulerLike, EventBusLike } from "./events.js";
 import type { ModuleLinkDefinition, RemoteQueryEngineLike } from "./links.js";
 import type { ProviderKind, ProviderMap } from "./providers.js";
@@ -117,6 +118,7 @@ export interface ZayConfig {
   providers?: Partial<Record<ProviderKind, string>>;
   providerOptions?: ZayProviderOptions;
   plugins?: ZayPluginEntry[];
+  modules?: ZayModuleEntry[];
 }
 
 export function definePlugin<TRouter = unknown>(
