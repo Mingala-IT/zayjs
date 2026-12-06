@@ -184,6 +184,7 @@ export class ${pascalName}Service {
 `,
     "src/routes.ts": `import { Hono } from "hono";
 import { z } from "zod";
+import { requireModulePermission, type RbacServiceLike } from "@zay/module-sdk";
 import type { ${pascalName}Service } from "./service.js";
 
 const createRecordSchema = z.object({
@@ -196,26 +197,37 @@ export function create${pascalName}StoreRouter(service: ${pascalName}Service): H
   return router;
 }
 
-export function create${pascalName}AdminRouter(service: ${pascalName}Service): Hono {
-  const router = new Hono();
+export function create${pascalName}AdminRouter(
+  service: ${pascalName}Service,
+  rbac: RbacServiceLike,
+): Hono<any> {
+  const router = new Hono<any>();
 
-  router.get("/", async (c) => c.json({ items: await service.list() }));
+  router.get(
+    "/",
+    requireModulePermission(rbac, "${slug}:read"),
+    async (c) => c.json({ items: await service.list() }),
+  );
 
-  router.post("/", async (c) => {
-    const body = await c.req.json().catch(() => null);
-    const parsed = createRecordSchema.safeParse(body);
-    if (!parsed.success) {
-      return c.json(
-        {
-          error: "VALIDATION_ERROR",
-          message: parsed.error.issues[0]?.message ?? "Invalid request body",
-        },
-        400,
-      );
-    }
-    const created = await service.create(parsed.data);
-    return c.json({ item: created }, 201);
-  });
+  router.post(
+    "/",
+    requireModulePermission(rbac, "${slug}:write"),
+    async (c) => {
+      const body = await c.req.json().catch(() => null);
+      const parsed = createRecordSchema.safeParse(body);
+      if (!parsed.success) {
+        return c.json(
+          {
+            error: "VALIDATION_ERROR",
+            message: parsed.error.issues[0]?.message ?? "Invalid request body",
+          },
+          400,
+        );
+      }
+      const created = await service.create(parsed.data);
+      return c.json({ item: created }, 201);
+    },
+  );
 
   return router;
 }
@@ -307,7 +319,7 @@ export function create${pascalName}Module(
       const service = new ${pascalName}Service(ctx.db, options.defaultStatus);
       ctx.services.register("${slug}.service", service);
       ctx.mountStoreRouter("${slug}", create${pascalName}StoreRouter(service));
-      ctx.mountAdminRouter("${slug}", create${pascalName}AdminRouter(service));
+      ctx.mountAdminRouter("${slug}", create${pascalName}AdminRouter(service, ctx.rbac));
     },
   });
 }
@@ -316,8 +328,10 @@ export default create${pascalName}Module;
 export { ${pascalName}Service } from "./service.js";
 export { ${camelName}Tables, ${camelName}Migrations } from "./schema.js";
 `,
-    [`tests/${slug}.test.ts`]: `import { describe, expect, it } from "vitest";
+    [`tests/${slug}.test.ts`]: `import { Hono } from "hono";
+import { describe, expect, it } from "vitest";
 import { create${pascalName}Module } from "../src/index.js";
+import { create${pascalName}AdminRouter } from "../src/routes.js";
 
 describe("${packageName}", () => {
   it("defines valid module manifest and database ownership", () => {
@@ -326,6 +340,24 @@ describe("${packageName}", () => {
     expect(mod.manifest.distribution).toBe("${distribution}");
     expect(mod.database?.tablePrefix).toBe("${tablePrefix}");
     expect(mod.database?.migrations).toHaveLength(1);
+  });
+
+  it("enforces RBAC permissions on Admin routes (401, 403, 200)", async () => {
+    const app = new Hono<any>();
+    app.use("*", async (c, next) => {
+      const role = c.req.header("x-role");
+      c.set("principal", role ? { id: "u1", roles: [role] } : null);
+      await next();
+    });
+    const fakeService = { list: async () => [], create: async (x: any) => x } as any;
+    const fakeRbac = {
+      hasPermission: (p: any, _req: string) => Boolean(p?.roles?.includes("admin")),
+    } as any;
+    app.route("/", create${pascalName}AdminRouter(fakeService, fakeRbac));
+
+    expect((await app.request("/")).status).toBe(401);
+    expect((await app.request("/", { headers: { "x-role": "viewer" } })).status).toBe(403);
+    expect((await app.request("/", { headers: { "x-role": "admin" } })).status).toBe(200);
   });
 });
 `,

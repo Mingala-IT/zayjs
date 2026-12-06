@@ -22,6 +22,7 @@ import {
   type ModuleMigrationEntry,
   type ModuleMigrationPlan,
   type ModuleServiceRegistryLike,
+  type PermissionDefinition,
   type PermissionString,
   type RoleDefinition,
   type ZayModule,
@@ -29,7 +30,7 @@ import {
   type ZayModuleEntry,
 } from "@zay/module-sdk";
 import { satisfiesSemverRange } from "@zay/utils";
-import type { LinkRegistry, RemoteQueryEngine, ZayDbClient } from "@zay/db";
+import type { LinkRegistry, RemoteQueryEngine, ZayDbClient, ZayQueryExecutor } from "@zay/db";
 import type { DurableEventBus } from "../events/durable-event-bus.js";
 import type { ProviderRegistry } from "../providers/registry.js";
 import type { ZayHonoEnv } from "../rbac/middleware.js";
@@ -107,7 +108,10 @@ interface ActiveModuleRecord {
   summary: LoadedModuleSummary;
   registeredTableKeys: string[];
   registeredLinkNames: string[];
-  registeredPermissionKeys: PermissionString[];
+  registeredPermissionSnapshots: Array<{
+    key: PermissionString;
+    previous?: PermissionDefinition;
+  }>;
   registeredRoleSnapshots: Array<{ id: string; previous?: RoleDefinition }>;
   registeredServiceKeys: string[];
   registeredStorePaths: string[];
@@ -181,25 +185,32 @@ async function importLocalModule(
   }
 
   const absBase = isAbsolute(specifier) ? specifier : resolve(baseDir, specifier);
-  const candidates = [
+  const isProd = process.env.NODE_ENV === "production";
+  const jsCandidates = [
     absBase,
-    `${absBase}.ts`,
+    resolve(absBase, "dist/index.js"),
     `${absBase}.js`,
     `${absBase}.mjs`,
     `${absBase}.cjs`,
-    resolve(absBase, "index.ts"),
     resolve(absBase, "index.js"),
     resolve(absBase, "index.mjs"),
-    resolve(absBase, "src/index.ts"),
-    resolve(absBase, "dist/index.js"),
   ];
+  const tsCandidates = [
+    `${absBase}.ts`,
+    resolve(absBase, "index.ts"),
+    resolve(absBase, "src/index.ts"),
+  ];
+  const candidates = isProd
+    ? [...jsCandidates, ...tsCandidates]
+    : [...jsCandidates, ...tsCandidates];
 
   const req = createRequire(import.meta.url);
+  let sawTsOnlyError: unknown = null;
   for (const candidate of candidates) {
     if (existsSync(candidate) && statSync(candidate).isFile()) {
       try {
         return (await import(/* @vite-ignore */ candidate)) as Record<string, unknown>;
-      } catch {
+      } catch (err) {
         try {
           return (await import(
             /* @vite-ignore */ pathToFileURL(candidate).href
@@ -207,12 +218,22 @@ async function importLocalModule(
         } catch {
           try {
             return req(candidate) as Record<string, unknown>;
-          } catch {
-            // Try next candidate
+          } catch (reqErr) {
+            if (candidate.endsWith(".ts")) {
+              sawTsOnlyError = reqErr ?? err;
+            }
           }
         }
       }
     }
+  }
+
+  if (sawTsOnlyError) {
+    throw new Error(
+      `Local TypeScript module "${specifier}" could not be executed in the current Node runtime. Build it to dist/index.js for production or run with a TypeScript loader (tsx). Cause: ${
+        sawTsOnlyError instanceof Error ? sawTsOnlyError.message : String(sawTsOnlyError)
+      }`,
+    );
   }
 
   return (await import(
@@ -430,10 +451,26 @@ export interface AppliedModuleMigrationRecord {
   appliedAt: string;
 }
 
+async function withDedicatedConnection<T>(
+  pool: ZayQueryExecutor,
+  fn: (conn: { query(sql: string, params?: unknown[]): Promise<{ rows: unknown[] }> }) => Promise<T>,
+): Promise<T> {
+  if (typeof pool.connect === "function") {
+    const client = await pool.connect();
+    try {
+      return await fn(client);
+    } finally {
+      client.release();
+    }
+  }
+  return fn(pool);
+}
+
 /**
  * Explicit, auditable module migration runner.
  * - Never invoked automatically during normal server startup.
- * - Uses PostgreSQL advisory locking to prevent concurrent migration execution.
+ * - Uses a single dedicated database connection for advisory locking and execution.
+ * - Fails closed if the advisory lock cannot be acquired.
  * - Wraps each migration + tracking insert in a transaction (`BEGIN`/`COMMIT`/`ROLLBACK`).
  * - Verifies SHA-256 checksums on already-applied migrations to detect tampering.
  * - Keeps `dryRun: true` strictly non-mutating (zero DDL or DML writes).
@@ -477,126 +514,130 @@ export async function applyModuleMigrations(
     }
   }
 
-  let lockAcquired = false;
-  if (!dryRun) {
-    try {
-      await dbClient.pool.query(`SELECT pg_advisory_lock($1)`, [
-        MIGRATION_ADVISORY_LOCK_ID,
-      ]);
+  return withDedicatedConnection(dbClient.pool, async (conn) => {
+    let lockAcquired = false;
+    if (!dryRun) {
+      const lockRes = await conn.query(
+        `SELECT pg_try_advisory_lock($1) AS acquired`,
+        [MIGRATION_ADVISORY_LOCK_ID],
+      );
+      const acquired = Boolean(
+        (lockRes.rows[0] as { acquired?: boolean } | undefined)?.acquired,
+      );
+      if (!acquired) {
+        throw new Error(
+          `Could not acquire module migration advisory lock (${MIGRATION_ADVISORY_LOCK_ID}); another migration is currently running`,
+        );
+      }
       lockAcquired = true;
-    } catch {
-      // Mocked or non-advisory-lock drivers proceed without pg_advisory_lock
     }
-  }
 
-  try {
-    let existingRows: Array<{
-      module_name: string;
-      migration_id: string;
-      checksum?: string;
-    }> = [];
+    try {
+      let existingRows: Array<{
+        module_name: string;
+        migration_id: string;
+        checksum?: string;
+      }> = [];
 
-    if (dryRun) {
-      // Strictly non-mutating check: only query zay_module_migrations if it exists
-      let tableExists = false;
-      try {
-        const regRes = await dbClient.pool.query(
+      if (dryRun) {
+        // Strictly non-mutating check: only query zay_module_migrations if it exists
+        const regRes = await conn.query(
           `SELECT to_regclass('zay_module_migrations') AS tbl`,
         );
         const row = regRes.rows[0] as { tbl?: string | null } | undefined;
-        tableExists = Boolean(row?.tbl);
-      } catch {
-        tableExists = false;
-      }
+        if (row?.tbl) {
+          const existing = await conn.query(
+            `SELECT module_name, migration_id, checksum FROM zay_module_migrations`,
+          );
+          existingRows = existing.rows as typeof existingRows;
+        }
+      } else {
+        await conn.query(`
+          CREATE TABLE IF NOT EXISTS zay_module_migrations (
+            module_name TEXT NOT NULL,
+            migration_id TEXT NOT NULL,
+            checksum TEXT NOT NULL DEFAULT '',
+            applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            PRIMARY KEY (module_name, migration_id)
+          )
+        `);
+        await conn.query(
+          `ALTER TABLE zay_module_migrations ADD COLUMN IF NOT EXISTS checksum TEXT NOT NULL DEFAULT ''`,
+        );
 
-      if (tableExists) {
-        const existing = await dbClient.pool.query(
+        const existing = await conn.query(
           `SELECT module_name, migration_id, checksum FROM zay_module_migrations`,
         );
         existingRows = existing.rows as typeof existingRows;
       }
-    } else {
-      await dbClient.pool.query(`
-        CREATE TABLE IF NOT EXISTS zay_module_migrations (
-          module_name TEXT NOT NULL,
-          migration_id TEXT NOT NULL,
-          checksum TEXT NOT NULL DEFAULT '',
-          applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-          PRIMARY KEY (module_name, migration_id)
-        )
-      `);
-      await dbClient.pool
-        .query(
-          `ALTER TABLE zay_module_migrations ADD COLUMN IF NOT EXISTS checksum TEXT NOT NULL DEFAULT ''`,
-        )
-        .catch(() => {});
 
-      const existing = await dbClient.pool.query(
-        `SELECT module_name, migration_id, checksum FROM zay_module_migrations`,
-      );
-      existingRows = existing.rows as typeof existingRows;
-    }
+      const existingMap = new Map<string, string>();
+      for (const row of existingRows) {
+        existingMap.set(
+          `${row.module_name}::${row.migration_id}`,
+          row.checksum ?? "",
+        );
+      }
 
-    const existingMap = new Map<string, string>();
-    for (const row of existingRows) {
-      existingMap.set(
-        `${row.module_name}::${row.migration_id}`,
-        row.checksum ?? "",
-      );
-    }
+      for (const mod of modules) {
+        for (const mig of mod.migrations) {
+          const key = `${mod.moduleName}::${mig.id}`;
+          const checksum = computeMigrationChecksum(mig.upSql);
 
-    for (const mod of modules) {
-      for (const mig of mod.migrations) {
-        const key = `${mod.moduleName}::${mig.id}`;
-        const checksum = computeMigrationChecksum(mig.upSql);
-
-        if (existingMap.has(key)) {
-          const recordedChecksum = existingMap.get(key) ?? "";
-          if (recordedChecksum && recordedChecksum !== checksum) {
-            throw new Error(
-              `Migration checksum mismatch for "${mod.moduleName}" migration "${mig.id}": historical migration SQL was modified (expected ${recordedChecksum}, got ${checksum})`,
-            );
+          if (existingMap.has(key)) {
+            const recordedChecksum = existingMap.get(key) ?? "";
+            if (recordedChecksum && recordedChecksum !== checksum) {
+              throw new Error(
+                `Migration checksum mismatch for "${mod.moduleName}" migration "${mig.id}": historical migration SQL was modified (expected ${recordedChecksum}, got ${checksum})`,
+              );
+            }
+            skipped.push({
+              moduleName: mod.moduleName,
+              migrationId: mig.id,
+              checksum,
+            });
+            continue;
           }
-          skipped.push({
+
+          if (!dryRun) {
+            await conn.query("BEGIN");
+            try {
+              const statements = mig.upSql
+                .split(";")
+                .map((s) => s.trim())
+                .filter(Boolean);
+              for (const stmt of statements) {
+                await conn.query(stmt);
+              }
+              await conn.query(
+                `INSERT INTO zay_module_migrations (module_name, migration_id, checksum) VALUES ($1, $2, $3)`,
+                [mod.moduleName, mig.id, checksum],
+              );
+              await conn.query("COMMIT");
+            } catch (err) {
+              await conn.query("ROLLBACK").catch(() => {});
+              throw err;
+            }
+          }
+
+          applied.push({
             moduleName: mod.moduleName,
             migrationId: mig.id,
             checksum,
+            appliedAt: new Date().toISOString(),
           });
-          continue;
         }
+      }
 
-        if (!dryRun) {
-          await dbClient.pool.query("BEGIN");
-          try {
-            await dbClient.pool.query(mig.upSql);
-            await dbClient.pool.query(
-              `INSERT INTO zay_module_migrations (module_name, migration_id, checksum) VALUES ($1, $2, $3)`,
-              [mod.moduleName, mig.id, checksum],
-            );
-            await dbClient.pool.query("COMMIT");
-          } catch (err) {
-            await dbClient.pool.query("ROLLBACK").catch(() => {});
-            throw err;
-          }
-        }
-
-        applied.push({
-          moduleName: mod.moduleName,
-          migrationId: mig.id,
-          checksum,
-          appliedAt: new Date().toISOString(),
-        });
+      return { dryRun, applied, skipped };
+    } finally {
+      if (lockAcquired) {
+        await conn
+          .query(`SELECT pg_advisory_unlock($1)`, [MIGRATION_ADVISORY_LOCK_ID])
+          .catch(() => {});
       }
     }
-
-    return { dryRun, applied, skipped };
-  } finally {
-    if (lockAcquired) {
-      await dbClient.pool
-        .query(`SELECT pg_advisory_unlock($1)`, [MIGRATION_ADVISORY_LOCK_ID])
-        .catch(() => {});
-    }
-  }
+  });
 }
 
 export class ModuleLoader {
@@ -615,9 +656,14 @@ export class ModuleLoader {
     const attachDispatcher = (
       app: Hono<ZayHonoEnv>,
       routerMap: Map<string, Hono<ZayHonoEnv>>,
+      mountPrefix: string,
     ) => {
       app.all("*", async (c, next) => {
-        const reqPath = c.req.path;
+        const rawPath = c.req.path;
+        const reqPath =
+          rawPath === mountPrefix || rawPath.startsWith(`${mountPrefix}/`)
+            ? rawPath.slice(mountPrefix.length) || "/"
+            : rawPath;
         for (const [basePath, router] of routerMap.entries()) {
           if (reqPath === basePath || reqPath.startsWith(`${basePath}/`)) {
             const subPath = reqPath.slice(basePath.length) || "/";
@@ -636,15 +682,15 @@ export class ModuleLoader {
             });
             bridge.route("/", router);
 
-            return bridge.fetch(subReq, c.env, c.executionCtx);
+            return bridge.fetch(subReq, c.env);
           }
         }
         return next();
       });
     };
 
-    attachDispatcher(this.deps.storeApp, this.storeRouters);
-    attachDispatcher(this.deps.adminApp, this.adminRouters);
+    attachDispatcher(this.deps.storeApp, this.storeRouters, "/store");
+    attachDispatcher(this.deps.adminApp, this.adminRouters, "/admin");
   }
 
   private createDatabaseAccess(
@@ -678,24 +724,26 @@ export class ModuleLoader {
         fn: (tx: ModuleDatabaseTransaction) => Promise<T>,
       ): Promise<T> {
         const client = assertClient();
-        await client.pool.query("BEGIN");
-        try {
-          const tx: ModuleDatabaseTransaction = {
-            async query<TRow = Record<string, unknown>>(
-              sql: string,
-              params?: unknown[],
-            ): Promise<{ rows: TRow[] }> {
-              const res = await client.pool.query(sql, params);
-              return { rows: (res.rows ?? []) as TRow[] };
-            },
-          };
-          const result = await fn(tx);
-          await client.pool.query("COMMIT");
-          return result;
-        } catch (err) {
-          await client.pool.query("ROLLBACK").catch(() => {});
-          throw err;
-        }
+        return withDedicatedConnection(client.pool, async (conn) => {
+          await conn.query("BEGIN");
+          try {
+            const tx: ModuleDatabaseTransaction = {
+              async query<TRow = Record<string, unknown>>(
+                sql: string,
+                params?: unknown[],
+              ): Promise<{ rows: TRow[] }> {
+                const res = await conn.query(sql, params);
+                return { rows: (res.rows ?? []) as TRow[] };
+              },
+            };
+            const result = await fn(tx);
+            await conn.query("COMMIT");
+            return result;
+          } catch (err) {
+            await conn.query("ROLLBACK").catch(() => {});
+            throw err;
+          }
+        });
       },
     };
   }
@@ -815,8 +863,12 @@ export class ModuleLoader {
         delete this.deps.publicPluginConfig[snap.namespace];
       }
     }
-    for (const permKey of rec.registeredPermissionKeys) {
-      this.deps.rbac.unregisterPermission(permKey);
+    for (const permSnap of rec.registeredPermissionSnapshots.reverse()) {
+      if (permSnap.previous !== undefined) {
+        this.deps.rbac.registerPermissions([permSnap.previous]);
+      } else {
+        this.deps.rbac.unregisterPermission(permSnap.key);
+      }
     }
     for (const roleSnap of rec.registeredRoleSnapshots.reverse()) {
       if (roleSnap.previous !== undefined) {
@@ -874,7 +926,7 @@ export class ModuleLoader {
       summary,
       registeredTableKeys: [],
       registeredLinkNames: [],
-      registeredPermissionKeys: [],
+      registeredPermissionSnapshots: [],
       registeredRoleSnapshots: [],
       registeredServiceKeys: [],
       registeredStorePaths: [],
@@ -904,7 +956,17 @@ export class ModuleLoader {
     };
 
     const registerLinks = (links: ModuleLinkDefinition[]): void => {
+      validateModuleTableOwnership(
+        manifest.name,
+        migrationPlan.tablePrefix,
+        links.map((l) => l.tableName),
+      );
       for (const link of links) {
+        if (link.tableName in this.deps.mergedTables) {
+          throw new Error(
+            `Module "${manifest.name}" attempted to register colliding link table "${link.tableName}"`,
+          );
+        }
         this.deps.linkRegistry.register(link);
         this.deps.mergedTables[link.tableName] = link.table;
         tempRecord.registeredLinkNames.push(link.tableName);
@@ -1019,15 +1081,16 @@ export class ModuleLoader {
       if (mod.links) registerLinks(mod.links);
 
       if (mod.permissions) {
-        const existingPermKeys = new Set(
-          this.deps.rbac.listPermissions().map((p) => p.key),
+        const existingPerms = new Map(
+          this.deps.rbac.listPermissions().map((p) => [p.key, p]),
         );
-        this.deps.rbac.registerPermissions(mod.permissions);
         for (const p of mod.permissions) {
-          if (!existingPermKeys.has(p.key)) {
-            tempRecord.registeredPermissionKeys.push(p.key);
-          }
+          tempRecord.registeredPermissionSnapshots.push({
+            key: p.key,
+            previous: existingPerms.get(p.key),
+          });
         }
+        this.deps.rbac.registerPermissions(mod.permissions);
       }
 
       if (mod.roles) {
@@ -1057,18 +1120,19 @@ export class ModuleLoader {
   async startAll(): Promise<void> {
     if (this.started) return;
     const startedRecords: ActiveModuleRecord[] = [];
-    try {
-      for (const rec of this.loaded.values()) {
+    for (const rec of this.loaded.values()) {
+      try {
         await rec.module.onStart?.(rec.ctx);
         startedRecords.push(rec);
-      }
-      this.started = true;
-    } catch (err) {
-      for (const rec of startedRecords.reverse()) {
+      } catch (err) {
         await Promise.resolve(rec.module.onShutdown?.(rec.ctx)).catch(() => {});
+        for (const prior of startedRecords.reverse()) {
+          await Promise.resolve(prior.module.onShutdown?.(prior.ctx)).catch(() => {});
+        }
+        throw err;
       }
-      throw err;
     }
+    this.started = true;
   }
 
   async healthCheckAll(): Promise<void> {

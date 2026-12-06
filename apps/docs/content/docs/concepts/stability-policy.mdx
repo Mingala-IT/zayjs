@@ -1,0 +1,26 @@
+---
+title: Stability Policy
+description: Public vs. internal API guarantees, SemVer rules, and supported runtimes.
+---
+
+This policy defines compatibility guarantees for ZayJS framework packages and custom business modules.
+
+## Public vs. Internal APIs
+
+| Surface | Stability | Guarantee |
+|---|---|---|
+| `@zay/module-sdk` (`defineModule`, `ModuleContext`, `ModuleManifest`, `requireModulePermission`) | **Public / Stable** | Follows SemVer; breaking changes only on major versions |
+| `@zay/types` (`ZayConfig`, `ZayModule`, `ZayPlugin`, DTOs) | **Public / Stable** | Follows SemVer; additive changes on minor versions |
+| `@zay/admin-sdk` (`defineModuleAdminExtension`, `ModuleRegistryProvider`, `ModuleSlot`, `RbacProvider`) | **Public / Stable** | Follows SemVer |
+| `@zay/core` internal classes (`KernelContainer`, `router-bootstrap`, core domain internals) | **Internal** | May change in minor/patch releases; modules must use `ModuleContext` |
+
+## Supported Runtimes
+
+- **Node.js**: `>=20.0.0` (compiled JS `dist/index.js` required in production; `.ts` source loading requires a TypeScript loader such as `tsx` in development)
+- **PostgreSQL**: `>=15` (with `pg_try_advisory_lock` support for module migrations)
+
+## Compatibility & Deprecation
+
+1. Modules should declare `compatibility.core` and `compatibility.sdk` SemVer ranges in `manifest`.
+2. Deprecated public APIs emit warnings or JSDoc `@deprecated` notices for at least one minor release before removal in a major version.
+3. All releases must pass `pnpm build`, `pnpm typecheck`, unit tests, and PostgreSQL integration tests.

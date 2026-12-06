@@ -106,7 +106,7 @@ describe("Custom Module System Real PostgreSQL (PGlite) Integration", () => {
   it("persists Restaurant module data, enforces RBAC, runs safe migrations, and cleans up on shutdown", async () => {
     const dbClient = await createTestDbClient();
 
-    const restaurantModule = defineModule<Hono<ZayHonoEnv>, { maxPartySize: number }>({
+    const restaurantModule = defineModule<Hono<ZayHonoEnv>, { maxPartySize?: number }>({
       manifest: {
         name: "restaurant",
         version: "0.1.0",
@@ -140,7 +140,7 @@ describe("Custom Module System Real PostgreSQL (PGlite) Integration", () => {
         ],
       },
       register(ctx) {
-        const svc = new PersistentRestaurantService(ctx.db, ctx.config.maxPartySize);
+        const svc = new PersistentRestaurantService(ctx.db, ctx.config.maxPartySize ?? 6);
         ctx.services.register("restaurant.service", svc);
 
         const storeRouter = new Hono<ZayHonoEnv>();
@@ -292,24 +292,27 @@ describe("Custom Module System Real PostgreSQL (PGlite) Integration", () => {
         { id: "r1", table_id: "t1", guest_name: "Suzy", party_size: 4 },
       ]);
 
-      // 6. Transaction rollback test on ctx.db.transaction
-      const svc = kernel.moduleServices.get<PersistentRestaurantService>("restaurant.service");
-      expect(svc).toBeDefined();
+      // 6. Real database transaction rollback test (insert inside tx, then abort)
+      let capturedDb: any;
+      const origSvc = kernel.moduleServices.get<PersistentRestaurantService>("restaurant.service");
+      expect(origSvc).toBeDefined();
+      capturedDb = (origSvc as unknown as { db: { transaction: (fn: (tx: any) => Promise<void>) => Promise<void> } }).db;
+
       await expect(
-        kernel.app.request("/store/restaurant/reservations", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            id: "r2",
-            tableId: "t1",
-            guestName: "TooBig",
-            partySize: 5,
-          }),
-        }).then((r) => {
-          expect(r.status).toBe(400);
-          return Promise.resolve();
+        capturedDb.transaction(async (tx: any) => {
+          await tx.query(
+            `INSERT INTO mod_restaurant_reservations (id, table_id, guest_name, party_size) VALUES ($1, $2, $3, $4)`,
+            ["r_abort", "t1", "AbortedGuest", 2],
+          );
+          throw new Error("Simulated failure mid-transaction");
         }),
-      ).resolves.toBeUndefined();
+      ).rejects.toThrow(/Simulated failure mid-transaction/);
+
+      const abortedRows = await dbClient.pool.query(
+        `SELECT id FROM mod_restaurant_reservations WHERE id = $1`,
+        ["r_abort"],
+      );
+      expect(abortedRows.rows).toHaveLength(0);
     } finally {
       await kernel.shutdown();
       await dbClient.close();

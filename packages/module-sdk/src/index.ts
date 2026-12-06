@@ -4,6 +4,9 @@ import {
   type LoadedModuleSummary,
   type ModuleManifest,
   type ModuleMigrationPlan,
+  type PermissionString,
+  type RbacPrincipal,
+  type RbacServiceLike,
   type ZayModule,
 } from "@zay/types";
 
@@ -117,4 +120,46 @@ export class ModuleRegistry {
   clear(): void {
     this.summaries.clear();
   }
+}
+
+/**
+ * Framework-agnostic RBAC route guard for custom business module Admin routes.
+ * Enforces `401` when unauthenticated and `403` when missing `permission`.
+ */
+export function requireModulePermission(
+  rbac: RbacServiceLike,
+  permission: PermissionString,
+) {
+  return async (
+    c: {
+      get(key: "principal"): RbacPrincipal | null | undefined;
+      json(data: unknown, status?: number): Response;
+    },
+    next: () => Promise<void>,
+  ): Promise<Response | void> => {
+    const principal = c.get("principal");
+    if (!principal) {
+      return c.json(
+        {
+          error: "UNAUTHORIZED",
+          message: "Authentication required for admin endpoint",
+          requiredPermission: permission,
+        },
+        401,
+      );
+    }
+
+    if (!rbac.hasPermission(principal, permission)) {
+      return c.json(
+        {
+          error: "FORBIDDEN",
+          message: `Missing required permission "${permission}"`,
+          requiredPermission: permission,
+        },
+        403,
+      );
+    }
+
+    await next();
+  };
 }

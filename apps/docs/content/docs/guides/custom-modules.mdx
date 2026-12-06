@@ -48,3 +48,9 @@ export default defineConfig({
 8. Register Store/Admin routes, RBAC permissions, links, events, and Admin extensions.
 9. Run `onStart(ctx)` hooks.
 10. Execute `onHealthCheck(ctx)` and reverse-order `onShutdown(ctx)`.
+
+## Trust, Packaging & Database Ownership
+
+- **Trusted Execution**: Custom modules run as trusted in-process JavaScript. `tablePrefix` (`mod_<slug>_`) is an ownership and collision-prevention convention, not a SQL sandbox.
+- **Production Packaging**: Build local and package modules to `dist/index.js` for plain Node `>=20` (`NODE_ENV=production` prefers compiled JS entrypoints).
+- **Transactions**: Use `ctx.db.transaction(async (tx) => ...)` so all queries execute on a single dedicated PostgreSQL connection.

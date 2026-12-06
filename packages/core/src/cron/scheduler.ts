@@ -75,6 +75,15 @@ export class LocalCronAdapter implements CronQueueAdapter {
     }
   }
 
+  async removeScheduler(jobName: string): Promise<void> {
+    this.patterns.delete(jobName);
+    const existing = this.timers.get(jobName);
+    if (existing) {
+      clearInterval(existing);
+      this.timers.delete(jobName);
+    }
+  }
+
   async enqueueNow(jobName: string): Promise<void> {
     if (!this.processor) return;
     await this.runTick(jobName);
@@ -176,7 +185,11 @@ export class CronScheduler implements CronSchedulerLike {
   }
 
   unschedule(name: string): boolean {
-    return this.jobs.delete(name);
+    const deleted = this.jobs.delete(name);
+    if (deleted) {
+      void Promise.resolve(this.adapter.removeScheduler?.(name)).catch(() => {});
+    }
+    return deleted;
   }
 
   async trigger(name: string): Promise<void> {

@@ -38,6 +38,7 @@ export interface OutboxQueueAdapter {
 
 export interface CronQueueAdapter {
   upsertScheduler(jobName: string, pattern: string): Promise<void>;
+  removeScheduler?(jobName: string): Promise<void> | void;
   enqueueNow(jobName: string): Promise<void>;
   startWorker(processor: (jobName: string) => Promise<void>): void;
   getStats(): Promise<QueueStatsDTO>;

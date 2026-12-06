@@ -9,6 +9,12 @@ Official SDK for building **private** and **public** custom business modules on 
 
 Private and public modules share the exact same runtime contract and lifecycle.
 
+## Trust & Database Ownership Model
+
+- Custom modules execute as **trusted in-process JavaScript** (no JS VM sandbox).
+- `tablePrefix` (`mod_<slug>_`) and `ownedTables` enforce **table ownership and collision prevention** at registration and migration planning time, not row/SQL-level sandboxing.
+- For production deployments on plain Node `>=20`, compile modules to `dist/index.js` (`pnpm build`).
+
 ## Quick Example
 
 ```ts

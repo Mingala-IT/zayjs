@@ -368,21 +368,37 @@ describe("ModuleLoader & Module Lifecycle", () => {
     ]);
 
     const executedSql: string[] = [];
-    const appliedRows: Array<{ module_name: string; migration_id: string }> = [];
+    const appliedRows: Array<{ module_name: string; migration_id: string; checksum: string }> = [];
+    let releasedCount = 0;
+    const fakeConn = {
+      async query(sql: string, params?: unknown[]) {
+        executedSql.push(sql.trim());
+        if (sql.includes("pg_try_advisory_lock")) {
+          return { rows: [{ acquired: true }] };
+        }
+        if (sql.includes("SELECT module_name, migration_id")) {
+          return { rows: [...appliedRows] };
+        }
+        if (sql.includes("INSERT INTO zay_module_migrations") && params) {
+          appliedRows.push({
+            module_name: String(params[0]),
+            migration_id: String(params[1]),
+            checksum: String(params[2] ?? ""),
+          });
+        }
+        return { rows: [] };
+      },
+      release() {
+        releasedCount++;
+      },
+    };
     const fakeDbClient = {
       pool: {
-        async query(sql: string, params?: unknown[]) {
-          executedSql.push(sql.trim());
-          if (sql.includes("SELECT module_name, migration_id")) {
-            return { rows: [...appliedRows] };
-          }
-          if (sql.includes("INSERT INTO zay_module_migrations") && params) {
-            appliedRows.push({
-              module_name: String(params[0]),
-              migration_id: String(params[1]),
-            });
-          }
-          return { rows: [] };
+        async query() {
+          throw new Error("Expected dedicated connection via pool.connect(), not pool.query()");
+        },
+        async connect() {
+          return fakeConn;
         },
       },
       db: {} as any,
@@ -394,11 +410,123 @@ describe("ModuleLoader & Module Lifecycle", () => {
     ]);
     expect(first.applied).toHaveLength(1);
     expect(first.skipped).toHaveLength(0);
+    expect(releasedCount).toBe(1);
 
     const second = await applyModuleMigrations(fakeDbClient, [
       { moduleName: "bookings", migrations: mod.database!.migrations! },
     ]);
     expect(second.applied).toHaveLength(0);
     expect(second.skipped).toHaveLength(1);
+    expect(releasedCount).toBe(2);
+
+    // Fail-closed when advisory lock cannot be acquired
+    const lockedDbClient = {
+      pool: {
+        async query() {
+          return { rows: [] };
+        },
+        async connect() {
+          return {
+            async query(sql: string) {
+              if (sql.includes("pg_try_advisory_lock")) {
+                return { rows: [{ acquired: false }] };
+              }
+              return { rows: [] };
+            },
+            release() {},
+          };
+        },
+      },
+      db: {} as any,
+      async close() {},
+    };
+    await expect(
+      applyModuleMigrations(lockedDbClient, [
+        { moduleName: "bookings", migrations: mod.database!.migrations! },
+      ]),
+    ).rejects.toThrow(/advisory lock/i);
+  });
+
+  it("uses a dedicated pool connection for ctx.db.transaction and rolls back onStart failures", async () => {
+    const connQueries: string[] = [];
+    let released = false;
+    const dbClient = {
+      pool: {
+        async query() {
+          throw new Error("transaction must use dedicated connect() client");
+        },
+        async connect() {
+          return {
+            async query(sql: string) {
+              connQueries.push(sql);
+              return { rows: [] };
+            },
+            release() {
+              released = true;
+            },
+          };
+        },
+      },
+      db: {} as any,
+      async close() {},
+    };
+
+    const storeApp = new Hono<ZayHonoEnv>();
+    const adminApp = new Hono<ZayHonoEnv>();
+    const rbac = new RbacService({} as any);
+    const { InMemoryEventBus } = await import("../../src/events/event-bus.js");
+    const events = new InMemoryEventBus() as unknown as DurableEventBus;
+    const cron = new CronScheduler({ runWorker: false });
+    const linkRegistry = new LinkRegistry([] as any);
+
+    const loader = new ModuleLoader({
+      coreVersion: "0.4.0",
+      sdkVersion: "0.1.0",
+      dbClient,
+      storeApp,
+      adminApp,
+      providers: new ProviderRegistry(),
+      workflows: new WorkflowEngine(),
+      events,
+      cron,
+      rbac,
+      linkRegistry,
+      remoteQuery: { graph: async () => [] } as any,
+      coreServices: {},
+      mergedTables: {},
+      publicPluginConfig: {},
+      moduleRegistry: new ModuleRegistry(),
+      moduleServices: new ModuleServiceRegistry(),
+      adminExtensions: [],
+    });
+
+    const shutdownOrder: string[] = [];
+    const modA = defineModule({
+      manifest: { name: "start-a", version: "1.0.0" },
+      async register(ctx) {
+        await ctx.db.transaction(async (tx) => {
+          await tx.query("SELECT 1");
+        });
+      },
+      onShutdown() {
+        shutdownOrder.push("a");
+      },
+    });
+    const modB = defineModule({
+      manifest: { name: "start-b", version: "1.0.0", dependencies: ["start-a"] },
+      onStart() {
+        throw new Error("onStart failed");
+      },
+      onShutdown() {
+        shutdownOrder.push("b");
+      },
+    });
+
+    await loader.loadAll([modA, modB]);
+    expect(connQueries).toEqual(["BEGIN", "SELECT 1", "COMMIT"]);
+    expect(released).toBe(true);
+
+    await expect(loader.startAll()).rejects.toThrow(/onStart failed/);
+    expect(shutdownOrder).toEqual(["b", "a"]);
   });
 });
