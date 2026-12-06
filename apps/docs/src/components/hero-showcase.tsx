@@ -1,12 +1,9 @@
 import {
-  Blocks,
   Box,
-  Code2,
   LayoutDashboard,
   Menu,
   Package,
   Percent,
-  Puzzle,
   Search,
   Settings,
   Shield,
@@ -16,27 +13,6 @@ import {
   Users,
 } from "lucide-react";
 import { ZayLogo } from "@zay/ui";
-
-const FLOATING_FEATURES = [
-  {
-    icon: Code2,
-    title: "Headless API",
-    subtitle: "Hono + OpenAPI 3.1",
-    badgeClass: "bg-blue-500 text-white",
-  },
-  {
-    icon: Puzzle,
-    title: "Plugin System",
-    subtitle: "Zero-touch extensions",
-    badgeClass: "bg-emerald-500 text-white",
-  },
-  {
-    icon: Blocks,
-    title: "TypeScript SDK",
-    subtitle: "Web & React Native",
-    badgeClass: "bg-violet-500 text-white",
-  },
-];
 
 const KPIS = [
   { label: "Orders", value: "5", sub: "Recent USD: $35.70" },
@@ -117,42 +93,21 @@ const STORE_PRODUCTS = [
 
 export function HeroShowcase() {
   return (
-    <div className="relative mx-auto mt-12 w-full max-w-6xl px-1 pb-6 sm:mt-14 sm:px-4 sm:pb-10">
-      {/* Subtle pastel ambient glows */}
+    <div className="relative w-full">
+      {/* Restrained ambient glows */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-8 left-1/4 h-56 w-56 rounded-full bg-indigo-500/10 blur-3xl dark:bg-indigo-400/10"
+        className="pointer-events-none absolute -top-10 left-8 h-56 w-56 rounded-full bg-indigo-500/10 blur-3xl dark:bg-indigo-400/12"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -bottom-4 right-1/4 h-56 w-56 rounded-full bg-emerald-500/10 blur-3xl dark:bg-emerald-400/10"
+        className="pointer-events-none absolute -bottom-6 right-8 h-56 w-56 rounded-full bg-emerald-500/10 blur-3xl dark:bg-emerald-400/10"
       />
 
-      <div className="relative flex flex-col items-center justify-center gap-6 lg:flex-row lg:items-center lg:gap-6">
-        {/* Left floating feature cards (desktop) */}
-        <div className="hidden shrink-0 flex-col gap-3.5 xl:flex">
-          {FLOATING_FEATURES.map(({ icon: Icon, title, subtitle, badgeClass }) => (
-            <div
-              key={title}
-              className="flex items-center gap-3 rounded-2xl border border-fd-border bg-fd-background/95 px-4 py-3 text-left shadow-sm backdrop-blur"
-            >
-              <div
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${badgeClass}`}
-              >
-                <Icon className="h-4 w-4" />
-              </div>
-              <div className="min-w-0">
-                <div className="text-xs font-semibold text-fd-foreground">{title}</div>
-                <div className="text-[11px] text-fd-muted-foreground">{subtitle}</div>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* Center Zay Commerce Admin + Overlapping Storefront Phone */}
-        <div className="relative w-full max-w-[740px] pr-3 pb-8 sm:pr-12 sm:pb-10">
-          {/* Zay Commerce Admin Window */}
-          <div className="overflow-hidden rounded-2xl border border-fd-border bg-white text-left shadow-2xl dark:bg-neutral-950">
+      {/* Zay Commerce Admin Console + Overlapping Storefront Phone */}
+      <div className="relative w-full pr-3 pb-7 sm:pr-7 sm:pb-9">
+        {/* Zay Commerce Admin Window */}
+        <div className="overflow-hidden rounded-2xl border border-fd-border/90 bg-white text-left shadow-2xl ring-1 ring-black/5 dark:bg-neutral-950 dark:ring-white/10">
             <div className="flex">
               {/* Left Sidebar (matches Zay Commerce screenshot) */}
               <aside className="hidden w-40 shrink-0 flex-col justify-between border-r border-fd-border bg-white p-3 sm:flex dark:bg-neutral-950">
@@ -314,7 +269,7 @@ export function HeroShowcase() {
           </div>
 
           {/* Overlapping Mobile Storefront Phone (matches Storefront screenshot with 4 square cards) */}
-          <div className="absolute right-0 bottom-0 w-[178px] overflow-hidden rounded-[22px] border-[3px] border-neutral-900 bg-white text-left shadow-2xl sm:w-[234px] sm:rounded-[28px] dark:border-neutral-700 dark:bg-neutral-950">
+          <div className="absolute right-0 bottom-0 w-[164px] overflow-hidden rounded-[20px] border-[3px] border-neutral-900 bg-white text-left shadow-2xl sm:w-[206px] sm:rounded-[26px] dark:border-neutral-700 dark:bg-neutral-950">
             {/* Top Mobile Nav */}
             <div className="flex items-center justify-between border-b border-fd-border px-2.5 py-2 sm:px-3">
               <Menu className="h-3 w-3 text-fd-muted-foreground" />
@@ -379,25 +334,6 @@ export function HeroShowcase() {
             </div>
           </div>
         </div>
-
-        {/* Right floating Tech Stack badge (desktop) */}
-        <div className="hidden w-40 shrink-0 flex-col items-center rounded-2xl border border-fd-border bg-fd-background/95 p-4 text-center shadow-sm backdrop-blur xl:flex">
-          <div className="flex items-center justify-center gap-2">
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-neutral-950 font-mono text-[11px] font-bold text-white dark:bg-white dark:text-neutral-950">
-              TS
-            </span>
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-sky-500/15 font-mono text-[11px] font-bold text-sky-600 dark:text-sky-400">
-              RN
-            </span>
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-amber-400/20 font-mono text-[11px] font-bold text-amber-700 dark:text-amber-300">
-              N
-            </span>
-          </div>
-          <p className="mt-2.5 text-[11px] leading-snug text-fd-muted-foreground">
-            Works with your favorite TypeScript stack
-          </p>
-        </div>
       </div>
-    </div>
   );
 }
