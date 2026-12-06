@@ -1,6 +1,6 @@
 ---
 title: Auth & RBAC
-description: Isolate Admin and Customer auth with RBAC role permissions.
+description: Enforce strict isolation between Admin Console and Storefront Better Auth instances, configure publishable and secret API keys, and restrict admin endpoints with RBAC permission scopes.
 ---
 
 ZayJS runs **one real authentication system** across development and production (zero dev-only bypass headers) with **strict actor isolation** between staff and shoppers.
@@ -17,9 +17,9 @@ A customer session cookie can **never** authenticate against `/admin/*`, and an 
 ## Cookies & Bearer
 
 Both auth instances enable Better Auth's `bearer()` plugin:
-- **Web browsers** use HTTP-only cookies automatically (`credentials: "include"`).
-- **React Native / mobile apps** receive a session token in the `set-auth-token` response header on sign-in/sign-up and send `Authorization: Bearer <token>` on subsequent requests (handled automatically by `@zay/js-sdk`).
-- **Server-to-server scripts** authenticate `/admin/*` via `Authorization: Bearer sk_zay_*` and scope `/store/*` sales channels via `x-publishable-api-key: pk_zay_*`.
+- **Web Browsers (`credentials: "include"`)** — Storefront and Admin web apps authenticate with HTTP-only cookies automatically so session tokens are never exposed to client-side JavaScript.
+- **React Native / Mobile Apps** — Receive a session token in the `set-auth-token` response header on sign-in or sign-up and automatically attach `Authorization: Bearer <token>` via `@zay/js-sdk`.
+- **Server-to-Server Scripts** — Authenticate `/admin/*` requests with `Authorization: Bearer sk_zay_*` secret keys and scope `/store/*` sales channels with `x-publishable-api-key: pk_zay_*`.
 
 ## Staff & Invites
 

@@ -1,9 +1,9 @@
 ---
 title: Plugin System
-description: Extend storage, queues, payments, and Admin UI from zay.config.ts.
+description: Extend ZayJS infrastructure—such as BullMQ Redis queues (@zay/queue-bullmq) and custom storage, payment, or notification provider adapters—via ZayPlugin packages configured in zay.config.ts without modifying core.
 ---
 
-Plugins hook into ZayJS purely through `zay.config.ts`—never edit `@zay/core`, `@zay/admin`, or `@zay/storefront`.
+Plugins hook into ZayJS purely through `zay.config.ts`—never edit `@zay/core`, `@zay/admin`, or `@zay/storefront`. Today, **`@zay/queue-bullmq`** is the implemented official plugin in `plugins/`, while `@zay/storage-s3` and `@zay/notify-email` are **planned**.
 
 ## Config Setup
 
@@ -11,26 +11,15 @@ Declare plugins in `zay.config.ts` with `{ resolve, options }`:
 
 ```ts
 export default defineConfig({
-  providers: {
-    storage: "s3",
-  },
   plugins: [
-    {
-      resolve: "@zay/storage-s3",
-      options: { bucket: process.env.S3_BUCKET!, region: "ap-southeast-1" },
-    },
-    {
-      resolve: "@zay/queue-bullmq",
-      options: { redisUrl: process.env.REDIS_URL! },
-    },
-    {
-      resolve: "@zay/notify-email",
-      options: {
-        transport: "resend",
-        apiKey: process.env.RESEND_API_KEY!,
-        from: "Zay Store <orders@example.com>",
-      },
-    },
+    ...(process.env.REDIS_URL
+      ? [
+          {
+            resolve: "@zay/queue-bullmq",
+            options: { redisUrl: process.env.REDIS_URL },
+          },
+        ]
+      : []),
   ],
 });
 ```
@@ -39,12 +28,12 @@ export default defineConfig({
 
 | Kind | Interface | Fallback | Examples |
 |---|---|---|---|
-| `storage` | `StorageProvider` | `local-disk` | `@zay/storage-s3`, R2, MinIO, GCS |
-| `payment` | `PaymentProvider` | `manual` | Stripe, KBZPay, WavePay, 2C2P |
-| `notification` | `NotificationProvider` | `console` | `@zay/notify-email`, Resend, SendGrid, SMTP, SMSPoh |
-| `search` | `SearchProvider` | `basic-search` | Meilisearch, Algolia, Typesense |
-| `fulfillment` | `FulfillmentProvider` | `flat-rate` | Shippo, EasyPost, DHL, local couriers |
-| `tax` | `TaxProvider` | `flat-rate-tax` | Avalara, TaxJar, Stripe Tax |
+| `storage` | `StorageProvider` | `local-disk` | `@zay/storage-s3` *(planned)*, custom S3/R2/MinIO adapter |
+| `payment` | `PaymentProvider` | `manual` | Custom Stripe, KBZPay, WavePay, 2C2P adapter |
+| `notification` | `NotificationProvider` | `console` | `@zay/notify-email` *(planned)*, custom Resend/SendGrid/SMTP adapter |
+| `search` | `SearchProvider` | `basic` | Custom Meilisearch, Algolia, Typesense adapter |
+| `fulfillment` | `FulfillmentProvider` | `flat-rate` | Custom Shippo, EasyPost, DHL, local courier adapter |
+| `tax` | `TaxProvider` | `flat-rate-tax` | Custom Avalara, TaxJar, Stripe Tax adapter |
 
 ## Extension Points
 
@@ -128,18 +117,18 @@ export default definePlugin({
 
 <Cards>
   <Card
-    title="S3 Storage Plugin"
-    description="AWS S3, Cloudflare R2, and MinIO uploads with presign URLs."
-    href="/docs/plugins/storage-s3"
-  />
-  <Card
-    title="BullMQ Plugin"
-    description="Redis queues, DLQ retries, repeatable cron, and shared rate limits."
+    title="BullMQ Plugin (Implemented)"
+    description="Replace single-node PostgreSQL queues with Redis 7 + BullMQ for distributed webhooks, DLQ replay, repeatable cron, and rate limits."
     href="/docs/plugins/queue-bullmq"
   />
   <Card
-    title="Email Notifications"
-    description="Transactional emails for orders, shipments, invites, and password resets."
+    title="S3 Storage Plugin (Planned)"
+    description="Planned specification for uploading and serving product media on AWS S3, Cloudflare R2, MinIO, or DigitalOcean Spaces."
+    href="/docs/plugins/storage-s3"
+  />
+  <Card
+    title="Email Notifications (Planned)"
+    description="Planned specification for delivering transactional order, shipment, staff invite, and password reset emails via Resend, SendGrid, or SMTP."
     href="/docs/plugins/notify-email"
   />
 </Cards>

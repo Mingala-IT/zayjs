@@ -1,5 +1,6 @@
 {
   "title": "Plugins",
+  "description": "Official ZayCore infrastructure plugins (ZayPlugin) for S3 storage, BullMQ Redis queues, transactional email, and plugin authoring.",
   "pages": [
     "index",
     "storage-s3",

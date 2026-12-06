@@ -1,6 +1,6 @@
 ---
 title: Scale & Queues
-description: Start single-node with PostgreSQL, then scale with BullMQ workers.
+description: Run ZayJS on a single Node.js process backed by PostgreSQL outbox and cron tables, then scale horizontally across worker replicas using @zay/queue-bullmq and Redis.
 ---
 
 `@zay/core` runs single-node out of the box with **zero Redis or BullMQ dependencies**. When you scale to multiple replicas, enable `@zay/queue-bullmq` in `zay.config.ts`.

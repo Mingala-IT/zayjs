@@ -1,15 +1,15 @@
 ---
 title: Domain Isolation
-description: Decouple commerce modules with defineLink pivots and remoteQuery.graph().
+description: Learn how ZayJS prevents cross-domain foreign-key coupling by keeping commerce module tables independent and connecting records through defineLink pivots and batched remoteQuery.graph() queries.
 ---
 
 In a monolithic backend, tables tangle with foreign keys across unrelated domains. ZayJS prevents coupling by enforcing **strict domain isolation**.
 
 ## Isolation Rules
 
-- Each domain owns its own Drizzle schema (`packages/db/src/schemas/<module>.ts`) and service (`packages/core/src/modules/<module>/`).
-- Domain services **never** import another module's tables or run cross-module SQL joins directly.
-- Cross-module relationships route through **`defineLink(...)`** pivot tables with zero cross-module SQL `FOREIGN KEY` constraints.
+- **Dedicated Schema & Service** — Each domain owns its own Drizzle schema (`packages/db/src/schemas/<module>.ts`) and service (`packages/core/src/modules/<module>/`), keeping tables and business logic self-contained.
+- **Zero Cross-Module Imports** — Domain services never import another module's Drizzle tables or execute cross-module SQL `JOIN`s directly, preventing schema changes in one module from breaking another.
+- **Link Pivots Instead of Foreign Keys** — Cross-module relationships route through `defineLink(...)` pivot tables managed by `LinkRegistry` with zero cross-module SQL `FOREIGN KEY` constraints.
 
 ## RemoteQuery v2 Graphs
 

@@ -1,6 +1,6 @@
 ---
 title: Saga Workflows
-description: Run durable workflows with step checkpoints, retries, and rollbacks.
+description: Orchestrate multi-step commerce operations such as cart completion, fulfillment, refunds, and exchanges with durable step checkpoints, retries, and automatic reverse-order compensation on failure.
 ---
 
 Multi-step operations like checkout must never leave partial state when a downstream call fails. ZayJS orchestrates them with **`WorkflowEngine`**, persisting step checkpoints and running LIFO compensations automatically.
@@ -29,9 +29,9 @@ const reserveStockStep = createStep(
 
 `WorkflowEngine` checkpoints every step in `workflow_step_execution` alongside `activeStep` and `lastHeartbeatAt`:
 
-- **Safe Crash Resume**: Re-run an interrupted run via `{ resumeExecutionId }` without repeating completed steps.
-- **Automatic Stale Recovery**: A built-in 5-minute cron (`zay:workflow-recovery`) compensates or marks abandoned `"running"` workflows cleanly.
-- **Manual Recovery**: Admins can inspect steps and trigger LIFO compensation via `POST /admin/workflows/executions/:id/compensate` or `zay.admin.workflows`.
+- **Safe Crash Resume** — Re-run an interrupted workflow via `{ resumeExecutionId }` so `WorkflowEngine` skips already-checkpointed steps and continues from the exact point of interruption.
+- **Automatic Stale Recovery** — A built-in 5-minute cron job (`zay:workflow-recovery`) scans abandoned `"running"` executions whose heartbeats expired and triggers LIFO compensation automatically.
+- **Manual Recovery** — Operators can inspect per-step execution history and trigger reverse-order rollback manually via `POST /admin/workflows/executions/:id/compensate` or `zay.admin.workflows`.
 
 ## Order-First Checkout
 

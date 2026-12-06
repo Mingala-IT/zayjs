@@ -1,5 +1,6 @@
 {
   "title": "Development",
+  "description": "Testing standards, workspace build and CI pipelines, package creation conventions, and contribution guidelines for ZayJS.",
   "pages": [
     "testing",
     "building-and-ci",

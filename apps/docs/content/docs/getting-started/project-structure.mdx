@@ -1,6 +1,6 @@
 ---
 title: Project Structure
-description: Monorepo layout across apps, packages, and first-party plugins.
+description: Navigate the ZayJS pnpm workspace layout across deployable applications, foundation and SDK packages, official infrastructure plugins, and custom business module directories with clear dependency boundaries.
 ---
 
 ZayJS is organized as a **pnpm workspace** monorepo so core commerce logic, persistence, UI components, SDKs, plugins, and applications remain cleanly decoupled.
@@ -17,17 +17,17 @@ zayjs-framework/
 ├── packages/
 │   ├── config/         # @zay/config — Env loading, ports, CORS, origin helpers
 │   ├── utils/          # @zay/utils — Currency, handle, order, and SemVer helpers
-│   ├── types/          # @zay/types — DTOs, provider contracts, plugin types
+│   ├── types/          # @zay/types — DTOs, provider contracts, plugin & module types
+│   ├── module-sdk/     # @zay/module-sdk — SDK for custom business modules (defineModule)
 │   ├── db/             # @zay/db — Drizzle schemas, migrations, repositories, RemoteQuery
 │   ├── core/           # @zay/core — Commerce kernel, services, Saga workflows, RBAC
 │   ├── js-sdk/         # @zay/js-sdk — Typed HTTP client for web, mobile, and server
 │   ├── admin-sdk/      # @zay/admin-sdk — Admin widget/route extension & RBAC helpers
 │   ├── ui/             # @zay/ui — Base UI + Tailwind v4 component system (ZayUI)
-│   └── create-plugin/  # create-zay-plugin — Plugin scaffolding CLI
+│   ├── create-module/  # create-zay-module — Custom business module scaffolding CLI
+│   └── create-plugin/  # create-zay-plugin — Infrastructure plugin scaffolding CLI
 ├── plugins/
-│   ├── notify-email/   # @zay/notify-email — Resend, SendGrid, and SMTP email plugin
-│   ├── queue-bullmq/   # @zay/queue-bullmq — Redis + BullMQ scale plugin
-│   └── storage-s3/     # @zay/storage-s3 — S3-compatible object storage plugin
+│   └── queue-bullmq/   # @zay/queue-bullmq — Redis + BullMQ horizontal scale plugin
 ├── zay.config.ts       # Root plugin and runtime configuration
 ├── AGENTS.md           # Engineering and testing constitution
 └── package.json        # Workspace scripts and packageManager (pnpm@8.15.9)
@@ -35,10 +35,10 @@ zayjs-framework/
 
 ## Dependency Direction
 
-- **Foundation contracts**: `@zay/types`, `@zay/config`, and `@zay/utils` sit at the base with zero runtime framework coupling.
-- **Persistence & Kernel**: `@zay/db` owns PostgreSQL schemas and repositories; `@zay/core` implements domain services, workflows, and HTTP routers.
-- **Plugins**: `@zay/notify-email`, `@zay/queue-bullmq`, and `@zay/storage-s3` depend on `@zay/types` (never internal `@zay/core` or `@zay/db` internals).
-- **Applications**: `@zay/admin` and `@zay/storefront` communicate with `@zay/server` strictly through `@zay/js-sdk` and render components from `@zay/ui`.
+- **Foundation Contracts** — `@zay/types`, `@zay/config`, and `@zay/utils` sit at the base layer with zero framework coupling so server, browser, and mobile code share identical types and helpers.
+- **Persistence & Kernel** — `@zay/db` owns Drizzle schemas, migrations, and repositories, while `@zay/core` implements domain services, Saga workflows, Better Auth, RBAC, and Hono routers.
+- **Plugins & Custom Modules** — Official infrastructure plugins (`ZayPlugin`) depend only on `@zay/types`, and custom business modules (`ZayModule`) use `@zay/module-sdk` rather than internal `@zay/core` or `@zay/db` internals.
+- **Applications** — `@zay/admin` and `@zay/storefront` communicate with `@zay/server` strictly through `@zay/js-sdk` and render shared interface primitives from `@zay/ui`.
 
 ## Related Documentation
 

@@ -1,6 +1,6 @@
 ---
 title: Production Deploy
-description: Checklist for running single-node servers or scaled BullMQ clusters.
+description: Prepare ZayJS for production across single-node PostgreSQL deployments or multi-replica clusters with Redis BullMQ workers, TLS origins, secrets rotation, and health checks.
 ---
 
 Verify every item below before going live.
@@ -30,12 +30,12 @@ Ensure Redis uses `maxmemory-policy noeviction` so queued webhooks and cron jobs
 
 ## Pod Topology
 
-- **Web Pods (`WORKER_MODE=web`)**: Serve `/store/*`, `/admin/*`, and `/auth/*` behind a load balancer.
-- **Worker Pods (`WORKER_MODE=worker`)**: Process BullMQ `zay-webhooks` and `zay-cron` jobs.
-- **Object Storage**: Enable `@zay/storage-s3` (S3 or R2) so uploads persist across container restarts.
+- **Web Pods (`WORKER_MODE=web`)** — Serve HTTP traffic for `/store/*`, `/admin/*`, and `/auth/*` behind a load balancer without running background cron or webhook consumers.
+- **Worker Pods (`WORKER_MODE=worker`)** — Run BullMQ `zay-webhooks` and `zay-cron` consumers independently so heavy background retries never compete with storefront checkout latency.
+- **Object Storage (`StorageProvider`)** — For multi-pod deployments, register a custom S3/R2 `StorageProvider` plugin (or the planned `@zay/storage-s3` package) instead of local disk so uploaded media survives container restarts.
 
 ## Health Checks
 
-- Point load balancer probes to **`GET /health`**.
-- Run **`pnpm db:migrate`** before rolling new containers.
-- Monitor **`GET /admin/queues/stats`** for failed webhook jobs.
+- **Readiness & Liveness Probes (`GET /health`)** — Point load balancer and Kubernetes health checks to `GET /health` (and `GET /health/ready` for database readiness) before routing traffic.
+- **Zero-Downtime Migrations (`pnpm db:migrate`)** — Apply Drizzle schema migrations before rolling new application containers so running code never queries missing columns.
+- **Queue Observability (`GET /admin/queues/stats`)** — Monitor active, delayed, and dead-letter webhook job counts so delivery failures are caught and replayed quickly.

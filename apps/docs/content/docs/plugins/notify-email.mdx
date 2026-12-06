@@ -1,9 +1,13 @@
 ---
-title: Email Plugin
-description: Send transactional emails via Resend, SendGrid, or SMTP.
+title: Email Plugin (Planned)
+description: Planned @zay/notify-email plugin specification for replacing the built-in console logger with Resend, SendGrid, or SMTP transactional email delivery via NotificationProvider for orders and auth flows.
 ---
 
-`@zay/notify-email` replaces the built-in console logger with real transactional email delivery for orders, shipments, staff invites, and password resets.
+<Callout type="warn" title="Planned Plugin (Not Yet Implemented in Workspace)">
+  `@zay/notify-email` is a **planned** official plugin and is not yet present under `plugins/` in this repository. Today, `@zay/core` ships with `ConsoleNotificationProvider` (`"console"`), or you can register a custom `NotificationProvider` via `definePlugin`.
+</Callout>
+
+`@zay/notify-email` is designed to replace the built-in console logger with transactional email delivery for orders, shipments, staff invites, and password resets.
 
 ## Transport Setup
 

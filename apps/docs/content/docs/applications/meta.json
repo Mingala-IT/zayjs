@@ -1,5 +1,6 @@
 {
   "title": "Applications",
+  "description": "Deployable ZayJS applications for the Hono API server, merchant Admin Console, Next.js Storefront, and Fumadocs portal.",
   "pages": [
     "index",
     "server",

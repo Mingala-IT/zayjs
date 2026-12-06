@@ -1,6 +1,6 @@
 ---
 title: Introduction
-description: Open-source TypeScript commerce engine with Admin, Storefront, SDK, UI system, and plugins.
+description: Overview of the ZayJS open-source TypeScript commerce framework, covering the core Hono API, Drizzle PostgreSQL layer, Admin Console, Next.js Storefront, official infrastructure plugins, and custom business module SDK.
 ---
 
 **ZayJS** is an open-source headless commerce framework written in **TypeScript**.
@@ -9,33 +9,33 @@ It ships with a Hono API backed by PostgreSQL + Drizzle ORM, a Vite + React 19 A
 
 ## What You Get
 
-- **Modular Database**: Core schemas stay isolated in `@zay/db` and custom modules own their own `mod_*` tables and auditable migrations.
-- **Custom Business Modules**: Build Restaurant, Booking, Loyalty, or Subscription modules with `@zay/module-sdk` and `create-zay-module`.
-- **Official Infrastructure Plugins**: Enable S3 storage, BullMQ Redis queues, or email notifications via `zay.config.ts`.
-- **Safe Checkouts**: Multi-step Saga workflows in `@zay/core` roll back in reverse order if any step fails.
-- **Web & Mobile Ready**: Isolated Admin and Customer auth with web cookies, mobile Bearer tokens, and API keys.
+- **Modular Database** — Core commerce schemas stay isolated inside `@zay/db` without cross-domain foreign keys, while custom business modules own their own `mod_<slug>_*` tables and auditable SQL migrations.
+- **Custom Business Modules** — Build domain features such as Restaurant, Booking, Loyalty, or Subscriptions using `@zay/module-sdk` and `create-zay-module` without altering core framework files.
+- **Official Infrastructure Plugins** — Swap distributed Redis queues (`@zay/queue-bullmq`) or custom storage/email providers (`ZayPlugin`) directly from `zay.config.ts` (`@zay/storage-s3` and `@zay/notify-email` are planned).
+- **Safe Checkouts** — Multi-step Saga workflows in `@zay/core` persist step checkpoints and automatically run compensating rollbacks in reverse order if payment, inventory, or fulfillment fails.
+- **Web & Mobile Ready** — Separate Better Auth instances isolate Admin and Customer sessions while supporting HTTP-only web cookies, mobile Bearer tokens, and server API keys.
 
 ## Explore the Ecosystem
 
 <Cards>
   <Card
     title="Getting Started"
-    description="Install dependencies, configure PostgreSQL, and launch your first store."
+    description="Provision PostgreSQL, configure zay.config.ts, seed an admin user, and launch your first local store."
     href="/docs/getting-started/installation"
   />
   <Card
     title="Applications"
-    description="Explore @zay/server, @zay/admin, @zay/storefront, and @zay/docs."
+    description="Run and deploy @zay/server, the Vite Admin Console, the Next.js Storefront, and the Fumadocs portal."
     href="/docs/applications"
   />
   <Card
     title="Packages"
-    description="Reference @zay/core, @zay/db, @zay/ui, @zay/js-sdk, and foundation packages."
+    description="Explore @zay/core, @zay/db, @zay/ui, @zay/js-sdk, @zay/admin-sdk, @zay/types, @zay/config, and @zay/utils."
     href="/docs/packages"
   />
   <Card
     title="Plugins"
-    description="Configure @zay/notify-email, @zay/storage-s3, @zay/queue-bullmq, or build your own."
+    description="Enable official infrastructure plugins for S3 storage, BullMQ Redis queues, and email delivery without modifying core."
     href="/docs/plugins"
   />
 </Cards>

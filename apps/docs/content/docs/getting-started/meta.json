@@ -1,5 +1,6 @@
 {
   "title": "Getting Started",
+  "description": "Set up PostgreSQL, configure zay.config.ts, launch your first store, and explore the ZayJS monorepo layout.",
   "pages": [
     "installation",
     "first-store",

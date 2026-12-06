@@ -1,5 +1,6 @@
 {
   "title": "Reference",
+  "description": "HTTP API endpoints, request headers, OpenAPI schema details, and troubleshooting steps for common ZayJS configuration issues.",
   "pages": [
     "api-reference",
     "troubleshooting"

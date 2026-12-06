@@ -1,28 +1,28 @@
 ---
 title: Zay Admin (@zay/admin)
-description: Merchant operations dashboard built with Vite, React 19, and TanStack Query.
+description: Develop and deploy the Vite + React 19 merchant operations dashboard featuring TanStack Query, feature-scoped modules, Command Palette, and dynamic plugin/module UI discovery.
 ---
 
 `@zay/admin` (`apps/admin`) is the merchant dashboard for operating stores, managing catalogs, processing orders, and configuring platform settings.
 
 ## Responsibilities
 
-- Provide merchant UI across catalog, pricing, promotions, inventory, orders, customers, and settings.
-- Route all backend requests through `@zay/js-sdk` (no direct `fetch()` in feature components).
-- Enforce UI permission gates via `@zay/admin-sdk` and auto-mount plugin extensions via `virtual:zay-admin-extensions`.
+- **Merchant Operations UI** — Provides complete management screens across catalog, pricing, promotions, inventory, orders, customers, and store settings for day-to-day commerce operations.
+- **Typed SDK Transport** — Routes every backend request through `@zay/js-sdk` rather than raw `fetch()` calls so auth, headers, and error handling remain uniform.
+- **RBAC & Extension Mounting** — Enforces UI permission gates via `@zay/admin-sdk` and automatically mounts plugin and custom-module Admin extensions via `virtual:zay-admin-extensions`.
 
 ## Main Features
 
-- **Authentication & Team**: First-admin setup, login, password reset, team invitations, and RBAC role management.
-- **Catalog & Pricing**: Products, variants, collections, categories, price lists, promotions, and campaigns.
-- **Orders & Inventory**: Order timelines, split fulfillments, shipments, refunds, draft orders, and stock levels.
-- **Operations**: Regions, tax rates, shipping options, sales channels, API keys, webhooks, and workflow runs.
+- **Authentication & Team** — Supports first-run Super Admin setup, session login, password reset flows, staff email invitations, and role-based access control management.
+- **Catalog & Pricing** — Manage products, variants, collections, categories, region-aware price lists, percentage/fixed promotions, and promotional campaigns from one interface.
+- **Orders & Inventory** — Inspect order timelines, create split fulfillments and shipments, issue refunds, manage draft orders, and adjust multi-location stock levels.
+- **Operations & Platform** — Configure regions, tax rates, shipping options, sales channels, publishable/secret API keys, webhook endpoints, and Saga workflow run logs.
 
 ## Technology Stack & Integrations
 
-- **Stack**: Vite 6, React 19, React Router 7, TanStack Query, React Hook Form, Zod, Tailwind CSS v4
-- **Internal Dependencies**: `@zay/js-sdk`, `@zay/admin-sdk`, `@zay/ui`, `@zay/types`, `@zay/utils`, `@zay/config`
-- **Tailwind CSS v4**: Configured with `@source "../../../packages/ui/src";` to scan `@zay/ui` classes.
+- **Frontend Stack (`Vite 6`, `React 19`, `React Router 7`, `TanStack Query`, `React Hook Form`, `Zod`)** — Combines fast SPA bundling, client-side routing, cached server-state queries, and schema-validated merchant forms.
+- **Internal Dependencies (`@zay/js-sdk`, `@zay/admin-sdk`, `@zay/ui`, `@zay/types`, `@zay/utils`, `@zay/config`)** — Ensures typed API transport, RBAC UI gating, shared ZayUI primitives, and consistent currency/origin helpers.
+- **Tailwind CSS v4 Source Scanning** — Configured with `@source "../../../packages/ui/src";` so Tailwind v4 compiles utility classes used inside `@zay/ui` components automatically.
 
 ## Local Development
 
@@ -32,5 +32,5 @@ pnpm --filter @zay/admin dev
 
 ### Environment Variables
 
-- `ADMIN_PORT` (optional, default `5173`)
-- `VITE_ZAY_SERVER_URL` (optional explicit API base URL)
+- `ADMIN_PORT` *(optional, default `5173`)* — Local Vite development server port for `@zay/admin`.
+- `VITE_ZAY_SERVER_URL` *(optional)* — Explicit `@zay/server` base URL override when the API runs on a non-default host or port.

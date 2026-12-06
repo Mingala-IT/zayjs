@@ -1,5 +1,6 @@
 {
   "title": "Core Concepts",
+  "description": "Understand ZayJS architectural boundaries, domain isolation, module links, Saga workflows, provider interfaces, RBAC, scaling, and API stability.",
   "pages": [
     "architecture",
     "domain-isolation",
@@ -7,6 +8,7 @@
     "workflows",
     "providers",
     "auth-and-rbac",
-    "scale-and-queues"
+    "scale-and-queues",
+    "stability-policy"
   ]
 }

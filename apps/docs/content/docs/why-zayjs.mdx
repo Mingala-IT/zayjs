@@ -1,6 +1,6 @@
 ---
 title: Why ZayJS
-description: Full TypeScript commerce ownership without SaaS locks or limits.
+description: Compare ZayJS against hosted SaaS platforms and custom builds to understand how its modular TypeScript engine, multi-currency math, Saga rollbacks, and isolated extension model prevent vendor lock-in.
 ---
 
 Hosted SaaS platforms are fast to launch, but they block you the moment you need custom pricing formulas, regional payment wallets, multi-warehouse stock rules, or a native mobile app. On the other hand, building commerce from scratch forces your team to spend months reinventing carts, idempotency, tax rules, RBAC permissions, and webhook retries.
@@ -17,25 +17,25 @@ Hosted SaaS platforms are fast to launch, but they block you the moment you need
 
 ## Built for Any Market
 
-- **Any Currency**: Handles 0-, 2-, and 3-decimal currencies (`MMK`, `JPY`, `USD`, `KWD`) cleanly with `@zay/utils`.
-- **Local Gateways**: Run Stripe alongside regional wallets (KBZPay, WavePay, 2C2P) without touching core checkout code.
-- **Web + Mobile**: One API serves your Next.js Storefront, React Native apps, and internal ERP tools.
+- **Any Currency** — Stores amounts as integer minor units and formats 0-, 2-, and 3-decimal currencies (`MMK`, `JPY`, `USD`, `KWD`) accurately via `@zay/utils`.
+- **Local Gateways** — Run Stripe alongside regional payment wallets such as KBZPay, WavePay, or 2C2P by registering custom `PaymentProvider` adapters without modifying core checkout workflows.
+- **Web + Mobile** — Serve your Next.js Storefront, React Native mobile apps, and internal ERP integrations from one typed HTTP API and `@zay/js-sdk` client.
 
 ## Built for Engineering Teams
 
-- **Zero Lock-In**: Built on Hono, Drizzle ORM, PostgreSQL, and Better Auth. Deploy on any VPS, Docker cluster, or cloud.
-- **Upgrade-Safe Plugins**: Build Reviews, Loyalty, or custom fulfillment inside isolated plugins instead of hacking core files.
-- **Reliable Operations**: Checkouts use `Idempotency-Key` guards and automatic Saga rollbacks. Webhooks track every delivery in an outbox table with optional BullMQ DLQ retries.
+- **Zero Lock-In** — Built on standard TypeScript, Hono, Drizzle ORM, PostgreSQL, and Better Auth so you can self-host on any VPS, container orchestrator, or cloud provider.
+- **Upgrade-Safe Extensions** — Implement custom business capabilities in isolated `ZayModule` packages (`@zay/module-sdk`) or infrastructure adapters in `ZayPlugin` packages instead of forking core files.
+- **Reliable Operations** — Guard checkout requests with `Idempotency-Key` locks, roll back failed multi-step mutations via Saga workflows, and persist webhook deliveries in an outbox table with optional BullMQ DLQ retries.
 
 <Cards>
   <Card
     title="Installation"
-    description="Set up PostgreSQL and run API, Admin, and Storefront locally."
+    description="Provision PostgreSQL, install monorepo dependencies, run Drizzle migrations, and boot the API, Admin, and Storefront locally."
     href="/docs/getting-started/installation"
   />
   <Card
     title="Architecture"
-    description="See how isolated modules, workflows, and plugins fit together."
+    description="Inspect the 6-layer monorepo boundary rules separating ZayCore, official infrastructure plugins, and custom business modules."
     href="/docs/concepts/architecture"
   />
 </Cards>

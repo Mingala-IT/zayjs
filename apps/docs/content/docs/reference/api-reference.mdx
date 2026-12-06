@@ -1,6 +1,6 @@
 ---
 title: API Reference
-description: HTTP endpoints and headers for Auth, Storefront, and Admin.
+description: Look up HTTP routes, authentication headers, idempotency keys, and OpenAPI 3.1 schema endpoints (/openapi.json) across Auth, Storefront (/store/*), and Admin (/admin/*) APIs.
 ---
 
 `@zay/server` serves an **OpenAPI 3.1** spec at `GET /openapi.json` and a health check at `GET /health`.
@@ -153,5 +153,3 @@ All resources below support standard `GET`, `POST`, `PATCH`, and `DELETE` operat
 | `GET` | `/admin/orders/:id/claims` | List damage or missing-item claims |
 | `POST` | `/admin/orders/:id/claims` | Create a refund or replacement claim |
 | `POST` | `/admin/orders/:id/claims/:claimId/resolve` | Mark an open claim resolved |
-| `POST` | `/admin/notify-email/test` | Send a test email (`@zay/notify-email`) |
-| `POST` | `/admin/storage-s3/presign` | Create presigned S3 upload URL (`@zay/storage-s3`) |

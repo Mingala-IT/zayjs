@@ -1,6 +1,6 @@
 ---
 title: Module Links and Remote Queries
-description: Decoupled cross-domain relationships using defineLink and RemoteQueryEngine.
+description: Define many-to-many pivot relationships between isolated core modules or custom modules with defineLink() and resolve cross-domain data in batched queries using RemoteQueryEngine.
 ---
 
 In ZayJS, commerce modules never import each other's Drizzle tables or execute cross-module SQL `JOIN`s directly. Instead, relationships are declared as link pivots with `defineLink(...)` and queried through `RemoteQueryEngine`.
@@ -38,9 +38,9 @@ const orders = await ctx.remoteQuery.graph<{
 
 ## Supported Capabilities
 
-- Nested graph traversal (for example `variants.price_set`).
-- Operator filters (`$in`, `$gt`, `$contains`).
-- Dot-path field projection, multi-key sorting, and paginated queries (`graphWithCount`).
+- **Nested Graph Traversal** — Resolve multi-hop relationships (such as `variants.price_set`) in batched queries so callers fetch related data across domains without N+1 round trips.
+- **Operator Filters** — Filter root and linked records using comparison and search operators including `$in`, `$gt`, and `$contains` directly inside `remoteQuery.graph(...)` and `graphWithCount(...)`.
+- **Projections, Sorting & Pagination** — Select specific dot-path fields, apply multi-key sorting, and return `{ data, count }` pages via `graphWithCount` without leaking SQL internals.
 
 ## Related Documentation
 

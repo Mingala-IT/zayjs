@@ -1,15 +1,15 @@
 ---
 title: Installation
-description: Set up PostgreSQL and run ZayJS locally in minutes.
+description: Clone the ZayJS monorepo, provision PostgreSQL, apply Drizzle schema migrations, seed sample data, and start Zay Server, Admin Console, and Storefront locally in development mode.
 ---
 
 Follow these steps to run the API server, Admin Console, and Storefront locally.
 
 ## Prerequisites
 
-- **Node.js** `20+` and **pnpm** `8+`
-- **PostgreSQL 18** running locally or in Docker
-- **Redis 7** *(optional — only needed with `@zay/queue-bullmq`)*
+- **Node.js `20+` & pnpm `8+`** — Required to run the TypeScript toolchain, workspace scripts, and Hono server runtime across all monorepo packages.
+- **PostgreSQL `18`** — Stores all commerce tables, Drizzle migration state, transactional outbox events, and single-node cron jobs locally or inside Docker.
+- **Redis `7` *(Optional)*** — Only needed when enabling `@zay/queue-bullmq` for multi-replica webhook queues, dead-letter replay, repeatable cron coordination, and shared rate limiting.
 
 <Steps>
 

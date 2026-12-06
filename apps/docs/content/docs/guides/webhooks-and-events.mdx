@@ -1,13 +1,13 @@
 ---
 title: Webhooks & Events
-description: Verify webhook signatures and subscribe to domain events.
+description: Subscribe to domain events inside plugins or custom modules, verify HMAC-SHA256 webhook signatures in external receivers, and inspect outbox retries and dead-letter queues.
 ---
 
 Every outbound webhook from ZayJS's BullMQ `zay-webhooks` worker includes:
 
-- `X-Zay-Event` — Event name (e.g., `order.placed`)
-- `X-Zay-Delivery-Id` — Unique outbox event ID (use for receiver deduplication)
-- `X-Zay-Signature` — `t=<unix_timestamp>,v1=<hmac_sha256_hex>`
+- `X-Zay-Event` — Domain event name (for example `order.placed` or `fulfillment.shipped`) so your webhook receiver can route incoming payloads to the right handler.
+- `X-Zay-Delivery-Id` — Unique outbox event ID generated per event emission; store and check this ID in your receiver for idempotent deduplication across retries.
+- `X-Zay-Signature` — Timestamped HMAC-SHA256 signature formatted as `t=<unix_timestamp>,v1=<hmac_sha256_hex>` so receivers can verify payload authenticity and reject stale replay attempts.
 
 ## Verify Signature
 

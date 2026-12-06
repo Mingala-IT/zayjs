@@ -1,6 +1,8 @@
 {
   "title": "Guides",
+  "description": "End-to-end implementation guides for custom business modules, multi-currency regions, React Native apps, webhooks, and production deployment.",
   "pages": [
+    "custom-modules",
     "multi-currency-regions",
     "mobile-react-native",
     "webhooks-and-events",

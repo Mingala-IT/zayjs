@@ -8,7 +8,8 @@
     "build": "fumadocs-mdx && next build",
     "start": "next start -p 3001",
     "postinstall": "fumadocs-mdx",
-    "typecheck": "fumadocs-mdx && tsc --noEmit"
+    "typecheck": "node scripts/verify-docs.mjs && fumadocs-mdx && tsc --noEmit",
+    "verify": "node scripts/verify-docs.mjs"
   },
   "dependencies": {
     "@zay/ui": "workspace:*",

@@ -1,6 +1,6 @@
 ---
 title: Applications Overview
-description: Production-ready server, merchant admin, storefront, and documentation apps in ZayJS.
+description: "Overview of the four deployable applications under apps/: the Hono API server (@zay/server), merchant Admin Console (@zay/admin), Next.js Storefront (@zay/storefront), and Fumadocs portal (@zay/docs)."
 ---
 
 ZayJS includes four applications under `apps/`:
@@ -13,8 +13,24 @@ ZayJS includes four applications under `apps/`:
 | **Zay Docs** | `@zay/docs` | Next.js 15, Fumadocs v15 | `3001` |
 
 <Cards>
-  <Card title="Zay Server" description="Hono HTTP API runtime and worker entrypoint." href="/docs/applications/server" />
-  <Card title="Zay Admin" description="Merchant operations dashboard." href="/docs/applications/admin" />
-  <Card title="Zay Storefront" description="Customer-facing Next.js 15 storefront." href="/docs/applications/storefront" />
-  <Card title="Zay Docs" description="Fumadocs ecosystem documentation hub." href="/docs/applications/docs" />
+  <Card
+    title="Zay Server"
+    description="Boot the Hono HTTP API, load zay.config.ts plugins and custom modules, run migrations, and execute background workers."
+    href="/docs/applications/server"
+  />
+  <Card
+    title="Zay Admin"
+    description="Manage products, orders, inventory, promotions, and RBAC settings in a Vite + React 19 + TanStack Query merchant console."
+    href="/docs/applications/admin"
+  />
+  <Card
+    title="Zay Storefront"
+    description="Serve a customer-facing Next.js 15 App Router storefront powered by @zay/js-sdk, @zay/ui, and cookie sessions."
+    href="/docs/applications/storefront"
+  />
+  <Card
+    title="Zay Docs"
+    description="Browse and maintain the Next.js 15 + Fumadocs v15 developer documentation site with full-text search."
+    href="/docs/applications/docs"
+  />
 </Cards>

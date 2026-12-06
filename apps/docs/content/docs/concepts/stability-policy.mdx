@@ -1,6 +1,6 @@
 ---
 title: Stability Policy
-description: Public vs. internal API guarantees, SemVer rules, and supported runtimes.
+description: Review SemVer compatibility guarantees, public versus internal exports across ZayJS packages, plugin and module deprecation windows, and supported Node.js and PostgreSQL runtimes.
 ---
 
 This policy defines compatibility guarantees for ZayJS framework packages and custom business modules.
@@ -16,8 +16,8 @@ This policy defines compatibility guarantees for ZayJS framework packages and cu
 
 ## Supported Runtimes
 
-- **Node.js**: `>=20.0.0` (compiled JS `dist/index.js` required in production; `.ts` source loading requires a TypeScript loader such as `tsx` in development)
-- **PostgreSQL**: `>=15` (with `pg_try_advisory_lock` support for module migrations)
+- **Node.js `>=20.0.0`** — Production deployments require compiled JS (`dist/index.js`) for modules and plugins; loading `.ts` source files directly in development requires a TypeScript loader such as `tsx`.
+- **PostgreSQL `>=15`** — Required for core commerce tables, JSONB metadata, row-level `FOR UPDATE` locking, and `pg_try_advisory_lock` coordination during custom module migrations.
 
 ## Compatibility & Deprecation
 

@@ -1,6 +1,6 @@
 ---
 title: Configuration
-description: Configure server environment variables and root zay.config.ts options.
+description: Configure environment variables, PostgreSQL connections, CORS and trusted origins, built-in provider defaults, official infrastructure plugins, and custom business modules in zay.config.ts for local or production runtimes.
 ---
 
 Configuration loads through `@zay/config` (`loadEnv()`) and merges with root `zay.config.ts`.
@@ -57,19 +57,15 @@ export default defineConfig({
     localStorageDir: env.storageDir,
   },
   plugins: [
-    // Declarative plugin resolution (no static import required):
-    // {
-    //   resolve: "@zay/storage-s3",
-    //   options: { bucket: process.env.S3_BUCKET!, region: process.env.S3_REGION! },
-    // },
-    // {
-    //   resolve: "@zay/notify-email",
-    //   options: {
-    //     transport: "resend",
-    //     apiKey: process.env.RESEND_API_KEY!,
-    //     from: "My Store <orders@example.com>",
-    //   },
-    // },
+    // Enable Redis + BullMQ automatically when REDIS_URL is configured:
+    ...(env.redisUrl
+      ? [
+          {
+            resolve: "@zay/queue-bullmq",
+            options: { redisUrl: env.redisUrl },
+          },
+        ]
+      : []),
   ],
 });
 ```

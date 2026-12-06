@@ -1,5 +1,6 @@
 {
   "title": "Client SDK",
+  "description": "Configure and use @zay/js-sdk for Storefront checkouts, Admin operations, typed errors, and React Native or server integrations.",
   "pages": [
     "index",
     "storefront-guide",

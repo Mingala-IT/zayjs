@@ -1,6 +1,6 @@
 ---
 title: Providers
-description: Pluggable provider interfaces for payments, fulfillment, tax, storage, notifications, and search.
+description: Swap payment gateways, fulfillment calculators, tax engines, file storage, notifications, and search backends by implementing ZayJS provider interfaces and registering them in zay.config.ts.
 ---
 
 ZayJS isolates external service integrations behind typed contracts in `@zay/types` and resolves them at runtime through `ProviderRegistry` in `@zay/core`.
@@ -14,8 +14,8 @@ Out of the box, `@zay/core` registers single-node defaults so you can develop lo
 | **Payment** | `ManualPaymentProvider` (`manual`) | Custom `PaymentProvider` plugin |
 | **Fulfillment** | `FlatRateFulfillmentProvider` (`flat-rate`) | Custom `FulfillmentProvider` plugin |
 | **Tax** | `FlatRateTaxProvider` (`flat-rate`) | Custom `TaxProvider` plugin |
-| **Storage** | `LocalDiskStorageProvider` (`local-disk`) | [`@zay/storage-s3`](/docs/plugins/storage-s3) |
-| **Notification** | `ConsoleNotificationProvider` (`console`) | [`@zay/notify-email`](/docs/plugins/notify-email) |
+| **Storage** | `LocalDiskStorageProvider` (`local-disk`) | [`@zay/storage-s3`](/docs/plugins/storage-s3) *(planned)* or custom `StorageProvider` |
+| **Notification** | `ConsoleNotificationProvider` (`console`) | [`@zay/notify-email`](/docs/plugins/notify-email) *(planned)* or custom `NotificationProvider` |
 | **Search** | `BasicSearchProvider` (`basic`) | Custom `SearchProvider` plugin |
 
 ## Registering a Provider in a Plugin

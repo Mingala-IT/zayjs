@@ -1,13 +1,13 @@
 ---
 title: "@zay/utils"
-description: Isomorphic currency, handle slugification, order formatting, and SemVer helpers.
+description: Use isomorphic helpers for 0-, 2-, and 3-decimal minor-unit currency conversion and formatting, handle slugification, order number formatting, error extraction, and SemVer range matching.
 ---
 
 `@zay/utils` (`packages/utils`) provides zero-dependency pure helpers shared across server and browser packages:
 
-- **Currency**: `toMajorAmount`, `toMinorAmount`, `formatCurrencyAmount`, `getCurrencyDecimals` (with zero-decimal `MMK`/`JPY` and three-decimal `BHD`/`KWD` support).
-- **Handles**: `slugifyHandle`, `isValidHandle` (Unicode/Myanmar-safe).
-- **Orders & SemVer**: `formatOrderNumber`, `parseSemver`, `compareSemver`, `satisfiesSemverRange`.
+- **Currency Math & Formatting** — Convert between minor integer units and major display amounts (`toMajorAmount`, `toMinorAmount`, `formatCurrencyAmount`, `getCurrencyDecimals`) with accurate 0-decimal (`MMK`, `JPY`) and 3-decimal (`BHD`, `KWD`) handling.
+- **Handle Slugification** — Generate, normalize, and validate URL-safe product, category, and collection handles (`slugifyHandle`, `isValidHandle`) with full Unicode and Myanmar script support for multilingual storefronts.
+- **Orders & SemVer** — Format human-readable order numbers (`formatOrderNumber`) and parse, compare, or match semantic version ranges (`parseSemver`, `compareSemver`, `satisfiesSemverRange`) during plugin and custom module loading.
 
 ## Development
 

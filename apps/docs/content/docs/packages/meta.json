@@ -1,5 +1,6 @@
 {
   "title": "Packages",
+  "description": "Modular TypeScript packages under packages/ covering the commerce kernel, Drizzle database layer, UI primitives, SDKs, contracts, and tooling.",
   "pages": [
     "index",
     "core",

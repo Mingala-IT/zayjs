@@ -1,15 +1,15 @@
 ---
 title: Zay Docs (@zay/docs)
-description: Developer documentation site built with Next.js 15 and Fumadocs.
+description: Run, author, and build the Fumadocs v15 and Next.js 15 documentation portal, including MDX content collections, sidebar meta configuration, and static search indexing.
 ---
 
 `@zay/docs` (`apps/docs`) powers the ZayJS documentation site using Fumadocs v15 and Next.js 15 App Router.
 
 ## Responsibilities
 
-- Compile MDX documentation under `content/docs/` using `fumadocs-mdx`.
-- Generate static pages and client/server search indexes at build time.
-- Render brand and preview components using `@zay/ui`.
+- **MDX Compilation** — Compiles all Markdown/MDX pages and category `meta.json` navigation trees under `content/docs/` using `fumadocs-mdx` with full TypeScript validation.
+- **Static Pages & Search Indexing** — Generates static HTML routes and client/server search indexes (`/api/search`) at build time for instant documentation lookup.
+- **Shared Brand & UI** — Renders ZayJS brand marks, interactive previews, and architecture visualizations using `@zay/ui` and Fumadocs UI tokens.
 
 ## Local Development
 

@@ -1,13 +1,13 @@
 ---
 title: "@zay/types"
-description: Shared TypeScript DTOs, provider interfaces, workflow types, and plugin contracts.
+description: Reference shared TypeScript contracts for commerce DTOs, provider interfaces, Saga workflow definitions, ZayPlugin infrastructure manifests, and ZayModule custom business module contracts across the monorepo.
 ---
 
 `@zay/types` (`packages/types`) is the shared contract package used across `@zay/db`, `@zay/core`, `@zay/js-sdk`, `@zay/admin-sdk`, plugins, and apps.
 
-- **Commerce DTOs**: Products, variants, carts, orders, fulfillments, payments, promotions, regions, inventory, and customers.
-- **Provider Contracts**: `PaymentProvider`, `FulfillmentProvider`, `TaxProvider`, `StorageProvider`, `NotificationProvider`, and `SearchProvider`.
-- **Plugin Contracts**: `definePlugin`, `ZayPlugin`, and SemVer `compatibility` metadata.
+- **Commerce DTOs** — Shared request/response types for products, variants, carts, orders, fulfillments, payments, promotions, regions, inventory, and customers so frontend SDKs and backend handlers stay type-synchronized.
+- **Provider Contracts** — Standard TypeScript interfaces (`PaymentProvider`, `FulfillmentProvider`, `TaxProvider`, `StorageProvider`, `NotificationProvider`, `SearchProvider`) that infrastructure plugins implement and register with `ProviderRegistry` in `@zay/core`.
+- **Plugin & Module Contracts** — Typed definitions (`definePlugin`, `ZayPlugin`, `ZayModule`, and SemVer `compatibility` metadata) enforced across official infrastructure plugins and private or public custom business modules.
 
 ## Development
 
