@@ -1,6 +1,9 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { promisify } from "node:util";
+import { pathToFileURL } from "node:url";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -528,5 +531,100 @@ describe("ModuleLoader & Module Lifecycle", () => {
 
     await expect(loader.startAll()).rejects.toThrow(/onStart failed/);
     expect(shutdownOrder).toEqual(["b", "a"]);
+  });
+
+  it("loads a compiled dist/index.js module in plain Node without tsx and rejects unbuilt .ts in production", async () => {
+    const tempDir = await mkdtemp(join(tmpdir(), "zay-node-prod-"));
+    const execFileAsync = promisify(execFile);
+    try {
+      // 1. Built compiled module (dist/index.js)
+      await mkdir(join(tempDir, "compiled-mod/dist"), { recursive: true });
+      await writeFile(
+        join(tempDir, "compiled-mod/package.json"),
+        JSON.stringify({ name: "compiled-mod", version: "1.0.0", type: "module" }),
+      );
+      await writeFile(
+        join(tempDir, "compiled-mod/dist/index.js"),
+        `export default function createCompiled(opts = {}) {
+          return {
+            manifest: { name: "compiled-mod", version: "1.0.0", distribution: "public" },
+            register(ctx) {
+              ctx.services.register("compiled.val", opts.val || "ok");
+            },
+          };
+        }\n`,
+      );
+
+      // 2. Plain Node subprocess (no tsx, no vitest) importing built @zay/core
+      const coreDistUrl = pathToFileURL(
+        resolve(process.cwd(), "dist/index.js"),
+      ).href;
+      const dbDistUrl = pathToFileURL(
+        resolve(process.cwd(), "../db/dist/index.js"),
+      ).href;
+      const sdkDistUrl = pathToFileURL(
+        resolve(process.cwd(), "../module-sdk/dist/index.js"),
+      ).href;
+      const honoUrl = pathToFileURL(
+        resolve(process.cwd(), "node_modules/hono/dist/index.js"),
+      ).href;
+
+      const runnerScript = `
+        import { Hono } from ${JSON.stringify(honoUrl)};
+        import { LinkRegistry } from ${JSON.stringify(dbDistUrl)};
+        import { ModuleRegistry } from ${JSON.stringify(sdkDistUrl)};
+        import { ModuleLoader, ModuleServiceRegistry, RbacService, ProviderRegistry, WorkflowEngine, CronScheduler } from ${JSON.stringify(coreDistUrl)};
+        const loader = new ModuleLoader({
+          coreVersion: "0.4.0",
+          sdkVersion: "0.1.0",
+          baseDir: ${JSON.stringify(tempDir)},
+          storeApp: new Hono(),
+          adminApp: new Hono(),
+          providers: new ProviderRegistry(),
+          workflows: new WorkflowEngine(),
+          events: { subscribe: () => () => {}, emit: async () => {} },
+          cron: new CronScheduler({ runWorker: false }),
+          rbac: new RbacService({}),
+          linkRegistry: new LinkRegistry([]),
+          remoteQuery: { graph: async () => [] },
+          coreServices: {},
+          mergedTables: {},
+          publicPluginConfig: {},
+          moduleRegistry: new ModuleRegistry(),
+          moduleServices: new ModuleServiceRegistry(),
+          adminExtensions: [],
+        });
+        const loaded = await loader.loadAll([{ resolve: "./compiled-mod", options: { val: "prod-ok" } }]);
+        await loader.startAll();
+        console.log(JSON.stringify({ name: loaded[0].name, val: loader.deps?.moduleServices?.get?.("compiled.val") ?? "loaded" }));
+        await loader.teardownAll();
+      `;
+      const runnerPath = join(tempDir, "run-plain-node.mjs");
+      await writeFile(runnerPath, runnerScript, "utf8");
+
+      const { stdout } = await execFileAsync(process.execPath, [runnerPath], {
+        env: { ...process.env, NODE_ENV: "production" },
+      });
+      expect(JSON.parse(stdout.trim()).name).toBe("compiled-mod");
+
+      // 3. Reject unbuilt .ts-only module when NODE_ENV=production
+      await mkdir(join(tempDir, "ts-only/src"), { recursive: true });
+      await writeFile(
+        join(tempDir, "ts-only/src/index.ts"),
+        `export default { manifest: { name: "ts-only", version: "1.0.0" } };`,
+      );
+      const prevEnv = process.env.NODE_ENV;
+      process.env.NODE_ENV = "production";
+      try {
+        const { loader } = createTestLoaderDeps(tempDir);
+        await expect(
+          loader.loadAll([{ resolve: "./ts-only" }]),
+        ).rejects.toThrow(/NODE_ENV=production/);
+      } finally {
+        process.env.NODE_ENV = prevEnv;
+      }
+    } finally {
+      await rm(tempDir, { recursive: true, force: true });
+    }
   });
 });

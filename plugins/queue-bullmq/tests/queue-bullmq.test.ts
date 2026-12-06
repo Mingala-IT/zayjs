@@ -64,4 +64,20 @@ describe("@zay/queue-bullmq", () => {
   it("throws when redisUrl is missing", () => {
     expect(() => queueBullMQPlugin({ redisUrl: "" })).toThrow(/redisUrl/i);
   });
+
+  it("removes scheduled jobs from underlying BullMQ queue on removeScheduler()", async () => {
+    const { BullMQCronAdapter } = await import("../src/cron-adapter.js");
+    const adapter = new BullMQCronAdapter({ redisUrl: "redis://127.0.0.1:6379" });
+    const removed: string[] = [];
+    (adapter as unknown as { queue: { removeJobScheduler: (id: string) => Promise<void>; close: () => Promise<void> } }).queue = {
+      async removeJobScheduler(id: string) {
+        removed.push(id);
+      },
+      async close() {},
+    };
+
+    await adapter.removeScheduler("restaurant:cleanup");
+    expect(removed).toEqual(["cron:restaurant:cleanup"]);
+    await adapter.close();
+  });
 });

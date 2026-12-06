@@ -4,11 +4,13 @@ import { allCoreTables } from "./schemas/index.js";
 
 export interface ZayQueryClient {
   query(sql: string, params?: unknown[]): Promise<{ rows: unknown[] }>;
+  exec?(sql: string): Promise<void>;
   release(): void;
 }
 
 export interface ZayQueryExecutor {
   query(sql: string, params?: unknown[]): Promise<{ rows: unknown[] }>;
+  exec?(sql: string): Promise<void>;
   connect?(): Promise<ZayQueryClient>;
 }
 
@@ -28,10 +30,16 @@ export function createDbClient<
   return {
     pool: {
       query: (sql: string, params?: unknown[]) => pool.query(sql, params),
+      async exec(sql: string): Promise<void> {
+        await pool.query(sql);
+      },
       async connect(): Promise<ZayQueryClient> {
         const client = await pool.connect();
         return {
           query: (sql: string, params?: unknown[]) => client.query(sql, params),
+          async exec(sql: string): Promise<void> {
+            await client.query(sql);
+          },
           release: () => client.release(),
         };
       },

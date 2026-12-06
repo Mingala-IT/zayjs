@@ -200,9 +200,7 @@ async function importLocalModule(
     resolve(absBase, "index.ts"),
     resolve(absBase, "src/index.ts"),
   ];
-  const candidates = isProd
-    ? [...jsCandidates, ...tsCandidates]
-    : [...jsCandidates, ...tsCandidates];
+  const candidates = isProd ? jsCandidates : [...jsCandidates, ...tsCandidates];
 
   const req = createRequire(import.meta.url);
   let sawTsOnlyError: unknown = null;
@@ -226,6 +224,12 @@ async function importLocalModule(
         }
       }
     }
+  }
+
+  if (isProd && tsCandidates.some((c) => existsSync(c) && statSync(c).isFile())) {
+    throw new Error(
+      `Local module "${specifier}" only has TypeScript source files and cannot be loaded when NODE_ENV=production. Build it to dist/index.js first.`,
+    );
   }
 
   if (sawTsOnlyError) {
@@ -453,7 +457,10 @@ export interface AppliedModuleMigrationRecord {
 
 async function withDedicatedConnection<T>(
   pool: ZayQueryExecutor,
-  fn: (conn: { query(sql: string, params?: unknown[]): Promise<{ rows: unknown[] }> }) => Promise<T>,
+  fn: (conn: {
+    query(sql: string, params?: unknown[]): Promise<{ rows: unknown[] }>;
+    exec?(sql: string): Promise<void>;
+  }) => Promise<T>,
 ): Promise<T> {
   if (typeof pool.connect === "function") {
     const client = await pool.connect();
@@ -602,12 +609,10 @@ export async function applyModuleMigrations(
           if (!dryRun) {
             await conn.query("BEGIN");
             try {
-              const statements = mig.upSql
-                .split(";")
-                .map((s) => s.trim())
-                .filter(Boolean);
-              for (const stmt of statements) {
-                await conn.query(stmt);
+              if (typeof conn.exec === "function") {
+                await conn.exec(mig.upSql);
+              } else {
+                await conn.query(mig.upSql);
               }
               await conn.query(
                 `INSERT INTO zay_module_migrations (module_name, migration_id, checksum) VALUES ($1, $2, $3)`,

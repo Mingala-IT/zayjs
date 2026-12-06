@@ -3,7 +3,8 @@ import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
-import { allCoreTables, type ZayDbClient } from "@zay/db";
+import { migrate as pgMigrate } from "drizzle-orm/node-postgres/migrator";
+import { allCoreTables, createDbClient, type ZayDbClient } from "@zay/db";
 import type { ZayConfig } from "@zay/types";
 import {
   createZayKernel,
@@ -49,12 +50,29 @@ export async function createTestDbClient(): Promise<
   }) as unknown as ZayDbClient<Record<string, unknown>>["db"];
 
   return {
-    pool: pg,
+    pool: {
+      query: (sql: string, params?: unknown[]) => pg.query(sql, params),
+      exec: async (sql: string) => {
+        await pg.exec(sql);
+      },
+    },
     db,
     async close() {
       await pg.close();
     },
   };
+}
+
+/**
+ * Connects to a real PostgreSQL server (`DATABASE_URL`) using `pg.Pool` and
+ * runs core Drizzle migrations. Used by `postgres-modules.integration.test.ts`.
+ */
+export async function createRealPostgresDbClient(
+  databaseUrl: string,
+): Promise<ZayDbClient<Record<string, unknown>>> {
+  const client = createDbClient(databaseUrl);
+  await pgMigrate(client.db as any, { migrationsFolder: MIGRATIONS_DIR });
+  return client as unknown as ZayDbClient<Record<string, unknown>>;
 }
 
 /**

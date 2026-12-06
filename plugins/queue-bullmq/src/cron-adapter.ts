@@ -38,6 +38,10 @@ export class BullMQCronAdapter implements CronQueueAdapter {
     );
   }
 
+  async removeScheduler(jobName: string): Promise<void> {
+    await this.queue.removeJobScheduler(`cron:${jobName}`);
+  }
+
   async enqueueNow(jobName: string): Promise<void> {
     await this.queue.add(jobName, { jobName });
   }

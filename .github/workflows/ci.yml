@@ -90,7 +90,7 @@ jobs:
       - name: Build packages
         run: pnpm build
 
-      - name: Run module system integration tests
+      - name: Run real PostgreSQL module integration tests
         env:
           DATABASE_URL: postgres://zay:zay@localhost:5432/zay_test
-        run: pnpm --filter @zay/core exec vitest run tests/module-system.integration.test.ts
+        run: pnpm --filter @zay/core exec vitest run tests/postgres-modules.integration.test.ts

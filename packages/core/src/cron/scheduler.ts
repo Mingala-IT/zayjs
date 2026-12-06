@@ -186,8 +186,21 @@ export class CronScheduler implements CronSchedulerLike {
 
   unschedule(name: string): boolean {
     const deleted = this.jobs.delete(name);
-    if (deleted) {
-      void Promise.resolve(this.adapter.removeScheduler?.(name)).catch(() => {});
+    if (deleted && this.adapter.removeScheduler) {
+      void Promise.resolve(this.adapter.removeScheduler(name)).catch((err) => {
+        console.error(
+          `[zay:cron] Failed to remove scheduler "${name}" from adapter:`,
+          err instanceof Error ? err.message : String(err),
+        );
+      });
+    }
+    return deleted;
+  }
+
+  async unscheduleAsync(name: string): Promise<boolean> {
+    const deleted = this.jobs.delete(name);
+    if (deleted && this.adapter.removeScheduler) {
+      await this.adapter.removeScheduler(name);
     }
     return deleted;
   }
