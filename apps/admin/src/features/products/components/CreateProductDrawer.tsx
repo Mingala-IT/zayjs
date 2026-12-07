@@ -107,6 +107,7 @@ export function CreateProductDrawer({
       description: values.description || null,
       thumbnail: values.thumbnail || null,
       status: values.status,
+      autoCreateInventory: true,
       collectionId: values.collectionId || null,
       salesChannelIds: values.salesChannelIds,
       variants: [

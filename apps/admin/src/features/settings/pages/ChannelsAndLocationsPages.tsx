@@ -8,6 +8,8 @@ import {
   Badge,
   Button,
   Checkbox,
+  Combobox,
+  type ComboboxOption,
   Drawer,
   Field,
   Input,
@@ -18,6 +20,7 @@ import {
 } from "@zay/ui";
 import { useProductsList } from "@/features/products/hooks/useProducts";
 import { DataTable, type DataTableColumn } from "@/shared/components/DataTable";
+import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
 import {
   useSalesChannelMutations,
   useSalesChannelsList,
@@ -35,9 +38,16 @@ export function SalesChannelsSettingsPage() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [linkChannel, setLinkChannel] = useState<SalesChannelDTO | null>(null);
   const [selectedProductId, setSelectedProductId] = useState("");
+  const [selectedProductOption, setSelectedProductOption] =
+    useState<ComboboxOption | null>(null);
+  const [productSearch, setProductSearch] = useState("");
+  const debouncedProductSearch = useDebouncedValue(productSearch.trim(), 250);
 
   const channelsQuery = useSalesChannelsList();
-  const productsQuery = useProductsList({ limit: 100 }, Boolean(linkChannel));
+  const productsQuery = useProductsList(
+    { q: debouncedProductSearch || undefined, limit: 20 },
+    Boolean(linkChannel),
+  );
   const { createMutation, linkProductMutation, deleteMutation } =
     useSalesChannelMutations();
 
@@ -225,14 +235,28 @@ export function SalesChannelsSettingsPage() {
         }
       >
         <Field label="Select Product">
-          <Select
-            value={selectedProductId}
-            onValueChange={setSelectedProductId}
+          <Combobox
+            aria-label="Select Product"
+            filterMode="server"
+            value={selectedProductId || null}
+            selectedOption={selectedProductOption}
+            loading={productsQuery.isFetching}
+            onInputValueChange={setProductSearch}
+            onValueChange={(nextId) => {
+              setSelectedProductId(nextId ?? "");
+              const matched = (productsQuery.data?.products ?? []).find(
+                (p) => p.id === nextId,
+              );
+              setSelectedProductOption(
+                matched ? { value: matched.id, label: matched.title } : null,
+              );
+            }}
             options={(productsQuery.data?.products ?? []).map((p) => ({
               value: p.id,
               label: p.title,
             }))}
-            placeholder="Choose product..."
+            placeholder="Search products by title or SKU..."
+            emptyMessage="No matching products."
           />
         </Field>
       </Drawer>

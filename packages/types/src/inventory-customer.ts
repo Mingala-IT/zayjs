@@ -93,6 +93,8 @@ export const createInventoryItemSchema = z.object({
   hsCode: z.string().nullable().optional(),
   originCountry: z.string().nullable().optional(),
   metadata: z.record(z.unknown()).optional(),
+  /** Optional product variant ID to automatically link via `product_variant ↔ inventory_item`. */
+  variantId: z.string().min(1).optional(),
 });
 
 export const upsertInventoryLevelSchema = z.object({

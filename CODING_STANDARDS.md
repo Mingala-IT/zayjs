@@ -89,6 +89,9 @@ Use standard, framework-independent naming for form inputs. Do **not** include `
 - **ID**: Use a unique, readable `kebab-case` identifier.
 - **Accessibility**: Always associate labels with inputs using `htmlFor` and `id`.
 - **Consistency**: Apply the same conventions across Admin, Storefront, and standalone applications.
+- **Select / Combobox Data Scaling**:
+  - **Bounded config data** (countries, currencies, roles, warehouses, tax regions) may load all options upfront and use client-side filtering (`<Select>` or `<Combobox filterMode="client" />`).
+  - **Unbounded user/domain data** (products, variants, customers, orders) must **never** load the entire table into a dropdown; always use debounced server-side search (`?q=...&limit=20`) with `<Combobox filterMode="server" onInputValueChange={...} loading={...} />`.
 
 ---
 
@@ -135,6 +138,19 @@ Rules:
 - Always pass unknown errors through `getUserErrorMessage(err)` (or `getErrorMessage(err)`) from `@zay/utils` so SQL errors, stack traces, and internal paths never leak to end users.
 - Keep field-level validation inline next to form inputs (`<Field error={...}>`) rather than stacking toasts.
 - Active identical toasts are deduplicated automatically by `@zay/ui`.
+
+### Standardized HTTP Responses (`respond`)
+
+For all new core routes, official plugins, and custom business modules, use `respond` from `@zay/core` or `@zay/module-sdk` instead of repeating raw `c.json(...)` envelopes:
+
+- `respond.ok(c, data)` → `200` `{ data }`
+- `respond.created(c, data)` → `201` `{ data }`
+- `respond.accepted(c, data)` → `202` `{ data }`
+- `respond.noContent(c)` → `204` empty body
+- `respond.list(c, items, { count, limit, offset })` → `200` `{ data, metadata: { count, limit, offset } }`
+- `respond.error(c, error)` → `4xx` / `5xx` `{ error: { code, message, details, request_id? } }` (redacts SQL/stack traces and propagates `X-Request-Id` from request-context middleware)
+
+Existing v1 routes remain backward-compatible until SDK dual-unwrap migration is enabled.
 
 ---
 

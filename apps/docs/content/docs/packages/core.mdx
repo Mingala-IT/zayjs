@@ -22,6 +22,20 @@ const dbClient = createDbClient(process.env.DATABASE_URL!);
 const kernel = await createZayKernel({}, { dbClient });
 ```
 
+## Standardized HTTP Responses
+
+Use `respond` (exported from both `@zay/core` and `@zay/module-sdk`) to return consistent envelopes across routes, plugins, and custom modules:
+
+```ts
+import { respond } from "@zay/core";
+
+router.get("/", async (c) => respond.list(c, items, { count, limit, offset }));
+router.post("/", async (c) => respond.created(c, created));
+router.delete("/:id", async (c) => respond.noContent(c));
+```
+
+`respond.error(c, err)` maps `ZodError`, `ZayHttpError`, and unknown exceptions to `{ error: { code, message, details, request_id } }` while redacting SQL errors, stack traces, and internal paths.
+
 ## Development
 
 ```bash

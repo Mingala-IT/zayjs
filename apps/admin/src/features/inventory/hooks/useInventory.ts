@@ -4,10 +4,14 @@ import { queryKeys } from "@/shared/api/query-keys";
 import { getErrorMessage } from "@/shared/lib/format";
 import { inventoryApi } from "../api/inventory.api";
 
-export function useInventoryItems() {
+export function useInventoryItems(
+  params?: { q?: string; limit?: number },
+  enabled = true,
+) {
   return useQuery({
-    queryKey: queryKeys.inventory.items(),
-    queryFn: inventoryApi.listItems,
+    queryKey: params ? [...queryKeys.inventory.items(), params] : queryKeys.inventory.items(),
+    queryFn: () => inventoryApi.listItems(params),
+    enabled,
   });
 }
 

@@ -9,13 +9,17 @@ import {
   Badge,
   Button,
   Checkbox,
+  Combobox,
+  type ComboboxOption,
   Drawer,
   Field,
   Input,
   PageHeader,
   Select,
 } from "@zay/ui";
+import { useProductsList } from "@/features/products/hooks/useProducts";
 import { DataTable, type DataTableColumn } from "@/shared/components/DataTable";
+import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
 import { formatDateTime } from "@/shared/lib/format";
 import {
   useInventoryItems,
@@ -36,12 +40,61 @@ import {
 export function InventoryPage() {
   const [search, setSearch] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
+  const [variantSearch, setVariantSearch] = useState("");
+  const debouncedVariantSearch = useDebouncedValue(variantSearch.trim(), 250);
+  const [selectedVariantOption, setSelectedVariantOption] = useState<ComboboxOption | null>(
+    null,
+  );
   const [levelItem, setLevelItem] = useState<InventoryItemDTO | null>(null);
 
   const itemsQuery = useInventoryItems();
   const locationsQuery = useInventoryLocations();
+  const productsQuery = useProductsList(
+    { q: debouncedVariantSearch || undefined, limit: 20 },
+    createOpen,
+  );
   const { createItemMutation, upsertLevelMutation, adjustMutation, deleteMutation } =
     useInventoryMutations();
+
+  const existingSkus = useMemo(() => {
+    const skus = new Set<string>();
+    for (const item of itemsQuery.data?.inventory_items ?? []) {
+      if (item.sku) skus.add(item.sku.trim().toLowerCase());
+    }
+    return skus;
+  }, [itemsQuery.data]);
+
+  const variantRecords = useMemo(() => {
+    const map = new Map<
+      string,
+      { variantId: string; title: string; sku: string; alreadyTracked: boolean }
+    >();
+    for (const product of productsQuery.data?.products ?? []) {
+      for (const variant of product.variants) {
+        const sku = variant.sku?.trim() ?? "";
+        const alreadyTracked = sku.length > 0 && existingSkus.has(sku.toLowerCase());
+        map.set(variant.id, {
+          variantId: variant.id,
+          title: `${product.title} (${variant.title})`,
+          sku,
+          alreadyTracked,
+        });
+      }
+    }
+    return map;
+  }, [productsQuery.data, existingSkus]);
+
+  const variantOptions = useMemo(
+    () =>
+      Array.from(variantRecords.values()).map((entry) => ({
+        value: entry.variantId,
+        label: entry.sku
+          ? `${entry.title}`
+          : `${entry.title} (no SKU)`,
+        disabled: entry.alreadyTracked,
+      })),
+    [variantRecords],
+  );
 
   const locations = locationsQuery.data?.stock_locations ?? [];
   const locationMap = useMemo(
@@ -66,7 +119,7 @@ export function InventoryPage() {
 
   const itemForm = useForm<CreateInventoryItemFormValues>({
     resolver: zodResolver(createInventoryItemFormSchema),
-    defaultValues: { title: "", sku: "", requiresShipping: true },
+    defaultValues: { variantId: "", title: "", sku: "", requiresShipping: true },
   });
 
   const levelForm = useForm<StockLevelFormValues>({
@@ -75,15 +128,23 @@ export function InventoryPage() {
   });
 
   useEffect(() => {
-    if (createOpen) itemForm.reset({ title: "", sku: "", requiresShipping: true });
+    if (createOpen) {
+      itemForm.reset({ variantId: "", title: "", sku: "", requiresShipping: true });
+      setVariantSearch("");
+      setSelectedVariantOption(null);
+    }
   }, [createOpen, itemForm]);
 
   useEffect(() => {
     if (levelItem) {
+      const initialLocationId = levelItem.levels[0]?.locationId ?? locations[0]?.id ?? "";
+      const existingLevel = levelItem.levels.find(
+        (lvl) => lvl.locationId === initialLocationId,
+      );
       levelForm.reset({
-        locationId: locations[0]?.id ?? "",
-        stockedQuantity: 25,
-        incomingQuantity: 0,
+        locationId: initialLocationId,
+        stockedQuantity: existingLevel?.stockedQuantity ?? 0,
+        incomingQuantity: existingLevel?.incomingQuantity ?? 0,
       });
     }
   }, [levelForm, levelItem, locations]);
@@ -93,6 +154,7 @@ export function InventoryPage() {
       title: vals.title || null,
       sku: vals.sku || null,
       requiresShipping: vals.requiresShipping,
+      ...(vals.variantId ? { variantId: vals.variantId } : {}),
     });
     setCreateOpen(false);
   }
@@ -144,6 +206,11 @@ export function InventoryPage() {
                 {lvl.reservedQuantity > 0 && (
                   <span className="shrink-0 text-[11px] text-amber-600">
                     ({lvl.reservedQuantity} rsv)
+                  </span>
+                )}
+                {lvl.incomingQuantity > 0 && (
+                  <span className="shrink-0 text-[11px] text-indigo-600">
+                    (+{lvl.incomingQuantity} incoming)
                   </span>
                 )}
                 <PermissionGate permission="inventory:write">
@@ -265,6 +332,45 @@ export function InventoryPage() {
           className="space-y-4"
           noValidate
         >
+          <Field
+            label="Product Variant"
+            hint="Select a product variant to auto-fill Title and SKU and link stock automatically, or leave empty for a standalone item."
+          >
+            <Controller
+              control={itemForm.control}
+              name="variantId"
+              render={({ field }) => (
+                <Combobox
+                  aria-label="Product Variant"
+                  filterMode="server"
+                  options={variantOptions}
+                  selectedOption={selectedVariantOption}
+                  loading={productsQuery.isFetching}
+                  onInputValueChange={setVariantSearch}
+                  value={field.value || null}
+                  onValueChange={(nextVariantId) => {
+                    field.onChange(nextVariantId ?? "");
+                    if (!nextVariantId) {
+                      setSelectedVariantOption(null);
+                      return;
+                    }
+                    const matchedOption =
+                      variantOptions.find((opt) => opt.value === nextVariantId) ?? null;
+                    setSelectedVariantOption(matchedOption);
+                    const selected = variantRecords.get(nextVariantId);
+                    if (selected) {
+                      itemForm.setValue("title", selected.title, { shouldDirty: true });
+                      if (selected.sku) {
+                        itemForm.setValue("sku", selected.sku, { shouldDirty: true });
+                      }
+                    }
+                  }}
+                  placeholder="Search product variants by title or SKU..."
+                  emptyMessage="No matching product variants."
+                />
+              )}
+            />
+          </Field>
           <Field label="Title" error={itemForm.formState.errors.title?.message}>
             <Input
               {...itemForm.register("title")}
@@ -329,7 +435,20 @@ export function InventoryPage() {
               render={({ field }) => (
                 <Select
                   value={field.value}
-                  onValueChange={field.onChange}
+                  onValueChange={(nextLocationId) => {
+                    field.onChange(nextLocationId);
+                    const existingLevel = levelItem?.levels.find(
+                      (lvl) => lvl.locationId === nextLocationId,
+                    );
+                    levelForm.setValue(
+                      "stockedQuantity",
+                      existingLevel?.stockedQuantity ?? 0,
+                    );
+                    levelForm.setValue(
+                      "incomingQuantity",
+                      existingLevel?.incomingQuantity ?? 0,
+                    );
+                  }}
                   options={locationOptions}
                   placeholder="Select warehouse..."
                 />
@@ -338,12 +457,14 @@ export function InventoryPage() {
           </Field>
           <Field
             label="Stocked Quantity"
+            hint="Physical units currently in this warehouse."
             error={levelForm.formState.errors.stockedQuantity?.message}
           >
             <Input type="number" min={0} {...levelForm.register("stockedQuantity")} />
           </Field>
           <Field
             label="Incoming Quantity"
+            hint="Units ordered or in transit; not included in available stock until received."
             error={levelForm.formState.errors.incomingQuantity?.message}
           >
             <Input type="number" min={0} {...levelForm.register("incomingQuantity")} />
@@ -356,13 +477,26 @@ export function InventoryPage() {
 
 export function ReservationsPage() {
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [itemSearch, setItemSearch] = useState("");
+  const debouncedItemSearch = useDebouncedValue(itemSearch.trim(), 250);
+  const [selectedItemOption, setSelectedItemOption] = useState<ComboboxOption | null>(null);
 
   const resQuery = useReservationsList();
   const itemsQuery = useInventoryItems();
+  const pickerItemsQuery = useInventoryItems(
+    { q: debouncedItemSearch || undefined, limit: 20 },
+    drawerOpen,
+  );
   const locationsQuery = useInventoryLocations();
   const { createMutation, releaseMutation } = useReservationMutations();
 
   const items = itemsQuery.data?.inventory_items ?? [];
+  const pickerItemOptions: ComboboxOption[] = (
+    pickerItemsQuery.data?.inventory_items ?? []
+  ).map((it) => ({
+    value: it.id,
+    label: it.sku ? `${it.title ?? it.sku} — ${it.sku}` : (it.title ?? it.id),
+  }));
   const locations = locationsQuery.data?.stock_locations ?? [];
   const itemMap = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
   const locMap = useMemo(() => new Map(locations.map((l) => [l.id, l.name])), [locations]);
@@ -380,15 +514,17 @@ export function ReservationsPage() {
 
   useEffect(() => {
     if (drawerOpen) {
+      setItemSearch("");
+      setSelectedItemOption(null);
       form.reset({
-        inventoryItemId: items[0]?.id ?? "",
+        inventoryItemId: "",
         locationId: locations[0]?.id ?? "",
         quantity: 1,
         description: "",
         allowBackorder: false,
       });
     }
-  }, [drawerOpen, form, items, locations]);
+  }, [drawerOpen, form, locations]);
 
   async function onCreate(vals: ReservationFormValues) {
     await createMutation.mutateAsync({
@@ -517,14 +653,24 @@ export function ReservationsPage() {
               control={form.control}
               name="inventoryItemId"
               render={({ field }) => (
-                <Select
-                  value={field.value}
-                  onValueChange={field.onChange}
-                  options={items.map((it) => ({
-                    value: it.id,
-                    label: it.title ?? it.sku ?? it.id,
-                  }))}
-                  placeholder="Select item..."
+                <Combobox
+                  aria-label="Inventory Item"
+                  filterMode="server"
+                  value={field.value || null}
+                  selectedOption={selectedItemOption}
+                  loading={pickerItemsQuery.isFetching}
+                  onInputValueChange={setItemSearch}
+                  onValueChange={(nextId) => {
+                    field.onChange(nextId ?? "");
+                    setSelectedItemOption(
+                      nextId
+                        ? (pickerItemOptions.find((o) => o.value === nextId) ?? null)
+                        : null,
+                    );
+                  }}
+                  options={pickerItemOptions}
+                  placeholder="Search inventory items by title or SKU..."
+                  emptyMessage="No matching inventory items."
                 />
               )}
             />

@@ -9,11 +9,12 @@ import {
   Badge,
   Button,
   Card,
+  Combobox,
+  type ComboboxOption,
   Drawer,
   Field,
   Input,
   PageHeader,
-  Select,
 } from "@zay/ui";
 import { DataTable, type DataTableColumn } from "@/shared/components/DataTable";
 import {
@@ -544,9 +545,16 @@ export function CustomerGroupsPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [assignGroup, setAssignGroup] = useState<CustomerGroupDTO | null>(null);
   const [selectedCustomerId, setSelectedCustomerId] = useState("");
+  const [selectedCustomerOption, setSelectedCustomerOption] =
+    useState<ComboboxOption | null>(null);
+  const [customerSearch, setCustomerSearch] = useState("");
+  const debouncedCustomerSearch = useDebouncedValue(customerSearch.trim(), 250);
 
   const groupsQuery = useCustomerGroups();
-  const customersQuery = useCustomersList({ limit: 100 }, Boolean(assignGroup));
+  const customersQuery = useCustomersList(
+    { q: debouncedCustomerSearch || undefined, limit: 20 },
+    Boolean(assignGroup),
+  );
   const { createGroupMutation, assignMutation } = useCustomerGroupMutations();
 
   const form = useForm<CustomerGroupFormValues>({
@@ -571,12 +579,19 @@ export function CustomerGroupsPage() {
     });
     setAssignGroup(null);
     setSelectedCustomerId("");
+    setSelectedCustomerOption(null);
+    setCustomerSearch("");
   }
 
-  const customerOptions = (customersQuery.data?.customers ?? []).map((c) => ({
-    value: c.id,
-    label: c.email,
-  }));
+  const customerOptions: ComboboxOption[] = (customersQuery.data?.customers ?? []).map(
+    (c) => ({
+      value: c.id,
+      label:
+        [c.firstName, c.lastName].filter(Boolean).length > 0
+          ? `${[c.firstName, c.lastName].filter(Boolean).join(" ")} (${c.email})`
+          : c.email,
+    }),
+  );
 
   const columns: DataTableColumn<CustomerGroupDTO>[] = [
     {
@@ -610,6 +625,8 @@ export function CustomerGroupsPage() {
             onClick={() => {
               setAssignGroup(g);
               setSelectedCustomerId("");
+              setSelectedCustomerOption(null);
+              setCustomerSearch("");
             }}
           >
             <UserPlus className="h-3.5 w-3.5" />
@@ -700,11 +717,22 @@ export function CustomerGroupsPage() {
         }
       >
         <Field label="Select Customer">
-          <Select
-            value={selectedCustomerId}
-            onValueChange={setSelectedCustomerId}
+          <Combobox
+            aria-label="Select Customer"
+            filterMode="server"
+            value={selectedCustomerId || null}
+            selectedOption={selectedCustomerOption}
+            loading={customersQuery.isFetching}
+            onInputValueChange={setCustomerSearch}
+            onValueChange={(nextId) => {
+              setSelectedCustomerId(nextId ?? "");
+              setSelectedCustomerOption(
+                nextId ? (customerOptions.find((o) => o.value === nextId) ?? null) : null,
+              );
+            }}
             options={customerOptions}
-            placeholder="Choose customer..."
+            placeholder="Search customers by name or email..."
+            emptyMessage="No matching customers."
           />
         </Field>
       </Drawer>

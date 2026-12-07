@@ -2,6 +2,7 @@ import { z } from "zod";
 
 export const createInventoryItemFormSchema = z
   .object({
+    variantId: z.string().optional(),
     title: z.string().trim(),
     sku: z.string().trim(),
     requiresShipping: z.boolean(),

@@ -56,6 +56,7 @@ export const productsApi = {
     status: "draft" | "published";
     collectionId: string | null;
     salesChannelIds: string[];
+    autoCreateInventory?: boolean;
     variants: Array<{
       title: string;
       sku: string | null;

@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import {
   productSalesChannelLink,
+  variantInventoryItemLink,
   variantPriceSetLink,
   type LinkRegistry,
 } from "@zay/db";
@@ -22,6 +23,7 @@ import { projectFields } from "../../http/cache.js";
 import { requirePermission, type ZayHonoEnv } from "../../rbac/middleware.js";
 import type { WorkflowEngine } from "../../workflow/engine.js";
 import type { CreateProductWorkflowResult } from "../../workflows/create-products.workflow.js";
+import type { InventoryService } from "../inventory/service.js";
 import type { PricingService } from "../pricing/service.js";
 import type { RegionService } from "../region/service.js";
 import type { SalesChannelService } from "../sales-channel/service.js";
@@ -30,6 +32,7 @@ import type { ProductService } from "./service.js";
 export interface ProductRouteDeps {
   productService: ProductService;
   pricingService: PricingService;
+  inventoryService?: InventoryService;
   regionService: RegionService;
   salesChannelService: SalesChannelService;
   linkRegistry: LinkRegistry;
@@ -174,8 +177,27 @@ export function createProductAdminRouter(
   });
 
   router.post("/", requirePermission(deps.rbac, "products:write"), async (c) => {
-    const body = await c.req.json();
-    const result = await deps.workflows.execute(deps.createProductsWorkflow, body);
+    const body = (await c.req.json()) as Record<string, unknown>;
+    const shouldAutoCreateInventory = body.autoCreateInventory === true;
+    const result = await deps.workflows.execute(
+      deps.createProductsWorkflow,
+      body as Parameters<ProductService["create"]>[0],
+    );
+    if (shouldAutoCreateInventory && deps.inventoryService) {
+      for (const variant of result.output.product.variants) {
+        if (variant.manageInventory === false) continue;
+        const invItem = await deps.inventoryService.createItem({
+          sku: variant.sku ?? null,
+          title: `${result.output.product.title} (${variant.title})`,
+          requiresShipping: true,
+        });
+        await deps.linkRegistry.createLink(
+          variantInventoryItemLink,
+          variant.id,
+          invItem.id,
+        );
+      }
+    }
     const [hydrated] = await hydrateProducts([result.output.product], deps, {
       currencyCode: "usd",
       includePriceSets: true,
@@ -234,11 +256,25 @@ export function createProductAdminRouter(
         sku?: string | null;
         options?: Record<string, string>;
         prices?: Array<{ currencyCode: string; amount: number }>;
+        autoCreateInventory?: boolean;
       };
       const variant = await deps.productService.addVariant(productId, body);
       const initialPrices = (body.prices ?? []).map((p) => priceInputSchema.parse(p));
       const priceSet = await deps.pricingService.createPriceSet(initialPrices);
       await deps.linkRegistry.createLink(variantPriceSetLink, variant.id, priceSet.id);
+      if (body.autoCreateInventory && deps.inventoryService && variant.manageInventory !== false) {
+        const product = await deps.productService.retrieve(productId);
+        const invItem = await deps.inventoryService.createItem({
+          sku: variant.sku ?? null,
+          title: product ? `${product.title} (${variant.title})` : variant.title,
+          requiresShipping: true,
+        });
+        await deps.linkRegistry.createLink(
+          variantInventoryItemLink,
+          variant.id,
+          invItem.id,
+        );
+      }
       return c.json({ variant, price_set: priceSet }, 201);
     },
   );

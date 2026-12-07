@@ -528,6 +528,7 @@ export function createKernelApps(opts: RouterBootstrapOptions): {
   const productRouteDeps = {
     productService: modules.product,
     pricingService: modules.pricing,
+    inventoryService: modules.inventory,
     regionService: modules.region,
     salesChannelService: modules.salesChannel,
     linkRegistry,
@@ -759,7 +760,7 @@ export function createKernelApps(opts: RouterBootstrapOptions): {
   );
   adminApp.route(
     "/inventory-items",
-    createInventoryAdminRouter(modules.inventory, rbac),
+    createInventoryAdminRouter(modules.inventory, rbac, linkRegistry),
   );
   adminApp.route(
     "/reservations",

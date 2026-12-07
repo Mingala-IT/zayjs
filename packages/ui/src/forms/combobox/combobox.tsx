@@ -1,5 +1,5 @@
 import { Combobox as BaseCombobox } from "@base-ui/react/combobox";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, Loader2 } from "lucide-react";
 import { cn } from "../../utils.js";
 
 export interface ComboboxOption {
@@ -13,8 +13,17 @@ export interface ComboboxProps {
   value?: string | null;
   defaultValue?: string | null;
   onValueChange?: (value: string | null) => void;
+  /** Called when the user types in the search input (use with `filterMode="server"` for large datasets). */
+  onInputValueChange?: (query: string) => void;
+  /** `"client"` filters `options` locally (bounded config data); `"server"` disables local filtering for async/paginated user data. */
+  filterMode?: "client" | "server";
+  /** Displays a loading indicator while server-side options are being fetched. */
+  loading?: boolean;
+  /** Preserves the currently selected option when server-side search results replace `options`. */
+  selectedOption?: ComboboxOption | null;
   placeholder?: string;
   emptyMessage?: string;
+  loadingMessage?: string;
   disabled?: boolean;
   invalid?: boolean;
   "aria-label"?: string;
@@ -26,22 +35,39 @@ export function Combobox({
   value,
   defaultValue,
   onValueChange,
+  onInputValueChange,
+  filterMode = "client",
+  loading = false,
+  selectedOption,
   placeholder = "Search...",
   emptyMessage = "No results found.",
+  loadingMessage = "Searching...",
   disabled,
   invalid,
   "aria-label": ariaLabel,
   className,
 }: ComboboxProps) {
+  const resolvedValue =
+    value !== undefined
+      ? (options.find((o) => o.value === value) ??
+        (selectedOption && selectedOption.value === value ? selectedOption : null))
+      : undefined;
+
   return (
     <BaseCombobox.Root
       items={options}
-      value={value !== undefined ? (options.find((o) => o.value === value) ?? null) : undefined}
+      value={resolvedValue}
       defaultValue={
         defaultValue !== undefined
           ? (options.find((o) => o.value === defaultValue) ?? null)
           : undefined
       }
+      filter={filterMode === "server" ? null : undefined}
+      onInputValueChange={(nextQuery, details) => {
+        if (details.reason === "input-change" || details.reason === "input-clear") {
+          onInputValueChange?.(nextQuery);
+        }
+      }}
       onValueChange={(next) => {
         onValueChange?.(next ? next.value : null);
       }}
@@ -65,7 +91,11 @@ export function Combobox({
           aria-label="Toggle options"
           className="absolute right-1.5 flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
         >
-          <ChevronDown className="h-3.5 w-3.5" />
+          {loading ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+          ) : (
+            <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+          )}
         </BaseCombobox.Trigger>
       </div>
 
@@ -73,7 +103,7 @@ export function Combobox({
         <BaseCombobox.Positioner sideOffset={6} className="z-50 outline-none">
           <BaseCombobox.Popup className="max-h-64 min-w-[var(--anchor-width)] overflow-y-auto rounded-xl bg-white p-1.5 shadow-xl ring-1 ring-slate-900/10 outline-none">
             <BaseCombobox.Empty className="px-3 py-2 text-xs text-slate-400">
-              {emptyMessage}
+              {loading ? loadingMessage : emptyMessage}
             </BaseCombobox.Empty>
             <BaseCombobox.List>
               {(item: ComboboxOption) => (

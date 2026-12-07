@@ -1,0 +1,129 @@
+import { describe, expect, it } from "vitest";
+import { z } from "zod";
+import { respond, type ResponseContextLike } from "../src/response/index.js";
+
+function createMockContext(requestId?: string): {
+  context: ResponseContextLike;
+  captured: { payload: unknown; status: number };
+} {
+  const captured = { payload: undefined as unknown, status: 0 };
+  const jsonFn = (data: unknown, status?: number) => {
+    const resolvedStatus = status ?? 200;
+    captured.payload = data;
+    captured.status = resolvedStatus;
+    return new Response(JSON.stringify(data), {
+      status: resolvedStatus,
+      headers: { "Content-Type": "application/json" },
+    });
+  };
+  const bodyFn = (data: null, status?: number) => {
+    const resolvedStatus = status ?? 204;
+    captured.payload = data;
+    captured.status = resolvedStatus;
+    return new Response(null, { status: resolvedStatus });
+  };
+  const getFn = (key: string) => (key === "requestId" ? requestId : undefined);
+  const context: ResponseContextLike = {
+    json: jsonFn as ResponseContextLike["json"],
+    body: bodyFn as ResponseContextLike["body"],
+    get: getFn as ResponseContextLike["get"],
+  };
+  return { context, captured };
+}
+
+describe("respond HTTP helpers", () => {
+  it("formats ok, created, accepted, and noContent envelopes with exact status codes", () => {
+    const okMock = createMockContext();
+    respond.ok(okMock.context, { id: "prod_1" });
+    expect(okMock.captured).toEqual({ status: 200, payload: { data: { id: "prod_1" } } });
+
+    const createdMock = createMockContext();
+    respond.created(createdMock.context, { id: "inv_1" });
+    expect(createdMock.captured).toEqual({
+      status: 201,
+      payload: { data: { id: "inv_1" } },
+    });
+
+    const acceptedMock = createMockContext();
+    respond.accepted(acceptedMock.context, { jobId: "job_1" });
+    expect(acceptedMock.captured).toEqual({
+      status: 202,
+      payload: { data: { jobId: "job_1" } },
+    });
+
+    const noContentMock = createMockContext();
+    respond.noContent(noContentMock.context);
+    expect(noContentMock.captured).toEqual({ status: 204, payload: null });
+  });
+
+  it("formats paginated list envelopes with data and metadata", () => {
+    const mock = createMockContext();
+    respond.list(mock.context, [{ id: "1" }, { id: "2" }], {
+      count: 42,
+      limit: 20,
+      offset: 20,
+    });
+    expect(mock.captured).toEqual({
+      status: 200,
+      payload: {
+        data: [{ id: "1" }, { id: "2" }],
+        metadata: { count: 42, limit: 20, offset: 20 },
+      },
+    });
+  });
+
+  it("formats structured errors with request_id and sanitizes SQL/stack leaks", () => {
+    const notFoundMock = createMockContext("req_abc123");
+    respond.error(notFoundMock.context, {
+      status: 404,
+      code: "INVENTORY_ITEM_NOT_FOUND",
+      message: "Inventory item not found.",
+    });
+    expect(notFoundMock.captured).toEqual({
+      status: 404,
+      payload: {
+        error: {
+          code: "INVENTORY_ITEM_NOT_FOUND",
+          message: "Inventory item not found.",
+          details: null,
+          request_id: "req_abc123",
+        },
+      },
+    });
+
+    const sqlLeakMock = createMockContext("req_leak");
+    respond.error(
+      sqlLeakMock.context,
+      new Error(
+        'insert or update on table "zay_user_role" violates foreign key constraint "fk_role"',
+      ),
+    );
+    expect(sqlLeakMock.captured).toEqual({
+      status: 500,
+      payload: {
+        error: {
+          code: "INTERNAL_ERROR",
+          message: "An unexpected error occurred.",
+          details: null,
+          request_id: "req_leak",
+        },
+      },
+    });
+  });
+
+  it("formats ZodError validation failures with 400 status and issue details", () => {
+    const parsed = z.object({ title: z.string().min(1) }).safeParse({ title: "" });
+    expect(parsed.success).toBe(false);
+
+    const mock = createMockContext("req_val");
+    respond.error(mock.context, parsed.error);
+    expect(mock.captured.status).toBe(400);
+    expect(mock.captured.payload).toMatchObject({
+      error: {
+        code: "VALIDATION_ERROR",
+        message: "Request validation failed.",
+        request_id: "req_val",
+      },
+    });
+  });
+});

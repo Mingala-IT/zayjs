@@ -186,6 +186,7 @@ export class ${pascalName}Service {
 import { z } from "zod";
 import {
   requireModulePermission,
+  respond,
   type RbacPrincipal,
   type RbacServiceLike,
 } from "@zay/module-sdk";
@@ -194,6 +195,7 @@ import type { ${pascalName}Service } from "./service.js";
 export type ${pascalName}AdminEnv = {
   Variables: {
     principal?: RbacPrincipal | null;
+    requestId?: string;
   };
 };
 
@@ -205,7 +207,7 @@ export function create${pascalName}StoreRouter(
   service: Pick<${pascalName}Service, "list">,
 ): Hono {
   const router = new Hono();
-  router.get("/", async (c) => c.json({ items: await service.list() }));
+  router.get("/", async (c) => respond.list(c, await service.list()));
   return router;
 }
 
@@ -218,7 +220,7 @@ export function create${pascalName}AdminRouter(
   router.get(
     "/",
     requireModulePermission(rbac, "${slug}:read"),
-    async (c) => c.json({ items: await service.list() }),
+    async (c) => respond.list(c, await service.list()),
   );
 
   router.post(
@@ -228,16 +230,10 @@ export function create${pascalName}AdminRouter(
       const body = await c.req.json().catch(() => null);
       const parsed = createRecordSchema.safeParse(body);
       if (!parsed.success) {
-        return c.json(
-          {
-            error: "VALIDATION_ERROR",
-            message: parsed.error.issues[0]?.message ?? "Invalid request body",
-          },
-          400,
-        );
+        return respond.error(c, parsed.error);
       }
       const created = await service.create(parsed.data);
-      return c.json({ item: created }, 201);
+      return respond.created(c, created);
     },
   );
 

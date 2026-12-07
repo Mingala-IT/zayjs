@@ -140,4 +140,32 @@ describe("ZayUI Phase 3 Forms & Data Display", () => {
     await user.click(screen.getByRole("button", { name: "2" }));
     expect(onPageChange).toHaveBeenCalledWith(2);
   });
+
+  it("supports server-side Combobox filtering and loading state for large datasets", async () => {
+    const user = userEvent.setup();
+    const onInputValueChange = vi.fn();
+    const onValueChange = vi.fn();
+
+    render(
+      <Combobox
+        aria-label="Product Variant"
+        filterMode="server"
+        loading={false}
+        onInputValueChange={onInputValueChange}
+        onValueChange={onValueChange}
+        options={[{ value: "var_1", label: "Essential Tee (Black / M) — TEE-BLK-M" }]}
+      />,
+    );
+
+    const input = screen.getByRole("combobox", { name: "Product Variant" });
+    await user.type(input, "xyz");
+    expect(onInputValueChange).toHaveBeenLastCalledWith("xyz");
+
+    // Server mode does not hide server-supplied options even when text doesn't match client-side
+    const option = await screen.findByRole("option", {
+      name: "Essential Tee (Black / M) — TEE-BLK-M",
+    });
+    await user.click(option);
+    expect(onValueChange).toHaveBeenCalledWith("var_1");
+  });
 });

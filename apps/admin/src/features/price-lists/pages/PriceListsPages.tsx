@@ -9,6 +9,8 @@ import {
   Badge,
   Button,
   Card,
+  Combobox,
+  type ComboboxOption,
   Drawer,
   Field,
   Input,
@@ -19,6 +21,7 @@ import {
 } from "@zay/ui";
 import { useProductDetail, useProductsList } from "@/features/products/hooks/useProducts";
 import { DataTable, type DataTableColumn } from "@/shared/components/DataTable";
+import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
 import {
   DetailLoadingSkeleton,
   NotFoundCard,
@@ -243,9 +246,16 @@ export function PriceListDetailPage() {
   const navigate = useNavigate();
   const [addPriceOpen, setAddPriceOpen] = useState(false);
   const [selectedProductId, setSelectedProductId] = useState("");
+  const [selectedProductOption, setSelectedProductOption] =
+    useState<ComboboxOption | null>(null);
+  const [productSearch, setProductSearch] = useState("");
+  const debouncedProductSearch = useDebouncedValue(productSearch.trim(), 250);
 
   const detailQuery = usePriceListDetail(id);
-  const productsQuery = useProductsList({ limit: 100 }, addPriceOpen);
+  const productsQuery = useProductsList(
+    { q: debouncedProductSearch || undefined, limit: 20 },
+    addPriceOpen,
+  );
   const selectedProductQuery = useProductDetail(selectedProductId || undefined);
   const { addPriceMutation, updateStatusMutation, deleteMutation } =
     usePriceListDetailActions(id ?? "");
@@ -258,6 +268,8 @@ export function PriceListDetailPage() {
   useEffect(() => {
     if (addPriceOpen) {
       setSelectedProductId("");
+      setSelectedProductOption(null);
+      setProductSearch("");
       form.reset({ priceSetId: "", currencyCode: "usd", amount: 1999 });
     }
   }, [addPriceOpen, form]);
@@ -407,17 +419,29 @@ export function PriceListDetailPage() {
           noValidate
         >
           <Field label="Product">
-            <Select
-              value={selectedProductId}
-              onValueChange={(next) => {
-                setSelectedProductId(next);
+            <Combobox
+              aria-label="Product"
+              filterMode="server"
+              value={selectedProductId || null}
+              selectedOption={selectedProductOption}
+              loading={productsQuery.isFetching}
+              onInputValueChange={setProductSearch}
+              onValueChange={(nextId) => {
+                setSelectedProductId(nextId ?? "");
+                const matched = (productsQuery.data?.products ?? []).find(
+                  (p) => p.id === nextId,
+                );
+                setSelectedProductOption(
+                  matched ? { value: matched.id, label: matched.title } : null,
+                );
                 form.setValue("priceSetId", "");
               }}
               options={(productsQuery.data?.products ?? []).map((p) => ({
                 value: p.id,
                 label: p.title,
               }))}
-              placeholder="Select product..."
+              placeholder="Search products by title or SKU..."
+              emptyMessage="No matching products."
             />
           </Field>
 

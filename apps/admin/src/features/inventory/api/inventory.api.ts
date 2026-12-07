@@ -3,12 +3,13 @@ import type {
   ReservationItemDTO,
   StockLocationDTO,
 } from "@zay/types";
-import { adminFetch } from "@/shared/api/client";
+import { adminFetch, buildQueryString } from "@/shared/api/client";
 import type { DeleteResponse } from "@/shared/api/types";
 
 export const inventoryApi = {
-  listItems() {
-    return adminFetch<{ inventory_items: InventoryItemDTO[] }>("/admin/inventory-items");
+  listItems(params?: { q?: string; limit?: number }) {
+    const qs = params ? buildQueryString({ q: params.q, limit: params.limit }) : "";
+    return adminFetch<{ inventory_items: InventoryItemDTO[] }>(`/admin/inventory-items${qs}`);
   },
 
   listLocations() {
@@ -19,6 +20,7 @@ export const inventoryApi = {
     sku: string | null;
     title: string | null;
     requiresShipping: boolean;
+    variantId?: string;
   }) {
     return adminFetch<{ inventory_item: InventoryItemDTO }>("/admin/inventory-items", {
       method: "POST",

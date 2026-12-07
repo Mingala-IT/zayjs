@@ -1,6 +1,10 @@
 import { Hono } from "hono";
 import { ZodError } from "zod";
-import { InsufficientInventoryError } from "@zay/db";
+import {
+  InsufficientInventoryError,
+  variantInventoryItemLink,
+  type LinkRegistry,
+} from "@zay/db";
 import type { RbacServiceLike } from "@zay/types";
 import { requirePermission, type ZayHonoEnv } from "../../rbac/middleware.js";
 import type { InventoryService } from "./service.js";
@@ -8,12 +12,33 @@ import type { InventoryService } from "./service.js";
 export function createInventoryAdminRouter(
   inventoryService: InventoryService,
   rbac: RbacServiceLike,
+  linkRegistry?: LinkRegistry,
 ): Hono<ZayHonoEnv> {
   const router = new Hono<ZayHonoEnv>();
 
   router.get("/", requirePermission(rbac, "inventory:read"), async (c) => {
-    const inventory_items = await inventoryService.listItems();
-    return c.json({ inventory_items, count: inventory_items.length });
+    const allItems = await inventoryService.listItems();
+    const query = c.req.query("q")?.trim().toLowerCase();
+    const limitParam = c.req.query("limit");
+    const parsedLimit = limitParam ? Number(limitParam) : undefined;
+
+    let filtered = allItems;
+    if (query) {
+      filtered = allItems.filter(
+        (item) =>
+          (item.sku ?? "").toLowerCase().includes(query) ||
+          (item.title ?? "").toLowerCase().includes(query) ||
+          item.id.toLowerCase().includes(query),
+      );
+    }
+
+    const total = filtered.length;
+    const inventory_items =
+      parsedLimit && Number.isFinite(parsedLimit) && parsedLimit > 0
+        ? filtered.slice(0, Math.min(Math.floor(parsedLimit), 200))
+        : filtered;
+
+    return c.json({ inventory_items, count: total });
   });
 
   router.get("/:id", requirePermission(rbac, "inventory:read"), async (c) => {
@@ -26,9 +51,23 @@ export function createInventoryAdminRouter(
 
   router.post("/", requirePermission(rbac, "inventory:write"), async (c) => {
     try {
-      const body = await c.req.json();
+      const body = (await c.req.json()) as Record<string, unknown>;
+      const variantId =
+        typeof body.variantId === "string" && body.variantId.trim().length > 0
+          ? body.variantId.trim()
+          : undefined;
       const inventory_item = await inventoryService.createItem(body);
-      return c.json({ inventory_item }, 201);
+      if (variantId && linkRegistry) {
+        await linkRegistry.createLink(
+          variantInventoryItemLink,
+          variantId,
+          inventory_item.id,
+        );
+      }
+      return c.json(
+        { inventory_item, ...(variantId ? { linked_variant_id: variantId } : {}) },
+        201,
+      );
     } catch (err) {
       if (err instanceof ZodError) {
         return c.json({ error: "VALIDATION_ERROR", issues: err.issues }, 400);
