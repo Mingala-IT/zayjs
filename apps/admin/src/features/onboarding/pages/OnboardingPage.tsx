@@ -1,18 +1,7 @@
-import {
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  Globe,
-  Package,
-  Sparkles,
-  Store,
-} from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Globe, Package, Sparkles, Store } from "lucide-react";
 import { getCurrencyDecimals } from "@zay/utils";
 import { Badge, Button, Card, Field, Input, Select, ZayLogo } from "@zay/ui";
-import {
-  COUNTRY_OPTIONS,
-  CURRENCY_OPTIONS,
-} from "../constants/onboarding.constants";
+import { COUNTRY_OPTIONS, CURRENCY_OPTIONS } from "../constants/onboarding.constants";
 import { useOnboarding } from "../hooks/useOnboarding";
 
 const STEPS = [
@@ -242,11 +231,7 @@ export function OnboardingPage() {
                   >
                     Cancel
                   </Button>
-                  <Button
-                    type="submit"
-                    size="sm"
-                    disabled={createRegionMutation.isPending}
-                  >
+                  <Button type="submit" size="sm" disabled={createRegionMutation.isPending}>
                     {createRegionMutation.isPending ? "Adding..." : "Add Region"}
                   </Button>
                 </div>
@@ -272,11 +257,7 @@ export function OnboardingPage() {
                 <ArrowLeft className="h-4 w-4" />
                 Back
               </Button>
-              <Button
-                type="button"
-                onClick={() => setStep(2)}
-                className="w-full sm:w-auto"
-              >
+              <Button type="button" onClick={() => setStep(2)} className="w-full sm:w-auto">
                 Continue
                 <ArrowRight className="h-4 w-4" />
               </Button>

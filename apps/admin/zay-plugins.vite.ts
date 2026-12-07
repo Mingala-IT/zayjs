@@ -7,9 +7,7 @@ const VIRTUAL_MODULE_ID = "virtual:zay-admin-extensions";
 const RESOLVED_VIRTUAL_ID = `\0${VIRTUAL_MODULE_ID}`;
 
 function stripComments(source: string): string {
-  return source
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/(^|[^:])\/\/.*$/gm, "$1");
+  return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
 }
 
 export function extractResolvedSpecifiers(configFilePath: string): string[] {
@@ -27,20 +25,11 @@ export function extractResolvedSpecifiers(configFilePath: string): string[] {
 }
 
 function isLocalSpecifier(specifier: string): boolean {
-  return (
-    specifier.startsWith("./") ||
-    specifier.startsWith("../") ||
-    path.isAbsolute(specifier)
-  );
+  return specifier.startsWith("./") || specifier.startsWith("../") || path.isAbsolute(specifier);
 }
 
-function resolveLocalAdminEntry(
-  specifier: string,
-  repoRoot: string,
-): string | null {
-  const absDir = path.isAbsolute(specifier)
-    ? specifier
-    : path.resolve(repoRoot, specifier);
+function resolveLocalAdminEntry(specifier: string, repoRoot: string): string | null {
+  const absDir = path.isAbsolute(specifier) ? specifier : path.resolve(repoRoot, specifier);
 
   const candidates = [
     path.join(absDir, "src/admin.tsx"),
@@ -124,10 +113,7 @@ export function discoverAdminExtensionTargets(options?: {
  * Vite plugin implementing Admin UI extension auto-discovery for both
  * official plugins and custom business modules (local & package).
  */
-export function zayAdminPlugins(options?: {
-  repoRoot?: string;
-  adminSrcDir?: string;
-}): Plugin {
+export function zayAdminPlugins(options?: { repoRoot?: string; adminSrcDir?: string }): Plugin {
   const repoRoot = options?.repoRoot ?? path.resolve(__dirname, "../..");
   const adminSrcDir = options?.adminSrcDir ?? path.resolve(__dirname, "./src");
   const configFilePath = path.join(repoRoot, "zay.config.ts");

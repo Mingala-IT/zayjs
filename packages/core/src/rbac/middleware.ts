@@ -1,11 +1,6 @@
+import { respond } from "@zay/module-sdk";
+import type { ApiKeyDTO, PermissionString, RbacPrincipal, RbacServiceLike } from "@zay/types";
 import type { MiddlewareHandler } from "hono";
-import type {
-  ApiKeyDTO,
-  PermissionString,
-  RbacPrincipal,
-  RbacServiceLike,
-} from "@zay/types";
-import { respond } from "../http/response/index.js";
 
 export interface ZayHonoVariables {
   requestId: string;

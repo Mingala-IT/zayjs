@@ -3,9 +3,9 @@ import { access, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
+import { definePlugin } from "@zay/types";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
-import { definePlugin } from "@zay/types";
 import { requirePermission, type ZayHonoEnv } from "../src/rbac/middleware.js";
 import { createTestZayKernel } from "./helpers/test-db.js";
 
@@ -40,9 +40,7 @@ describe("Plugin Ecosystem & CLI Scaffolding", () => {
     const rewardsPlugin = definePlugin<Hono<ZayHonoEnv>>({
       name: "zay-plugin-rewards",
       version: "1.0.0",
-      permissions: [
-        { key: "rewards:read", description: "Read reward ledger", module: "rewards" },
-      ],
+      permissions: [{ key: "rewards:read", description: "Read reward ledger", module: "rewards" }],
       setup(ctx) {
         ctx.workflows.onHook("orderCreated", (payload) => {
           const data = payload as { order: { id: string } };
@@ -55,10 +53,8 @@ describe("Plugin Ecosystem & CLI Scaffolding", () => {
         });
 
         const adminRouter = new Hono<ZayHonoEnv>();
-        adminRouter.get(
-          "/ledger",
-          requirePermission(ctx.rbac, "rewards:read"),
-          (c) => c.json({ entries: Object.fromEntries(pointsLedger.entries()) }),
+        adminRouter.get("/ledger", requirePermission(ctx.rbac, "rewards:read"), (c) =>
+          c.json({ entries: Object.fromEntries(pointsLedger.entries()) }),
         );
         ctx.mountAdminRouter("/rewards", adminRouter);
       },

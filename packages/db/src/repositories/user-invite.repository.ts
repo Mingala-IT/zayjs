@@ -1,11 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { desc, eq, inArray, ne } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import type {
-  CreateInviteInput,
-  StaffInviteDTO,
-  StaffUserDTO,
-} from "@zay/types";
+import type { CreateInviteInput, StaffInviteDTO, StaffUserDTO } from "@zay/types";
 import { generateEntityId } from "../id.js";
 import { authUsers } from "../schemas/auth.js";
 import { staffInvites } from "../schemas/platform.js";
@@ -24,10 +20,7 @@ export interface UserInviteRepository {
   deleteStaffUser(userId: string): Promise<boolean>;
   listInvites(): Promise<StaffInviteDTO[]>;
   findInviteByToken(token: string): Promise<StaffInviteDTO | null>;
-  createInvite(
-    input: CreateInviteInput,
-    invitedBy?: string | null,
-  ): Promise<StaffInviteDTO>;
+  createInvite(input: CreateInviteInput, invitedBy?: string | null): Promise<StaffInviteDTO>;
   markInviteAccepted(id: string): Promise<StaffInviteDTO | null>;
   deleteInvite(id: string): Promise<boolean>;
 }
@@ -86,19 +79,11 @@ export class PostgresUserInviteRepository implements UserInviteRepository {
   }
 
   async findStaffUserById(id: string): Promise<StaffUserDTO | null> {
-    const [row] = await this.db
-      .select()
-      .from(authUsers)
-      .where(eq(authUsers.id, id))
-      .limit(1);
+    const [row] = await this.db.select().from(authUsers).where(eq(authUsers.id, id)).limit(1);
     if (!row) return null;
 
-    const roleRows = await this.db
-      .select()
-      .from(zayUserRoles)
-      .where(eq(zayUserRoles.userId, id));
-    const roles =
-      roleRows.length > 0 ? roleRows.map((r) => r.roleId) : [row.role];
+    const roleRows = await this.db.select().from(zayUserRoles).where(eq(zayUserRoles.userId, id));
+    const roles = roleRows.length > 0 ? roleRows.map((r) => r.roleId) : [row.role];
 
     return {
       id: row.id,
@@ -162,10 +147,7 @@ export class PostgresUserInviteRepository implements UserInviteRepository {
     };
   }
 
-  async updateUserRoles(
-    userId: string,
-    roleIds: string[],
-  ): Promise<StaffUserDTO | null> {
+  async updateUserRoles(userId: string, roleIds: string[]): Promise<StaffUserDTO | null> {
     const existing = await this.findStaffUserById(userId);
     if (!existing) return null;
 
@@ -202,10 +184,7 @@ export class PostgresUserInviteRepository implements UserInviteRepository {
   }
 
   async listInvites(): Promise<StaffInviteDTO[]> {
-    const rows = await this.db
-      .select()
-      .from(staffInvites)
-      .orderBy(desc(staffInvites.createdAt));
+    const rows = await this.db.select().from(staffInvites).orderBy(desc(staffInvites.createdAt));
     return rows.map((r) => this.toInviteDTO(r));
   }
 
@@ -218,10 +197,7 @@ export class PostgresUserInviteRepository implements UserInviteRepository {
     return row ? this.toInviteDTO(row) : null;
   }
 
-  async createInvite(
-    input: CreateInviteInput,
-    invitedBy?: string | null,
-  ): Promise<StaffInviteDTO> {
+  async createInvite(input: CreateInviteInput, invitedBy?: string | null): Promise<StaffInviteDTO> {
     const now = new Date();
     const [row] = await this.db
       .insert(staffInvites)

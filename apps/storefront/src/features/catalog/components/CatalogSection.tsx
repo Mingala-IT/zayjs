@@ -2,11 +2,7 @@
 
 import { Search, X } from "lucide-react";
 import { useMemo, useState } from "react";
-import type {
-  ProductCategoryDTO,
-  ProductCollectionDTO,
-  ProductDTO,
-} from "@zay/types";
+import type { ProductCategoryDTO, ProductCollectionDTO, ProductDTO } from "@zay/types";
 import { EmptyState } from "@zay/ui";
 import { ProductCard } from "./ProductCard";
 
@@ -31,14 +27,12 @@ export function CatalogSection({
   const filteredProducts = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return products.filter((p) => {
-      if (
-        selectedCollectionId !== "all" &&
-        p.collectionId !== selectedCollectionId
-      ) {
+      if (selectedCollectionId !== "all" && p.collectionId !== selectedCollectionId) {
         return false;
       }
       if (!needle) return true;
-      const haystack = `${p.title} ${p.subtitle ?? ""} ${p.description ?? ""} ${p.handle}`.toLowerCase();
+      const haystack =
+        `${p.title} ${p.subtitle ?? ""} ${p.description ?? ""} ${p.handle}`.toLowerCase();
       return haystack.includes(needle);
     });
   }, [products, query, selectedCollectionId]);
@@ -53,8 +47,8 @@ export function CatalogSection({
             Latest arrivals
           </h2>
           <p className="mt-1 text-sm text-neutral-500">
-            {filteredProducts.length}{" "}
-            {filteredProducts.length === 1 ? "product" : "products"} available
+            {filteredProducts.length} {filteredProducts.length === 1 ? "product" : "products"}{" "}
+            available
           </p>
         </div>
 
@@ -131,7 +125,11 @@ export function CatalogSection({
         ) : filteredProducts.length === 0 ? (
           <div className="rounded-2xl bg-neutral-50 py-6">
             <EmptyState
-              title={query || selectedCollectionId !== "all" ? "No matching products" : "No published products yet"}
+              title={
+                query || selectedCollectionId !== "all"
+                  ? "No matching products"
+                  : "No published products yet"
+              }
               description={
                 query || selectedCollectionId !== "all"
                   ? "Try clearing your search or collection filter."

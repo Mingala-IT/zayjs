@@ -73,11 +73,7 @@ export const settingsApi = {
     return adminFetch<{ sales_channels: SalesChannelDTO[] }>("/admin/sales-channels");
   },
 
-  createSalesChannel(payload: {
-    name: string;
-    description: string | null;
-    isDefault: boolean;
-  }) {
+  createSalesChannel(payload: { name: string; description: string | null; isDefault: boolean }) {
     return adminFetch<{ sales_channel: SalesChannelDTO }>("/admin/sales-channels", {
       method: "POST",
       body: JSON.stringify(payload),
@@ -148,10 +144,7 @@ export const settingsApi = {
     });
   },
 
-  updateRole(
-    id: string,
-    payload: { name: string; description: string; permissions: string[] },
-  ) {
+  updateRole(id: string, payload: { name: string; description: string; permissions: string[] }) {
     return adminFetch<{ role: RoleDefinition }>(`/admin/rbac/roles/${id}`, {
       method: "PATCH",
       body: JSON.stringify(payload),
@@ -180,13 +173,10 @@ export const settingsApi = {
   },
 
   syncApiKeyChannels(id: string, payload: { add: string[]; remove: string[] }) {
-    return adminFetch<{ api_key: ApiKeyWithChannelsDTO }>(
-      `/admin/api-keys/${id}/sales-channels`,
-      {
-        method: "POST",
-        body: JSON.stringify(payload),
-      },
-    );
+    return adminFetch<{ api_key: ApiKeyWithChannelsDTO }>(`/admin/api-keys/${id}/sales-channels`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
   },
 
   listWebhooks() {

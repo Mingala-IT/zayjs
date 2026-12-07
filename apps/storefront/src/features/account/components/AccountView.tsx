@@ -39,7 +39,6 @@ export function AccountView() {
     );
   }
 
-
   if (!user) {
     return <AuthPanel auth={auth} />;
   }
@@ -111,18 +110,13 @@ export function AccountView() {
         })}
       </div>
 
-
-      {activeTab === "orders" && (
-        <OrdersTab orders={orders} isLoading={ordersQuery.isLoading} />
-      )}
+      {activeTab === "orders" && <OrdersTab orders={orders} isLoading={ordersQuery.isLoading} />}
 
       {activeTab === "addresses" && (
         <AddressesTab customer={customer} isLoading={customerQuery.isLoading} />
       )}
 
-      {activeTab === "profile" && (
-        <ProfileTab email={user.email} profileForm={profileForm} />
-      )}
+      {activeTab === "profile" && <ProfileTab email={user.email} profileForm={profileForm} />}
 
       <DialogModal
         open={signOutConfirmOpen}
@@ -132,9 +126,7 @@ export function AccountView() {
       >
         <div className="space-y-4 p-5 sm:p-6">
           <div className="space-y-1">
-            <h2 className="text-base font-semibold text-neutral-950">
-              Sign out of your account?
-            </h2>
+            <h2 className="text-base font-semibold text-neutral-950">Sign out of your account?</h2>
             <p className="text-xs text-neutral-500">
               You can sign back in anytime to view your orders and shipment updates.
             </p>

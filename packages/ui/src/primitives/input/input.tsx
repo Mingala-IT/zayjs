@@ -1,6 +1,6 @@
 import { Input as BaseInput } from "@base-ui/react/input";
-import { forwardRef, type ComponentPropsWithoutRef } from "react";
-import { cn } from "../../utils.js";
+import { type ComponentPropsWithoutRef, forwardRef } from "react";
+import { cn } from "#utils";
 
 export type ControlSize = "sm" | "md" | "lg";
 

@@ -1,10 +1,10 @@
 import type { PromotionRepository } from "@zay/db";
 import {
-  createPromotionSchema,
-  updatePromotionSchema,
   type CreatePromotionInput,
+  createPromotionSchema,
   type PromotionDTO,
   type UpdatePromotionInput,
+  updatePromotionSchema,
 } from "@zay/types";
 
 export class PromotionService {

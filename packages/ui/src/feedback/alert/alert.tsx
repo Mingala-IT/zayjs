@@ -1,6 +1,6 @@
 import { AlertCircle, CheckCircle2, Info, TriangleAlert } from "lucide-react";
 import { forwardRef, type HTMLAttributes, type ReactNode } from "react";
-import { cn } from "../../utils.js";
+import { cn } from "#utils";
 
 export type AlertVariant = "info" | "success" | "warning" | "danger";
 
@@ -12,12 +12,9 @@ export interface AlertProps extends HTMLAttributes<HTMLDivElement> {
 
 const VARIANT_CLASSES: Record<AlertVariant, string> = {
   info: "bg-indigo-50/80 text-indigo-900 ring-indigo-200",
-  success:
-    "bg-emerald-50/80 text-emerald-900 ring-emerald-200",
-  warning:
-    "bg-amber-50/80 text-amber-900 ring-amber-200",
-  danger:
-    "bg-rose-50/80 text-rose-900 ring-rose-200",
+  success: "bg-emerald-50/80 text-emerald-900 ring-emerald-200",
+  warning: "bg-amber-50/80 text-amber-900 ring-amber-200",
+  danger: "bg-rose-50/80 text-rose-900 ring-rose-200",
 };
 
 const DEFAULT_ICONS: Record<AlertVariant, ReactNode> = {

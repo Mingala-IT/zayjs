@@ -1,10 +1,6 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import type {
-  CreateSalesChannelInput,
-  SalesChannelDTO,
-  UpdateSalesChannelInput,
-} from "@zay/types";
+import type { CreateSalesChannelInput, SalesChannelDTO, UpdateSalesChannelInput } from "@zay/types";
 import { generateEntityId } from "../id.js";
 import { salesChannels } from "../schemas/sales-channel.js";
 
@@ -35,10 +31,7 @@ export class PostgresSalesChannelRepository implements SalesChannelRepository {
   constructor(private readonly db: NodePgDatabase<Record<string, unknown>>) {}
 
   async list(): Promise<SalesChannelDTO[]> {
-    const rows = await this.db
-      .select()
-      .from(salesChannels)
-      .where(isNull(salesChannels.deletedAt));
+    const rows = await this.db.select().from(salesChannels).where(isNull(salesChannels.deletedAt));
     return rows.map(toDTO);
   }
 

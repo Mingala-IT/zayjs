@@ -1,8 +1,8 @@
-import { Hono } from "hono";
+import { respond } from "@zay/module-sdk";
 import type { ProviderRegistryLike, RbacServiceLike } from "@zay/types";
-import { respond } from "../../http/response/index.js";
-import { parseJsonBody, ZayHttpError } from "../../http/utils.js";
-import { requirePermission, type ZayHonoEnv } from "../../rbac/middleware.js";
+import { Hono } from "hono";
+import { parseJsonBody, ZayHttpError } from "#http/utils";
+import { requirePermission, type ZayHonoEnv } from "#rbac/middleware";
 import type { UserInviteService } from "./service.js";
 
 export function createUsersAdminRouter(
@@ -53,10 +53,7 @@ export function createInvitesAdminRouter(
   router.post("/", requirePermission(rbac, "settings:manage"), async (c) => {
     const body = await parseJsonBody<{ email: string; roleId: string }>(c);
     const principal = c.get("principal");
-    const invite = await service.createInvite(
-      body,
-      principal?.email ?? principal?.id ?? null,
-    );
+    const invite = await service.createInvite(body, principal?.email ?? principal?.id ?? null);
     if (providers) {
       try {
         const origin = c.req.header("origin")?.replace(/\/+$/, "") ?? "http://localhost:5173";
@@ -92,9 +89,7 @@ export function createInvitesAdminRouter(
   return router;
 }
 
-export function createInviteAcceptRouter(
-  service: UserInviteService,
-): Hono<ZayHonoEnv> {
+export function createInviteAcceptRouter(service: UserInviteService): Hono<ZayHonoEnv> {
   const router = new Hono<ZayHonoEnv>();
 
   router.post("/accept-invite", async (c) => {

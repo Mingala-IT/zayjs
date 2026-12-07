@@ -103,12 +103,8 @@ export function DataTable<T>({
       {error ? (
         <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
           <AlertCircle className="h-5 w-5 text-rose-500" />
-          <p className="mt-2 text-sm font-semibold text-slate-900">
-            Failed to load records
-          </p>
-          <p className="mt-1 max-w-md text-xs text-slate-500">
-            {getErrorMessage(error)}
-          </p>
+          <p className="mt-2 text-sm font-semibold text-slate-900">Failed to load records</p>
+          <p className="mt-1 max-w-md text-xs text-slate-500">{getErrorMessage(error)}</p>
           {onRetry && (
             <Button size="sm" variant="secondary" className="mt-4" onClick={onRetry}>
               <RefreshCw className="h-3.5 w-3.5" />

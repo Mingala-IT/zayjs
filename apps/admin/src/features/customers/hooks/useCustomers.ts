@@ -59,8 +59,7 @@ export function useCustomerDetailActions(id: string) {
       toast.success("Address added successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.customers.detail(id) });
     },
-    onError: (err) =>
-      toast.error("Unable to add address.", { description: getErrorMessage(err) }),
+    onError: (err) => toast.error("Unable to add address.", { description: getErrorMessage(err) }),
   });
 
   const deleteMutation = useMutation({

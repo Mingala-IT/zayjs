@@ -40,8 +40,7 @@ export class FlatRateTaxProvider implements TaxProvider {
           : Math.round(shippingBase * this.rate)
         : 0;
 
-    const totalTaxAmount =
-      lines.reduce((sum, l) => sum + l.amount, 0) + shippingTaxAmount;
+    const totalTaxAmount = lines.reduce((sum, l) => sum + l.amount, 0) + shippingTaxAmount;
 
     return {
       lines,

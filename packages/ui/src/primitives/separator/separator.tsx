@@ -1,6 +1,6 @@
 import { Separator as BaseSeparator } from "@base-ui/react/separator";
-import { forwardRef, type ComponentPropsWithoutRef } from "react";
-import { cn } from "../../utils.js";
+import { type ComponentPropsWithoutRef, forwardRef } from "react";
+import { cn } from "#utils";
 
 export interface SeparatorProps extends ComponentPropsWithoutRef<typeof BaseSeparator> {
   orientation?: "horizontal" | "vertical";

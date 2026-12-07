@@ -78,9 +78,7 @@ export class PostgresCustomerRepository implements CustomerRepository {
     };
   }
 
-  private async hydrate(
-    rows: Array<typeof customers.$inferSelect>,
-  ): Promise<CustomerDTO[]> {
+  private async hydrate(rows: Array<typeof customers.$inferSelect>): Promise<CustomerDTO[]> {
     if (rows.length === 0) return [];
     const ids = rows.map((r) => r.id);
 
@@ -89,10 +87,7 @@ export class PostgresCustomerRepository implements CustomerRepository {
         .select()
         .from(customerAddresses)
         .where(
-          and(
-            inArray(customerAddresses.customerId, ids),
-            isNull(customerAddresses.deletedAt),
-          ),
+          and(inArray(customerAddresses.customerId, ids), isNull(customerAddresses.deletedAt)),
         ),
       this.db
         .select()
@@ -144,10 +139,7 @@ export class PostgresCustomerRepository implements CustomerRepository {
   }
 
   async list(): Promise<CustomerDTO[]> {
-    const rows = await this.db
-      .select()
-      .from(customers)
-      .where(isNull(customers.deletedAt));
+    const rows = await this.db.select().from(customers).where(isNull(customers.deletedAt));
     return this.hydrate(rows);
   }
 
@@ -302,18 +294,15 @@ export class PostgresCustomerRepository implements CustomerRepository {
 
     const values: Record<string, unknown> = { updatedAt: new Date() };
     if (input.addressName !== undefined) values.addressName = input.addressName;
-    if (input.isDefaultShipping !== undefined)
-      values.isDefaultShipping = input.isDefaultShipping;
-    if (input.isDefaultBilling !== undefined)
-      values.isDefaultBilling = input.isDefaultBilling;
+    if (input.isDefaultShipping !== undefined) values.isDefaultShipping = input.isDefaultShipping;
+    if (input.isDefaultBilling !== undefined) values.isDefaultBilling = input.isDefaultBilling;
     if (input.firstName !== undefined) values.firstName = input.firstName;
     if (input.lastName !== undefined) values.lastName = input.lastName;
     if (input.company !== undefined) values.company = input.company;
     if (input.address1 !== undefined) values.address1 = input.address1;
     if (input.address2 !== undefined) values.address2 = input.address2;
     if (input.city !== undefined) values.city = input.city;
-    if (input.countryCode !== undefined)
-      values.countryCode = input.countryCode.toLowerCase();
+    if (input.countryCode !== undefined) values.countryCode = input.countryCode.toLowerCase();
     if (input.province !== undefined) values.province = input.province;
     if (input.postalCode !== undefined) values.postalCode = input.postalCode;
     if (input.phone !== undefined) values.phone = input.phone;

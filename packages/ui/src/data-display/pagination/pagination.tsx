@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { Button } from "../../primitives/button/button.js";
-import { cn } from "../../utils.js";
+import { Button } from "#primitives/button/button";
+import { cn } from "#utils";
 
 export interface PaginationProps {
   page: number;
@@ -15,7 +15,10 @@ export function Pagination({ page, totalPages, onPageChange, className }: Pagina
   const pages = Array.from({ length: totalPages }, (_, i) => i + 1);
 
   return (
-    <nav aria-label="Pagination" className={cn("flex items-center justify-center gap-1", className)}>
+    <nav
+      aria-label="Pagination"
+      className={cn("flex items-center justify-center gap-1", className)}
+    >
       <Button
         variant="ghost"
         size="sm"

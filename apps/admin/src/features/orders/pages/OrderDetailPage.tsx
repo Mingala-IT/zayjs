@@ -23,11 +23,7 @@ import { FulfillmentDrawer } from "../components/FulfillmentDrawer";
 import { OrderTimelineCard } from "../components/OrderTimelineCard";
 import { RefundDrawer } from "../components/RefundDrawer";
 import { ShipFulfillmentModal } from "../components/ShipFulfillmentModal";
-import {
-  useOrderActions,
-  useOrderDetail,
-  useOrderEvents,
-} from "../hooks/useOrders";
+import { useOrderActions, useOrderDetail, useOrderEvents } from "../hooks/useOrders";
 
 export function OrderDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -56,18 +52,10 @@ export function OrderDetailPage() {
 
   const order = data?.order;
   if (!order) {
-    return (
-      <NotFoundCard
-        label="Order not found."
-        backTo="/orders"
-        backLabel="Back to Orders"
-      />
-    );
+    return <NotFoundCard label="Order not found." backTo="/orders" backLabel="Back to Orders" />;
   }
 
-  const unfulfilledItems = order.items.filter(
-    (item) => item.quantity - item.fulfilledQuantity > 0,
-  );
+  const unfulfilledItems = order.items.filter((item) => item.quantity - item.fulfilledQuantity > 0);
   const fulfillments = order.fulfillments ?? [];
   const paymentCollections = order.paymentCollections ?? [];
 
@@ -115,22 +103,17 @@ export function OrderDetailPage() {
             <h2 className="text-sm font-semibold text-slate-900">Summary</h2>
             <div className="divide-y divide-slate-100">
               {order.items.map((item) => (
-                <div
-                  key={item.id}
-                  className="flex items-center justify-between py-3 text-sm"
-                >
+                <div key={item.id} className="flex items-center justify-between py-3 text-sm">
                   <div>
                     <p className="font-medium text-slate-900">{item.title}</p>
                     <p className="text-xs text-slate-500">
-                      {item.variantTitle ?? "Standard"}{" "}
-                      {item.sku ? `· ${item.sku}` : ""} · Fulfilled{" "}
-                      {item.fulfilledQuantity}/{item.quantity}
+                      {item.variantTitle ?? "Standard"} {item.sku ? `· ${item.sku}` : ""} ·
+                      Fulfilled {item.fulfilledQuantity}/{item.quantity}
                     </p>
                   </div>
                   <div className="text-right">
                     <p className="text-xs text-slate-500">
-                      {formatMinorAmount(item.unitPrice, order.currencyCode)} ×{" "}
-                      {item.quantity}
+                      {formatMinorAmount(item.unitPrice, order.currencyCode)} × {item.quantity}
                     </p>
                     <p className="font-semibold text-slate-900">
                       {formatMinorAmount(item.subtotal, order.currencyCode)}
@@ -186,11 +169,7 @@ export function OrderDetailPage() {
                 {canWrite &&
                   (order.paymentStatus === "captured" ||
                     order.paymentStatus === "partially_refunded") && (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => setRefundOpen(true)}
-                    >
+                    <Button size="sm" variant="secondary" onClick={() => setRefundOpen(true)}>
                       <RotateCcw className="h-3.5 w-3.5" />
                       Refund
                     </Button>
@@ -208,18 +187,12 @@ export function OrderDetailPage() {
                   </span>
                 </div>
                 {col.payments.map((p) => (
-                  <div
-                    key={p.id}
-                    className="space-y-1 border-t border-slate-200/70 pt-2"
-                  >
+                  <div key={p.id} className="space-y-1 border-t border-slate-200/70 pt-2">
                     <div className="flex justify-between text-slate-600">
                       <span>
-                        Provider: <strong>{p.providerId}</strong> (
-                        {p.externalTransactionId})
+                        Provider: <strong>{p.providerId}</strong> ({p.externalTransactionId})
                       </span>
-                      <span>
-                        Refunded: {formatMinorAmount(p.refundedAmount, p.currencyCode)}
-                      </span>
+                      <span>Refunded: {formatMinorAmount(p.refundedAmount, p.currencyCode)}</span>
                     </div>
                     {p.refunds.map((r) => (
                       <div key={r.id} className="flex justify-between text-rose-700">
@@ -240,11 +213,7 @@ export function OrderDetailPage() {
                 <StatusBadge status={order.fulfillmentStatus} />
               </div>
               {canFulfill && unfulfilledItems.length > 0 && order.status !== "canceled" && (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => setFulfillOpen(true)}
-                >
+                <Button size="sm" variant="secondary" onClick={() => setFulfillOpen(true)}>
                   <Truck className="h-3.5 w-3.5" />
                   Create Shipment
                 </Button>
@@ -273,9 +242,7 @@ export function OrderDetailPage() {
                             </p>
                             <p className="text-slate-500">
                               Provider: {ful.providerId} · {ful.items.length} item line(s)
-                              {ful.shippedAt
-                                ? ` · Shipped ${formatDateTime(ful.shippedAt)}`
-                                : ""}
+                              {ful.shippedAt ? ` · Shipped ${formatDateTime(ful.shippedAt)}` : ""}
                               {ful.deliveredAt
                                 ? ` · Delivered ${formatDateTime(ful.deliveredAt)}`
                                 : ""}
@@ -327,18 +294,13 @@ export function OrderDetailPage() {
         </div>
 
         <div className="space-y-6">
-          <PluginSlot
-            name="order.details.side.before"
-            context={{ orderId: order.id, order }}
-          />
+          <PluginSlot name="order.details.side.before" context={{ orderId: order.id, order }} />
 
           <Card className="space-y-3">
             <h2 className="text-sm font-semibold text-slate-900">Customer</h2>
             <p className="text-sm text-slate-700">{order.email ?? "Guest Checkout"}</p>
             <div className="flex flex-wrap gap-1.5">
-              <Badge variant="neutral">
-                Currency: {order.currencyCode.toUpperCase()}
-              </Badge>
+              <Badge variant="neutral">Currency: {order.currencyCode.toUpperCase()}</Badge>
               <Badge variant="accent">Region: {order.regionId.slice(0, 12)}...</Badge>
             </div>
           </Card>
@@ -348,14 +310,10 @@ export function OrderDetailPage() {
             {order.shippingAddress ? (
               <div className="text-xs leading-relaxed text-slate-600">
                 <p>{order.shippingAddress.address1}</p>
-                {order.shippingAddress.address2 && (
-                  <p>{order.shippingAddress.address2}</p>
-                )}
+                {order.shippingAddress.address2 && <p>{order.shippingAddress.address2}</p>}
                 <p>
                   {order.shippingAddress.city}
-                  {order.shippingAddress.postalCode
-                    ? `, ${order.shippingAddress.postalCode}`
-                    : ""}
+                  {order.shippingAddress.postalCode ? `, ${order.shippingAddress.postalCode}` : ""}
                 </p>
                 <p className="uppercase">{order.shippingAddress.countryCode}</p>
               </div>
@@ -374,10 +332,7 @@ export function OrderDetailPage() {
             }}
           />
 
-          <PluginSlot
-            name="order.details.side.after"
-            context={{ orderId: order.id, order }}
-          />
+          <PluginSlot name="order.details.side.after" context={{ orderId: order.id, order }} />
         </div>
       </div>
 

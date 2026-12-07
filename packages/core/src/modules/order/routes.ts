@@ -1,28 +1,28 @@
-import { Hono } from "hono";
 import type { LinkRegistry } from "@zay/db";
+import { respond } from "@zay/module-sdk";
 import {
   createOrderFulfillmentSchema,
   createOrderNoteSchema,
   createOrderReturnSchema,
-  refundOrderSchema,
-  shipFulfillmentSchema,
-  WorkflowExecutionError,
   type FulfillmentDTO,
   type OrderDTO,
   type PaymentCollectionDTO,
   type PaymentRefundDTO,
   type RbacServiceLike,
+  refundOrderSchema,
+  shipFulfillmentSchema,
   type WorkflowDefinition,
+  WorkflowExecutionError,
 } from "@zay/types";
-import { respond } from "../../http/response/index.js";
-import { parseJsonBody, parsePagination, ZayHttpError } from "../../http/utils.js";
-import { requirePermission, type ZayHonoEnv } from "../../rbac/middleware.js";
-import type { WorkflowEngine } from "../../workflow/engine.js";
+import { Hono } from "hono";
+import { parseJsonBody, parsePagination, ZayHttpError } from "#http/utils";
+import { requirePermission, type ZayHonoEnv } from "#rbac/middleware";
+import type { WorkflowEngine } from "#workflow/engine";
 import type {
   CreateFulfillmentWorkflowInput,
   RefundPaymentWorkflowInput,
   ShipFulfillmentWorkflowInput,
-} from "../../workflows/fulfill-and-refund.workflows.js";
+} from "#workflows/fulfill-and-refund.workflows";
 import type { FulfillmentService } from "../fulfillment/service.js";
 import type { PaymentService } from "../payment/service.js";
 import type { OrderService } from "./service.js";
@@ -37,10 +37,7 @@ export interface OrderRouteDeps {
     CreateFulfillmentWorkflowInput,
     { order: OrderDTO; fulfillment: FulfillmentDTO }
   >;
-  shipFulfillmentWorkflow?: WorkflowDefinition<
-    ShipFulfillmentWorkflowInput,
-    FulfillmentDTO
-  >;
+  shipFulfillmentWorkflow?: WorkflowDefinition<ShipFulfillmentWorkflowInput, FulfillmentDTO>;
   refundPaymentWorkflow: WorkflowDefinition<
     RefundPaymentWorkflowInput,
     { order: OrderDTO; collection: PaymentCollectionDTO; refund: PaymentRefundDTO }
@@ -99,16 +96,10 @@ async function assertOrderFulfillmentLinked(
   const order = await deps.orderService.retrieve(orderId);
   if (!order) throw new ZayHttpError(404, "NOT_FOUND", "Order not found");
 
-  const { map } = await deps.linkRegistry.findLinkedIds("order", "fulfillment", [
-    orderId,
-  ]);
+  const { map } = await deps.linkRegistry.findLinkedIds("order", "fulfillment", [orderId]);
   const linkedIds = map.get(orderId) ?? [];
   if (!linkedIds.includes(fulfillmentId)) {
-    throw new ZayHttpError(
-      404,
-      "NOT_FOUND",
-      "Fulfillment not found for this order",
-    );
+    throw new ZayHttpError(404, "NOT_FOUND", "Fulfillment not found for this order");
   }
   return order;
 }
@@ -168,15 +159,12 @@ export function createOrderAdminRouter(deps: OrderRouteDeps): Hono<ZayHonoEnv> {
     const order = await deps.orderService.retrieve(orderId);
     if (!order) throw new ZayHttpError(404, "NOT_FOUND", "Order not found");
 
-    const body = await parseJsonBody<{ paymentId?: string; amount?: number }>(
-      c,
-      undefined,
-      { allowEmpty: true },
-    );
+    const body = await parseJsonBody<{ paymentId?: string; amount?: number }>(c, undefined, {
+      allowEmpty: true,
+    });
     const hydrated = await hydrateOrder(order, deps);
     const targetPaymentId =
-      body.paymentId ??
-      hydrated.paymentCollections?.flatMap((col) => col.payments)[0]?.id;
+      body.paymentId ?? hydrated.paymentCollections?.flatMap((col) => col.payments)[0]?.id;
 
     if (!targetPaymentId) {
       throw new ZayHttpError(400, "BAD_REQUEST", "No payment to capture");
@@ -184,16 +172,9 @@ export function createOrderAdminRouter(deps: OrderRouteDeps): Hono<ZayHonoEnv> {
 
     let collection: PaymentCollectionDTO;
     try {
-      collection = await deps.paymentService.capturePayment(
-        targetPaymentId,
-        body.amount,
-      );
+      collection = await deps.paymentService.capturePayment(targetPaymentId, body.amount);
     } catch (err) {
-      throw new ZayHttpError(
-        400,
-        "BAD_REQUEST",
-        err instanceof Error ? err.message : String(err),
-      );
+      throw new ZayHttpError(400, "BAD_REQUEST", err instanceof Error ? err.message : String(err));
     }
 
     const updated =
@@ -236,9 +217,7 @@ export function createOrderAdminRouter(deps: OrderRouteDeps): Hono<ZayHonoEnv> {
         .addEvent(orderId, {
           type: "payment.refunded",
           actor,
-          message: body.reason
-            ? `Payment refunded: ${body.reason}`
-            : "Payment refunded",
+          message: body.reason ? `Payment refunded: ${body.reason}` : "Payment refunded",
           metadata: { refundId: res.output.refund.id, amount: body.amount },
         })
         .catch(() => {});
@@ -256,47 +235,43 @@ export function createOrderAdminRouter(deps: OrderRouteDeps): Hono<ZayHonoEnv> {
     }
   });
 
-  router.post(
-    "/:id/fulfillments",
-    requirePermission(deps.rbac, "fulfillment:write"),
-    async (c) => {
-      const orderId = c.req.param("id");
-      const body = await parseJsonBody(c, createOrderFulfillmentSchema, {
-        allowEmpty: true,
+  router.post("/:id/fulfillments", requirePermission(deps.rbac, "fulfillment:write"), async (c) => {
+    const orderId = c.req.param("id");
+    const body = await parseJsonBody(c, createOrderFulfillmentSchema, {
+      allowEmpty: true,
+    });
+    try {
+      const res = await deps.workflows.execute(deps.createFulfillmentWorkflow, {
+        orderId,
+        locationId: body.locationId,
+        providerId: body.providerId,
+        items: body.items,
       });
-      try {
-        const res = await deps.workflows.execute(deps.createFulfillmentWorkflow, {
-          orderId,
-          locationId: body.locationId,
-          providerId: body.providerId,
-          items: body.items,
-        });
 
-        const actor = c.get("principal")?.email ?? c.get("principal")?.id ?? null;
-        await deps.orderService
-          .addEvent(orderId, {
-            type: "fulfillment.created",
-            actor,
-            message: `Fulfillment ${res.output.fulfillment.id} created`,
-            metadata: {
-              fulfillmentId: res.output.fulfillment.id,
-              trackingNumber: res.output.fulfillment.trackingNumber,
-            },
-          })
-          .catch(() => {});
+      const actor = c.get("principal")?.email ?? c.get("principal")?.id ?? null;
+      await deps.orderService
+        .addEvent(orderId, {
+          type: "fulfillment.created",
+          actor,
+          message: `Fulfillment ${res.output.fulfillment.id} created`,
+          metadata: {
+            fulfillmentId: res.output.fulfillment.id,
+            trackingNumber: res.output.fulfillment.trackingNumber,
+          },
+        })
+        .catch(() => {});
 
-        return respond.created(c, {
-          order: await hydrateOrder(res.output.order, deps),
-          fulfillment: res.output.fulfillment,
-        });
-      } catch (err) {
-        if (err instanceof WorkflowExecutionError) {
-          throw new ZayHttpError(400, "FULFILLMENT_FAILED", err.message);
-        }
-        throw err;
+      return respond.created(c, {
+        order: await hydrateOrder(res.output.order, deps),
+        fulfillment: res.output.fulfillment,
+      });
+    } catch (err) {
+      if (err instanceof WorkflowExecutionError) {
+        throw new ZayHttpError(400, "FULFILLMENT_FAILED", err.message);
       }
-    },
-  );
+      throw err;
+    }
+  });
 
   router.post(
     "/:id/fulfillments/:fulfillmentId/ship",
@@ -312,14 +287,11 @@ export function createOrderAdminRouter(deps: OrderRouteDeps): Hono<ZayHonoEnv> {
       let fulfillment: FulfillmentDTO | null;
       try {
         if (deps.shipFulfillmentWorkflow) {
-          const shipped = await deps.workflows.execute(
-            deps.shipFulfillmentWorkflow,
-            {
-              orderId,
-              fulfillmentId,
-              trackingNumber: body.trackingNumber,
-            },
-          );
+          const shipped = await deps.workflows.execute(deps.shipFulfillmentWorkflow, {
+            orderId,
+            fulfillmentId,
+            trackingNumber: body.trackingNumber,
+          });
           fulfillment = shipped.output;
         } else {
           fulfillment = await deps.fulfillmentService.markShipped(
@@ -372,10 +344,7 @@ export function createOrderAdminRouter(deps: OrderRouteDeps): Hono<ZayHonoEnv> {
 
       let fulfillment: FulfillmentDTO | null;
       try {
-        fulfillment = await deps.fulfillmentService.markDelivered(
-          fulfillmentId,
-          orderId,
-        );
+        fulfillment = await deps.fulfillmentService.markDelivered(fulfillmentId, orderId);
       } catch (err) {
         throw new ZayHttpError(
           400,
@@ -418,17 +387,10 @@ export function createOrderAdminRouter(deps: OrderRouteDeps): Hono<ZayHonoEnv> {
         throw new ZayHttpError(404, "NOT_FOUND", "Fulfillment not found");
       }
       if (existing.status === "canceled") {
-        throw new ZayHttpError(
-          400,
-          "ALREADY_CANCELED",
-          "Fulfillment is already canceled",
-        );
+        throw new ZayHttpError(400, "ALREADY_CANCELED", "Fulfillment is already canceled");
       }
 
-      const fulfillment = await deps.fulfillmentService.cancelFulfillment(
-        fulfillmentId,
-        orderId,
-      );
+      const fulfillment = await deps.fulfillmentService.cancelFulfillment(fulfillmentId, orderId);
       const updatedOrder = await deps.orderService.decrementFulfilledQuantities(
         orderId,
         existing.items.map((i) => ({
@@ -463,11 +425,7 @@ export function createOrderAdminRouter(deps: OrderRouteDeps): Hono<ZayHonoEnv> {
     try {
       orderReturn = await deps.orderService.createReturn(orderId, body, actor);
     } catch (err) {
-      throw new ZayHttpError(
-        400,
-        "BAD_REQUEST",
-        err instanceof Error ? err.message : String(err),
-      );
+      throw new ZayHttpError(400, "BAD_REQUEST", err instanceof Error ? err.message : String(err));
     }
     const order = await deps.orderService.retrieve(orderId);
     return respond.created(c, {

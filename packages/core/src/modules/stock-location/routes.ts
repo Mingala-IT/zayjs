@@ -1,9 +1,9 @@
-import { Hono } from "hono";
-import { z, ZodError } from "zod";
-import { salesChannelStockLocationLink, type LinkRegistry } from "@zay/db";
+import { type LinkRegistry, salesChannelStockLocationLink } from "@zay/db";
+import { respond } from "@zay/module-sdk";
 import type { RbacServiceLike } from "@zay/types";
-import { respond } from "../../http/response/index.js";
-import { requirePermission, type ZayHonoEnv } from "../../rbac/middleware.js";
+import { Hono } from "hono";
+import { ZodError, z } from "zod";
+import { requirePermission, type ZayHonoEnv } from "#rbac/middleware";
 import type { StockLocationService } from "./service.js";
 
 const salesChannelEntrySchema = z.union([
@@ -62,10 +62,10 @@ export function createStockLocationAdminRouter(
       const stock_location = await stockLocationService.update(c.req.param("id"), body);
       if (!stock_location) {
         return respond.error(c, {
-        status: 404,
-        code: "NOT_FOUND",
-        message: "Stock location not found",
-      });
+          status: 404,
+          code: "NOT_FOUND",
+          message: "Stock location not found",
+        });
       }
       return respond.ok(c, { stock_location });
     } catch (err) {
@@ -76,50 +76,41 @@ export function createStockLocationAdminRouter(
     }
   });
 
-  router.post(
-    "/:id/sales-channels",
-    requirePermission(rbac, "inventory:write"),
-    async (c) => {
-      try {
-        const locationId = c.req.param("id");
-        const location = await stockLocationService.retrieve(locationId);
-        if (!location) {
-          return respond.error(c, {
-        status: 404,
-        code: "NOT_FOUND",
-        message: "Stock location not found",
-      });
-        }
-        const body = batchSalesChannelsSchema.parse(await c.req.json());
-        for (const entry of body.add) {
-          const scId = typeof entry === "string" ? entry : entry.salesChannelId;
-          const metadata =
-            typeof entry === "object" && entry.priority !== undefined
-              ? { priority: entry.priority }
-              : undefined;
-          await linkRegistry.createLink(
-            salesChannelStockLocationLink,
-            scId,
-            locationId,
-            metadata,
-          );
-        }
-        for (const scId of body.remove) {
-          await linkRegistry.dismissLink(salesChannelStockLocationLink, scId, locationId);
-        }
-        return respond.ok(c, {
-          stock_location: location,
-          added: body.add.length,
-          removed: body.remove.length,
+  router.post("/:id/sales-channels", requirePermission(rbac, "inventory:write"), async (c) => {
+    try {
+      const locationId = c.req.param("id");
+      const location = await stockLocationService.retrieve(locationId);
+      if (!location) {
+        return respond.error(c, {
+          status: 404,
+          code: "NOT_FOUND",
+          message: "Stock location not found",
         });
-      } catch (err) {
-        if (err instanceof ZodError) {
-          return respond.error(c, err);
-        }
-        throw err;
       }
-    },
-  );
+      const body = batchSalesChannelsSchema.parse(await c.req.json());
+      for (const entry of body.add) {
+        const scId = typeof entry === "string" ? entry : entry.salesChannelId;
+        const metadata =
+          typeof entry === "object" && entry.priority !== undefined
+            ? { priority: entry.priority }
+            : undefined;
+        await linkRegistry.createLink(salesChannelStockLocationLink, scId, locationId, metadata);
+      }
+      for (const scId of body.remove) {
+        await linkRegistry.dismissLink(salesChannelStockLocationLink, scId, locationId);
+      }
+      return respond.ok(c, {
+        stock_location: location,
+        added: body.add.length,
+        removed: body.remove.length,
+      });
+    } catch (err) {
+      if (err instanceof ZodError) {
+        return respond.error(c, err);
+      }
+      throw err;
+    }
+  });
 
   router.delete("/:id", requirePermission(rbac, "inventory:write"), async (c) => {
     const deleted = await stockLocationService.delete(c.req.param("id"));

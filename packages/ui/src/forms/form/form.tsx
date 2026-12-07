@@ -1,6 +1,6 @@
 import { Form as BaseForm } from "@base-ui/react/form";
-import { forwardRef, type ComponentPropsWithoutRef } from "react";
-import { cn } from "../../utils.js";
+import { type ComponentPropsWithoutRef, forwardRef } from "react";
+import { cn } from "#utils";
 
 export type FormProps = ComponentPropsWithoutRef<typeof BaseForm>;
 

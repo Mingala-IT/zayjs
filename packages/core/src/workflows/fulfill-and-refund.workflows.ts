@@ -1,7 +1,4 @@
-import {
-  orderFulfillmentLink,
-  type LinkRegistry,
-} from "@zay/db";
+import { type LinkRegistry, orderFulfillmentLink } from "@zay/db";
 import type {
   EventBusLike,
   FulfillmentDTO,
@@ -53,22 +50,14 @@ export function buildCreateFulfillmentWorkflow(deps: FulfillmentWorkflowDeps) {
         items: input.snapshots,
         shippingAddress: input.order.shippingAddress,
       });
-      await deps.linkRegistry.createLink(
-        orderFulfillmentLink,
-        input.order.id,
-        fulfillment.id,
-      );
+      await deps.linkRegistry.createLink(orderFulfillmentLink, input.order.id, fulfillment.id);
       return stepResponse(fulfillment, {
         orderId: input.order.id,
         fulfillmentId: fulfillment.id,
       });
     },
     async (comp) => {
-      await deps.linkRegistry.dismissLink(
-        orderFulfillmentLink,
-        comp.orderId,
-        comp.fulfillmentId,
-      );
+      await deps.linkRegistry.dismissLink(orderFulfillmentLink, comp.orderId, comp.fulfillmentId);
       await deps.fulfillmentService.cancelFulfillment(comp.fulfillmentId);
     },
   );
@@ -135,8 +124,7 @@ export function buildCreateFulfillmentWorkflow(deps: FulfillmentWorkflowDeps) {
       });
 
       const updatedOrder =
-        (await deps.orderService.incrementFulfilledQuantities(order.id, requested)) ??
-        order;
+        (await deps.orderService.incrementFulfilledQuantities(order.id, requested)) ?? order;
 
       await deps.events.emit("fulfillment.created", {
         shipmentId: fulfillment.id,
@@ -159,15 +147,11 @@ export interface ShipFulfillmentWorkflowInput {
  * Durable Saga Workflow (`shipFulfillment`) separating inventory commitment
  * (`commit-shipment-stock-step` with retry + compensation) from shipment status transition.
  */
-export function buildShipFulfillmentWorkflow(deps: {
-  fulfillmentService: FulfillmentService;
-}) {
+export function buildShipFulfillmentWorkflow(deps: { fulfillmentService: FulfillmentService }) {
   const commitStockStep = createStep(
     "commit-shipment-stock-step",
     async (input: { fulfillmentId: string }) => {
-      const committed = await deps.fulfillmentService.commitStockForShipment(
-        input.fulfillmentId,
-      );
+      const committed = await deps.fulfillmentService.commitStockForShipment(input.fulfillmentId);
       return stepResponse(committed, {
         fulfillmentId: input.fulfillmentId,
         committed: committed.committed,
@@ -176,10 +160,7 @@ export function buildShipFulfillmentWorkflow(deps: {
     },
     async (comp) => {
       if (comp.committed) {
-        await deps.fulfillmentService.rollbackStockForShipment(
-          comp.fulfillmentId,
-          comp.records,
-        );
+        await deps.fulfillmentService.rollbackStockForShipment(comp.fulfillmentId, comp.records);
       }
     },
     { maxRetries: 2, retryDelayMs: 50 },
@@ -255,11 +236,9 @@ export function buildRefundPaymentWorkflow(deps: RefundWorkflowDeps) {
 
       let targetPaymentId = input.paymentId;
       if (!targetPaymentId) {
-        const { map } = await deps.linkRegistry.findLinkedIds(
-          "order",
-          "payment_collection",
-          [order.id],
-        );
+        const { map } = await deps.linkRegistry.findLinkedIds("order", "payment_collection", [
+          order.id,
+        ]);
         const colIds = map.get(order.id) ?? [];
         const cols = await deps.paymentService.findCollectionsByIds(colIds);
         targetPaymentId = cols.flatMap((c) => c.payments)[0]?.id;

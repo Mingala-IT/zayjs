@@ -1,8 +1,15 @@
+import type { WorkerMode } from "@zay/config";
 import {
   allCoreTables,
+  type CampaignRepository,
+  type CatalogExtRepository,
   coreLinks,
   createRemoteQuery,
+  type IdempotencyRepository,
   LinkRegistry,
+  type LinkStore,
+  type OrderExtRepository,
+  type OutboxRepository,
   PostgresCampaignRepository,
   PostgresCartRepository,
   PostgresCatalogExtRepository,
@@ -28,20 +35,13 @@ import {
   PostgresUserInviteRepository,
   PostgresWebhookRepository,
   PostgresWorkflowExecutionRepository,
-  type CampaignRepository,
-  type CatalogExtRepository,
-  type IdempotencyRepository,
-  type LinkStore,
-  type OrderExtRepository,
-  type OutboxRepository,
   type RbacRepository,
   type RemoteQueryEngine,
   type WebhookRepository,
   type WorkflowExecutionRepository,
   type ZayDbClient,
 } from "@zay/db";
-import type { WorkerMode } from "@zay/config";
-import { ModuleRegistry, type ModuleAdminMetadata } from "@zay/module-sdk";
+import { type ModuleAdminMetadata, ModuleRegistry } from "@zay/module-sdk";
 import type {
   CacheStore,
   CronQueueAdapter,
@@ -50,7 +50,6 @@ import type {
   ZayConfig,
 } from "@zay/types";
 import { CronScheduler } from "../cron/scheduler.js";
-import { ModuleServiceRegistry } from "./module-loader.js";
 import { DurableEventBus, type WebhookFetchFn } from "../events/durable-event-bus.js";
 import { LocalOutboxQueue } from "../events/local-outbox-queue.js";
 import { InMemoryCacheStore } from "../http/cache.js";
@@ -91,6 +90,7 @@ import {
   buildRefundPaymentWorkflow,
   buildShipFulfillmentWorkflow,
 } from "../workflows/fulfill-and-refund.workflows.js";
+import { ModuleServiceRegistry } from "./module-loader.js";
 
 export interface ZayCoreModules {
   region: RegionService;
@@ -191,8 +191,7 @@ export function createKernelContainer(
 
   const outboxQueueAdapter: OutboxQueueAdapter =
     options.outboxQueueAdapter ?? new LocalOutboxQueue();
-  const rateLimitStore: RateLimitStore =
-    options.rateLimitStore ?? new InMemoryRateLimitStore();
+  const rateLimitStore: RateLimitStore = options.rateLimitStore ?? new InMemoryRateLimitStore();
   const cacheStore: CacheStore = options.cacheStore ?? new InMemoryCacheStore();
   const queueMode = options.outboxQueueAdapter ? "custom" : "local";
   const runtimeHealthChecks: Array<() => Promise<void>> = [];
@@ -221,9 +220,7 @@ export function createKernelContainer(
 
   const rbac = new RbacService(rbacRepo);
 
-  const flatTaxFallback = new FlatRateTaxProvider(
-    config.providerOptions?.flatRateTaxRate,
-  );
+  const flatTaxFallback = new FlatRateTaxProvider(config.providerOptions?.flatRateTaxRate);
   const taxService = new TaxService(new PostgresTaxRepository(db));
 
   // Register built-in zero-plugin providers early so domain services can resolve them
@@ -267,19 +264,10 @@ export function createKernelContainer(
     new PostgresStockLocationRepository(db),
     events,
   );
-  const inventoryService = new InventoryService(
-    new PostgresInventoryRepository(db),
-    events,
-  );
-  const customerService = new CustomerService(
-    new PostgresCustomerRepository(db),
-    events,
-  );
+  const inventoryService = new InventoryService(new PostgresInventoryRepository(db), events);
+  const customerService = new CustomerService(new PostgresCustomerRepository(db), events);
   const promotionService = new PromotionService(new PostgresPromotionRepository(db));
-  const shippingService = new ShippingService(
-    new PostgresShippingRepository(db),
-    linkRegistry,
-  );
+  const shippingService = new ShippingService(new PostgresShippingRepository(db), linkRegistry);
   const cartService = new CartService({
     repo: new PostgresCartRepository(db),
     regionService,
@@ -291,11 +279,7 @@ export function createKernelContainer(
     providers,
     events,
   });
-  const paymentService = new PaymentService(
-    new PostgresPaymentRepository(db),
-    providers,
-    events,
-  );
+  const paymentService = new PaymentService(new PostgresPaymentRepository(db), providers, events);
   const fulfillmentService = new FulfillmentService(
     new PostgresFulfillmentRepository(db),
     providers,

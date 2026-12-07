@@ -1,14 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  Blocks,
-  Check,
-  Copy,
-  KeyRound,
-  Link2,
-  Plus,
-  Shield,
-  Trash2,
-} from "lucide-react";
+import { Blocks, Check, Copy, KeyRound, Link2, Plus, Shield, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { PermissionGate } from "@zay/admin-sdk";
@@ -140,11 +131,7 @@ export function RolesSettingsPage() {
               Edit Matrix
             </Button>
             {!r.isSystem && (
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => deleteMutation.mutate(r.id)}
-              >
+              <Button size="sm" variant="ghost" onClick={() => deleteMutation.mutate(r.id)}>
                 <Trash2 className="h-3.5 w-3.5 text-rose-500" />
               </Button>
             )}
@@ -208,11 +195,7 @@ export function RolesSettingsPage() {
           className="space-y-5"
           noValidate
         >
-          <Field
-            label="Role Name"
-            required
-            error={form.formState.errors.name?.message}
-          >
+          <Field label="Role Name" required error={form.formState.errors.name?.message}>
             <Input {...form.register("name")} placeholder="e.g. Merchandising Editor" />
           </Field>
           <Field label="Description">
@@ -337,9 +320,7 @@ export function ApiKeysSettingsPage() {
       key: "type",
       header: "Type",
       render: (k) => (
-        <Badge variant={k.type === "publishable" ? "accent" : "warning"}>
-          {k.type}
-        </Badge>
+        <Badge variant={k.type === "publishable" ? "accent" : "warning"}>{k.type}</Badge>
       ),
     },
     {
@@ -372,9 +353,7 @@ export function ApiKeysSettingsPage() {
     {
       key: "createdAt",
       header: "Created",
-      render: (k) => (
-        <span className="text-xs text-slate-500">{formatDateTime(k.createdAt)}</span>
-      ),
+      render: (k) => <span className="text-xs text-slate-500">{formatDateTime(k.createdAt)}</span>,
     },
     {
       key: "actions",
@@ -384,11 +363,7 @@ export function ApiKeysSettingsPage() {
         <div className="flex items-center justify-end gap-1.5">
           {k.type === "publishable" && !k.revokedAt && (
             <PermissionGate permission="settings:manage">
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => openChannelDrawer(k)}
-              >
+              <Button size="sm" variant="secondary" onClick={() => openChannelDrawer(k)}>
                 <Link2 className="h-3.5 w-3.5" />
                 Channels
               </Button>
@@ -404,11 +379,7 @@ export function ApiKeysSettingsPage() {
           </Button>
           {!k.revokedAt && (
             <PermissionGate permission="settings:manage">
-              <Button
-                size="sm"
-                variant="danger"
-                onClick={() => revokeMutation.mutate(k.id)}
-              >
+              <Button size="sm" variant="danger" onClick={() => revokeMutation.mutate(k.id)}>
                 Revoke
               </Button>
             </PermissionGate>
@@ -453,11 +424,7 @@ export function ApiKeysSettingsPage() {
             <Button variant="secondary" onClick={() => setDrawerOpen(false)}>
               Cancel
             </Button>
-            <Button
-              type="submit"
-              form="api-key-form"
-              disabled={createMutation.isPending}
-            >
+            <Button type="submit" form="api-key-form" disabled={createMutation.isPending}>
               {createMutation.isPending ? "Generating..." : "Generate Key"}
             </Button>
           </>
@@ -469,15 +436,8 @@ export function ApiKeysSettingsPage() {
           className="space-y-4"
           noValidate
         >
-          <Field
-            label="Title"
-            required
-            error={form.formState.errors.title?.message}
-          >
-            <Input
-              {...form.register("title")}
-              placeholder="e.g. Web Storefront Production"
-            />
+          <Field label="Title" required error={form.formState.errors.title?.message}>
+            <Input {...form.register("title")} placeholder="e.g. Web Storefront Production" />
           </Field>
           <Field label="Key Type">
             <Controller
@@ -627,9 +587,7 @@ export function PluginsSettingsPage() {
           </Card>
 
           <Card className="space-y-3">
-            <h2 className="text-sm font-semibold text-slate-900">
-              Registered Providers
-            </h2>
+            <h2 className="text-sm font-semibold text-slate-900">Registered Providers</h2>
             <div className="space-y-2">
               {Object.entries(data.providers).map(([kind, ids]) => (
                 <div

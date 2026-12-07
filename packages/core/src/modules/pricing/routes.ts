@@ -1,8 +1,8 @@
+import { respond } from "@zay/module-sdk";
+import type { RbacServiceLike } from "@zay/types";
 import { Hono } from "hono";
 import { ZodError } from "zod";
-import type { RbacServiceLike } from "@zay/types";
-import { respond } from "../../http/response/index.js";
-import { requirePermission, type ZayHonoEnv } from "../../rbac/middleware.js";
+import { requirePermission, type ZayHonoEnv } from "#rbac/middleware";
 import type { PricingService } from "./service.js";
 
 export function createPriceListAdminRouter(
@@ -47,10 +47,10 @@ export function createPriceListAdminRouter(
       const price_list = await pricingService.updatePriceList(c.req.param("id"), body);
       if (!price_list) {
         return respond.error(c, {
-        status: 404,
-        code: "NOT_FOUND",
-        message: "Price list not found",
-      });
+          status: 404,
+          code: "NOT_FOUND",
+          message: "Price list not found",
+        });
       }
       return respond.ok(c, { price_list });
     } catch (err) {

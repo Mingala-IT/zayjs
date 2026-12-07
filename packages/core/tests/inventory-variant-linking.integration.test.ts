@@ -77,11 +77,9 @@ describe("Inventory Variant Auto-Linking & Provisioning", () => {
     };
     expect(linked_variant_id).toBe(variantId);
 
-    const { map } = await kernel.linkRegistry.findLinkedIds(
-      "product_variant",
-      "inventory_item",
-      [variantId],
-    );
+    const { map } = await kernel.linkRegistry.findLinkedIds("product_variant", "inventory_item", [
+      variantId,
+    ]);
     expect(map.get(variantId)).toEqual([inventory_item.id]);
   });
 
@@ -107,11 +105,9 @@ describe("Inventory Variant Auto-Linking & Provisioning", () => {
     };
     const variantId = product.variants[0]!.id;
 
-    const { map } = await kernel.linkRegistry.findLinkedIds(
-      "product_variant",
-      "inventory_item",
-      [variantId],
-    );
+    const { map } = await kernel.linkRegistry.findLinkedIds("product_variant", "inventory_item", [
+      variantId,
+    ]);
     const linkedIds = map.get(variantId) ?? [];
     expect(linkedIds).toHaveLength(1);
 

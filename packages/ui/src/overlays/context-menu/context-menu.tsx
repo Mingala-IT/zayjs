@@ -1,6 +1,6 @@
 import { ContextMenu as BaseContextMenu } from "@base-ui/react/context-menu";
 import { forwardRef, type HTMLAttributes, type ReactNode } from "react";
-import { cn } from "../../utils.js";
+import { cn } from "#utils";
 
 export function ContextMenu({ children }: { children: ReactNode }) {
   return <BaseContextMenu.Root>{children}</BaseContextMenu.Root>;
@@ -48,9 +48,7 @@ export function ContextMenuItem({
       onClick={onSelect}
       className={cn(
         "flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium outline-none transition data-[highlighted]:bg-slate-100 data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40",
-        destructive
-          ? "text-rose-600"
-          : "text-slate-700",
+        destructive ? "text-rose-600" : "text-slate-700",
         className,
       )}
     >
@@ -60,7 +58,5 @@ export function ContextMenuItem({
 }
 
 export function ContextMenuSeparator({ className }: { className?: string }) {
-  return (
-    <BaseContextMenu.Separator className={cn("my-1 h-px bg-slate-100", className)} />
-  );
+  return <BaseContextMenu.Separator className={cn("my-1 h-px bg-slate-100", className)} />;
 }

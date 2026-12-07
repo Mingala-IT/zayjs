@@ -2,25 +2,25 @@ import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { promisify } from "node:util";
 import { pathToFileURL } from "node:url";
+import { promisify } from "node:util";
+import { LinkRegistry } from "@zay/db";
+import { defineModule, ModuleRegistry } from "@zay/module-sdk";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { LinkRegistry } from "@zay/db";
-import { defineModule, ModuleRegistry } from "@zay/module-sdk";
-import { CronScheduler } from "../../src/cron/scheduler.js";
-import type { DurableEventBus } from "../../src/events/durable-event-bus.js";
+import { CronScheduler } from "#cron/scheduler";
+import type { DurableEventBus } from "#events/durable-event-bus";
 import {
   applyModuleMigrations,
   ModuleLoader,
   ModuleServiceRegistry,
   prepareModuleMigrationPlan,
-} from "../../src/kernel/module-loader.js";
-import { ProviderRegistry } from "../../src/providers/registry.js";
-import type { ZayHonoEnv } from "../../src/rbac/middleware.js";
-import { RbacService } from "../../src/rbac/rbac-service.js";
-import { WorkflowEngine } from "../../src/workflow/engine.js";
+} from "#kernel/module-loader";
+import { ProviderRegistry } from "#providers/registry";
+import type { ZayHonoEnv } from "#rbac/middleware";
+import { RbacService } from "#rbac/rbac-service";
+import { WorkflowEngine } from "#workflow/engine";
 
 function createTestLoaderDeps(baseDir?: string) {
   const storeApp = new Hono<ZayHonoEnv>();
@@ -208,14 +208,16 @@ describe("ModuleLoader & Module Lifecycle", () => {
       manifest: { name: "cfg-mod", version: "1.0.0" },
       configSchema: z.object({ apiKey: z.string().min(5) }),
     });
-    await expect(loader.loadAll([withConfig])).rejects.toThrow(/Invalid configuration for module "cfg-mod"/);
+    await expect(loader.loadAll([withConfig])).rejects.toThrow(
+      /Invalid configuration for module "cfg-mod"/,
+    );
   });
 
   it("rolls back all registered resources (routes, RBAC, links, events, cron, config, tables, services) on failure", async () => {
     const storeApp = new Hono<ZayHonoEnv>();
     const adminApp = new Hono<ZayHonoEnv>();
     const rbac = new RbacService({} as unknown as ConstructorParameters<typeof RbacService>[0]);
-    const { InMemoryEventBus } = await import("../../src/events/event-bus.js");
+    const { InMemoryEventBus } = await import("#events/event-bus");
     const events = new InMemoryEventBus() as unknown as DurableEventBus;
     const cron = new CronScheduler({ runWorker: false });
     const linkRegistry = new LinkRegistry(
@@ -257,7 +259,9 @@ describe("ModuleLoader & Module Lifecycle", () => {
       manifest: { name: "good-mod", version: "1.0.0" },
       database: { tables: { mod_good_mod_items: { name: "mod_good_mod_items" } } },
       permissions: [{ key: "good:read", description: "Read good", module: "good-mod" }],
-      roles: [{ id: "good_role", name: "Good", description: "Good role", permissions: ["good:read"] }],
+      roles: [
+        { id: "good_role", name: "Good", description: "Good role", permissions: ["good:read"] },
+      ],
       links: [
         {
           name: "good_product",
@@ -485,7 +489,7 @@ describe("ModuleLoader & Module Lifecycle", () => {
     const storeApp = new Hono<ZayHonoEnv>();
     const adminApp = new Hono<ZayHonoEnv>();
     const rbac = new RbacService({} as unknown as ConstructorParameters<typeof RbacService>[0]);
-    const { InMemoryEventBus } = await import("../../src/events/event-bus.js");
+    const { InMemoryEventBus } = await import("#events/event-bus");
     const events = new InMemoryEventBus() as unknown as DurableEventBus;
     const cron = new CronScheduler({ runWorker: false });
     const linkRegistry = new LinkRegistry(
@@ -568,18 +572,10 @@ describe("ModuleLoader & Module Lifecycle", () => {
       );
 
       // 2. Plain Node subprocess (no tsx, no vitest) importing built @zay/core
-      const coreDistUrl = pathToFileURL(
-        resolve(process.cwd(), "dist/index.js"),
-      ).href;
-      const dbDistUrl = pathToFileURL(
-        resolve(process.cwd(), "../db/dist/index.js"),
-      ).href;
-      const sdkDistUrl = pathToFileURL(
-        resolve(process.cwd(), "../module-sdk/dist/index.js"),
-      ).href;
-      const honoUrl = pathToFileURL(
-        resolve(process.cwd(), "node_modules/hono/dist/index.js"),
-      ).href;
+      const coreDistUrl = pathToFileURL(resolve(process.cwd(), "dist/index.js")).href;
+      const dbDistUrl = pathToFileURL(resolve(process.cwd(), "../db/dist/index.js")).href;
+      const sdkDistUrl = pathToFileURL(resolve(process.cwd(), "../module-sdk/dist/index.js")).href;
+      const honoUrl = pathToFileURL(resolve(process.cwd(), "node_modules/hono/dist/index.js")).href;
 
       const runnerScript = `
         import { Hono } from ${JSON.stringify(honoUrl)};
@@ -629,9 +625,9 @@ describe("ModuleLoader & Module Lifecycle", () => {
       process.env.NODE_ENV = "production";
       try {
         const { loader } = createTestLoaderDeps(tempDir);
-        await expect(
-          loader.loadAll([{ resolve: "./ts-only" }]),
-        ).rejects.toThrow(/NODE_ENV=production/);
+        await expect(loader.loadAll([{ resolve: "./ts-only" }])).rejects.toThrow(
+          /NODE_ENV=production/,
+        );
       } finally {
         process.env.NODE_ENV = prevEnv;
       }

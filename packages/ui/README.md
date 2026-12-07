@@ -1,4 +1,3 @@
-
 # `@zay/ui`
 
 Accessible and composable React UI library for ZayJS, built with Base UI and Tailwind CSS v4.

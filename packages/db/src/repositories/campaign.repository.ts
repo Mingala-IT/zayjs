@@ -19,10 +19,7 @@ export interface CampaignRepository {
   deleteCampaign(id: string): Promise<boolean>;
 
   listRules(promotionId: string): Promise<PromotionRuleDTO[]>;
-  addRule(
-    promotionId: string,
-    input: CreatePromotionRuleInput,
-  ): Promise<PromotionRuleDTO>;
+  addRule(promotionId: string, input: CreatePromotionRuleInput): Promise<PromotionRuleDTO>;
   deleteRule(ruleId: string): Promise<boolean>;
 }
 
@@ -46,19 +43,12 @@ export class PostgresCampaignRepository implements CampaignRepository {
   }
 
   async listCampaigns(): Promise<CampaignDTO[]> {
-    const rows = await this.db
-      .select()
-      .from(campaigns)
-      .orderBy(desc(campaigns.createdAt));
+    const rows = await this.db.select().from(campaigns).orderBy(desc(campaigns.createdAt));
     return rows.map((r) => this.toCampaignDTO(r));
   }
 
   async findCampaignById(id: string): Promise<CampaignDTO | null> {
-    const [row] = await this.db
-      .select()
-      .from(campaigns)
-      .where(eq(campaigns.id, id))
-      .limit(1);
+    const [row] = await this.db.select().from(campaigns).where(eq(campaigns.id, id)).limit(1);
     return row ? this.toCampaignDTO(row) : null;
   }
 
@@ -113,10 +103,7 @@ export class PostgresCampaignRepository implements CampaignRepository {
     }));
   }
 
-  async addRule(
-    promotionId: string,
-    input: CreatePromotionRuleInput,
-  ): Promise<PromotionRuleDTO> {
+  async addRule(promotionId: string, input: CreatePromotionRuleInput): Promise<PromotionRuleDTO> {
     const [row] = await this.db
       .insert(promotionRules)
       .values({

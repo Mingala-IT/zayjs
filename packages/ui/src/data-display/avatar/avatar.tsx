@@ -1,6 +1,6 @@
 import { Avatar as BaseAvatar } from "@base-ui/react/avatar";
 import { forwardRef, type HTMLAttributes } from "react";
-import { cn } from "../../utils.js";
+import { cn } from "#utils";
 
 export type AvatarSize = "sm" | "md" | "lg";
 

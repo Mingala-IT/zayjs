@@ -36,10 +36,7 @@ export class PostgresCatalogExtRepository implements CatalogExtRepository {
   constructor(private readonly db: NodePgDatabase<Record<string, unknown>>) {}
 
   async listTypes(): Promise<ProductTypeDTO[]> {
-    const rows = await this.db
-      .select()
-      .from(productTypes)
-      .orderBy(desc(productTypes.createdAt));
+    const rows = await this.db.select().from(productTypes).orderBy(desc(productTypes.createdAt));
     return rows.map((r) => ({
       id: r.id,
       value: r.value,
@@ -68,10 +65,7 @@ export class PostgresCatalogExtRepository implements CatalogExtRepository {
   }
 
   async listTags(): Promise<ProductTagDTO[]> {
-    const rows = await this.db
-      .select()
-      .from(productTags)
-      .orderBy(desc(productTags.createdAt));
+    const rows = await this.db.select().from(productTags).orderBy(desc(productTags.createdAt));
     return rows.map((r) => ({
       id: r.id,
       value: r.value,
@@ -100,9 +94,7 @@ export class PostgresCatalogExtRepository implements CatalogExtRepository {
   }
 
   async setProductTags(productId: string, tagIds: string[]): Promise<ProductTagDTO[]> {
-    await this.db
-      .delete(productTagProducts)
-      .where(eq(productTagProducts.productId, productId));
+    await this.db.delete(productTagProducts).where(eq(productTagProducts.productId, productId));
     const unique = Array.from(new Set(tagIds));
     if (unique.length > 0) {
       await this.db
@@ -122,7 +114,12 @@ export class PostgresCatalogExtRepository implements CatalogExtRepository {
     const tagRows = await this.db
       .select()
       .from(productTags)
-      .where(inArray(productTags.id, linkRows.map((l) => l.tagId)));
+      .where(
+        inArray(
+          productTags.id,
+          linkRows.map((l) => l.tagId),
+        ),
+      );
     return tagRows.map((r) => ({
       id: r.id,
       value: r.value,
@@ -146,10 +143,7 @@ export class PostgresCatalogExtRepository implements CatalogExtRepository {
     }));
   }
 
-  async addImage(
-    productId: string,
-    input: AddProductImageInput,
-  ): Promise<ProductImageDTO> {
+  async addImage(productId: string, input: AddProductImageInput): Promise<ProductImageDTO> {
     const [row] = await this.db
       .insert(productImages)
       .values({

@@ -32,9 +32,7 @@ export class PaymentService {
     return this.repo.findPaymentById(paymentId);
   }
 
-  findByExternalTransactionId(
-    externalTransactionId: string,
-  ): Promise<PaymentRecordDTO | null> {
+  findByExternalTransactionId(externalTransactionId: string): Promise<PaymentRecordDTO | null> {
     return this.repo.findPaymentByExternalTransactionId(externalTransactionId);
   }
 
@@ -86,10 +84,7 @@ export class PaymentService {
     await this.repo.markCollectionCanceled(collectionId);
   }
 
-  async capturePayment(
-    paymentId: string,
-    amount?: number,
-  ): Promise<PaymentCollectionDTO> {
+  async capturePayment(paymentId: string, amount?: number): Promise<PaymentCollectionDTO> {
     const payment = await this.repo.findPaymentById(paymentId);
     if (!payment) throw new Error(`Payment "${paymentId}" not found`);
 
@@ -153,9 +148,7 @@ export class PaymentService {
       return { handled: false, reason: "Webhook event ignored by provider" };
     }
 
-    const payment = await this.repo.findPaymentByExternalTransactionId(
-      event.externalTransactionId,
-    );
+    const payment = await this.repo.findPaymentByExternalTransactionId(event.externalTransactionId);
     if (!payment) {
       return {
         handled: false,
@@ -173,18 +166,14 @@ export class PaymentService {
         collection = await this.repo.recordCapture(payment.id, amount);
         await this.events?.emit("payment.captured", { paymentId: payment.id, amount });
       } else {
-        const [existing] = await this.repo.findCollectionsByIds([
-          payment.paymentCollectionId,
-        ]);
+        const [existing] = await this.repo.findCollectionsByIds([payment.paymentCollectionId]);
         collection = existing ?? null;
       }
     } else if (event.event === "authorized") {
       if (payment.status !== "captured" && payment.status !== "authorized") {
         collection = await this.repo.markPaymentStatus(payment.id, "authorized");
       } else {
-        const [existing] = await this.repo.findCollectionsByIds([
-          payment.paymentCollectionId,
-        ]);
+        const [existing] = await this.repo.findCollectionsByIds([payment.paymentCollectionId]);
         collection = existing ?? null;
       }
     } else if (event.event === "failed" || event.event === "canceled") {
@@ -194,9 +183,7 @@ export class PaymentService {
           event.event === "failed" ? "error" : "canceled",
         );
       } else {
-        const [existing] = await this.repo.findCollectionsByIds([
-          payment.paymentCollectionId,
-        ]);
+        const [existing] = await this.repo.findCollectionsByIds([payment.paymentCollectionId]);
         collection = existing ?? null;
       }
     } else if (event.event === "refunded") {
@@ -210,9 +197,7 @@ export class PaymentService {
         );
         collection = refunded?.collection ?? null;
       } else {
-        const [existing] = await this.repo.findCollectionsByIds([
-          payment.paymentCollectionId,
-        ]);
+        const [existing] = await this.repo.findCollectionsByIds([payment.paymentCollectionId]);
         collection = existing ?? null;
       }
     }

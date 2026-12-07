@@ -3,10 +3,7 @@ import type { PromotionDTO } from "@zay/types";
 import { useToast } from "@zay/ui";
 import { queryKeys } from "@/shared/api/query-keys";
 import { getErrorMessage } from "@/shared/lib/format";
-import {
-  promotionsApi,
-  type UpsertPromotionPayload,
-} from "../api/promotions.api";
+import { promotionsApi, type UpsertPromotionPayload } from "../api/promotions.api";
 
 export function usePromotionsList() {
   return useQuery({
@@ -21,14 +18,10 @@ export function usePromotionMutations() {
 
   const saveMutation = useMutation({
     mutationFn: (vars: { id?: string; payload: UpsertPromotionPayload }) =>
-      vars.id
-        ? promotionsApi.update(vars.id, vars.payload)
-        : promotionsApi.create(vars.payload),
+      vars.id ? promotionsApi.update(vars.id, vars.payload) : promotionsApi.create(vars.payload),
     onSuccess: (_, vars) => {
       toast.success(
-        vars.id
-          ? "Promotion updated successfully."
-          : "Promotion created successfully.",
+        vars.id ? "Promotion updated successfully." : "Promotion created successfully.",
       );
       void queryClient.invalidateQueries({ queryKey: queryKeys.promotions.all() });
     },

@@ -56,11 +56,7 @@ export const respond = {
   },
 
   /** 200 OK paginated list with `{ data, metadata: { count, limit, offset } }`. */
-  list<T>(
-    c: ResponseContextLike,
-    items: T[],
-    metadata?: ListMetadataInput,
-  ): Response {
+  list<T>(c: ResponseContextLike, items: T[], metadata?: ListMetadataInput): Response {
     const payload: ApiListResponse<T> = {
       data: items,
       metadata: buildPaginationMetadata(items.length, metadata),

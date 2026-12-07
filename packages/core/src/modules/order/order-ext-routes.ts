@@ -1,9 +1,5 @@
-import { Hono } from "hono";
-import {
-  orderPaymentCollectionLink,
-  type LinkRegistry,
-  type OrderExtRepository,
-} from "@zay/db";
+import { type LinkRegistry, type OrderExtRepository, orderPaymentCollectionLink } from "@zay/db";
+import { respond } from "@zay/module-sdk";
 import {
   createDraftOrderSchema,
   createOrderClaimSchema,
@@ -11,17 +7,17 @@ import {
   createOrderExchangeSchema,
   createRefundReasonSchema,
   createReturnReasonSchema,
+  type EventBusLike,
+  type RbacServiceLike,
   receiveReturnSchema,
   resolveOrderClaimSchema,
   WorkflowExecutionError,
-  type EventBusLike,
-  type RbacServiceLike,
 } from "@zay/types";
-import { respond } from "../../http/response/index.js";
-import { parseJsonBody, ZayHttpError } from "../../http/utils.js";
-import { requirePermission, type ZayHonoEnv } from "../../rbac/middleware.js";
-import type { WorkflowEngine } from "../../workflow/engine.js";
-import type { ZayCoreWorkflows } from "../../kernel/container.js";
+import { Hono } from "hono";
+import { parseJsonBody, ZayHttpError } from "#http/utils";
+import type { ZayCoreWorkflows } from "#kernel/container";
+import { requirePermission, type ZayHonoEnv } from "#rbac/middleware";
+import type { WorkflowEngine } from "#workflow/engine";
 import type { FulfillmentService } from "../fulfillment/service.js";
 import type { InventoryService } from "../inventory/service.js";
 import type { PaymentService } from "../payment/service.js";
@@ -108,82 +104,63 @@ export function createDraftOrdersAdminRouter(deps: {
     return respond.created(c, { draft_order });
   });
 
-  router.post(
-    "/:id/convert",
-    requirePermission(deps.rbac, "orders:write"),
-    async (c) => {
-      const draftId = c.req.param("id");
-      const draft = await deps.orderExtRepo.findDraftOrderById(draftId);
-      if (!draft) throw new ZayHttpError(404, "NOT_FOUND", "Draft order not found");
-      if (draft.status !== "open") {
-        throw new ZayHttpError(
-          400,
-          "INVALID_DRAFT_STATUS",
-          `Draft order is already ${draft.status}`,
-        );
-      }
+  router.post("/:id/convert", requirePermission(deps.rbac, "orders:write"), async (c) => {
+    const draftId = c.req.param("id");
+    const draft = await deps.orderExtRepo.findDraftOrderById(draftId);
+    if (!draft) throw new ZayHttpError(404, "NOT_FOUND", "Draft order not found");
+    if (draft.status !== "open") {
+      throw new ZayHttpError(400, "INVALID_DRAFT_STATUS", `Draft order is already ${draft.status}`);
+    }
 
-      const { collection } = await deps.paymentService.authorizeCollection({
-        amount: draft.total,
-        currencyCode: draft.currencyCode,
-        referenceId: draft.id,
-      });
+    const { collection } = await deps.paymentService.authorizeCollection({
+      amount: draft.total,
+      currencyCode: draft.currencyCode,
+      referenceId: draft.id,
+    });
 
-      const order = await deps.orderService.create({
-        regionId: draft.regionId,
-        salesChannelId: draft.salesChannelId,
-        customerId: draft.customerId,
-        email: draft.email,
-        currencyCode: draft.currencyCode,
-        subtotal: draft.subtotal,
-        discountTotal: 0,
-        shippingTotal: draft.shippingTotal,
-        taxTotal: draft.taxTotal,
-        total: draft.total,
-        shippingAddress: draft.shippingAddress,
-        paymentStatus: "authorized",
-        items: draft.items.map((item) => ({
-          productId: item.productId ?? "draft",
-          variantId: item.variantId ?? "draft",
-          title: item.title,
-          variantTitle: item.variantTitle,
-          sku: item.sku,
-          unitPrice: item.unitPrice,
-          quantity: item.quantity,
-          subtotal: item.subtotal,
-        })),
-        metadata: { draftOrderId: draft.id, note: draft.note },
-      });
+    const order = await deps.orderService.create({
+      regionId: draft.regionId,
+      salesChannelId: draft.salesChannelId,
+      customerId: draft.customerId,
+      email: draft.email,
+      currencyCode: draft.currencyCode,
+      subtotal: draft.subtotal,
+      discountTotal: 0,
+      shippingTotal: draft.shippingTotal,
+      taxTotal: draft.taxTotal,
+      total: draft.total,
+      shippingAddress: draft.shippingAddress,
+      paymentStatus: "authorized",
+      items: draft.items.map((item) => ({
+        productId: item.productId ?? "draft",
+        variantId: item.variantId ?? "draft",
+        title: item.title,
+        variantTitle: item.variantTitle,
+        sku: item.sku,
+        unitPrice: item.unitPrice,
+        quantity: item.quantity,
+        subtotal: item.subtotal,
+      })),
+      metadata: { draftOrderId: draft.id, note: draft.note },
+    });
 
-      await deps.linkRegistry.createLink(
-        orderPaymentCollectionLink,
-        order.id,
-        collection.id,
-      );
-      const updatedDraft = await deps.orderExtRepo.markDraftOrderCompleted(
-        draft.id,
-        order.id,
-      );
+    await deps.linkRegistry.createLink(orderPaymentCollectionLink, order.id, collection.id);
+    const updatedDraft = await deps.orderExtRepo.markDraftOrderCompleted(draft.id, order.id);
 
-      await deps.events.emit("order.placed", {
-        orderId: order.id,
-        total: order.total,
-        currencyCode: order.currencyCode,
-      });
+    await deps.events.emit("order.placed", {
+      orderId: order.id,
+      total: order.total,
+      currencyCode: order.currencyCode,
+    });
 
-      return respond.created(c, { draft_order: updatedDraft, order });
-    },
-  );
+    return respond.created(c, { draft_order: updatedDraft, order });
+  });
 
-  router.post(
-    "/:id/cancel",
-    requirePermission(deps.rbac, "orders:write"),
-    async (c) => {
-      const draft = await deps.orderExtRepo.cancelDraftOrder(c.req.param("id"));
-      if (!draft) throw new ZayHttpError(404, "NOT_FOUND", "Draft order not found");
-      return respond.ok(c, { draft_order: draft });
-    },
-  );
+  router.post("/:id/cancel", requirePermission(deps.rbac, "orders:write"), async (c) => {
+    const draft = await deps.orderExtRepo.cancelDraftOrder(c.req.param("id"));
+    if (!draft) throw new ZayHttpError(404, "NOT_FOUND", "Draft order not found");
+    return respond.ok(c, { draft_order: draft });
+  });
 
   router.delete("/:id", requirePermission(deps.rbac, "orders:write"), async (c) => {
     const id = c.req.param("id");
@@ -224,8 +201,7 @@ export function createOrderAdvancedRouter(deps: {
       }
 
       const body = await parseJsonBody(c, receiveReturnSchema, { allowEmpty: true });
-      const itemsToReceive =
-        body.items && body.items.length > 0 ? body.items : targetReturn.items;
+      const itemsToReceive = body.items && body.items.length > 0 ? body.items : targetReturn.items;
 
       if (body.restock && body.locationId) {
         for (const retItem of itemsToReceive) {

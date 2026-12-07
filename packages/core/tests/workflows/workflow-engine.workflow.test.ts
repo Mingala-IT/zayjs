@@ -1,17 +1,12 @@
-import { describe, expect, it } from "vitest";
 import { PostgresWorkflowExecutionRepository } from "@zay/db";
 import {
   WorkflowExecutionError,
   WorkflowPersistenceError,
   WorkflowStepTimeoutError,
 } from "@zay/types";
+import { describe, expect, it } from "vitest";
+import { createStep, createWorkflow, stepResponse, WorkflowEngine } from "#workflow/engine";
 import { createTestDbClient, createTestZayKernel } from "../helpers/test-db.js";
-import {
-  createStep,
-  createWorkflow,
-  stepResponse,
-  WorkflowEngine,
-} from "../../src/workflow/engine.js";
 
 describe("WorkflowEngine (Durable Checkpoints + Saga Compensations + Recovery)", () => {
   it("executes multi-step workflows, persists per-step checkpoints, and emits hooks", async () => {
@@ -149,9 +144,7 @@ describe("WorkflowEngine (Durable Checkpoints + Saga Compensations + Recovery)",
     const err = caught as WorkflowExecutionError;
     expect(err.failedStep).toBe("slow-step");
     expect(String(err.causeError)).toContain("timed out after 15ms");
-    expect(err.compensations).toEqual([
-      { stepName: "flaky-external-call", status: "compensated" },
-    ]);
+    expect(err.compensations).toEqual([{ stepName: "flaky-external-call", status: "compensated" }]);
 
     const run = await repo.findById(err.runId);
     expect(run?.status).toBe("compensated");
@@ -248,11 +241,7 @@ describe("WorkflowEngine (Durable Checkpoints + Saga Compensations + Recovery)",
 
     const run = await repo.findById("wfr_crashed_1");
     expect(run?.status).toBe("compensated");
-    expect(run?.steps?.map((s) => s.status)).toEqual([
-      "compensated",
-      "compensated",
-      "running",
-    ]);
+    expect(run?.steps?.map((s) => s.status)).toEqual(["compensated", "compensated", "running"]);
   });
 
   it("resumes interrupted workflows skipping already-completed steps and supports admin compensate endpoint", async () => {
@@ -310,10 +299,9 @@ describe("WorkflowEngine (Durable Checkpoints + Saga Compensations + Recovery)",
       id: "wfr_admin_1",
       workflowName: "completeCart",
     });
-    const compRes = await kernel.app.request(
-      "/admin/workflows/executions/wfr_admin_1/compensate",
-      { method: "POST" },
-    );
+    const compRes = await kernel.app.request("/admin/workflows/executions/wfr_admin_1/compensate", {
+      method: "POST",
+    });
     expect(compRes.status).toBe(200);
     const { data: body } = (await compRes.json()) as {
       data: { execution: { status: string } };

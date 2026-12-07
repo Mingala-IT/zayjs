@@ -1,6 +1,6 @@
 import { Menu as BaseMenu } from "@base-ui/react/menu";
 import { forwardRef, type HTMLAttributes, type ReactNode } from "react";
-import { cn } from "../../utils.js";
+import { cn } from "#utils";
 
 export interface DropdownMenuProps {
   open?: boolean;
@@ -32,7 +32,12 @@ export const DropdownMenuContent = forwardRef<HTMLDivElement, DropdownMenuConten
   ) {
     return (
       <BaseMenu.Portal>
-        <BaseMenu.Positioner side={side} align={align} sideOffset={sideOffset} className="z-50 outline-none">
+        <BaseMenu.Positioner
+          side={side}
+          align={align}
+          sideOffset={sideOffset}
+          className="z-50 outline-none"
+        >
           <BaseMenu.Popup
             ref={ref}
             className={cn(
@@ -75,9 +80,7 @@ export function DropdownMenuItem({
       }}
       className={cn(
         "flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium outline-none transition data-[highlighted]:bg-slate-100 data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40",
-        destructive
-          ? "text-rose-600"
-          : "text-slate-700 data-[highlighted]:text-slate-900",
+        destructive ? "text-rose-600" : "text-slate-700 data-[highlighted]:text-slate-900",
         className,
       )}
     >
@@ -98,7 +101,9 @@ export function DropdownMenuLabel({
   children: ReactNode;
 }) {
   return (
-    <div className={cn("px-2.5 py-1 text-[11px] font-semibold text-slate-400 uppercase", className)}>
+    <div
+      className={cn("px-2.5 py-1 text-[11px] font-semibold text-slate-400 uppercase", className)}
+    >
       {children}
     </div>
   );

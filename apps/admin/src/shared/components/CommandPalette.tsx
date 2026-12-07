@@ -4,13 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { DialogModal } from "@zay/ui";
 import { COMMAND_PALETTE_ITEMS } from "./layout/navigation";
 
-export function CommandPalette({
-  open,
-  onClose,
-}: {
-  open: boolean;
-  onClose: () => void;
-}) {
+export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
 
@@ -46,9 +40,7 @@ export function CommandPalette({
 
       <div className="max-h-80 overflow-y-auto p-2">
         {filtered.length === 0 ? (
-          <p className="px-3 py-6 text-center text-xs text-slate-400">
-            No matching pages
-          </p>
+          <p className="px-3 py-6 text-center text-xs text-slate-400">No matching pages</p>
         ) : (
           filtered.map((cmd) => (
             <button

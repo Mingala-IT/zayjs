@@ -1,15 +1,15 @@
-import { describe, expect, it } from "vitest";
 import { InsufficientInventoryError } from "@zay/db";
 import {
-  WorkflowExecutionError,
   type CustomerDTO,
   type InventoryItemDTO,
   type ReservationItemDTO,
   type StockLocationDTO,
+  WorkflowExecutionError,
 } from "@zay/types";
-import { createTestZayKernel } from "./helpers/test-db.js";
+import { describe, expect, it } from "vitest";
 import { createReserveInventoryStep } from "../src/modules/inventory/service.js";
 import { createStep, createWorkflow } from "../src/workflow/engine.js";
+import { createTestZayKernel } from "./helpers/test-db.js";
 
 function createTestKernel() {
   return createTestZayKernel(
@@ -145,9 +145,7 @@ describe("Inventory & Customers (Stock Locations, Reservations, Customers)", () 
       return "ok";
     });
 
-    await expect(kernel.workflows.execute(wf, null)).rejects.toBeInstanceOf(
-      WorkflowExecutionError,
-    );
+    await expect(kernel.workflows.execute(wf, null)).rejects.toBeInstanceOf(WorkflowExecutionError);
 
     // Reserved stock MUST be rolled back to 0!
     const after = await kernel.modules.inventory.retrieveItem(item.id);

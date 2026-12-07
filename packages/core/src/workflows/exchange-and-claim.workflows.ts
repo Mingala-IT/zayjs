@@ -1,8 +1,8 @@
 import {
-  orderFulfillmentLink,
-  orderPaymentCollectionLink,
   type LinkRegistry,
   type OrderExtRepository,
+  orderFulfillmentLink,
+  orderPaymentCollectionLink,
 } from "@zay/db";
 import type {
   CreateOrderClaimInput,
@@ -68,9 +68,7 @@ async function resolveAdditionalItems(
   );
   const priceSetIds = Array.from(
     new Set(
-      variantIds
-        .map((id) => priceSetMap.get(id)?.[0])
-        .filter((id): id is string => Boolean(id)),
+      variantIds.map((id) => priceSetMap.get(id)?.[0]).filter((id): id is string => Boolean(id)),
     ),
   );
   const region = await deps.regionService.retrieve(order.regionId);
@@ -113,9 +111,7 @@ async function resolveRefundTargetPaymentId(
   const colIds = map.get(orderId) ?? [];
   if (colIds.length === 0) return null;
   const cols = await paymentService.findCollectionsByIds(colIds);
-  const captured = cols
-    .flatMap((c) => c.payments)
-    .find((p) => p.capturedAmount > p.refundedAmount);
+  const captured = cols.flatMap((c) => c.payments).find((p) => p.capturedAmount > p.refundedAmount);
   return captured?.id ?? null;
 }
 
@@ -178,11 +174,7 @@ export function buildCreateOrderExchangeWorkflow(deps: ExchangeClaimWorkflowDeps
         })),
         shippingAddress: input.order.shippingAddress,
       });
-      await deps.linkRegistry.createLink(
-        orderFulfillmentLink,
-        input.order.id,
-        fulfillment.id,
-      );
+      await deps.linkRegistry.createLink(orderFulfillmentLink, input.order.id, fulfillment.id);
       return stepResponse(fulfillment, {
         orderId: input.order.id,
         fulfillmentId: fulfillment.id,
@@ -329,11 +321,7 @@ export function buildCreateOrderExchangeWorkflow(deps: ExchangeClaimWorkflowDeps
         returnTotal += line.unitPrice * reqRet.quantity;
       }
 
-      const resolvedNewItems = await resolveAdditionalItems(
-        input.additionalItems,
-        order,
-        deps,
-      );
+      const resolvedNewItems = await resolveAdditionalItems(input.additionalItems, order, deps);
       const replacementTotal = resolvedNewItems.reduce(
         (sum, i) => sum + i.unitPrice * i.quantity,
         0,
@@ -376,10 +364,7 @@ export function buildCreateOrderExchangeWorkflow(deps: ExchangeClaimWorkflowDeps
       let fulfillment: FulfillmentDTO | null = null;
       if (input.autoCreateFulfillment ?? true) {
         const primaryLocationId =
-          input.locationId ??
-          reservations[0]?.locationId ??
-          orderedLocations[0] ??
-          null;
+          input.locationId ?? reservations[0]?.locationId ?? orderedLocations[0] ?? null;
         fulfillment = await helper.runStep(fulfillmentStep, {
           order,
           items: resolvedNewItems,
@@ -431,13 +416,7 @@ export function buildCreateOrderExchangeWorkflow(deps: ExchangeClaimWorkflowDeps
 
       return exchange;
     },
-    [
-      reserveStep,
-      createReturnStep,
-      fulfillmentStep,
-      settleDifferenceStep,
-      persistExchangeStep,
-    ],
+    [reserveStep, createReturnStep, fulfillmentStep, settleDifferenceStep, persistExchangeStep],
   );
 }
 
@@ -470,11 +449,7 @@ export function buildCreateOrderClaimWorkflow(deps: ExchangeClaimWorkflowDeps) {
         })),
         shippingAddress: input.order.shippingAddress,
       });
-      await deps.linkRegistry.createLink(
-        orderFulfillmentLink,
-        input.order.id,
-        fulfillment.id,
-      );
+      await deps.linkRegistry.createLink(orderFulfillmentLink, input.order.id, fulfillment.id);
       return stepResponse(fulfillment, {
         orderId: input.order.id,
         fulfillmentId: fulfillment.id,
@@ -593,10 +568,7 @@ export function buildCreateOrderClaimWorkflow(deps: ExchangeClaimWorkflowDeps) {
             order,
             items: replacementItems,
             locationId:
-              input.locationId ??
-              reservations[0]?.locationId ??
-              orderedLocations[0] ??
-              null,
+              input.locationId ?? reservations[0]?.locationId ?? orderedLocations[0] ?? null,
             providerId: input.fulfillmentProviderId ?? "flat-rate",
           });
         }

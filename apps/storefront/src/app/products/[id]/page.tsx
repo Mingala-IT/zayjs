@@ -5,11 +5,7 @@ import { resolveStoreContext } from "@/shared/lib/region";
 
 export const dynamic = "force-dynamic";
 
-export default async function ProductDetailPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default async function ProductDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const [{ id }, ctx] = await Promise.all([params, resolveStoreContext()]);
 
   const product = await catalogApi.fetchProduct(id, ctx.activeCurrency);

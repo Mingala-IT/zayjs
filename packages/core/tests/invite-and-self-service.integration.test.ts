@@ -105,17 +105,14 @@ describe("Staff invite lifecycle, customer address updates, and dynamic shipping
       };
       expect(address.addressName).toBe("Home");
 
-      const patchRes = await kernel.app.request(
-        `/store/customers/me/addresses/${address.id}`,
-        {
-          method: "PATCH",
-          headers: customerHeaders,
-          body: JSON.stringify({
-            addressName: "Office",
-            city: "Mandalay",
-          }),
-        },
-      );
+      const patchRes = await kernel.app.request(`/store/customers/me/addresses/${address.id}`, {
+        method: "PATCH",
+        headers: customerHeaders,
+        body: JSON.stringify({
+          addressName: "Office",
+          city: "Mandalay",
+        }),
+      });
       expect(patchRes.status).toBe(200);
       const { data: updated } = (await patchRes.json()) as {
         data: { address: { id: string; city: string; addressName: string | null } };

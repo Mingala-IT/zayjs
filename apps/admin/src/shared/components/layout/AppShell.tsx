@@ -95,11 +95,7 @@ export function AppShell() {
               Settings
             </button>
           ) : (
-            <Link
-              to="/"
-              onClick={onNavigate}
-              className="flex items-center gap-2.5 px-2.5"
-            >
+            <Link to="/" onClick={onNavigate} className="flex items-center gap-2.5 px-2.5">
               <ZayLogo size={32} />
               <div>
                 <p className="text-sm font-semibold text-slate-900">Zay Commerce</p>
@@ -125,8 +121,7 @@ export function AppShell() {
             const isBranchActive =
               item.to === "/"
                 ? location.pathname === "/"
-                : location.pathname === item.to ||
-                  location.pathname.startsWith(`${item.to}/`);
+                : location.pathname === item.to || location.pathname.startsWith(`${item.to}/`);
 
             return (
               <div key={item.to}>
@@ -218,9 +213,7 @@ export function AppShell() {
               <p className="truncate text-xs font-semibold text-slate-900">
                 {user?.name || user?.email || "Admin"}
               </p>
-              {user?.email && (
-                <p className="truncate text-[11px] text-slate-500">{user.email}</p>
-              )}
+              {user?.email && <p className="truncate text-[11px] text-slate-500">{user.email}</p>}
             </div>
             <button
               type="button"
@@ -321,9 +314,7 @@ export function AppShell() {
       >
         <div className="space-y-4 p-5 sm:p-6">
           <div className="space-y-1">
-            <h2 className="text-base font-semibold text-slate-900">
-              Sign out of Zay Commerce?
-            </h2>
+            <h2 className="text-base font-semibold text-slate-900">Sign out of Zay Commerce?</h2>
             <p className="text-xs text-slate-500">
               You will need to sign in again to access the admin console
               {user?.email ? ` as ${user.email}` : ""}.

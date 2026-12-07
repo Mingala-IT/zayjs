@@ -75,21 +75,12 @@ export class FulfillmentService {
     }
 
     const variantIds = Array.from(
-      new Set(
-        existing.items
-          .map((i) => i.variantId)
-          .filter((v): v is string => Boolean(v)),
-      ),
+      new Set(existing.items.map((i) => i.variantId).filter((v): v is string => Boolean(v))),
     );
     const variantInvMap =
       variantIds.length > 0
-        ? (
-            await this.linkRegistry.findLinkedIds(
-              "product_variant",
-              "inventory_item",
-              variantIds,
-            )
-          ).map
+        ? (await this.linkRegistry.findLinkedIds("product_variant", "inventory_item", variantIds))
+            .map
         : new Map<string, string[]>();
 
     const committedRecords: ShipmentStockCommitmentRecord[] = [];
@@ -165,7 +156,8 @@ export class FulfillmentService {
     const existing = await this.repo.findById(id);
     const toRestore =
       records ??
-      ((existing?.metadata?.stockCommitment as ShipmentStockCommitmentRecord[] | undefined) ?? []);
+      (existing?.metadata?.stockCommitment as ShipmentStockCommitmentRecord[] | undefined) ??
+      [];
     if (toRestore.length > 0) {
       await this.restoreCommittedRecords(toRestore);
     }
@@ -177,9 +169,7 @@ export class FulfillmentService {
     }
   }
 
-  private async restoreCommittedRecords(
-    records: ShipmentStockCommitmentRecord[],
-  ): Promise<void> {
+  private async restoreCommittedRecords(records: ShipmentStockCommitmentRecord[]): Promise<void> {
     if (!this.inventoryService) return;
     for (let i = records.length - 1; i >= 0; i--) {
       const rec = records[i]!;
@@ -205,11 +195,8 @@ export class FulfillmentService {
     if (existing.status === "canceled") {
       throw new Error(`Fulfillment "${id}" is canceled and cannot be shipped`);
     }
-    const alreadyShipped =
-      existing.status === "shipped" || existing.status === "delivered";
-    const updated = alreadyShipped
-      ? existing
-      : await this.repo.markShipped(id, trackingNumber);
+    const alreadyShipped = existing.status === "shipped" || existing.status === "delivered";
+    const updated = alreadyShipped ? existing : await this.repo.markShipped(id, trackingNumber);
 
     if (!alreadyShipped && updated) {
       await this.events?.emit("fulfillment.shipped", {

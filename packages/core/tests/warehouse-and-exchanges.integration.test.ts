@@ -1,5 +1,10 @@
+import {
+  type OrderClaimDTO,
+  type OrderDTO,
+  type OrderExchangeDTO,
+  WorkflowExecutionError,
+} from "@zay/types";
 import { describe, expect, it, vi } from "vitest";
-import { WorkflowExecutionError, type OrderClaimDTO, type OrderDTO, type OrderExchangeDTO } from "@zay/types";
 import { createTestZayKernel } from "./helpers/test-db.js";
 
 function createTestKernel() {
@@ -19,14 +24,7 @@ function createTestKernel() {
 describe("Warehouse Allocation, Shipment Decrement, Exchanges & Claims", () => {
   it("allocates stock by SalesChannel <-> StockLocation priority, splits when needed, and decrements stockedQuantity on shipment", async () => {
     const kernel = await createTestKernel();
-    const {
-      region,
-      salesChannel,
-      stockLocation,
-      inventory,
-      cart,
-      fulfillment,
-    } = kernel.modules;
+    const { region, salesChannel, stockLocation, inventory, cart, fulfillment } = kernel.modules;
 
     const mm = await region.create({
       name: "Myanmar",
@@ -60,7 +58,11 @@ describe("Warehouse Allocation, Shipment Decrement, Exchanges & Claims", () => {
     const variant = created.output.product.variants[0]!;
 
     const invItem = await inventory.createItem({ sku: "LP-100", title: "Laphet Tea" });
-    await kernel.linkRegistry.createLink("link_product_variant_inventory_item", variant.id, invItem.id);
+    await kernel.linkRegistry.createLink(
+      "link_product_variant_inventory_item",
+      variant.id,
+      invItem.id,
+    );
 
     // Primary warehouse holds 3 units, secondary holds 4 units (neither single warehouse fits 5, combined 7 fits)
     await inventory.upsertLevel(invItem.id, { locationId: whPrimary.id, stockedQuantity: 3 });
@@ -130,13 +132,7 @@ describe("Warehouse Allocation, Shipment Decrement, Exchanges & Claims", () => {
 
   it("processes Exchanges with positive/negative price-difference settlement and Damage/Missing-Item Claims", async () => {
     const kernel = await createTestKernel();
-    const {
-      region,
-      salesChannel,
-      stockLocation,
-      inventory,
-      cart,
-    } = kernel.modules;
+    const { region, salesChannel, stockLocation, inventory, cart } = kernel.modules;
 
     const mm = await region.create({
       name: "Myanmar",
@@ -155,7 +151,11 @@ describe("Warehouse Allocation, Shipment Decrement, Exchanges & Claims", () => {
       salesChannelIds: [sc.id],
       variants: [
         { title: "Size M", sku: "SHIRT-M", prices: [{ currencyCode: "mmk", amount: 10000 }] },
-        { title: "Size L (Premium)", sku: "SHIRT-L", prices: [{ currencyCode: "mmk", amount: 15000 }] },
+        {
+          title: "Size L (Premium)",
+          sku: "SHIRT-L",
+          prices: [{ currencyCode: "mmk", amount: 15000 }],
+        },
       ],
     });
     const varM = created.output.product.variants[0]!;
@@ -169,9 +169,15 @@ describe("Warehouse Allocation, Shipment Decrement, Exchanges & Claims", () => {
     await inventory.upsertLevel(invL.id, { locationId: wh.id, stockedQuantity: 5 });
 
     // Customer buys 2x Size M (20,000 MMK)
-    const c = await cart.create({ regionId: mm.id, salesChannelId: sc.id, email: "ko@example.com" });
+    const c = await cart.create({
+      regionId: mm.id,
+      salesChannelId: sc.id,
+      email: "ko@example.com",
+    });
     await cart.addLineItem(c.id, { variantId: varM.id, quantity: 2 });
-    const checkout = await kernel.workflows.execute(kernel.coreWorkflows.completeCart, { cartId: c.id });
+    const checkout = await kernel.workflows.execute(kernel.coreWorkflows.completeCart, {
+      cartId: c.id,
+    });
     const order = checkout.output.order as OrderDTO;
 
     // 1. Exchange 1x Size M (10,000) for 1x Size L (15,000) -> +5,000 difference payment collection
@@ -294,8 +300,16 @@ describe("Warehouse Allocation, Shipment Decrement, Exchanges & Claims", () => {
 
     const invRed = await inventory.createItem({ sku: "SCARF-RED" });
     const invBlue = await inventory.createItem({ sku: "SCARF-BLUE" });
-    await kernel.linkRegistry.createLink("link_product_variant_inventory_item", varRed.id, invRed.id);
-    await kernel.linkRegistry.createLink("link_product_variant_inventory_item", varBlue.id, invBlue.id);
+    await kernel.linkRegistry.createLink(
+      "link_product_variant_inventory_item",
+      varRed.id,
+      invRed.id,
+    );
+    await kernel.linkRegistry.createLink(
+      "link_product_variant_inventory_item",
+      varBlue.id,
+      invBlue.id,
+    );
 
     // Stock: 10 total Red across two warehouses (5 + 5), 5 Blue in wh1
     await inventory.upsertLevel(invRed.id, { locationId: wh1.id, stockedQuantity: 5 });
@@ -303,9 +317,21 @@ describe("Warehouse Allocation, Shipment Decrement, Exchanges & Claims", () => {
     await inventory.upsertLevel(invBlue.id, { locationId: wh1.id, stockedQuantity: 5 });
 
     // 1. Concurrent checkouts: 3 carts each requesting 5 Red -> 2 succeed (5 wh1 + 5 wh2), 1 fails cleanly with 0 oversell
-    const c1 = await cart.create({ regionId: mm.id, salesChannelId: sc.id, email: "a@example.com" });
-    const c2 = await cart.create({ regionId: mm.id, salesChannelId: sc.id, email: "b@example.com" });
-    const c3 = await cart.create({ regionId: mm.id, salesChannelId: sc.id, email: "c@example.com" });
+    const c1 = await cart.create({
+      regionId: mm.id,
+      salesChannelId: sc.id,
+      email: "a@example.com",
+    });
+    const c2 = await cart.create({
+      regionId: mm.id,
+      salesChannelId: sc.id,
+      email: "b@example.com",
+    });
+    const c3 = await cart.create({
+      regionId: mm.id,
+      salesChannelId: sc.id,
+      email: "c@example.com",
+    });
     await Promise.all([
       cart.addLineItem(c1.id, { variantId: varRed.id, quantity: 5 }),
       cart.addLineItem(c2.id, { variantId: varRed.id, quantity: 5 }),
@@ -326,7 +352,9 @@ describe("Warehouse Allocation, Shipment Decrement, Exchanges & Claims", () => {
     expect(redInvAfter?.levels.every((l) => l.availableQuantity === 0)).toBe(true);
 
     // 2. Shipment failure recovery: if commitShipmentStock fails, fulfillment stays "created" and retry completes cleanly
-    const targetOrder = (fulfilledOrders[0] as PromiseFulfilledResult<{ output: { order: OrderDTO } }>).value.output.order;
+    const targetOrder = (
+      fulfilledOrders[0] as PromiseFulfilledResult<{ output: { order: OrderDTO } }>
+    ).value.output.order;
     const fulResult = await kernel.workflows.execute(kernel.coreWorkflows.createFulfillment, {
       orderId: targetOrder.id,
     });

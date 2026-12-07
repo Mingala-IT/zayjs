@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { cn } from "../../utils.js";
+import { cn } from "#utils";
 import { DatePicker } from "../date-picker/date-picker.js";
 
 export interface DateRangeValue {

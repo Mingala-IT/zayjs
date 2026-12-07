@@ -1,29 +1,25 @@
-import { Hono } from "hono";
-import { z } from "zod";
 import {
+  type LinkRegistry,
   productSalesChannelLink,
   variantInventoryItemLink,
   variantPriceSetLink,
-  type LinkRegistry,
 } from "@zay/db";
+import { respond } from "@zay/module-sdk";
 import {
-  priceInputSchema,
-  replaceVariantPricesSchema,
   type ProductDTO,
   type ProductStatus,
+  priceInputSchema,
   type RbacServiceLike,
+  replaceVariantPricesSchema,
   type WorkflowDefinition,
 } from "@zay/types";
-import {
-  applyPagination,
-  parsePagination,
-  ZayHttpError,
-} from "../../http/utils.js";
-import { projectFields } from "../../http/cache.js";
-import { respond } from "../../http/response/index.js";
-import { requirePermission, type ZayHonoEnv } from "../../rbac/middleware.js";
-import type { WorkflowEngine } from "../../workflow/engine.js";
-import type { CreateProductWorkflowResult } from "../../workflows/create-products.workflow.js";
+import { Hono } from "hono";
+import { z } from "zod";
+import { projectFields } from "#http/cache";
+import { applyPagination, parsePagination, ZayHttpError } from "#http/utils";
+import { requirePermission, type ZayHonoEnv } from "#rbac/middleware";
+import type { WorkflowEngine } from "#workflow/engine";
+import type { CreateProductWorkflowResult } from "#workflows/create-products.workflow";
 import type { InventoryService } from "../inventory/service.js";
 import type { PricingService } from "../pricing/service.js";
 import type { RegionService } from "../region/service.js";
@@ -52,10 +48,7 @@ const syncSalesChannelsSchema = z.object({
 
 async function hydrateProducts(
   products: ProductDTO[],
-  deps: Pick<
-    ProductRouteDeps,
-    "linkRegistry" | "pricingService" | "salesChannelService"
-  >,
+  deps: Pick<ProductRouteDeps, "linkRegistry" | "pricingService" | "salesChannelService">,
   priceOptions?: { currencyCode?: string; quantity?: number; includePriceSets?: boolean },
 ): Promise<ProductDTO[]> {
   if (products.length === 0) return [];
@@ -63,43 +56,34 @@ async function hydrateProducts(
   const productIds = products.map((p) => p.id);
   const variantIds = products.flatMap((p) => p.variants.map((v) => v.id));
 
-  const [{ map: productChannelMap }, { map: variantPriceSetMap }] =
-    await Promise.all([
-      deps.linkRegistry.findLinkedIds("product", "sales_channel", productIds),
-      deps.linkRegistry.findLinkedIds("product_variant", "price_set", variantIds),
-    ]);
+  const [{ map: productChannelMap }, { map: variantPriceSetMap }] = await Promise.all([
+    deps.linkRegistry.findLinkedIds("product", "sales_channel", productIds),
+    deps.linkRegistry.findLinkedIds("product_variant", "price_set", variantIds),
+  ]);
 
-  const allChannelIds = Array.from(
-    new Set(Array.from(productChannelMap.values()).flat()),
-  );
+  const allChannelIds = Array.from(new Set(Array.from(productChannelMap.values()).flat()));
   const channels =
-    allChannelIds.length > 0
-      ? await deps.salesChannelService.findByIds(allChannelIds)
-      : [];
+    allChannelIds.length > 0 ? await deps.salesChannelService.findByIds(allChannelIds) : [];
   const channelById = new Map(channels.map((c) => [c.id, c]));
 
-  const allPriceSetIds = Array.from(
-    new Set(Array.from(variantPriceSetMap.values()).flat()),
-  );
+  const allPriceSetIds = Array.from(new Set(Array.from(variantPriceSetMap.values()).flat()));
 
   let calculatedByPriceSet = new Map<
     string,
-    Awaited<ReturnType<PricingService["calculatePrices"]>> extends Map<string, infer V>
-      ? V
-      : never
+    Awaited<ReturnType<PricingService["calculatePrices"]>> extends Map<string, infer V> ? V : never
   >();
 
   if (priceOptions?.currencyCode) {
-    calculatedByPriceSet = await deps.pricingService.calculatePrices(
-      allPriceSetIds,
-      {
-        currencyCode: priceOptions.currencyCode,
-        quantity: priceOptions.quantity ?? 1,
-      },
-    );
+    calculatedByPriceSet = await deps.pricingService.calculatePrices(allPriceSetIds, {
+      currencyCode: priceOptions.currencyCode,
+      quantity: priceOptions.quantity ?? 1,
+    });
   }
 
-  const priceSetsById = new Map<string, Awaited<ReturnType<PricingService["findPriceSetsByIds"]>>[number]>();
+  const priceSetsById = new Map<
+    string,
+    Awaited<ReturnType<PricingService["findPriceSetsByIds"]>>[number]
+  >();
   if (priceOptions?.includePriceSets && allPriceSetIds.length > 0) {
     const sets = await deps.pricingService.findPriceSetsByIds(allPriceSetIds);
     for (const s of sets) priceSetsById.set(s.id, s);
@@ -113,9 +97,7 @@ async function hydrateProducts(
 
     const variants = product.variants.map((variant) => {
       const priceSetId = variantPriceSetMap.get(variant.id)?.[0];
-      const calculatedPrice = priceSetId
-        ? (calculatedByPriceSet.get(priceSetId) ?? null)
-        : null;
+      const calculatedPrice = priceSetId ? (calculatedByPriceSet.get(priceSetId) ?? null) : null;
       const priceSet = priceSetId ? priceSetsById.get(priceSetId) : undefined;
       return {
         ...variant,
@@ -140,9 +122,7 @@ async function hydrateProducts(
   });
 }
 
-export function createProductAdminRouter(
-  deps: ProductRouteDeps,
-): Hono<ZayHonoEnv> {
+export function createProductAdminRouter(deps: ProductRouteDeps): Hono<ZayHonoEnv> {
   const router = new Hono<ZayHonoEnv>();
 
   router.get("/", requirePermission(deps.rbac, "products:read"), async (c) => {
@@ -154,9 +134,7 @@ export function createProductAdminRouter(
     });
     const hydrated = await hydrateProducts(items, deps, { currencyCode });
     const scoped = salesChannelId
-      ? hydrated.filter((p) =>
-          (p.salesChannels ?? []).some((sc) => sc.id === salesChannelId),
-        )
+      ? hydrated.filter((p) => (p.salesChannels ?? []).some((sc) => sc.id === salesChannelId))
       : hydrated;
     const page = applyPagination(
       scoped,
@@ -198,11 +176,7 @@ export function createProductAdminRouter(
           title: `${result.output.product.title} (${variant.title})`,
           requiresShipping: true,
         });
-        await deps.linkRegistry.createLink(
-          variantInventoryItemLink,
-          variant.id,
-          invItem.id,
-        );
+        await deps.linkRegistry.createLink(variantInventoryItemLink, variant.id, invItem.id);
       }
     }
     const [hydrated] = await hydrateProducts([result.output.product], deps, {
@@ -227,61 +201,49 @@ export function createProductAdminRouter(
     return respond.ok(c, { product: hydrated });
   });
 
-  router.post(
-    "/:id/sales-channels",
-    requirePermission(deps.rbac, "products:write"),
-    async (c) => {
-      const productId = c.req.param("id");
-      const product = await deps.productService.retrieve(productId);
-      if (!product) throw new ZayHttpError(404, "NOT_FOUND", "Product not found");
-      const body = syncSalesChannelsSchema.parse(await c.req.json());
-      for (const scId of body.add) {
-        await deps.linkRegistry.createLink(productSalesChannelLink, productId, scId);
-      }
-      for (const scId of body.remove) {
-        await deps.linkRegistry.dismissLink(productSalesChannelLink, productId, scId);
-      }
-      const [hydrated] = await hydrateProducts([product], deps, {
-        currencyCode: "usd",
-        includePriceSets: true,
-      });
-      return respond.ok(c, { product: hydrated });
-    },
-  );
+  router.post("/:id/sales-channels", requirePermission(deps.rbac, "products:write"), async (c) => {
+    const productId = c.req.param("id");
+    const product = await deps.productService.retrieve(productId);
+    if (!product) throw new ZayHttpError(404, "NOT_FOUND", "Product not found");
+    const body = syncSalesChannelsSchema.parse(await c.req.json());
+    for (const scId of body.add) {
+      await deps.linkRegistry.createLink(productSalesChannelLink, productId, scId);
+    }
+    for (const scId of body.remove) {
+      await deps.linkRegistry.dismissLink(productSalesChannelLink, productId, scId);
+    }
+    const [hydrated] = await hydrateProducts([product], deps, {
+      currencyCode: "usd",
+      includePriceSets: true,
+    });
+    return respond.ok(c, { product: hydrated });
+  });
 
   // Variant CRUD & Price Set updates
-  router.post(
-    "/:id/variants",
-    requirePermission(deps.rbac, "products:write"),
-    async (c) => {
-      const productId = c.req.param("id");
-      const body = (await c.req.json()) as {
-        title: string;
-        sku?: string | null;
-        options?: Record<string, string>;
-        prices?: Array<{ currencyCode: string; amount: number }>;
-        autoCreateInventory?: boolean;
-      };
-      const variant = await deps.productService.addVariant(productId, body);
-      const initialPrices = (body.prices ?? []).map((p) => priceInputSchema.parse(p));
-      const priceSet = await deps.pricingService.createPriceSet(initialPrices);
-      await deps.linkRegistry.createLink(variantPriceSetLink, variant.id, priceSet.id);
-      if (body.autoCreateInventory && deps.inventoryService && variant.manageInventory !== false) {
-        const product = await deps.productService.retrieve(productId);
-        const invItem = await deps.inventoryService.createItem({
-          sku: variant.sku ?? null,
-          title: product ? `${product.title} (${variant.title})` : variant.title,
-          requiresShipping: true,
-        });
-        await deps.linkRegistry.createLink(
-          variantInventoryItemLink,
-          variant.id,
-          invItem.id,
-        );
-      }
-      return respond.created(c, { variant, price_set: priceSet });
-    },
-  );
+  router.post("/:id/variants", requirePermission(deps.rbac, "products:write"), async (c) => {
+    const productId = c.req.param("id");
+    const body = (await c.req.json()) as {
+      title: string;
+      sku?: string | null;
+      options?: Record<string, string>;
+      prices?: Array<{ currencyCode: string; amount: number }>;
+      autoCreateInventory?: boolean;
+    };
+    const variant = await deps.productService.addVariant(productId, body);
+    const initialPrices = (body.prices ?? []).map((p) => priceInputSchema.parse(p));
+    const priceSet = await deps.pricingService.createPriceSet(initialPrices);
+    await deps.linkRegistry.createLink(variantPriceSetLink, variant.id, priceSet.id);
+    if (body.autoCreateInventory && deps.inventoryService && variant.manageInventory !== false) {
+      const product = await deps.productService.retrieve(productId);
+      const invItem = await deps.inventoryService.createItem({
+        sku: variant.sku ?? null,
+        title: product ? `${product.title} (${variant.title})` : variant.title,
+        requiresShipping: true,
+      });
+      await deps.linkRegistry.createLink(variantInventoryItemLink, variant.id, invItem.id);
+    }
+    return respond.created(c, { variant, price_set: priceSet });
+  });
 
   router.patch(
     "/:id/variants/:variantId",
@@ -304,11 +266,9 @@ export function createProductAdminRouter(
     async (c) => {
       const variantId = c.req.param("variantId");
       const { prices } = replaceVariantPricesSchema.parse(await c.req.json());
-      const { map } = await deps.linkRegistry.findLinkedIds(
-        "product_variant",
-        "price_set",
-        [variantId],
-      );
+      const { map } = await deps.linkRegistry.findLinkedIds("product_variant", "price_set", [
+        variantId,
+      ]);
       const priceSetId = map.get(variantId)?.[0];
       if (!priceSetId) {
         const created = await deps.pricingService.createPriceSet(prices);
@@ -366,10 +326,7 @@ export function createCollectionsAdminRouter(
   });
 
   router.patch("/:id", requirePermission(rbac, "products:write"), async (c) => {
-    const collection = await productService.updateCollection(
-      c.req.param("id"),
-      await c.req.json(),
-    );
+    const collection = await productService.updateCollection(c.req.param("id"), await c.req.json());
     if (!collection) throw new ZayHttpError(404, "NOT_FOUND", "Collection not found");
     return respond.ok(c, { collection });
   });
@@ -424,9 +381,7 @@ export function createCategoriesAdminRouter(
   return router;
 }
 
-export function createProductStoreRouter(
-  deps: ProductRouteDeps,
-): Hono<ZayHonoEnv> {
+export function createProductStoreRouter(deps: ProductRouteDeps): Hono<ZayHonoEnv> {
   const router = new Hono<ZayHonoEnv>();
 
   async function resolveCurrencyCode(
@@ -446,10 +401,7 @@ export function createProductStoreRouter(
     const regionId = c.req.query("region_id");
     const quantity = Number(c.req.query("quantity") ?? "1") || 1;
     const pagination = parsePagination(c);
-    const currencyCode = await resolveCurrencyCode(
-      regionId,
-      c.req.query("currency_code"),
-    );
+    const currencyCode = await resolveCurrencyCode(regionId, c.req.query("currency_code"));
 
     let productIdsFilter: string[] | undefined;
     const scopedChannels = c.get("scopedSalesChannelIds");
@@ -496,10 +448,7 @@ export function createProductStoreRouter(
   router.get("/:id", async (c) => {
     const regionId = c.req.query("region_id");
     const quantity = Number(c.req.query("quantity") ?? "1") || 1;
-    const currencyCode = await resolveCurrencyCode(
-      regionId,
-      c.req.query("currency_code"),
-    );
+    const currencyCode = await resolveCurrencyCode(regionId, c.req.query("currency_code"));
 
     const product = await deps.productService.retrieve(c.req.param("id"));
     if (product?.status !== "published") {
@@ -516,9 +465,7 @@ export function createProductStoreRouter(
   return router;
 }
 
-export function createCollectionsStoreRouter(
-  productService: ProductService,
-): Hono<ZayHonoEnv> {
+export function createCollectionsStoreRouter(productService: ProductService): Hono<ZayHonoEnv> {
   const router = new Hono<ZayHonoEnv>();
 
   router.get("/", async (c) => {
@@ -544,9 +491,7 @@ export function createCollectionsStoreRouter(
   return router;
 }
 
-export function createCategoriesStoreRouter(
-  productService: ProductService,
-): Hono<ZayHonoEnv> {
+export function createCategoriesStoreRouter(productService: ProductService): Hono<ZayHonoEnv> {
   const router = new Hono<ZayHonoEnv>();
 
   router.get("/", async (c) => {
@@ -568,9 +513,7 @@ export function createCategoriesStoreRouter(
     const items = await productService.listCategories();
     const category = items.find(
       (cat) =>
-        (cat.id === idOrHandle || cat.handle === idOrHandle) &&
-        cat.isActive &&
-        !cat.isInternal,
+        (cat.id === idOrHandle || cat.handle === idOrHandle) && cat.isActive && !cat.isInternal,
     );
     if (!category) throw new ZayHttpError(404, "NOT_FOUND", "Category not found");
     return respond.ok(c, { product_category: category });

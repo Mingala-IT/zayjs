@@ -12,8 +12,8 @@ export function HeroSection() {
           </h1>
 
           <p className="mt-5 max-w-xl text-sm leading-relaxed text-fd-muted-foreground sm:text-base lg:text-lg">
-            Headless commerce API, Admin Console, Next.js Storefront, plugin system, and
-            typed SDK for web and mobile.
+            Headless commerce API, Admin Console, Next.js Storefront, plugin system, and typed SDK
+            for web and mobile.
           </p>
 
           <div className="mt-7 flex w-full flex-wrap items-center gap-3">

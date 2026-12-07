@@ -18,11 +18,7 @@ import {
 } from "@zay/ui";
 import { DataTable, type DataTableColumn } from "@/shared/components/DataTable";
 import { formatDateTime } from "@/shared/lib/format";
-import {
-  useStaffInvites,
-  useStaffUsers,
-  useTeamMutations,
-} from "../hooks/useOperations";
+import { useStaffInvites, useStaffUsers, useTeamMutations } from "../hooks/useOperations";
 import { useRbacRoles } from "../hooks/useSettings";
 import { inviteFormSchema, type InviteFormValues } from "../schemas/settings.schema";
 
@@ -36,12 +32,8 @@ export function UsersSettingsPage() {
   const usersQuery = useStaffUsers();
   const invitesQuery = useStaffInvites();
   const rolesQuery = useRbacRoles();
-  const {
-    updateRolesMutation,
-    deleteUserMutation,
-    createInviteMutation,
-    deleteInviteMutation,
-  } = useTeamMutations();
+  const { updateRolesMutation, deleteUserMutation, createInviteMutation, deleteInviteMutation } =
+    useTeamMutations();
 
   const roles = rolesQuery.data?.roles ?? [];
   const roleOptions = roles.map((r) => ({ value: r.id, label: r.name }));
@@ -116,9 +108,7 @@ export function UsersSettingsPage() {
     {
       key: "createdAt",
       header: "Joined",
-      render: (u) => (
-        <span className="text-xs text-slate-500">{formatDateTime(u.createdAt)}</span>
-      ),
+      render: (u) => <span className="text-xs text-slate-500">{formatDateTime(u.createdAt)}</span>,
     },
     {
       key: "actions",
@@ -152,9 +142,7 @@ export function UsersSettingsPage() {
       render: (inv) => (
         <div>
           <p className="font-medium text-slate-900">{inv.email}</p>
-          <p className="font-mono text-[11px] text-slate-400">
-            {inv.token.slice(0, 18)}...
-          </p>
+          <p className="font-mono text-[11px] text-slate-400">{inv.token.slice(0, 18)}...</p>
         </div>
       ),
     },
@@ -166,9 +154,7 @@ export function UsersSettingsPage() {
     {
       key: "status",
       header: "Status",
-      render: (inv) => (
-        <StatusBadge status={inv.acceptedAt ? "completed" : "pending"} />
-      ),
+      render: (inv) => <StatusBadge status={inv.acceptedAt ? "completed" : "pending"} />,
     },
     {
       key: "expiresAt",
@@ -184,11 +170,7 @@ export function UsersSettingsPage() {
       render: (inv) => (
         <div className="flex items-center justify-end gap-1.5">
           {!inv.acceptedAt && (
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => copyInviteToken(inv)}
-            >
+            <Button size="sm" variant="secondary" onClick={() => copyInviteToken(inv)}>
               {copiedId === inv.id ? (
                 <Check className="h-3.5 w-3.5 text-emerald-600" />
               ) : (
@@ -198,11 +180,7 @@ export function UsersSettingsPage() {
             </Button>
           )}
           <PermissionGate permission="settings:manage">
-            <Button
-              size="sm"
-              variant="danger"
-              onClick={() => deleteInviteMutation.mutate(inv.id)}
-            >
+            <Button size="sm" variant="danger" onClick={() => deleteInviteMutation.mutate(inv.id)}>
               Revoke
             </Button>
           </PermissionGate>
@@ -266,11 +244,7 @@ export function UsersSettingsPage() {
             <Button variant="secondary" onClick={() => setInviteOpen(false)}>
               Cancel
             </Button>
-            <Button
-              type="submit"
-              form="invite-form"
-              disabled={createInviteMutation.isPending}
-            >
+            <Button type="submit" form="invite-form" disabled={createInviteMutation.isPending}>
               {createInviteMutation.isPending ? "Creating..." : "Create Invite"}
             </Button>
           </>
@@ -282,16 +256,8 @@ export function UsersSettingsPage() {
           className="space-y-4"
           noValidate
         >
-          <Field
-            label="Email"
-            required
-            error={form.formState.errors.email?.message}
-          >
-            <Input
-              type="email"
-              {...form.register("email")}
-              placeholder="operator@store.com"
-            />
+          <Field label="Email" required error={form.formState.errors.email?.message}>
+            <Input type="email" {...form.register("email")} placeholder="operator@store.com" />
           </Field>
 
           <Field label="Role" required error={form.formState.errors.roleId?.message}>

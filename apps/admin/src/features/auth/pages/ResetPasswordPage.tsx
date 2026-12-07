@@ -59,11 +59,7 @@ export function ResetPasswordPage() {
                 autoComplete="new-password"
               />
             </Field>
-            <Field
-              label="Confirm Password"
-              required
-              error={errors.confirmPassword?.message}
-            >
+            <Field label="Confirm Password" required error={errors.confirmPassword?.message}>
               <Input
                 type="password"
                 {...register("confirmPassword")}

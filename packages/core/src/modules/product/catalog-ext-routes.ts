@@ -1,10 +1,5 @@
-import { Hono } from "hono";
-import { z } from "zod";
-import {
-  variantInventoryItemLink,
-  type CatalogExtRepository,
-  type LinkRegistry,
-} from "@zay/db";
+import { type CatalogExtRepository, type LinkRegistry, variantInventoryItemLink } from "@zay/db";
+import { respond } from "@zay/module-sdk";
 import {
   addProductImageSchema,
   createProductTagSchema,
@@ -12,11 +7,12 @@ import {
   type RbacServiceLike,
   type WorkflowDefinition,
 } from "@zay/types";
-import { respond } from "../../http/response/index.js";
-import { parseJsonBody, ZayHttpError } from "../../http/utils.js";
-import { requirePermission, type ZayHonoEnv } from "../../rbac/middleware.js";
-import type { WorkflowEngine } from "../../workflow/engine.js";
-import type { CreateProductWorkflowResult } from "../../workflows/create-products.workflow.js";
+import { Hono } from "hono";
+import { z } from "zod";
+import { parseJsonBody, ZayHttpError } from "#http/utils";
+import { requirePermission, type ZayHonoEnv } from "#rbac/middleware";
+import type { WorkflowEngine } from "#workflow/engine";
+import type { CreateProductWorkflowResult } from "#workflows/create-products.workflow";
 import type { ProductService } from "./service.js";
 
 const setTagsSchema = z.object({
@@ -114,15 +110,11 @@ export function createProductExtensionsRouter(deps: {
     const rows: string[] = [header];
     for (const p of products) {
       if (p.variants.length === 0) {
-        rows.push(
-          [p.id, p.title, p.handle, p.status, "", ""].map(escapeCsvCell).join(","),
-        );
+        rows.push([p.id, p.title, p.handle, p.status, "", ""].map(escapeCsvCell).join(","));
       } else {
         for (const v of p.variants) {
           rows.push(
-            [p.id, p.title, p.handle, p.status, v.title, v.sku ?? ""]
-              .map(escapeCsvCell)
-              .join(","),
+            [p.id, p.title, p.handle, p.status, v.title, v.sku ?? ""].map(escapeCsvCell).join(","),
           );
         }
       }
@@ -172,9 +164,7 @@ export function createProductExtensionsRouter(deps: {
         `${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${i}`;
       const rawStatus = idxStatus >= 0 ? cols[idxStatus] : "draft";
       const status =
-        rawStatus === "published" ||
-        rawStatus === "proposed" ||
-        rawStatus === "rejected"
+        rawStatus === "published" || rawStatus === "proposed" || rawStatus === "rejected"
           ? rawStatus
           : "draft";
       const variantTitle = (idxVariant >= 0 ? cols[idxVariant] : "") || "Default";
@@ -254,11 +244,9 @@ export function createProductExtensionsRouter(deps: {
     requirePermission(deps.rbac, "products:read"),
     async (c) => {
       const variantId = c.req.param("variantId");
-      const { map } = await deps.linkRegistry.findLinkedIds(
-        "product_variant",
-        "inventory_item",
-        [variantId],
-      );
+      const { map } = await deps.linkRegistry.findLinkedIds("product_variant", "inventory_item", [
+        variantId,
+      ]);
       return respond.ok(c, { inventoryItemIds: map.get(variantId) ?? [] });
     },
   );
@@ -269,11 +257,7 @@ export function createProductExtensionsRouter(deps: {
     async (c) => {
       const variantId = c.req.param("variantId");
       const body = await parseJsonBody(c, linkInventorySchema);
-      await deps.linkRegistry.createLink(
-        variantInventoryItemLink,
-        variantId,
-        body.inventoryItemId,
-      );
+      await deps.linkRegistry.createLink(variantInventoryItemLink, variantId, body.inventoryItemId);
       return respond.created(c, {
         variantId,
         inventoryItemId: body.inventoryItemId,

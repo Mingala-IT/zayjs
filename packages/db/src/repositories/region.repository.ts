@@ -16,7 +16,9 @@ export interface RegionRepository {
   list(): Promise<RegionDTO[]>;
   findById(id: string): Promise<RegionDTO | null>;
   findByIds(ids: string[]): Promise<RegionDTO[]>;
-  create(input: Required<Omit<CreateRegionInput, "metadata">> & { metadata?: Record<string, unknown> }): Promise<RegionDTO>;
+  create(
+    input: Required<Omit<CreateRegionInput, "metadata">> & { metadata?: Record<string, unknown> },
+  ): Promise<RegionDTO>;
   update(id: string, input: UpdateRegionInput): Promise<RegionDTO | null>;
   softDelete(id: string): Promise<boolean>;
 }
@@ -45,9 +47,7 @@ export class PostgresRegionRepository implements RegionRepository {
     return normalized;
   }
 
-  private async hydrateRegions(
-    rows: Array<typeof regions.$inferSelect>,
-  ): Promise<RegionDTO[]> {
+  private async hydrateRegions(rows: Array<typeof regions.$inferSelect>): Promise<RegionDTO[]> {
     if (rows.length === 0) return [];
     const regionIds = rows.map((r) => r.id);
     const countryRows = await this.db
@@ -79,10 +79,7 @@ export class PostgresRegionRepository implements RegionRepository {
   }
 
   async list(): Promise<RegionDTO[]> {
-    const rows = await this.db
-      .select()
-      .from(regions)
-      .where(isNull(regions.deletedAt));
+    const rows = await this.db.select().from(regions).where(isNull(regions.deletedAt));
     return this.hydrateRegions(rows);
   }
 

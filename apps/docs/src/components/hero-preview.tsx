@@ -88,9 +88,7 @@ export function HeroPreview() {
                 type="button"
                 onClick={() => setActiveId(tab.id)}
                 className={`shrink-0 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition ${
-                  isActive
-                    ? "bg-white/12 text-white"
-                    : "text-neutral-400 hover:text-neutral-200"
+                  isActive ? "bg-white/12 text-white" : "text-neutral-400 hover:text-neutral-200"
                 }`}
               >
                 {tab.label}
@@ -104,7 +102,11 @@ export function HeroPreview() {
           onClick={() => void handleCopy()}
           className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1 text-xs text-neutral-400 transition hover:bg-white/10 hover:text-white"
         >
-          {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+          {copied ? (
+            <Check className="h-3.5 w-3.5 text-emerald-400" />
+          ) : (
+            <Copy className="h-3.5 w-3.5" />
+          )}
           <span>{copied ? "Copied" : "Copy"}</span>
         </button>
       </div>

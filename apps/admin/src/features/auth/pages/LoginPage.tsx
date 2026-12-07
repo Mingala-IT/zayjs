@@ -5,11 +5,7 @@ import { Link } from "react-router-dom";
 import { Button, Card, Field, Input, ZayLogo } from "@zay/ui";
 import { useAuth } from "../context/AuthProvider";
 import { useLoginSubmit } from "../hooks/useAuthMutations";
-import {
-  signInSchema,
-  signUpSchema,
-  type SignUpFormValues,
-} from "../schemas/auth.schema";
+import { signInSchema, signUpSchema, type SignUpFormValues } from "../schemas/auth.schema";
 
 export function LoginPage() {
   const { hasAdmin } = useAuth();
@@ -46,8 +42,8 @@ export function LoginPage() {
             <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" />
             <p>
               First-time setup: this account will be assigned the{" "}
-              <span className="font-semibold text-slate-900">Super Admin</span> role,
-              followed by store onboarding.
+              <span className="font-semibold text-slate-900">Super Admin</span> role, followed by
+              store onboarding.
             </p>
           </div>
         )}
@@ -87,10 +83,7 @@ export function LoginPage() {
 
         {!isInitialSetup && (
           <div className="space-y-2 border-t border-slate-100 pt-4 text-center text-xs">
-            <Link
-              to="/forgot-password"
-              className="font-medium text-indigo-600 hover:underline"
-            >
+            <Link to="/forgot-password" className="font-medium text-indigo-600 hover:underline">
               Forgot your password?
             </Link>
             <p className="text-slate-400">

@@ -41,21 +41,15 @@ export function useRegionMutations() {
   const { toast } = useToast();
 
   const saveMutation = useMutation({
-    mutationFn: (vars: {
-      id?: string;
-      payload: Parameters<typeof settingsApi.createRegion>[0];
-    }) =>
+    mutationFn: (vars: { id?: string; payload: Parameters<typeof settingsApi.createRegion>[0] }) =>
       vars.id
         ? settingsApi.updateRegion(vars.id, vars.payload)
         : settingsApi.createRegion(vars.payload),
     onSuccess: (_, vars) => {
-      toast.success(
-        vars.id ? "Region updated successfully." : "Region created successfully.",
-      );
+      toast.success(vars.id ? "Region updated successfully." : "Region created successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings.regions() });
     },
-    onError: (err) =>
-      toast.error("Unable to save region.", { description: getErrorMessage(err) }),
+    onError: (err) => toast.error("Unable to save region.", { description: getErrorMessage(err) }),
   });
 
   const deleteMutation = useMutation({
@@ -227,8 +221,7 @@ export function useRbacRoleMutations() {
       toast.success(vars.id ? "Role updated successfully." : "Role created successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings.roles() });
     },
-    onError: (err) =>
-      toast.error("Unable to save role.", { description: getErrorMessage(err) }),
+    onError: (err) => toast.error("Unable to save role.", { description: getErrorMessage(err) }),
   });
 
   const deleteMutation = useMutation({
@@ -237,8 +230,7 @@ export function useRbacRoleMutations() {
       toast.success("Role deleted successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings.roles() });
     },
-    onError: (err) =>
-      toast.error("Unable to delete role.", { description: getErrorMessage(err) }),
+    onError: (err) => toast.error("Unable to delete role.", { description: getErrorMessage(err) }),
   });
 
   return { saveMutation, deleteMutation };
@@ -354,13 +346,10 @@ export function useFlushOutbox() {
   return useMutation({
     mutationFn: settingsApi.flushOutbox,
     onSuccess: (res) => {
-      toast.success(
-        `Outbox flushed: ${res.delivered} delivered, ${res.failed} failed.`,
-      );
+      toast.success(`Outbox flushed: ${res.delivered} delivered, ${res.failed} failed.`);
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings.outbox() });
     },
-    onError: (err) =>
-      toast.error("Unable to flush outbox.", { description: getErrorMessage(err) }),
+    onError: (err) => toast.error("Unable to flush outbox.", { description: getErrorMessage(err) }),
   });
 }
 

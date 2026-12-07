@@ -3,14 +3,14 @@ import {
   addCartLineItemSchema,
   addCartShippingMethodSchema,
   applyCartPromoSchema,
-  createCartSchema,
-  updateCartLineItemSchema,
-  updateCartSchema,
   type CartDTO,
   type CreateCartInput,
+  createCartSchema,
   type EventBusLike,
   type ProviderRegistryLike,
   type UpdateCartInput,
+  updateCartLineItemSchema,
+  updateCartSchema,
 } from "@zay/types";
 import type { ShippingService } from "../fulfillment/shipping-service.js";
 import type { PricingService } from "../pricing/service.js";
@@ -120,11 +120,9 @@ export class CartService {
     const product = await this.deps.productService.retrieve(variant.productId);
     if (!product) throw new Error(`Product "${variant.productId}" not found`);
 
-    const { map } = await this.deps.linkRegistry.findLinkedIds(
-      "product_variant",
-      "price_set",
-      [variant.id],
-    );
+    const { map } = await this.deps.linkRegistry.findLinkedIds("product_variant", "price_set", [
+      variant.id,
+    ]);
     const priceSetId = map.get(variant.id)?.[0];
     let unitPrice = 0;
     if (priceSetId) {

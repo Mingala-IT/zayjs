@@ -62,7 +62,10 @@ function expandToken(token: string): string[] {
 
   // Handle wildcard forms: "1.x", "1.*", "1.2.x"
   const xMatch = /^v?(\d+)(?:\.(\d+|x|\*))?(?:\.(x|\*))?$/i.exec(trimmed);
-  if (xMatch && (xMatch[2] === "x" || xMatch[2] === "*" || xMatch[3] === "x" || xMatch[3] === "*")) {
+  if (
+    xMatch &&
+    (xMatch[2] === "x" || xMatch[2] === "*" || xMatch[3] === "x" || xMatch[3] === "*")
+  ) {
     const major = Number(xMatch[1]);
     if (!xMatch[2] || xMatch[2].toLowerCase() === "x" || xMatch[2] === "*") {
       return [`>=${major}.0.0`, `<${major + 1}.0.0`];

@@ -1,7 +1,7 @@
-import { Hono } from "hono";
-import { describe, expect, it } from "vitest";
 import { defineLink } from "@zay/db";
 import { definePlugin } from "@zay/types";
+import { Hono } from "hono";
+import { describe, expect, it } from "vitest";
 import { requirePermission, type ZayHonoEnv } from "../src/rbac/middleware.js";
 import { createTestDbClient, createTestZayKernel } from "./helpers/test-db.js";
 
@@ -29,10 +29,8 @@ describe("createZayKernel & PluginLoader Integration", () => {
         ctx.mountStoreRouter("/loyalty", storeRouter);
 
         const adminRouter = new Hono<ZayHonoEnv>();
-        adminRouter.get(
-          "/summary",
-          requirePermission(ctx.rbac, "loyalty:read"),
-          (c) => c.json({ activeAccounts: 42 }),
+        adminRouter.get("/summary", requirePermission(ctx.rbac, "loyalty:read"), (c) =>
+          c.json({ activeAccounts: 42 }),
         );
         ctx.mountAdminRouter("/loyalty", adminRouter);
 
@@ -140,10 +138,7 @@ describe("createZayKernel & PluginLoader Integration", () => {
     });
 
     await expect(
-      createTestZayKernel(
-        { plugins: [goodPlugin, failingPlugin] },
-        { silentNotifications: true },
-      ),
+      createTestZayKernel({ plugins: [goodPlugin, failingPlugin] }, { silentNotifications: true }),
     ).rejects.toThrow("Simulated plugin setup crash");
 
     expect(firstTornDown).toBe(true);
@@ -226,9 +221,9 @@ describe("createZayKernel & PluginLoader Integration", () => {
       strictOutbox: true,
     });
 
-    await expect(
-      failingBus.emit("order.placed", { orderId: "ord_fail" }),
-    ).rejects.toThrow("outbox table unavailable");
+    await expect(failingBus.emit("order.placed", { orderId: "ord_fail" })).rejects.toThrow(
+      "outbox table unavailable",
+    );
 
     await kernel.shutdown();
   });

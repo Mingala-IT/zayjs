@@ -2,23 +2,11 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Upload } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import {
-  Button,
-  Checkbox,
-  Drawer,
-  Field,
-  Input,
-  Select,
-  Textarea,
-  useToast,
-} from "@zay/ui";
+import { Button, Checkbox, Drawer, Field, Input, Select, Textarea, useToast } from "@zay/ui";
 import { uploadAdminFile } from "@/shared/api/client";
 import { getErrorMessage } from "@/shared/lib/format";
 import { useCreateProduct, useProductFormOptions } from "../hooks/useProducts";
-import {
-  createProductFormSchema,
-  type CreateProductFormValues,
-} from "../schemas/product.schema";
+import { createProductFormSchema, type CreateProductFormValues } from "../schemas/product.schema";
 
 const STATUS_OPTIONS = [
   { value: "published", label: "Published" },
@@ -144,10 +132,7 @@ export function CreateProductDrawer({
       footer={
         <>
           {step > 1 ? (
-            <Button
-              variant="secondary"
-              onClick={() => setStep((s) => (s - 1) as 1 | 2 | 3)}
-            >
+            <Button variant="secondary" onClick={() => setStep((s) => (s - 1) as 1 | 2 | 3)}>
               Back
             </Button>
           ) : (
@@ -158,11 +143,7 @@ export function CreateProductDrawer({
           {step < 3 ? (
             <Button onClick={() => void handleNextStep()}>Continue</Button>
           ) : (
-            <Button
-              type="submit"
-              form="create-product-form"
-              disabled={createMutation.isPending}
-            >
+            <Button type="submit" form="create-product-form" disabled={createMutation.isPending}>
               {createMutation.isPending ? "Publishing..." : "Create Product"}
             </Button>
           )}
@@ -181,11 +162,7 @@ export function CreateProductDrawer({
                 : "bg-slate-100 text-slate-500 hover:text-slate-900"
             }`}
           >
-            {n === 1
-              ? "1. Details & Media"
-              : n === 2
-                ? "2. Organize"
-                : "3. Variant & Prices"}
+            {n === 1 ? "1. Details & Media" : n === 2 ? "2. Organize" : "3. Variant & Prices"}
           </button>
         ))}
       </div>
@@ -202,10 +179,7 @@ export function CreateProductDrawer({
               <Input {...register("title")} placeholder="e.g. Linen Overshirt" />
             </Field>
             <Field label="Subtitle">
-              <Input
-                {...register("subtitle")}
-                placeholder="e.g. Breathable summer weave"
-              />
+              <Input {...register("subtitle")} placeholder="e.g. Breathable summer weave" />
             </Field>
             <Field label="Description">
               <Textarea
@@ -216,10 +190,7 @@ export function CreateProductDrawer({
             </Field>
             <Field label="Thumbnail Image">
               <div className="flex items-center gap-3">
-                <Input
-                  {...register("thumbnail")}
-                  placeholder="/uploads/... or https://..."
-                />
+                <Input {...register("thumbnail")} placeholder="/uploads/... or https://..." />
                 <label className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-slate-100 px-3 py-2 text-xs font-medium text-slate-800 hover:bg-slate-200">
                   <Upload className="h-3.5 w-3.5" />
                   {uploading ? "..." : "Upload"}
@@ -263,18 +234,12 @@ export function CreateProductDrawer({
                 )}
               />
             </Field>
-            <Field
-              label="Sales Channels"
-              hint="Leave empty to auto-link Default Web Storefront."
-            >
+            <Field label="Sales Channels" hint="Leave empty to auto-link Default Web Storefront.">
               <div className="space-y-2 pt-1">
                 {(channelsData?.sales_channels ?? []).map((sc) => {
                   const checked = selectedChannels.includes(sc.id);
                   return (
-                    <div
-                      key={sc.id}
-                      className="rounded-xl bg-slate-50 px-3 py-2"
-                    >
+                    <div key={sc.id} className="rounded-xl bg-slate-50 px-3 py-2">
                       <Checkbox
                         checked={checked}
                         label={<span className="font-medium">{sc.name}</span>}
@@ -297,11 +262,7 @@ export function CreateProductDrawer({
 
         {step === 3 && (
           <>
-            <Field
-              label="Initial Variant Title"
-              required
-              error={errors.variantTitle?.message}
-            >
+            <Field label="Initial Variant Title" required error={errors.variantTitle?.message}>
               <Input {...register("variantTitle")} />
             </Field>
             <Field label="SKU">
@@ -315,11 +276,7 @@ export function CreateProductDrawer({
               >
                 <Input type="number" min={0} {...register("usdCents")} />
               </Field>
-              <Field
-                label="MMK Price"
-                hint="Whole Kyat"
-                error={errors.mmkAmount?.message}
-              >
+              <Field label="MMK Price" hint="Whole Kyat" error={errors.mmkAmount?.message}>
                 <Input type="number" min={0} {...register("mmkAmount")} />
               </Field>
             </div>

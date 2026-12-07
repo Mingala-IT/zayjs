@@ -1,16 +1,16 @@
 import type { PricingRepository } from "@zay/db";
 import {
-  createPriceListSchema,
-  priceInputSchema,
-  updatePriceListSchema,
   type CalculatedPriceDTO,
   type CreatePriceListInput,
+  createPriceListSchema,
   type PriceContext,
   type PriceDTO,
   type PriceInput,
   type PriceListDTO,
   type PriceSetDTO,
+  priceInputSchema,
   type UpdatePriceListInput,
+  updatePriceListSchema,
 } from "@zay/types";
 
 function matchesQuantityTier(price: PriceDTO, quantity: number): boolean {
@@ -21,9 +21,7 @@ function matchesQuantityTier(price: PriceDTO, quantity: number): boolean {
 
 function pickLowest(candidates: PriceDTO[]): PriceDTO | null {
   if (candidates.length === 0) return null;
-  return candidates.reduce((best, curr) =>
-    curr.amount < best.amount ? curr : best,
-  );
+  return candidates.reduce((best, curr) => (curr.amount < best.amount ? curr : best));
 }
 
 /**
@@ -44,10 +42,7 @@ export class PricingService {
     return this.repo.findPriceSetsByIds(ids);
   }
 
-  replacePriceSetPrices(
-    priceSetId: string,
-    rawPrices: PriceInput[],
-  ): Promise<PriceSetDTO | null> {
+  replacePriceSetPrices(priceSetId: string, rawPrices: PriceInput[]): Promise<PriceSetDTO | null> {
     const parsed = rawPrices.map((p) => priceInputSchema.parse(p));
     return this.repo.replacePriceSetPrices(priceSetId, parsed);
   }
@@ -69,10 +64,7 @@ export class PricingService {
     return this.repo.createPriceList(parsed);
   }
 
-  updatePriceList(
-    id: string,
-    rawInput: UpdatePriceListInput,
-  ): Promise<PriceListDTO | null> {
+  updatePriceList(id: string, rawInput: UpdatePriceListInput): Promise<PriceListDTO | null> {
     const parsed = updatePriceListSchema.parse(rawInput);
     return this.repo.updatePriceList(id, parsed);
   }
@@ -115,9 +107,7 @@ export class PricingService {
 
     for (const set of sets) {
       const currencyPrices = set.prices.filter(
-        (p) =>
-          p.currencyCode.toLowerCase() === currencyCode &&
-          matchesQuantityTier(p, quantity),
+        (p) => p.currencyCode.toLowerCase() === currencyCode && matchesQuantityTier(p, quantity),
       );
 
       const baseCandidates = currencyPrices.filter((p) => p.priceListId === null);
@@ -159,10 +149,7 @@ export class PricingService {
             )
           : null;
 
-      if (
-        bestSale &&
-        (bestBase === null || bestSale.price.amount <= bestBase.amount)
-      ) {
+      if (bestSale && (bestBase === null || bestSale.price.amount <= bestBase.amount)) {
         result.set(set.id, {
           priceSetId: set.id,
           currencyCode,

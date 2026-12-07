@@ -120,8 +120,7 @@ export function useDraftOrderMutations() {
   };
 
   const createMutation = useMutation({
-    mutationFn: (payload: CreateDraftOrderInput) =>
-      catalogExtApi.createDraftOrder(payload),
+    mutationFn: (payload: CreateDraftOrderInput) => catalogExtApi.createDraftOrder(payload),
     onSuccess: () => {
       invalidate();
       toast.success("Draft order created successfully.");
@@ -170,8 +169,7 @@ export function useReasonMutations() {
   const { toast } = useToast();
 
   const createReturnReason = useMutation({
-    mutationFn: (payload: CreateReturnReasonInput) =>
-      catalogExtApi.createReturnReason(payload),
+    mutationFn: (payload: CreateReturnReasonInput) => catalogExtApi.createReturnReason(payload),
     onSuccess: () => {
       toast.success("Return reason added successfully.");
       void queryClient.invalidateQueries({
@@ -195,8 +193,7 @@ export function useReasonMutations() {
   });
 
   const createRefundReason = useMutation({
-    mutationFn: (payload: CreateRefundReasonInput) =>
-      catalogExtApi.createRefundReason(payload),
+    mutationFn: (payload: CreateRefundReasonInput) => catalogExtApi.createRefundReason(payload),
     onSuccess: () => {
       toast.success("Refund reason added successfully.");
       void queryClient.invalidateQueries({

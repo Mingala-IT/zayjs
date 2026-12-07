@@ -111,7 +111,7 @@ export const SETTINGS_NAV_ITEMS: NavItemConfig[] = [
   { to: "/settings/workflows", label: "Workflows", icon: Activity, permission: "settings:read" },
   {
     to: "/settings/plugins",
-    label: "Plugins & Kernel",
+    label: "Kernel & Plugins",
     icon: Blocks,
     permission: "settings:read",
   },
@@ -142,5 +142,5 @@ export const COMMAND_PALETTE_ITEMS = [
   { label: "Settings: API Keys", path: "/settings/api-keys", group: "Settings" },
   { label: "Settings: Webhooks & Outbox", path: "/settings/webhooks", group: "Settings" },
   { label: "Settings: Workflow Executions", path: "/settings/workflows", group: "Settings" },
-  { label: "Settings: Plugins & Kernel", path: "/settings/plugins", group: "Settings" },
+  { label: "Settings: Kernel & Plugins", path: "/settings/plugins", group: "Settings" },
 ] as const;

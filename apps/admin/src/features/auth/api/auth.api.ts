@@ -6,12 +6,7 @@ import type {
 } from "@zay/js-sdk";
 import { adminSdk, ZayApiError } from "@/shared/api/client";
 
-export type {
-  AdminAuthStatusDTO,
-  AdminAuthUser,
-  AdminSessionDTO,
-  InvitePreviewDTO,
-};
+export type { AdminAuthStatusDTO, AdminAuthUser, AdminSessionDTO, InvitePreviewDTO };
 
 export const authApi = {
   async getStatus(): Promise<AdminAuthStatusDTO> {
@@ -30,11 +25,7 @@ export const authApi = {
     }
   },
 
-  async setupFirstAdmin(
-    name: string,
-    email: string,
-    password: string,
-  ): Promise<AdminSessionDTO> {
+  async setupFirstAdmin(name: string, email: string, password: string): Promise<AdminSessionDTO> {
     const body = await adminSdk.auth.admin.setup({ name, email, password });
     if (!body?.user) {
       throw new ZayApiError({
@@ -75,11 +66,7 @@ export const authApi = {
     return body.invite;
   },
 
-  async acceptInvite(
-    token: string,
-    name: string,
-    password: string,
-  ): Promise<AdminSessionDTO> {
+  async acceptInvite(token: string, name: string, password: string): Promise<AdminSessionDTO> {
     const body = await adminSdk.auth.admin.acceptInvite({ token, name, password });
     if (!body?.user) {
       throw new ZayApiError({

@@ -77,11 +77,7 @@ export function FulfillmentDrawer({
     >
       <div className="space-y-4">
         <Field label="Stock Location">
-          <Select
-            value={locationId}
-            onValueChange={setLocationId}
-            options={locationOptions}
-          />
+          <Select value={locationId} onValueChange={setLocationId} options={locationOptions} />
         </Field>
 
         <div className="space-y-2">

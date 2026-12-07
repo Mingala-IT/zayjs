@@ -84,17 +84,13 @@ const CUSTOMER_COLUMNS: DataTableColumn<CustomerDTO>[] = [
   {
     key: "addresses",
     header: "Addresses",
-    render: (c) => (
-      <span className="text-xs text-slate-600">{c.addresses.length} saved</span>
-    ),
+    render: (c) => <span className="text-xs text-slate-600">{c.addresses.length} saved</span>,
   },
   {
     key: "created",
     header: "Created",
     align: "right",
-    render: (c) => (
-      <span className="text-xs text-slate-500">{formatDateTime(c.createdAt)}</span>
-    ),
+    render: (c) => <span className="text-xs text-slate-500">{formatDateTime(c.createdAt)}</span>,
   },
 ];
 
@@ -184,11 +180,7 @@ export function CustomersPage() {
             <Button variant="secondary" onClick={() => setDrawerOpen(false)}>
               Cancel
             </Button>
-            <Button
-              type="submit"
-              form="create-customer-form"
-              disabled={createMutation.isPending}
-            >
+            <Button type="submit" form="create-customer-form" disabled={createMutation.isPending}>
               {createMutation.isPending ? "Creating..." : "Create Customer"}
             </Button>
           </>
@@ -200,16 +192,8 @@ export function CustomersPage() {
           className="space-y-4"
           noValidate
         >
-          <Field
-            label="Email"
-            required
-            error={form.formState.errors.email?.message}
-          >
-            <Input
-              type="email"
-              {...form.register("email")}
-              placeholder="alex@example.com"
-            />
+          <Field label="Email" required error={form.formState.errors.email?.message}>
+            <Input type="email" {...form.register("email")} placeholder="alex@example.com" />
           </Field>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="First Name">
@@ -238,8 +222,7 @@ export function CustomerDetailPage() {
   const [addressOpen, setAddressOpen] = useState(false);
 
   const { data, isLoading, error, refetch } = useCustomerDetail(id);
-  const { updateMutation, addAddressMutation, deleteMutation } =
-    useCustomerDetailActions(id ?? "");
+  const { updateMutation, addAddressMutation, deleteMutation } = useCustomerDetailActions(id ?? "");
 
   const customer = data?.customer;
 
@@ -313,11 +296,7 @@ export function CustomerDetailPage() {
   if (error) return <QueryErrorCard error={error} onRetry={() => void refetch()} />;
   if (!customer) {
     return (
-      <NotFoundCard
-        label="Customer not found."
-        backTo="/customers"
-        backLabel="Back to Customers"
-      />
+      <NotFoundCard label="Customer not found." backTo="/customers" backLabel="Back to Customers" />
     );
   }
 
@@ -325,16 +304,12 @@ export function CustomerDetailPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <Link
-            to="/customers"
-            className="rounded-xl p-2 text-slate-500 hover:bg-slate-200/60"
-          >
+          <Link to="/customers" className="rounded-xl p-2 text-slate-500 hover:bg-slate-200/60">
             <ArrowLeft className="h-4 w-4" />
           </Link>
           <div>
             <h1 className="text-2xl font-semibold text-slate-900">
-              {[customer.firstName, customer.lastName].filter(Boolean).join(" ") ||
-                customer.email}
+              {[customer.firstName, customer.lastName].filter(Boolean).join(" ") || customer.email}
             </h1>
             <p className="text-xs text-slate-500">{customer.email}</p>
           </div>
@@ -375,18 +350,13 @@ export function CustomerDetailPage() {
             ) : (
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 {customer.addresses.map((addr) => (
-                  <div
-                    key={addr.id}
-                    className="rounded-xl bg-slate-50 p-4 text-xs text-slate-700"
-                  >
+                  <div key={addr.id} className="rounded-xl bg-slate-50 p-4 text-xs text-slate-700">
                     <div className="mb-1.5 flex items-center justify-between">
                       <span className="flex items-center gap-1.5 font-semibold text-slate-900">
                         <MapPin className="h-3.5 w-3.5 text-indigo-600" />
                         {addr.addressName ?? "Address"}
                       </span>
-                      {addr.isDefaultShipping && (
-                        <Badge variant="success">Default</Badge>
-                      )}
+                      {addr.isDefaultShipping && <Badge variant="success">Default</Badge>}
                     </div>
                     <p>{addr.address1}</p>
                     <p>
@@ -453,11 +423,7 @@ export function CustomerDetailPage() {
             <Button variant="secondary" onClick={() => setEditOpen(false)}>
               Cancel
             </Button>
-            <Button
-              type="submit"
-              form="edit-customer-form"
-              disabled={updateMutation.isPending}
-            >
+            <Button type="submit" form="edit-customer-form" disabled={updateMutation.isPending}>
               {updateMutation.isPending ? "Saving..." : "Save Changes"}
             </Button>
           </>
@@ -493,11 +459,7 @@ export function CustomerDetailPage() {
             <Button variant="secondary" onClick={() => setAddressOpen(false)}>
               Cancel
             </Button>
-            <Button
-              type="submit"
-              form="add-address-form"
-              disabled={addAddressMutation.isPending}
-            >
+            <Button type="submit" form="add-address-form" disabled={addAddressMutation.isPending}>
               {addAddressMutation.isPending ? "Adding..." : "Save Address"}
             </Button>
           </>
@@ -545,8 +507,7 @@ export function CustomerGroupsPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [assignGroup, setAssignGroup] = useState<CustomerGroupDTO | null>(null);
   const [selectedCustomerId, setSelectedCustomerId] = useState("");
-  const [selectedCustomerOption, setSelectedCustomerOption] =
-    useState<ComboboxOption | null>(null);
+  const [selectedCustomerOption, setSelectedCustomerOption] = useState<ComboboxOption | null>(null);
   const [customerSearch, setCustomerSearch] = useState("");
   const debouncedCustomerSearch = useDebouncedValue(customerSearch.trim(), 250);
 
@@ -583,15 +544,13 @@ export function CustomerGroupsPage() {
     setCustomerSearch("");
   }
 
-  const customerOptions: ComboboxOption[] = (customersQuery.data?.customers ?? []).map(
-    (c) => ({
-      value: c.id,
-      label:
-        [c.firstName, c.lastName].filter(Boolean).length > 0
-          ? `${[c.firstName, c.lastName].filter(Boolean).join(" ")} (${c.email})`
-          : c.email,
-    }),
-  );
+  const customerOptions: ComboboxOption[] = (customersQuery.data?.customers ?? []).map((c) => ({
+    value: c.id,
+    label:
+      [c.firstName, c.lastName].filter(Boolean).length > 0
+        ? `${[c.firstName, c.lastName].filter(Boolean).join(" ")} (${c.email})`
+        : c.email,
+  }));
 
   const columns: DataTableColumn<CustomerGroupDTO>[] = [
     {
@@ -609,9 +568,7 @@ export function CustomerGroupsPage() {
     {
       key: "createdAt",
       header: "Created",
-      render: (g) => (
-        <span className="text-xs text-slate-500">{formatDateTime(g.createdAt)}</span>
-      ),
+      render: (g) => <span className="text-xs text-slate-500">{formatDateTime(g.createdAt)}</span>,
     },
     {
       key: "actions",
@@ -672,26 +629,14 @@ export function CustomerGroupsPage() {
             <Button variant="secondary" onClick={() => setCreateOpen(false)}>
               Cancel
             </Button>
-            <Button
-              type="submit"
-              form="create-group-form"
-              disabled={createGroupMutation.isPending}
-            >
+            <Button type="submit" form="create-group-form" disabled={createGroupMutation.isPending}>
               {createGroupMutation.isPending ? "Creating..." : "Create Group"}
             </Button>
           </>
         }
       >
-        <form
-          id="create-group-form"
-          onSubmit={form.handleSubmit(onCreateGroup)}
-          noValidate
-        >
-          <Field
-            label="Group Name"
-            required
-            error={form.formState.errors.name?.message}
-          >
+        <form id="create-group-form" onSubmit={form.handleSubmit(onCreateGroup)} noValidate>
+          <Field label="Group Name" required error={form.formState.errors.name?.message}>
             <Input {...form.register("name")} placeholder="e.g. VIP Wholesale" />
           </Field>
         </form>

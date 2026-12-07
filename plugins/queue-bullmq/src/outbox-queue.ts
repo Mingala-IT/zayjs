@@ -62,9 +62,7 @@ export class BullMQOutboxQueue implements OutboxQueueAdapter {
     });
   }
 
-  startWorker(
-    processor: (job: OutboxWebhookJobData, attempt: number) => Promise<void>,
-  ): void {
+  startWorker(processor: (job: OutboxWebhookJobData, attempt: number) => Promise<void>): void {
     if (this.worker) return;
     this.worker = new Worker<OutboxWebhookJobData>(
       this.queueName,

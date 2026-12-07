@@ -1,13 +1,9 @@
-import { Hono } from "hono";
 import type { CampaignRepository } from "@zay/db";
-import {
-  createCampaignSchema,
-  createPromotionRuleSchema,
-  type RbacServiceLike,
-} from "@zay/types";
-import { respond } from "../../http/response/index.js";
-import { parseJsonBody, ZayHttpError } from "../../http/utils.js";
-import { requirePermission, type ZayHonoEnv } from "../../rbac/middleware.js";
+import { respond } from "@zay/module-sdk";
+import { createCampaignSchema, createPromotionRuleSchema, type RbacServiceLike } from "@zay/types";
+import { Hono } from "hono";
+import { parseJsonBody, ZayHttpError } from "#http/utils";
+import { requirePermission, type ZayHonoEnv } from "#rbac/middleware";
 
 export function createCampaignsAdminRouter(
   repo: CampaignRepository,
@@ -53,16 +49,12 @@ export function createPromotionRulesAdminRouter(
     return respond.created(c, { rule });
   });
 
-  router.delete(
-    "/:id/rules/:ruleId",
-    requirePermission(rbac, "products:write"),
-    async (c) => {
-      const ruleId = c.req.param("ruleId");
-      const deleted = await repo.deleteRule(ruleId);
-      if (!deleted) throw new ZayHttpError(404, "NOT_FOUND", "Rule not found");
-      return respond.ok(c, { id: ruleId, deleted: true });
-    },
-  );
+  router.delete("/:id/rules/:ruleId", requirePermission(rbac, "products:write"), async (c) => {
+    const ruleId = c.req.param("ruleId");
+    const deleted = await repo.deleteRule(ruleId);
+    if (!deleted) throw new ZayHttpError(404, "NOT_FOUND", "Rule not found");
+    return respond.ok(c, { id: ruleId, deleted: true });
+  });
 
   return router;
 }

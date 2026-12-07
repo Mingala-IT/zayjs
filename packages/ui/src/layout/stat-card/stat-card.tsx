@@ -1,5 +1,5 @@
 import type { HTMLAttributes, ReactNode } from "react";
-import { cn } from "../../utils.js";
+import { cn } from "#utils";
 import { Card } from "../card/card.js";
 
 export type StatTrend = "up" | "down" | "neutral";
@@ -37,11 +37,7 @@ export function StatCard({
           </p>
           {change && <p className={cn("text-xs font-medium", TREND_CLASSES[trend])}>{change}</p>}
         </div>
-        {icon && (
-          <div className="rounded-xl bg-slate-100 p-2 text-slate-600">
-            {icon}
-          </div>
-        )}
+        {icon && <div className="rounded-xl bg-slate-100 p-2 text-slate-600">{icon}</div>}
       </div>
     </Card>
   );

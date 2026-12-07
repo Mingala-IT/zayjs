@@ -15,8 +15,11 @@ export function DashboardPage() {
   const canProducts = useCanPermission("products:read");
   const canSettings = useCanPermission("settings:read");
 
-  const { metaQuery, ordersQuery, productsQuery, regionsQuery, channelsQuery } =
-    useDashboardData({ canOrders, canProducts, canSettings });
+  const { metaQuery, ordersQuery, productsQuery, regionsQuery, channelsQuery } = useDashboardData({
+    canOrders,
+    canProducts,
+    canSettings,
+  });
   const storeQuery = useStoreSettings();
 
   const orders = ordersQuery.data?.orders ?? [];
@@ -26,10 +29,7 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Dashboard"
-        description="Store overview and recent activity."
-      />
+      <PageHeader title="Dashboard" description="Store overview and recent activity." />
 
       <PluginSlot name="dashboard.before" className="space-y-4" />
 
@@ -114,8 +114,7 @@ export function DashboardPage() {
             </div>
             {orders.length === 0 ? (
               <p className="py-6 text-center text-xs text-slate-400">
-                No orders placed yet. Complete a checkout on the Storefront to see orders
-                live.
+                No orders placed yet. Complete a checkout on the Storefront to see orders live.
               </p>
             ) : (
               <div className="divide-y divide-slate-100">
@@ -129,9 +128,7 @@ export function DashboardPage() {
                       <p className="truncate font-medium text-slate-900">
                         {formatOrderNumber(order.displayId)} · {order.email ?? "Guest"}
                       </p>
-                      <p className="text-xs text-slate-400">
-                        {formatDateTime(order.createdAt)}
-                      </p>
+                      <p className="text-xs text-slate-400">{formatDateTime(order.createdAt)}</p>
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2 sm:shrink-0 sm:justify-end sm:gap-3">
                       <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">

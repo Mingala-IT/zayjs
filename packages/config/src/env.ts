@@ -57,9 +57,7 @@ function parseWorkerMode(value: string | undefined): WorkerMode {
 /**
  * Parses and normalizes server/CLI environment variables with centralized defaults.
  */
-export function loadEnv(
-  rawEnv: Record<string, string | undefined> = process.env,
-): EnvConfig {
+export function loadEnv(rawEnv: Record<string, string | undefined> = process.env): EnvConfig {
   const nodeEnv = parseNodeEnv(rawEnv.NODE_ENV);
   const isTest = nodeEnv === "test";
   const isProduction = nodeEnv === "production";
@@ -80,9 +78,7 @@ export function loadEnv(
 
   if (
     isProduction &&
-    (!rawEnv.AUTH_SECRET?.trim() ||
-      authSecret === DEFAULTS.authSecret ||
-      authSecret.length < 16)
+    (!rawEnv.AUTH_SECRET?.trim() || authSecret === DEFAULTS.authSecret || authSecret.length < 16)
   ) {
     throw new Error(
       "[zay:config] AUTH_SECRET must be set to a strong secret (>= 16 chars) in production.",
@@ -91,9 +87,7 @@ export function loadEnv(
 
   const extraOrigins = parseOriginList(rawEnv.CORS_ORIGINS);
   const corsOrigins =
-    extraOrigins.length > 0
-      ? extraOrigins
-      : getDefaultCorsOrigins({ adminPort, storefrontPort });
+    extraOrigins.length > 0 ? extraOrigins : getDefaultCorsOrigins({ adminPort, storefrontPort });
 
   const defaultTrusted = getDefaultTrustedOrigins({
     adminPort,

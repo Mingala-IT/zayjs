@@ -3,13 +3,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
+import { allCoreTables } from "@zay/db";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
-import { allCoreTables } from "@zay/db";
 
-const MIGRATIONS_DIR = fileURLToPath(
-  new URL("../../../db/drizzle", import.meta.url),
-);
+const MIGRATIONS_DIR = fileURLToPath(new URL("../../../db/drizzle", import.meta.url));
 
 let snapshotDir: string | null = null;
 

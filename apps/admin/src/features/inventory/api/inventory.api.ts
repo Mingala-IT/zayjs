@@ -1,8 +1,4 @@
-import type {
-  InventoryItemDTO,
-  ReservationItemDTO,
-  StockLocationDTO,
-} from "@zay/types";
+import type { InventoryItemDTO, ReservationItemDTO, StockLocationDTO } from "@zay/types";
 import { adminFetch, buildQueryString } from "@/shared/api/client";
 import type { DeleteResponse } from "@/shared/api/types";
 
@@ -45,10 +41,10 @@ export const inventoryApi = {
   },
 
   adjustLevel(itemId: string, locationId: string, delta: number) {
-    return adminFetch(
-      `/admin/inventory-items/${itemId}/location-levels/${locationId}`,
-      { method: "PATCH", body: JSON.stringify({ delta }) },
-    );
+    return adminFetch(`/admin/inventory-items/${itemId}/location-levels/${locationId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ delta }),
+    });
   },
 
   listReservations() {

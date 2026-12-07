@@ -1,14 +1,14 @@
-import { Hono } from "hono";
-import { describe, expect, it, vi } from "vitest";
 import {
-  definePlugin,
   type CronQueueAdapter,
   type DeadLetterJobDTO,
+  definePlugin,
   type OutboxQueueAdapter,
   type OutboxWebhookJobData,
   type QueueStatsDTO,
   type RateLimitStore,
 } from "@zay/types";
+import { Hono } from "hono";
+import { describe, expect, it, vi } from "vitest";
 import {
   CronScheduler,
   createRateLimitMiddleware,
@@ -22,8 +22,7 @@ import { createTestZayKernel } from "./helpers/test-db.js";
 function createFakeOutboxQueue() {
   const enqueued: OutboxWebhookJobData[] = [];
   const failed = new Map<string, DeadLetterJobDTO>();
-  let processor: ((job: OutboxWebhookJobData, attempt: number) => Promise<void>) | null =
-    null;
+  let processor: ((job: OutboxWebhookJobData, attempt: number) => Promise<void>) | null = null;
   let closed = false;
 
   const adapter: OutboxQueueAdapter = {
@@ -291,15 +290,12 @@ describe("Pluggable queues, cron, and rate limiting", () => {
     expect(dlqBody.jobs[0]?.jobId).toBe(jobId);
 
     shouldFail = false;
-    const retryRes = await kernel.app.request(
-      `/admin/queues/webhooks/failed/${jobId}/retry`,
-      { method: "POST" },
-    );
+    const retryRes = await kernel.app.request(`/admin/queues/webhooks/failed/${jobId}/retry`, {
+      method: "POST",
+    });
     expect(retryRes.status).toBe(200);
     expect(deliveries).toHaveLength(1);
-    expect(
-      verifyWebhookSignature(hook.secret, deliveries[0]!.sig, deliveries[0]!.body),
-    ).toBe(true);
+    expect(verifyWebhookSignature(hook.secret, deliveries[0]!.sig, deliveries[0]!.body)).toBe(true);
 
     shouldFail = true;
     await kernel.events.emit("order.placed", {

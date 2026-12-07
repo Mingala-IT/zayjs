@@ -1,13 +1,9 @@
+import { InsufficientInventoryError, type LinkRegistry, variantInventoryItemLink } from "@zay/db";
+import { respond } from "@zay/module-sdk";
+import type { RbacServiceLike } from "@zay/types";
 import { Hono } from "hono";
 import { ZodError } from "zod";
-import {
-  InsufficientInventoryError,
-  variantInventoryItemLink,
-  type LinkRegistry,
-} from "@zay/db";
-import type { RbacServiceLike } from "@zay/types";
-import { respond } from "../../http/response/index.js";
-import { requirePermission, type ZayHonoEnv } from "../../rbac/middleware.js";
+import { requirePermission, type ZayHonoEnv } from "#rbac/middleware";
 import type { InventoryService } from "./service.js";
 
 export function createInventoryAdminRouter(
@@ -63,11 +59,7 @@ export function createInventoryAdminRouter(
           : undefined;
       const inventory_item = await inventoryService.createItem(body);
       if (variantId && linkRegistry) {
-        await linkRegistry.createLink(
-          variantInventoryItemLink,
-          variantId,
-          inventory_item.id,
-        );
+        await linkRegistry.createLink(variantInventoryItemLink, variantId, inventory_item.id);
       }
       return respond.created(c, {
         inventory_item,
@@ -81,25 +73,18 @@ export function createInventoryAdminRouter(
     }
   });
 
-  router.post(
-    "/:id/location-levels",
-    requirePermission(rbac, "inventory:write"),
-    async (c) => {
-      try {
-        const body = await c.req.json();
-        const inventory_level = await inventoryService.upsertLevel(
-          c.req.param("id"),
-          body,
-        );
-        return respond.created(c, { inventory_level });
-      } catch (err) {
-        if (err instanceof ZodError) {
-          return respond.error(c, err);
-        }
-        throw err;
+  router.post("/:id/location-levels", requirePermission(rbac, "inventory:write"), async (c) => {
+    try {
+      const body = await c.req.json();
+      const inventory_level = await inventoryService.upsertLevel(c.req.param("id"), body);
+      return respond.created(c, { inventory_level });
+    } catch (err) {
+      if (err instanceof ZodError) {
+        return respond.error(c, err);
       }
-    },
-  );
+      throw err;
+    }
+  });
 
   router.patch(
     "/:id/location-levels/:locationId",

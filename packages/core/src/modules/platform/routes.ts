@@ -1,22 +1,22 @@
-import { Hono } from "hono";
-import { z } from "zod";
 import {
   apiKeySalesChannelLink,
   type LinkRegistry,
   type WorkflowExecutionRepository,
 } from "@zay/db";
+import { respond } from "@zay/module-sdk";
 import {
   createRoleSchema,
-  updateRoleSchema,
   type PermissionString,
   type ProviderRegistryLike,
   type RbacServiceLike,
+  updateRoleSchema,
 } from "@zay/types";
-import { respond } from "../../http/response/index.js";
-import { parseJsonBody, ZayHttpError } from "../../http/utils.js";
-import { requirePermission, type ZayHonoEnv } from "../../rbac/middleware.js";
-import type { RbacService } from "../../rbac/rbac-service.js";
-import type { WorkflowEngine } from "../../workflow/engine.js";
+import { Hono } from "hono";
+import { z } from "zod";
+import { parseJsonBody, ZayHttpError } from "#http/utils";
+import { requirePermission, type ZayHonoEnv } from "#rbac/middleware";
+import type { RbacService } from "#rbac/rbac-service";
+import type { WorkflowEngine } from "#workflow/engine";
 import type { PlatformService } from "./service.js";
 
 const base64UploadSchema = z.object({
@@ -102,10 +102,7 @@ export function createApiKeysAdminRouter(
   router.post("/", requirePermission(rbac, "settings:manage"), async (c) => {
     const body = await parseJsonBody<{ title: string; type: "publishable" | "secret" }>(c);
     const principal = c.get("principal");
-    const api_key = await platformService.createApiKey(
-      body,
-      principal?.email ?? principal?.id,
-    );
+    const api_key = await platformService.createApiKey(body, principal?.email ?? principal?.id);
     return respond.created(c, { api_key });
   });
 
@@ -115,41 +112,31 @@ export function createApiKeysAdminRouter(
     return respond.ok(c, { api_key });
   });
 
-  router.post(
-    "/:id/sales-channels",
-    requirePermission(rbac, "settings:manage"),
-    async (c) => {
-      if (!linkRegistry) {
-        throw new ZayHttpError(
-          500,
-          "LINK_REGISTRY_UNAVAILABLE",
-          "Link registry not configured",
-        );
-      }
-      const keyId = c.req.param("id");
-      const allKeys = await platformService.listApiKeys();
-      const apiKey = allKeys.find((k) => k.id === keyId);
-      if (!apiKey) throw new ZayHttpError(404, "NOT_FOUND", "API key not found");
+  router.post("/:id/sales-channels", requirePermission(rbac, "settings:manage"), async (c) => {
+    if (!linkRegistry) {
+      throw new ZayHttpError(500, "LINK_REGISTRY_UNAVAILABLE", "Link registry not configured");
+    }
+    const keyId = c.req.param("id");
+    const allKeys = await platformService.listApiKeys();
+    const apiKey = allKeys.find((k) => k.id === keyId);
+    if (!apiKey) throw new ZayHttpError(404, "NOT_FOUND", "API key not found");
 
-      const body = await parseJsonBody(c, syncApiKeyChannelsSchema);
-      for (const scId of body.add) {
-        await linkRegistry.createLink(apiKeySalesChannelLink, keyId, scId);
-      }
-      for (const scId of body.remove) {
-        await linkRegistry.dismissLink(apiKeySalesChannelLink, keyId, scId);
-      }
+    const body = await parseJsonBody(c, syncApiKeyChannelsSchema);
+    for (const scId of body.add) {
+      await linkRegistry.createLink(apiKeySalesChannelLink, keyId, scId);
+    }
+    for (const scId of body.remove) {
+      await linkRegistry.dismissLink(apiKeySalesChannelLink, keyId, scId);
+    }
 
-      const { map } = await linkRegistry.findLinkedIds("api_key", "sales_channel", [
-        keyId,
-      ]);
-      return respond.ok(c, {
-        api_key: {
-          ...apiKey,
-          salesChannelIds: map.get(keyId) ?? [],
-        },
-      });
-    },
-  );
+    const { map } = await linkRegistry.findLinkedIds("api_key", "sales_channel", [keyId]);
+    return respond.ok(c, {
+      api_key: {
+        ...apiKey,
+        salesChannelIds: map.get(keyId) ?? [],
+      },
+    });
+  });
 
   return router;
 }
@@ -168,11 +155,7 @@ export function createUploadsAdminRouter(
       const formData = await c.req.formData();
       const file = formData.get("file");
       if (!(file instanceof File)) {
-        throw new ZayHttpError(
-          400,
-          "VALIDATION_ERROR",
-          'Expected multipart field "file"',
-        );
+        throw new ZayHttpError(400, "VALIDATION_ERROR", 'Expected multipart field "file"');
       }
       const bytes = new Uint8Array(await file.arrayBuffer());
       const uploaded = await storage.upload({
@@ -240,8 +223,7 @@ export function createRbacAdminRouter(rbac: RbacService): Hono<ZayHonoEnv> {
       ...existing,
       name: parsed.name ?? existing.name,
       description: parsed.description ?? existing.description,
-      permissions:
-        (parsed.permissions as PermissionString[] | undefined) ?? existing.permissions,
+      permissions: (parsed.permissions as PermissionString[] | undefined) ?? existing.permissions,
     });
     return respond.ok(c, { role: updated });
   });
@@ -283,17 +265,13 @@ export function createWorkflowExecutionsAdminRouter(
   });
 
   if (workflows) {
-    router.post(
-      "/:id/compensate",
-      requirePermission(rbac, "settings:manage"),
-      async (c) => {
-        const execution = await workflows.compensateExecution(c.req.param("id"));
-        if (!execution) {
-          throw new ZayHttpError(404, "NOT_FOUND", "Workflow execution not found");
-        }
-        return respond.ok(c, { execution });
-      },
-    );
+    router.post("/:id/compensate", requirePermission(rbac, "settings:manage"), async (c) => {
+      const execution = await workflows.compensateExecution(c.req.param("id"));
+      if (!execution) {
+        throw new ZayHttpError(404, "NOT_FOUND", "Workflow execution not found");
+      }
+      return respond.ok(c, { execution });
+    });
   }
 
   return router;

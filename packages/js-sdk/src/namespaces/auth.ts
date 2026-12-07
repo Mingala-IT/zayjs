@@ -43,16 +43,10 @@ export function createAuthNamespace(client: ZayHttpClient) {
      */
     store: {
       getSession(options?: ZayRequestOptions) {
-        return client.get<{ user?: StoreAuthUser | null }>(
-          "/auth/store/get-session",
-          options,
-        );
+        return client.get<{ user?: StoreAuthUser | null }>("/auth/store/get-session", options);
       },
 
-      signIn(
-        payload: { email: string; password: string },
-        options?: ZayRequestOptions,
-      ) {
+      signIn(payload: { email: string; password: string }, options?: ZayRequestOptions) {
         return client.post<{ user?: StoreAuthUser; token?: string }>(
           "/auth/store/sign-in/email",
           payload,
@@ -83,17 +77,10 @@ export function createAuthNamespace(client: ZayHttpClient) {
         payload: { email: string; redirectTo: string },
         options?: ZayRequestOptions,
       ) {
-        return client.post<void>(
-          "/auth/store/request-password-reset",
-          payload,
-          options,
-        );
+        return client.post<void>("/auth/store/request-password-reset", payload, options);
       },
 
-      resetPassword(
-        payload: { token: string; newPassword: string },
-        options?: ZayRequestOptions,
-      ) {
+      resetPassword(payload: { token: string; newPassword: string }, options?: ZayRequestOptions) {
         return client.post<void>("/auth/store/reset-password", payload, options);
       },
     },
@@ -137,28 +124,17 @@ export function createAuthNamespace(client: ZayHttpClient) {
         payload: { token: string; name: string; password: string },
         options?: ZayRequestOptions,
       ) {
-        return client.post<AdminSessionDTO>(
-          "/auth/admin/accept-invite",
-          payload,
-          options,
-        );
+        return client.post<AdminSessionDTO>("/auth/admin/accept-invite", payload, options);
       },
 
       requestPasswordReset(
         payload: { email: string; redirectTo: string },
         options?: ZayRequestOptions,
       ) {
-        return client.post<void>(
-          "/auth/admin/request-password-reset",
-          payload,
-          options,
-        );
+        return client.post<void>("/auth/admin/request-password-reset", payload, options);
       },
 
-      resetPassword(
-        payload: { token: string; newPassword: string },
-        options?: ZayRequestOptions,
-      ) {
+      resetPassword(payload: { token: string; newPassword: string }, options?: ZayRequestOptions) {
         return client.post<void>("/auth/admin/reset-password", payload, options);
       },
 

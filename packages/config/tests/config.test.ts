@@ -56,7 +56,6 @@ describe("@zay/config", () => {
     expect(prodNoRedis.redisUrl).toBeUndefined();
   });
 
-
   it("identifies private LAN origins and rejects public ones", () => {
     expect(isPrivateLanOrigin("http://localhost:3000")).toBe(true);
     expect(isPrivateLanOrigin("http://127.0.0.1:5173")).toBe(true);

@@ -1,11 +1,5 @@
 {
   "title": "Plugins",
   "description": "Configure official ZayCore infrastructure plugins (ZayPlugin) in zay.config.ts—including the implemented @zay/queue-bullmq Redis scale adapter and planned @zay/storage-s3 and @zay/notify-email specifications—and learn when to build custom business modules instead.",
-  "pages": [
-    "index",
-    "storage-s3",
-    "queue-bullmq",
-    "notify-email",
-    "build-a-plugin"
-  ]
+  "pages": ["index", "storage-s3", "queue-bullmq", "notify-email", "build-a-plugin"]
 }

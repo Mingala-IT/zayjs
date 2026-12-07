@@ -36,7 +36,11 @@ export interface RegionDTO {
 
 export const createRegionSchema = z.object({
   name: z.string().min(1),
-  currencyCode: z.string().min(3).max(3).transform((v) => v.toLowerCase()),
+  currencyCode: z
+    .string()
+    .min(3)
+    .max(3)
+    .transform((v) => v.toLowerCase()),
   taxInclusive: z.boolean().optional().default(false),
   automaticTaxes: z.boolean().optional().default(true),
   paymentProviderIds: z.array(z.string()).optional().default(["manual"]),
@@ -44,8 +48,15 @@ export const createRegionSchema = z.object({
   countries: z
     .array(
       z.object({
-        iso2: z.string().length(2).transform((v) => v.toLowerCase()),
-        iso3: z.string().length(3).transform((v) => v.toLowerCase()).optional(),
+        iso2: z
+          .string()
+          .length(2)
+          .transform((v) => v.toLowerCase()),
+        iso3: z
+          .string()
+          .length(3)
+          .transform((v) => v.toLowerCase())
+          .optional(),
         name: z.string().min(1),
         displayName: z.string().min(1).optional(),
       }),
@@ -144,7 +155,11 @@ export interface CalculatedPriceDTO {
 }
 
 export const priceInputSchema = z.object({
-  currencyCode: z.string().min(3).max(3).transform((v) => v.toLowerCase()),
+  currencyCode: z
+    .string()
+    .min(3)
+    .max(3)
+    .transform((v) => v.toLowerCase()),
   amount: z.number().int().nonnegative(),
   minQuantity: z.number().int().positive().nullable().optional(),
   maxQuantity: z.number().int().positive().nullable().optional(),

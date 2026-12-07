@@ -94,9 +94,7 @@ export class PostgresWorkflowExecutionRepository implements WorkflowExecutionRep
     };
   }
 
-  private toStepDTO(
-    row: typeof workflowStepExecutions.$inferSelect,
-  ): WorkflowStepExecutionDTO {
+  private toStepDTO(row: typeof workflowStepExecutions.$inferSelect): WorkflowStepExecutionDTO {
     return {
       id: row.id,
       executionId: row.executionId,
@@ -263,9 +261,7 @@ export class PostgresWorkflowExecutionRepository implements WorkflowExecutionRep
       .set({
         status,
         ...(errorMessage !== undefined ? { errorMessage } : {}),
-        ...(status === "compensated" || status === "comp_failed"
-          ? { finishedAt: new Date() }
-          : {}),
+        ...(status === "compensated" || status === "comp_failed" ? { finishedAt: new Date() } : {}),
       })
       .where(eq(workflowStepExecutions.id, stepId));
   }
@@ -279,10 +275,7 @@ export class PostgresWorkflowExecutionRepository implements WorkflowExecutionRep
     return rows.map((r) => this.toStepDTO(r));
   }
 
-  async listRecoverableRuns(
-    staleBefore: Date,
-    limit = 25,
-  ): Promise<WorkflowExecutionDTO[]> {
+  async listRecoverableRuns(staleBefore: Date, limit = 25): Promise<WorkflowExecutionDTO[]> {
     const rows = await this.db
       .select()
       .from(workflowExecutions)

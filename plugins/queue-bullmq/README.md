@@ -21,9 +21,7 @@ import { queueBullMQPlugin } from "@zay/queue-bullmq";
 
 export default {
   plugins: [
-    ...(process.env.REDIS_URL
-      ? [queueBullMQPlugin({ redisUrl: process.env.REDIS_URL })]
-      : []),
+    ...(process.env.REDIS_URL ? [queueBullMQPlugin({ redisUrl: process.env.REDIS_URL })] : []),
   ],
 };
 ```

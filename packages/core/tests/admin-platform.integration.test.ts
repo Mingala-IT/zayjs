@@ -1,7 +1,6 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
 import type {
   ApiKeyDTO,
   ProductCategoryDTO,
@@ -10,6 +9,7 @@ import type {
   RoleDefinition,
   StoreSettingsDTO,
 } from "@zay/types";
+import { describe, expect, it } from "vitest";
 import { createTestZayKernel } from "./helpers/test-db.js";
 
 function createTestKernel(storageDir?: string) {
@@ -42,7 +42,9 @@ describe("Admin Platform APIs (Store, API Keys, Collections, Categories, Uploads
       body: JSON.stringify({ title: "Summer Drop" }),
     });
     expect(colRes.status).toBe(201);
-    const { data: { collection } } = (await colRes.json()) as {
+    const {
+      data: { collection },
+    } = (await colRes.json()) as {
       data: { collection: ProductCollectionDTO };
     };
     expect(collection.handle).toBe("summer-drop");
@@ -53,7 +55,9 @@ describe("Admin Platform APIs (Store, API Keys, Collections, Categories, Uploads
       body: JSON.stringify({ name: "Outerwear", rank: 1 }),
     });
     expect(catRes.status).toBe(201);
-    const { data: { product_category } } = (await catRes.json()) as {
+    const {
+      data: { product_category },
+    } = (await catRes.json()) as {
       data: { product_category: ProductCategoryDTO };
     };
     expect(product_category.handle).toBe("outerwear");
@@ -69,7 +73,9 @@ describe("Admin Platform APIs (Store, API Keys, Collections, Categories, Uploads
         variants: [{ title: "M", sku: "ALP-M", prices: [{ currencyCode: "usd", amount: 5000 }] }],
       }),
     });
-    const { data: { product: p1 } } = (await p1Res.json()) as {
+    const {
+      data: { product: p1 },
+    } = (await p1Res.json()) as {
       data: { product: ProductDTO };
     };
 
@@ -107,7 +113,9 @@ describe("Admin Platform APIs (Store, API Keys, Collections, Categories, Uploads
       }),
     });
     expect(addVarRes.status).toBe(201);
-    const { data: { variant: varL } } = (await addVarRes.json()) as {
+    const {
+      data: { variant: varL },
+    } = (await addVarRes.json()) as {
       data: { variant: { id: string } };
     };
 
@@ -126,11 +134,12 @@ describe("Admin Platform APIs (Store, API Keys, Collections, Categories, Uploads
     );
     expect(putPriceRes.status).toBe(200);
 
-    const detailRes = await kernel.app.request(
-      `/admin/products/${p1.id}?currency_code=mmk`,
-      { headers },
-    );
-    const { data: { product: detail } } = (await detailRes.json()) as {
+    const detailRes = await kernel.app.request(`/admin/products/${p1.id}?currency_code=mmk`, {
+      headers,
+    });
+    const {
+      data: { product: detail },
+    } = (await detailRes.json()) as {
       data: { product: ProductDTO };
     };
     const foundL = detail.variants.find((v) => v.id === varL.id);
@@ -152,7 +161,9 @@ describe("Admin Platform APIs (Store, API Keys, Collections, Categories, Uploads
         body: JSON.stringify({ name: "Zay Flagship Store", defaultCurrencyCode: "mmk" }),
       });
       expect(patchStore.status).toBe(200);
-      const { data: { store } } = (await patchStore.json()) as {
+      const {
+        data: { store },
+      } = (await patchStore.json()) as {
         data: { store: StoreSettingsDTO };
       };
       expect(store.name).toBe("Zay Flagship Store");
@@ -165,7 +176,9 @@ describe("Admin Platform APIs (Store, API Keys, Collections, Categories, Uploads
         body: JSON.stringify({ title: "Mobile App Key", type: "publishable" }),
       });
       expect(keyRes.status).toBe(201);
-      const { data: { api_key } } = (await keyRes.json()) as {
+      const {
+        data: { api_key },
+      } = (await keyRes.json()) as {
         data: { api_key: ApiKeyDTO };
       };
       expect(api_key.token.startsWith("pk_zay_")).toBe(true);
@@ -206,7 +219,9 @@ describe("Admin Platform APIs (Store, API Keys, Collections, Categories, Uploads
         }),
       });
       expect(roleRes.status).toBe(201);
-      const { data: { role } } = (await roleRes.json()) as {
+      const {
+        data: { role },
+      } = (await roleRes.json()) as {
         data: { role: RoleDefinition };
       };
       expect(role.id).toBe("catalog_editor");

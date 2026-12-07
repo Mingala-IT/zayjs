@@ -28,7 +28,10 @@ export const stockLocationAddressSchema = z.object({
   city: z.string().min(1),
   province: z.string().nullable().optional(),
   postalCode: z.string().nullable().optional(),
-  countryCode: z.string().length(2).transform((v) => v.toLowerCase()),
+  countryCode: z
+    .string()
+    .length(2)
+    .transform((v) => v.toLowerCase()),
 });
 
 export const createStockLocationSchema = z.object({
@@ -169,7 +172,10 @@ export interface CustomerDTO {
 }
 
 export const createCustomerSchema = z.object({
-  email: z.string().email().transform((v) => v.toLowerCase()),
+  email: z
+    .string()
+    .email()
+    .transform((v) => v.toLowerCase()),
   firstName: z.string().nullable().optional(),
   lastName: z.string().nullable().optional(),
   phone: z.string().nullable().optional(),
@@ -191,7 +197,10 @@ export const createCustomerAddressSchema = z.object({
   address1: z.string().min(1),
   address2: z.string().nullable().optional(),
   city: z.string().min(1),
-  countryCode: z.string().length(2).transform((v) => v.toLowerCase()),
+  countryCode: z
+    .string()
+    .length(2)
+    .transform((v) => v.toLowerCase()),
   province: z.string().nullable().optional(),
   postalCode: z.string().nullable().optional(),
   phone: z.string().nullable().optional(),

@@ -1,6 +1,6 @@
 import { Combobox as BaseCombobox } from "@base-ui/react/combobox";
 import { Check, ChevronDown, Loader2 } from "lucide-react";
-import { cn } from "../../utils.js";
+import { cn } from "#utils";
 
 export interface ComboboxOption {
   value: string;

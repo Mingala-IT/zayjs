@@ -12,9 +12,24 @@ describe("inventory allocator", () => {
             [
               "sc_1",
               [
-                { leftId: "sc_1", rightId: "loc_b", metadata: { priority: 2 }, createdAt: new Date("2026-01-01T00:00:00Z") },
-                { leftId: "sc_1", rightId: "loc_a", metadata: { priority: 1 }, createdAt: new Date("2026-01-02T00:00:00Z") },
-                { leftId: "sc_1", rightId: "loc_c", metadata: { priority: 2 }, createdAt: new Date("2026-01-03T00:00:00Z") },
+                {
+                  leftId: "sc_1",
+                  rightId: "loc_b",
+                  metadata: { priority: 2 },
+                  createdAt: new Date("2026-01-01T00:00:00Z"),
+                },
+                {
+                  leftId: "sc_1",
+                  rightId: "loc_a",
+                  metadata: { priority: 1 },
+                  createdAt: new Date("2026-01-02T00:00:00Z"),
+                },
+                {
+                  leftId: "sc_1",
+                  rightId: "loc_c",
+                  metadata: { priority: 2 },
+                  createdAt: new Date("2026-01-03T00:00:00Z"),
+                },
               ],
             ],
           ]),
@@ -22,12 +37,9 @@ describe("inventory allocator", () => {
       } as unknown as LinkRegistry;
 
       const stockLocationService = {
-        list: vi.fn().mockResolvedValue([
-          { id: "loc_a" },
-          { id: "loc_b" },
-          { id: "loc_c" },
-          { id: "loc_d" },
-        ]),
+        list: vi
+          .fn()
+          .mockResolvedValue([{ id: "loc_a" }, { id: "loc_b" }, { id: "loc_c" }, { id: "loc_d" }]),
       } as unknown as StockLocationService;
 
       const ids = await resolvePrioritizedLocationIds({

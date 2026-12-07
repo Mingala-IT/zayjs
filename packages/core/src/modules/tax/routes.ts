@@ -1,8 +1,8 @@
-import { Hono } from "hono";
+import { respond } from "@zay/module-sdk";
 import type { RbacServiceLike } from "@zay/types";
-import { respond } from "../../http/response/index.js";
-import { parseJsonBody, ZayHttpError } from "../../http/utils.js";
-import { requirePermission, type ZayHonoEnv } from "../../rbac/middleware.js";
+import { Hono } from "hono";
+import { parseJsonBody, ZayHttpError } from "#http/utils";
+import { requirePermission, type ZayHonoEnv } from "#rbac/middleware";
 import type { TaxService } from "./service.js";
 
 export function createTaxAdminRouter(
@@ -49,35 +49,23 @@ export function createTaxAdminRouter(
       return respond.created(c, { tax_rate });
     } catch (err) {
       if (err instanceof Error && err.name === "ZodError") throw err;
-      throw new ZayHttpError(
-        404,
-        "NOT_FOUND",
-        err instanceof Error ? err.message : String(err),
-      );
+      throw new ZayHttpError(404, "NOT_FOUND", err instanceof Error ? err.message : String(err));
     }
   });
 
-  router.patch(
-    "/:id/rates/:rateId",
-    requirePermission(rbac, "settings:manage"),
-    async (c) => {
-      const body = await parseJsonBody<Parameters<TaxService["updateRate"]>[1]>(c);
-      const tax_rate = await taxService.updateRate(c.req.param("rateId"), body);
-      if (!tax_rate) throw new ZayHttpError(404, "NOT_FOUND", "Tax rate not found");
-      return respond.ok(c, { tax_rate });
-    },
-  );
+  router.patch("/:id/rates/:rateId", requirePermission(rbac, "settings:manage"), async (c) => {
+    const body = await parseJsonBody<Parameters<TaxService["updateRate"]>[1]>(c);
+    const tax_rate = await taxService.updateRate(c.req.param("rateId"), body);
+    if (!tax_rate) throw new ZayHttpError(404, "NOT_FOUND", "Tax rate not found");
+    return respond.ok(c, { tax_rate });
+  });
 
-  router.delete(
-    "/:id/rates/:rateId",
-    requirePermission(rbac, "settings:manage"),
-    async (c) => {
-      const rateId = c.req.param("rateId");
-      const deleted = await taxService.deleteRate(rateId);
-      if (!deleted) throw new ZayHttpError(404, "NOT_FOUND", "Tax rate not found");
-      return respond.ok(c, { id: rateId, deleted: true });
-    },
-  );
+  router.delete("/:id/rates/:rateId", requirePermission(rbac, "settings:manage"), async (c) => {
+    const rateId = c.req.param("rateId");
+    const deleted = await taxService.deleteRate(rateId);
+    if (!deleted) throw new ZayHttpError(404, "NOT_FOUND", "Tax rate not found");
+    return respond.ok(c, { id: rateId, deleted: true });
+  });
 
   return router;
 }

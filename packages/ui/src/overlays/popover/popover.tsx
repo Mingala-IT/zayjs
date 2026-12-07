@@ -1,6 +1,6 @@
 import { Popover as BasePopover } from "@base-ui/react/popover";
 import { forwardRef, type HTMLAttributes, type ReactNode } from "react";
-import { cn } from "../../utils.js";
+import { cn } from "#utils";
 
 export interface PopoverProps {
   open?: boolean;
@@ -33,7 +33,12 @@ export const PopoverContent = forwardRef<HTMLDivElement, PopoverContentProps>(
   ) {
     return (
       <BasePopover.Portal>
-        <BasePopover.Positioner side={side} align={align} sideOffset={sideOffset} className="z-50 outline-none">
+        <BasePopover.Positioner
+          side={side}
+          align={align}
+          sideOffset={sideOffset}
+          className="z-50 outline-none"
+        >
           <BasePopover.Popup
             ref={ref}
             className={cn(

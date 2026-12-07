@@ -6,24 +6,12 @@ import { Link, useNavigate } from "react-router-dom";
 import { PermissionGate } from "@zay/admin-sdk";
 import type { DraftOrderDTO } from "@zay/types";
 import { formatOrderNumber } from "@zay/utils";
-import {
-  Badge,
-  Button,
-  Drawer,
-  Field,
-  Input,
-  PageHeader,
-  Select,
-  StatusBadge,
-} from "@zay/ui";
+import { Badge, Button, Drawer, Field, Input, PageHeader, Select, StatusBadge } from "@zay/ui";
 import { useDraftOrderMutations, useDraftOrders } from "@/features/settings/hooks/useParity";
 import { useRegionsList } from "@/features/settings/hooks/useSettings";
 import { DataTable, type DataTableColumn } from "@/shared/components/DataTable";
 import { formatDateTime, formatMinorAmount } from "@/shared/lib/format";
-import {
-  draftOrderFormSchema,
-  type DraftOrderFormValues,
-} from "../schemas/order.schema";
+import { draftOrderFormSchema, type DraftOrderFormValues } from "../schemas/order.schema";
 
 export function DraftOrdersPage() {
   const navigate = useNavigate();
@@ -129,9 +117,7 @@ export function DraftOrdersPage() {
     {
       key: "createdAt",
       header: "Created",
-      render: (d) => (
-        <span className="text-xs text-slate-500">{formatDateTime(d.createdAt)}</span>
-      ),
+      render: (d) => <span className="text-xs text-slate-500">{formatDateTime(d.createdAt)}</span>,
     },
     {
       key: "actions",
@@ -149,11 +135,7 @@ export function DraftOrdersPage() {
                 <CheckCircle2 className="h-3.5 w-3.5" />
                 Convert to Order
               </Button>
-              <Button
-                size="sm"
-                variant="danger"
-                onClick={() => cancelMutation.mutate(d.id)}
-              >
+              <Button size="sm" variant="danger" onClick={() => cancelMutation.mutate(d.id)}>
                 <XCircle className="h-3.5 w-3.5" />
               </Button>
             </div>
@@ -211,11 +193,7 @@ export function DraftOrdersPage() {
             <Button variant="secondary" onClick={() => setDrawerOpen(false)}>
               Cancel
             </Button>
-            <Button
-              type="submit"
-              form="draft-order-form"
-              disabled={createMutation.isPending}
-            >
+            <Button type="submit" form="draft-order-form" disabled={createMutation.isPending}>
               {createMutation.isPending ? "Creating..." : "Create Draft"}
             </Button>
           </>
@@ -227,11 +205,7 @@ export function DraftOrdersPage() {
           className="space-y-4"
           noValidate
         >
-          <Field
-            label="Region"
-            required
-            error={form.formState.errors.regionId?.message}
-          >
+          <Field label="Region" required error={form.formState.errors.regionId?.message}>
             <Controller
               control={form.control}
               name="regionId"
@@ -245,42 +219,19 @@ export function DraftOrdersPage() {
             />
           </Field>
 
-          <Field
-            label="Customer Email"
-            required
-            error={form.formState.errors.email?.message}
-          >
-            <Input
-              type="email"
-              {...form.register("email")}
-              placeholder="vip@company.com"
-            />
+          <Field label="Customer Email" required error={form.formState.errors.email?.message}>
+            <Input type="email" {...form.register("email")} placeholder="vip@company.com" />
           </Field>
 
-          <Field
-            label="Line Item Title"
-            required
-            error={form.formState.errors.itemTitle?.message}
-          >
-            <Input
-              {...form.register("itemTitle")}
-              placeholder="e.g. Custom Cotton Tee Pack"
-            />
+          <Field label="Line Item Title" required error={form.formState.errors.itemTitle?.message}>
+            <Input {...form.register("itemTitle")} placeholder="e.g. Custom Cotton Tee Pack" />
           </Field>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <Field
-              label="Unit Price"
-              required
-              error={form.formState.errors.unitPrice?.message}
-            >
+            <Field label="Unit Price" required error={form.formState.errors.unitPrice?.message}>
               <Input type="number" {...form.register("unitPrice")} />
             </Field>
-            <Field
-              label="Qty"
-              required
-              error={form.formState.errors.quantity?.message}
-            >
+            <Field label="Qty" required error={form.formState.errors.quantity?.message}>
               <Input type="number" {...form.register("quantity")} />
             </Field>
             <Field label="Shipping">

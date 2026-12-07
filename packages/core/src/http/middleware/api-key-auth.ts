@@ -1,8 +1,8 @@
-import type { MiddlewareHandler } from "hono";
 import type { LinkRegistry } from "@zay/db";
-import type { PlatformService } from "../../modules/platform/service.js";
-import type { ZayHonoEnv } from "../../rbac/middleware.js";
-import { respond } from "../response/index.js";
+import { respond } from "@zay/module-sdk";
+import type { MiddlewareHandler } from "hono";
+import type { PlatformService } from "#modules/platform/service";
+import type { ZayHonoEnv } from "#rbac/middleware";
 
 export interface PublishableKeyMiddlewareOptions {
   required?: boolean;
@@ -46,11 +46,7 @@ export function createPublishableKeyMiddleware(
 
     c.set("apiKey", apiKey);
 
-    const { map } = await linkRegistry.findLinkedIds(
-      "api_key",
-      "sales_channel",
-      [apiKey.id],
-    );
+    const { map } = await linkRegistry.findLinkedIds("api_key", "sales_channel", [apiKey.id]);
     const linkedChannelIds = map.get(apiKey.id) ?? [];
     if (linkedChannelIds.length > 0) {
       c.set("scopedSalesChannelIds", linkedChannelIds);

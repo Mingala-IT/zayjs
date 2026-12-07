@@ -7,17 +7,10 @@ import type {
   PaymentRefundDTO,
 } from "@zay/types";
 import { generateEntityId } from "../id.js";
-import {
-  paymentCollections,
-  paymentRefunds,
-  payments,
-} from "../schemas/payment.js";
+import { paymentCollections, paymentRefunds, payments } from "../schemas/payment.js";
 
 export interface PaymentRepository {
-  createCollection(input: {
-    currencyCode: string;
-    amount: number;
-  }): Promise<PaymentCollectionDTO>;
+  createCollection(input: { currencyCode: string; amount: number }): Promise<PaymentCollectionDTO>;
   findCollectionsByIds(ids: string[]): Promise<PaymentCollectionDTO[]>;
   addAuthorizedPayment(input: {
     paymentCollectionId: string;
@@ -49,7 +42,11 @@ function computeCollectionStatus(col: {
   capturedAmount: number;
   refundedAmount: number;
 }): PaymentCollectionStatus {
-  if (col.refundedAmount > 0 && col.refundedAmount >= col.capturedAmount && col.capturedAmount > 0) {
+  if (
+    col.refundedAmount > 0 &&
+    col.refundedAmount >= col.capturedAmount &&
+    col.capturedAmount > 0
+  ) {
     return "refunded";
   }
   if (col.refundedAmount > 0) return "partially_refunded";
@@ -216,11 +213,7 @@ export class PostgresPaymentRepository implements PaymentRepository {
   }
 
   async findPaymentById(paymentId: string): Promise<PaymentRecordDTO | null> {
-    const [row] = await this.db
-      .select()
-      .from(payments)
-      .where(eq(payments.id, paymentId))
-      .limit(1);
+    const [row] = await this.db.select().from(payments).where(eq(payments.id, paymentId)).limit(1);
     if (!row) return null;
     const refs = await this.db
       .select()
@@ -259,15 +252,8 @@ export class PostgresPaymentRepository implements PaymentRepository {
     return this.findPaymentById(row.id);
   }
 
-  async recordCapture(
-    paymentId: string,
-    amount: number,
-  ): Promise<PaymentCollectionDTO | null> {
-    const [p] = await this.db
-      .select()
-      .from(payments)
-      .where(eq(payments.id, paymentId))
-      .limit(1);
+  async recordCapture(paymentId: string, amount: number): Promise<PaymentCollectionDTO | null> {
+    const [p] = await this.db.select().from(payments).where(eq(payments.id, paymentId)).limit(1);
     if (!p) return null;
 
     const nextCap = p.capturedAmount + amount;
@@ -308,11 +294,7 @@ export class PostgresPaymentRepository implements PaymentRepository {
     amount: number,
     reason?: string,
   ): Promise<{ collection: PaymentCollectionDTO; refund: PaymentRefundDTO } | null> {
-    const [p] = await this.db
-      .select()
-      .from(payments)
-      .where(eq(payments.id, paymentId))
-      .limit(1);
+    const [p] = await this.db.select().from(payments).where(eq(payments.id, paymentId)).limit(1);
     if (!p) return null;
 
     const nextRef = p.refundedAmount + amount;
@@ -372,11 +354,7 @@ export class PostgresPaymentRepository implements PaymentRepository {
     paymentId: string,
     status: "authorized" | "captured" | "canceled" | "error",
   ): Promise<PaymentCollectionDTO | null> {
-    const [p] = await this.db
-      .select()
-      .from(payments)
-      .where(eq(payments.id, paymentId))
-      .limit(1);
+    const [p] = await this.db.select().from(payments).where(eq(payments.id, paymentId)).limit(1);
     if (!p) return null;
 
     await this.db

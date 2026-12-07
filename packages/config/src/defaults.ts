@@ -39,8 +39,5 @@ export function getDefaultTrustedOrigins(ports?: {
   storefrontPort?: number;
   serverPort?: number;
 }): string[] {
-  return [
-    ...getDefaultCorsOrigins(ports),
-    buildOriginUrl(ports?.serverPort ?? PORTS.server),
-  ];
+  return [...getDefaultCorsOrigins(ports), buildOriginUrl(ports?.serverPort ?? PORTS.server)];
 }

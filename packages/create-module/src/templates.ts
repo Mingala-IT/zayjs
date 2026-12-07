@@ -415,6 +415,12 @@ pnpm test
 pnpm typecheck
 pnpm build
 \`\`\`
+
+## Import Conventions
+
+- Import ZayJS SDK APIs from workspace package exports (\`@zay/module-sdk\`, \`@zay/admin-sdk\`).
+- Use short relative imports (\`./service.js\`, \`./schema.js\`) for sibling files inside \`src/\`.
+- Use \`import type\` for type-only imports and avoid deep \`../../\` relative paths.
 `,
   };
 }

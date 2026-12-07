@@ -26,9 +26,7 @@ export function ProductDetailView({
   activeRegionId?: string;
 }) {
   const { addToCart } = useCart();
-  const [selectedVariantId, setSelectedVariantId] = useState(
-    product.variants[0]?.id ?? "",
-  );
+  const [selectedVariantId, setSelectedVariantId] = useState(product.variants[0]?.id ?? "");
   const [quantity, setQuantity] = useState(1);
   const [adding, setAdding] = useState(false);
 
@@ -98,9 +96,7 @@ export function ProductDetailView({
           </div>
 
           {product.description && (
-            <p className="text-sm leading-relaxed text-neutral-600">
-              {product.description}
-            </p>
+            <p className="text-sm leading-relaxed text-neutral-600">{product.description}</p>
           )}
 
           {product.variants.length > 0 && (

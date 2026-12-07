@@ -21,16 +21,10 @@ export interface TaxRepository {
     provinceCode?: string | null,
   ): Promise<TaxRegionDTO | null>;
   createRegion(input: CreateTaxRegionInput): Promise<TaxRegionDTO>;
-  updateRegion(
-    id: string,
-    input: UpdateTaxRegionInput,
-  ): Promise<TaxRegionDTO | null>;
+  updateRegion(id: string, input: UpdateTaxRegionInput): Promise<TaxRegionDTO | null>;
   deleteRegion(id: string): Promise<boolean>;
   createRate(regionId: string, input: CreateTaxRateInput): Promise<TaxRateDTO>;
-  updateRate(
-    rateId: string,
-    input: UpdateTaxRateInput,
-  ): Promise<TaxRateDTO | null>;
+  updateRate(rateId: string, input: UpdateTaxRateInput): Promise<TaxRateDTO | null>;
   deleteRate(rateId: string): Promise<boolean>;
 }
 
@@ -50,10 +44,7 @@ export class PostgresTaxRepository implements TaxRepository {
     const rateIds = rateRows.map((r) => r.id);
     const ruleRows =
       rateIds.length > 0
-        ? await this.db
-            .select()
-            .from(taxRateRules)
-            .where(inArray(taxRateRules.taxRateId, rateIds))
+        ? await this.db.select().from(taxRateRules).where(inArray(taxRateRules.taxRateId, rateIds))
         : [];
 
     const rulesByRate = new Map<string, TaxRateRuleDTO[]>();
@@ -98,19 +89,12 @@ export class PostgresTaxRepository implements TaxRepository {
   }
 
   async listRegions(): Promise<TaxRegionDTO[]> {
-    const rows = await this.db
-      .select()
-      .from(taxRegions)
-      .orderBy(desc(taxRegions.createdAt));
+    const rows = await this.db.select().from(taxRegions).orderBy(desc(taxRegions.createdAt));
     return this.hydrateRegions(rows);
   }
 
   async findRegionById(id: string): Promise<TaxRegionDTO | null> {
-    const rows = await this.db
-      .select()
-      .from(taxRegions)
-      .where(eq(taxRegions.id, id))
-      .limit(1);
+    const rows = await this.db.select().from(taxRegions).where(eq(taxRegions.id, id)).limit(1);
     const [hydrated] = await this.hydrateRegions(rows);
     return hydrated ?? null;
   }
@@ -121,10 +105,7 @@ export class PostgresTaxRepository implements TaxRepository {
   ): Promise<TaxRegionDTO | null> {
     const cc = countryCode.toLowerCase();
     const pc = provinceCode?.toLowerCase() ?? null;
-    const rows = await this.db
-      .select()
-      .from(taxRegions)
-      .where(eq(taxRegions.countryCode, cc));
+    const rows = await this.db.select().from(taxRegions).where(eq(taxRegions.countryCode, cc));
     if (rows.length === 0) return null;
     const exact = pc ? rows.find((r) => r.provinceCode === pc) : undefined;
     const fallback = rows.find((r) => r.provinceCode === null) ?? rows[0]!;
@@ -151,17 +132,12 @@ export class PostgresTaxRepository implements TaxRepository {
     return hydrated!;
   }
 
-  async updateRegion(
-    id: string,
-    input: UpdateTaxRegionInput,
-  ): Promise<TaxRegionDTO | null> {
+  async updateRegion(id: string, input: UpdateTaxRegionInput): Promise<TaxRegionDTO | null> {
     const [row] = await this.db
       .update(taxRegions)
       .set({
         ...(input.defaultRate !== undefined ? { defaultRate: input.defaultRate } : {}),
-        ...(input.isTaxInclusive !== undefined
-          ? { isTaxInclusive: input.isTaxInclusive }
-          : {}),
+        ...(input.isTaxInclusive !== undefined ? { isTaxInclusive: input.isTaxInclusive } : {}),
         ...(input.providerId !== undefined ? { providerId: input.providerId } : {}),
         updatedAt: new Date(),
       })
@@ -180,10 +156,7 @@ export class PostgresTaxRepository implements TaxRepository {
     return rows.length > 0;
   }
 
-  async createRate(
-    regionId: string,
-    input: CreateTaxRateInput,
-  ): Promise<TaxRateDTO> {
+  async createRate(regionId: string, input: CreateTaxRateInput): Promise<TaxRateDTO> {
     const rateId = generateEntityId("txr");
     const [row] = await this.db
       .insert(taxRates)
@@ -227,10 +200,7 @@ export class PostgresTaxRepository implements TaxRepository {
     };
   }
 
-  async updateRate(
-    rateId: string,
-    input: UpdateTaxRateInput,
-  ): Promise<TaxRateDTO | null> {
+  async updateRate(rateId: string, input: UpdateTaxRateInput): Promise<TaxRateDTO | null> {
     const [row] = await this.db
       .update(taxRates)
       .set({
@@ -245,9 +215,7 @@ export class PostgresTaxRepository implements TaxRepository {
     if (!row) return null;
 
     if (input.rules) {
-      await this.db
-        .delete(taxRateRules)
-        .where(eq(taxRateRules.taxRateId, rateId));
+      await this.db.delete(taxRateRules).where(eq(taxRateRules.taxRateId, rateId));
       for (const rule of input.rules) {
         await this.db.insert(taxRateRules).values({
           id: generateEntityId("txrr"),

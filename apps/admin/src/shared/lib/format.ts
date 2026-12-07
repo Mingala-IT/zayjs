@@ -4,10 +4,7 @@ import {
   getErrorMessage as getErrorMessageUtil,
 } from "@zay/utils";
 
-export function formatMinorAmount(
-  amount: number | null | undefined,
-  currencyCode = "usd",
-): string {
+export function formatMinorAmount(amount: number | null | undefined, currencyCode = "usd"): string {
   return formatCurrencyAmount(amount, currencyCode);
 }
 

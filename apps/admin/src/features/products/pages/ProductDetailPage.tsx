@@ -28,12 +28,8 @@ export function ProductDetailPage() {
   const [priceVariant, setPriceVariant] = useState<ProductVariantDTO | null>(null);
 
   const { data, isLoading, error, refetch } = useProductDetail(id);
-  const {
-    updateMutation,
-    deleteMutation,
-    addVariantMutation,
-    replacePricesMutation,
-  } = useProductDetailActions(id ?? "");
+  const { updateMutation, deleteMutation, addVariantMutation, replacePricesMutation } =
+    useProductDetailActions(id ?? "");
 
   if (isLoading) return <DetailLoadingSkeleton />;
   if (error) return <QueryErrorCard error={error} onRetry={() => void refetch()} />;
@@ -41,11 +37,7 @@ export function ProductDetailPage() {
   const product = data?.product;
   if (!product) {
     return (
-      <NotFoundCard
-        label="Product not found."
-        backTo="/products"
-        backLabel="Back to Products"
-      />
+      <NotFoundCard label="Product not found." backTo="/products" backLabel="Back to Products" />
     );
   }
 
@@ -77,11 +69,7 @@ export function ProductDetailPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          <Button
-            variant="secondary"
-            disabled={!canWrite}
-            onClick={() => setEditOpen(true)}
-          >
+          <Button variant="secondary" disabled={!canWrite} onClick={() => setEditOpen(true)}>
             Edit Details
           </Button>
           <Button
@@ -97,10 +85,7 @@ export function ProductDetailPage() {
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
-          <PluginSlot
-            name="product.details.before"
-            context={{ productId: product.id, product }}
-          />
+          <PluginSlot name="product.details.before" context={{ productId: product.id, product }} />
 
           <Card className="space-y-3">
             <h2 className="text-sm font-semibold text-slate-900">General Information</h2>
@@ -170,10 +155,7 @@ export function ProductDetailPage() {
             </div>
           </Card>
 
-          <PluginSlot
-            name="product.details.after"
-            context={{ productId: product.id, product }}
-          />
+          <PluginSlot name="product.details.after" context={{ productId: product.id, product }} />
         </div>
 
         <div className="space-y-6">
@@ -196,9 +178,7 @@ export function ProductDetailPage() {
             <h2 className="text-sm font-semibold text-slate-900">Sales Channels</h2>
             <div className="flex flex-wrap gap-1.5">
               {salesChannels.length === 0 ? (
-                <p className="text-xs text-slate-400">
-                  Not linked to any sales channel.
-                </p>
+                <p className="text-xs text-slate-400">Not linked to any sales channel.</p>
               ) : (
                 salesChannels.map((sc) => (
                   <Badge key={sc.id} variant="accent">

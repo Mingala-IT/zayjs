@@ -179,9 +179,7 @@ export class PostgresShippingRepository implements ShippingRepository {
     return this.hydrateSets(rows);
   }
 
-  async createFulfillmentSet(
-    input: CreateFulfillmentSetInput,
-  ): Promise<FulfillmentSetDTO> {
+  async createFulfillmentSet(input: CreateFulfillmentSetInput): Promise<FulfillmentSetDTO> {
     const [row] = await this.db
       .insert(fulfillmentSets)
       .values({
@@ -237,9 +235,7 @@ export class PostgresShippingRepository implements ShippingRepository {
     return rows.length > 0;
   }
 
-  async listShippingOptions(
-    query?: ShippingOptionQuery,
-  ): Promise<ShippingOptionDTO[]> {
+  async listShippingOptions(query?: ShippingOptionQuery): Promise<ShippingOptionDTO[]> {
     const rows = await this.db
       .select()
       .from(shippingOptions)
@@ -262,9 +258,7 @@ export class PostgresShippingRepository implements ShippingRepository {
         .where(inArray(serviceZones.id, zoneIds));
       const matchingZoneIds = new Set(
         zoneRows
-          .filter((z) =>
-            (z.geoZones ?? []).some((g) => g.countryCode.toLowerCase() === country),
-          )
+          .filter((z) => (z.geoZones ?? []).some((g) => g.countryCode.toLowerCase() === country))
           .map((z) => z.id),
       );
       list = list.filter((o) => matchingZoneIds.has(o.serviceZoneId));
@@ -289,9 +283,7 @@ export class PostgresShippingRepository implements ShippingRepository {
     return row ? this.toOptionDTO(row) : null;
   }
 
-  async createShippingOption(
-    input: CreateShippingOptionInput,
-  ): Promise<ShippingOptionDTO> {
+  async createShippingOption(input: CreateShippingOptionInput): Promise<ShippingOptionDTO> {
     const [row] = await this.db
       .insert(shippingOptions)
       .values({

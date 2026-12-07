@@ -44,10 +44,7 @@ export class PostgresPromotionRepository implements PromotionRepository {
   constructor(private readonly db: NodePgDatabase<Record<string, unknown>>) {}
 
   async list(): Promise<PromotionDTO[]> {
-    const rows = await this.db
-      .select()
-      .from(promotions)
-      .where(isNull(promotions.deletedAt));
+    const rows = await this.db.select().from(promotions).where(isNull(promotions.deletedAt));
     return rows.map(toDTO);
   }
 
@@ -64,9 +61,7 @@ export class PostgresPromotionRepository implements PromotionRepository {
     const rows = await this.db
       .select()
       .from(promotions)
-      .where(
-        and(eq(promotions.code, code.trim().toUpperCase()), isNull(promotions.deletedAt)),
-      )
+      .where(and(eq(promotions.code, code.trim().toUpperCase()), isNull(promotions.deletedAt)))
       .limit(1);
     return rows[0] ? toDTO(rows[0]) : null;
   }

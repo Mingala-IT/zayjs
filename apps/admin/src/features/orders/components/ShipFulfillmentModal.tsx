@@ -3,10 +3,7 @@ import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import type { FulfillmentDTO } from "@zay/types";
 import { Button, DialogModal, Field, Input } from "@zay/ui";
-import {
-  shipFulfillmentFormSchema,
-  type ShipFulfillmentFormValues,
-} from "../schemas/order.schema";
+import { shipFulfillmentFormSchema, type ShipFulfillmentFormValues } from "../schemas/order.schema";
 
 export function ShipFulfillmentModal({
   fulfillment,
@@ -36,15 +33,9 @@ export function ShipFulfillmentModal({
   }
 
   return (
-    <DialogModal
-      open={Boolean(fulfillment)}
-      onClose={onClose}
-      ariaLabel="Mark Shipment as Shipped"
-    >
+    <DialogModal open={Boolean(fulfillment)} onClose={onClose} ariaLabel="Mark Shipment as Shipped">
       <div className="border-b border-slate-100 px-6 py-5">
-        <h3 className="text-base font-semibold text-slate-900">
-          Mark Shipment as Shipped
-        </h3>
+        <h3 className="text-base font-semibold text-slate-900">Mark Shipment as Shipped</h3>
         <p className="mt-0.5 text-xs text-slate-500">
           Enter or update the carrier tracking number.
         </p>
@@ -61,10 +52,7 @@ export function ShipFulfillmentModal({
           hint="Optional — leave blank to keep existing reference"
           error={form.formState.errors.trackingNumber?.message}
         >
-          <Input
-            {...form.register("trackingNumber")}
-            placeholder="e.g. DHL-99887766"
-          />
+          <Input {...form.register("trackingNumber")} placeholder="e.g. DHL-99887766" />
         </Field>
       </form>
 

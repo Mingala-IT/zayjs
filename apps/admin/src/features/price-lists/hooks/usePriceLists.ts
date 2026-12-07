@@ -39,15 +39,13 @@ export function usePriceListDetailActions(id: string) {
   const { toast } = useToast();
 
   const addPriceMutation = useMutation({
-    mutationFn: (
-      prices: Array<{ priceSetId: string; currencyCode: string; amount: number }>,
-    ) => priceListsApi.addPrices(id, prices),
+    mutationFn: (prices: Array<{ priceSetId: string; currencyCode: string; amount: number }>) =>
+      priceListsApi.addPrices(id, prices),
     onSuccess: () => {
       toast.success("Price added successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.priceLists.detail(id) });
     },
-    onError: (err) =>
-      toast.error("Unable to add price.", { description: getErrorMessage(err) }),
+    onError: (err) => toast.error("Unable to add price.", { description: getErrorMessage(err) }),
   });
 
   const updateStatusMutation = useMutation({

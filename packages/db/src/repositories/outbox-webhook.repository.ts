@@ -25,11 +25,7 @@ export interface OutboxListParams {
 }
 
 export interface OutboxRepository {
-  enqueue(
-    eventName: string,
-    payload: unknown,
-    tx?: unknown,
-  ): Promise<OutboxEventDTO>;
+  enqueue(eventName: string, payload: unknown, tx?: unknown): Promise<OutboxEventDTO>;
   claimDue(limit?: number): Promise<OutboxEventDTO[]>;
   markDelivered(id: string): Promise<void>;
   markRetryOrFailed(
@@ -39,9 +35,7 @@ export interface OutboxRepository {
     maxAttempts?: number,
   ): Promise<void>;
   list(limit?: number): Promise<OutboxEventDTO[]>;
-  listPaginated(
-    params?: OutboxListParams,
-  ): Promise<{ events: OutboxEventDTO[]; count: number }>;
+  listPaginated(params?: OutboxListParams): Promise<{ events: OutboxEventDTO[]; count: number }>;
 }
 
 export class PostgresOutboxRepository implements OutboxRepository {
@@ -61,11 +55,7 @@ export class PostgresOutboxRepository implements OutboxRepository {
     };
   }
 
-  async enqueue(
-    eventName: string,
-    payload: unknown,
-    tx?: unknown,
-  ): Promise<OutboxEventDTO> {
+  async enqueue(eventName: string, payload: unknown, tx?: unknown): Promise<OutboxEventDTO> {
     const executor = (tx as NodePgDatabase<Record<string, unknown>> | undefined) ?? this.db;
     const [row] = await executor
       .insert(eventOutbox)
@@ -83,12 +73,7 @@ export class PostgresOutboxRepository implements OutboxRepository {
     const rows = await this.db
       .select()
       .from(eventOutbox)
-      .where(
-        and(
-          eq(eventOutbox.status, "pending"),
-          lte(eventOutbox.nextRetryAt, new Date()),
-        ),
-      )
+      .where(and(eq(eventOutbox.status, "pending"), lte(eventOutbox.nextRetryAt, new Date())))
       .limit(limit);
     return rows.map((r) => this.toDTO(r));
   }
@@ -147,10 +132,7 @@ export class PostgresOutboxRepository implements OutboxRepository {
             .limit(limit)
             .offset(offset),
       whereClause
-        ? this.db
-            .select({ count: sql<number>`count(*)::int` })
-            .from(eventOutbox)
-            .where(whereClause)
+        ? this.db.select({ count: sql<number>`count(*)::int` }).from(eventOutbox).where(whereClause)
         : this.db.select({ count: sql<number>`count(*)::int` }).from(eventOutbox),
     ]);
 
@@ -209,9 +191,7 @@ export class PostgresWebhookRepository implements WebhookRepository {
       .select()
       .from(webhookEndpoints)
       .where(eq(webhookEndpoints.isActive, true));
-    return rows
-      .map((r) => this.toDTO(r))
-      .filter((wh) => matchesEventPattern(wh.events, eventName));
+    return rows.map((r) => this.toDTO(r)).filter((wh) => matchesEventPattern(wh.events, eventName));
   }
 
   async create(input: CreateWebhookInput): Promise<WebhookEndpointDTO> {
@@ -231,10 +211,7 @@ export class PostgresWebhookRepository implements WebhookRepository {
     return this.toDTO(row!);
   }
 
-  async update(
-    id: string,
-    input: UpdateWebhookInput,
-  ): Promise<WebhookEndpointDTO | null> {
+  async update(id: string, input: UpdateWebhookInput): Promise<WebhookEndpointDTO | null> {
     const values: Partial<typeof webhookEndpoints.$inferInsert> = {
       updatedAt: new Date(),
     };

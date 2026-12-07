@@ -67,11 +67,7 @@ export async function applyAuthToRequest(
   headers: Headers,
   runtime: ResolvedAuthRuntime,
 ): Promise<{ credentials?: RequestCredentials }> {
-  if (
-    runtime.publishableKey &&
-    path.startsWith("/store") &&
-    !headers.has(PUBLISHABLE_KEY_HEADER)
-  ) {
+  if (runtime.publishableKey && path.startsWith("/store") && !headers.has(PUBLISHABLE_KEY_HEADER)) {
     headers.set(PUBLISHABLE_KEY_HEADER, runtime.publishableKey);
   }
 

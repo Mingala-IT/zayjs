@@ -4,16 +4,7 @@ import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { PermissionGate } from "@zay/admin-sdk";
 import type { CampaignDTO } from "@zay/types";
-import {
-  Badge,
-  Button,
-  Card,
-  Drawer,
-  Field,
-  Input,
-  PageHeader,
-  Select,
-} from "@zay/ui";
+import { Badge, Button, Card, Drawer, Field, Input, PageHeader, Select } from "@zay/ui";
 import {
   useCampaignMutations,
   useCampaigns,
@@ -82,9 +73,7 @@ export function CampaignsPage() {
     {
       key: "createdAt",
       header: "Created",
-      render: (c) => (
-        <span className="text-xs text-slate-500">{formatDateTime(c.createdAt)}</span>
-      ),
+      render: (c) => <span className="text-xs text-slate-500">{formatDateTime(c.createdAt)}</span>,
     },
     {
       key: "actions",
@@ -92,11 +81,7 @@ export function CampaignsPage() {
       align: "right",
       render: (c) => (
         <PermissionGate permission="products:write">
-          <Button
-            size="sm"
-            variant="danger"
-            onClick={() => deleteMutation.mutate(c.id)}
-          >
+          <Button size="sm" variant="danger" onClick={() => deleteMutation.mutate(c.id)}>
             <Trash2 className="h-3.5 w-3.5" />
           </Button>
         </PermissionGate>
@@ -139,11 +124,7 @@ export function CampaignsPage() {
             <Button variant="secondary" onClick={() => setDrawerOpen(false)}>
               Cancel
             </Button>
-            <Button
-              type="submit"
-              form="campaign-form"
-              disabled={createMutation.isPending}
-            >
+            <Button type="submit" form="campaign-form" disabled={createMutation.isPending}>
               Create Campaign
             </Button>
           </>
@@ -155,11 +136,7 @@ export function CampaignsPage() {
           className="space-y-4"
           noValidate
         >
-          <Field
-            label="Campaign Name"
-            required
-            error={form.formState.errors.name?.message}
-          >
+          <Field label="Campaign Name" required error={form.formState.errors.name?.message}>
             <Input {...form.register("name")} placeholder="e.g. Launch Sale" />
           </Field>
           <Field
@@ -167,10 +144,7 @@ export function CampaignsPage() {
             required
             error={form.formState.errors.campaignIdentifier?.message}
           >
-            <Input
-              {...form.register("campaignIdentifier")}
-              placeholder="launch-2026"
-            />
+            <Input {...form.register("campaignIdentifier")} placeholder="launch-2026" />
           </Field>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Budget Type">
@@ -206,8 +180,7 @@ export function CatalogTaxonomySettingsPage() {
   const [typeInput, setTypeInput] = useState("");
   const [tagInput, setTagInput] = useState("");
   const { typesQuery, tagsQuery } = useProductTypesAndTags();
-  const { createType, deleteType, createTag, deleteTag } =
-    useCatalogTaxonomyMutations();
+  const { createType, deleteType, createTag, deleteTag } = useCatalogTaxonomyMutations();
 
   async function addType(e: React.FormEvent) {
     e.preventDefault();
@@ -313,12 +286,8 @@ export function ReturnAndRefundReasonsPage() {
   const [refLabel, setRefLabel] = useState("");
 
   const { returnQuery, refundQuery } = useReturnAndRefundReasons();
-  const {
-    createReturnReason,
-    deleteReturnReason,
-    createRefundReason,
-    deleteRefundReason,
-  } = useReasonMutations();
+  const { createReturnReason, deleteReturnReason, createRefundReason, deleteRefundReason } =
+    useReasonMutations();
 
   async function onAddReturn(e: React.FormEvent) {
     e.preventDefault();
@@ -369,10 +338,7 @@ export function ReturnAndRefundReasonsPage() {
           </PermissionGate>
           <div className="divide-y divide-slate-100">
             {(returnQuery.data?.return_reasons ?? []).map((r) => (
-              <div
-                key={r.id}
-                className="flex items-center justify-between py-2.5 text-xs"
-              >
+              <div key={r.id} className="flex items-center justify-between py-2.5 text-xs">
                 <div>
                   <p className="font-medium text-slate-900">{r.label}</p>
                   <p className="font-mono text-slate-400">{r.value}</p>
@@ -408,10 +374,7 @@ export function ReturnAndRefundReasonsPage() {
           </PermissionGate>
           <div className="divide-y divide-slate-100">
             {(refundQuery.data?.refund_reasons ?? []).map((r) => (
-              <div
-                key={r.id}
-                className="flex items-center justify-between py-2.5 text-xs"
-              >
+              <div key={r.id} className="flex items-center justify-between py-2.5 text-xs">
                 <p className="font-medium text-slate-900">{r.label}</p>
                 <PermissionGate permission="settings:manage">
                   <button

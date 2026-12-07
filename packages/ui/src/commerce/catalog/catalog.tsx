@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
-import { Badge } from "../../data-display/badge/badge.js";
-import { Skeleton } from "../../data-display/skeleton/skeleton.js";
-import { Combobox } from "../../forms/combobox/combobox.js";
-import { Card } from "../../layout/card/card.js";
-import { Select } from "../../primitives/select/select.js";
-import { cn } from "../../utils.js";
+import { Badge } from "#data-display/badge/badge";
+import { Skeleton } from "#data-display/skeleton/skeleton";
+import { Combobox } from "#forms/combobox/combobox";
+import { Card } from "#layout/card/card";
+import { Select } from "#primitives/select/select";
+import { cn } from "#utils";
 import { PriceDisplay } from "../pricing/pricing.js";
 
 export interface ProductCardProps {
@@ -57,11 +57,7 @@ export function ProductCard({
     <Card className={cn("overflow-hidden p-0 sm:p-0", disabled && "opacity-60", className)}>
       <div className="relative aspect-[4/3] w-full bg-slate-100">
         {imageUrl ? (
-          <img
-            src={imageUrl}
-            alt={imageAlt ?? title}
-            className="h-full w-full object-cover"
-          />
+          <img src={imageUrl} alt={imageAlt ?? title} className="h-full w-full object-cover" />
         ) : (
           <div className="flex h-full w-full items-center justify-center text-xs text-slate-400">
             No image
@@ -87,9 +83,7 @@ export function ProductCard({
           ) : (
             <h3 className="text-sm font-semibold text-[var(--zay-fg,#0f172a)]">{title}</h3>
           )}
-          {subtitle && (
-            <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>
-          )}
+          {subtitle && <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>}
         </div>
         <div className="flex items-center justify-between gap-2">
           <PriceDisplay

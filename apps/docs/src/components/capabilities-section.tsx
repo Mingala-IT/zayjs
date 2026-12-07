@@ -1,11 +1,4 @@
-import {
-  Blocks,
-  Cpu,
-  Globe,
-  Layers,
-  ShieldCheck,
-  Smartphone,
-} from "lucide-react";
+import { Blocks, Cpu, Globe, Layers, ShieldCheck, Smartphone } from "lucide-react";
 
 const CAPABILITIES = [
   {
@@ -58,9 +51,7 @@ export function CapabilitiesSection() {
             <Icon className="h-5 w-5" />
           </div>
           <h2 className="text-base font-semibold text-fd-foreground">{title}</h2>
-          <p className="mt-2 text-sm leading-relaxed text-fd-muted-foreground">
-            {description}
-          </p>
+          <p className="mt-2 text-sm leading-relaxed text-fd-muted-foreground">{description}</p>
         </div>
       ))}
     </div>

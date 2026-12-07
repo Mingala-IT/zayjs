@@ -1,11 +1,8 @@
+import { respond } from "@zay/module-sdk";
 import type { MiddlewareHandler } from "hono";
-import type { ZayHonoEnv } from "../../rbac/middleware.js";
-import { respond } from "../response/index.js";
+import type { ZayHonoEnv } from "#rbac/middleware";
 
-export const securityHeadersMiddleware: MiddlewareHandler<ZayHonoEnv> = async (
-  c,
-  next,
-) => {
+export const securityHeadersMiddleware: MiddlewareHandler<ZayHonoEnv> = async (c, next) => {
   await next();
   c.header("X-Content-Type-Options", "nosniff");
   c.header("X-Frame-Options", "DENY");
@@ -13,9 +10,7 @@ export const securityHeadersMiddleware: MiddlewareHandler<ZayHonoEnv> = async (
   c.header("X-XSS-Protection", "0");
 };
 
-export function bodyLimitMiddleware(
-  maxBytes = 2 * 1024 * 1024,
-): MiddlewareHandler<ZayHonoEnv> {
+export function bodyLimitMiddleware(maxBytes = 2 * 1024 * 1024): MiddlewareHandler<ZayHonoEnv> {
   return async (c, next) => {
     const contentLength = c.req.header("content-length");
     if (contentLength) {

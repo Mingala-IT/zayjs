@@ -36,19 +36,16 @@ export function useCustomerAuth(mode: AuthMode) {
     },
     onSuccess: () => {
       toast.success(
-        mode === "signup"
-          ? "Account created successfully."
-          : "Signed in successfully.",
+        mode === "signup" ? "Account created successfully." : "Signed in successfully.",
       );
       void queryClient.invalidateQueries({ queryKey: ["storefront", "session"] });
       void queryClient.invalidateQueries({ queryKey: ["storefront", "orders"] });
       void queryClient.invalidateQueries({ queryKey: ["storefront", "customer"] });
     },
     onError: (err) =>
-      toast.error(
-        mode === "signup" ? "Unable to create account." : "Unable to sign in.",
-        { description: getErrorMessage(err) },
-      ),
+      toast.error(mode === "signup" ? "Unable to create account." : "Unable to sign in.", {
+        description: getErrorMessage(err),
+      }),
   });
 }
 

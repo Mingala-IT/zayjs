@@ -1,4 +1,3 @@
-import { describe, expect, it } from "vitest";
 import {
   createRemoteQuery,
   defineLink,
@@ -6,6 +5,7 @@ import {
   LinkRegistry,
   PostgresLinkStore,
 } from "@zay/db";
+import { describe, expect, it } from "vitest";
 import { createTestDbClient } from "./helpers/test-db.js";
 
 describe("defineLink + RemoteQueryEngine (Domain Isolation)", () => {
@@ -16,9 +16,7 @@ describe("defineLink + RemoteQueryEngine (Domain Isolation)", () => {
     );
 
     expect(productSalesChannelLink.tableName).toBe("link_product_sales_channel");
-    expect(getLinkTableName(productSalesChannelLink)).toBe(
-      "link_product_sales_channel",
-    );
+    expect(getLinkTableName(productSalesChannelLink)).toBe("link_product_sales_channel");
 
     const dbClient = await createTestDbClient();
     const registry = new LinkRegistry(new PostgresLinkStore(dbClient.db));

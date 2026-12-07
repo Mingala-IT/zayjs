@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
 import type { PromotionRepository } from "@zay/db";
 import type { PromotionDTO } from "@zay/types";
+import { describe, expect, it, vi } from "vitest";
 import { PromotionService } from "./service.js";
 
 function makePromo(overrides: Partial<PromotionDTO> = {}): PromotionDTO {
@@ -43,7 +43,9 @@ describe("PromotionService", () => {
       const now = new Date("2026-06-15T12:00:00.000Z");
 
       expect(service.isEligible(makePromo({ status: "inactive" }), "usd", now)).toBe(false);
-      expect(service.isEligible(makePromo({ usageLimit: 5, usageCount: 5 }), "usd", now)).toBe(false);
+      expect(service.isEligible(makePromo({ usageLimit: 5, usageCount: 5 }), "usd", now)).toBe(
+        false,
+      );
       expect(service.isEligible(makePromo({ currencyCode: "eur" }), "usd", now)).toBe(false);
       expect(
         service.isEligible(makePromo({ startsAt: "2026-06-20T00:00:00.000Z" }), "usd", now),
@@ -88,13 +90,13 @@ describe("PromotionService", () => {
 
     it("clamps percentage > 100% and caps fixed discount at remaining subtotal", async () => {
       const repo = makeRepo({
-        findByCode: vi
-          .fn()
-          .mockImplementation(async (code: string) => {
-            if (code === "OVER100") return makePromo({ id: "p1", code: "OVER100", valueType: "percentage", value: 150 });
-            if (code === "BIGFIXED") return makePromo({ id: "p2", code: "BIGFIXED", valueType: "fixed", value: 99999 });
-            return null;
-          }),
+        findByCode: vi.fn().mockImplementation(async (code: string) => {
+          if (code === "OVER100")
+            return makePromo({ id: "p1", code: "OVER100", valueType: "percentage", value: 150 });
+          if (code === "BIGFIXED")
+            return makePromo({ id: "p2", code: "BIGFIXED", valueType: "fixed", value: 99999 });
+          return null;
+        }),
       });
       const service = new PromotionService(repo);
 

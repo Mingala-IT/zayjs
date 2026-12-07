@@ -85,9 +85,7 @@ export function CollectionsPage() {
     {
       key: "handle",
       header: "Handle",
-      render: (col) => (
-        <span className="font-mono text-xs text-slate-500">/{col.handle}</span>
-      ),
+      render: (col) => <span className="font-mono text-xs text-slate-500">/{col.handle}</span>,
     },
     {
       key: "actions",
@@ -170,11 +168,7 @@ export function CollectionsPage() {
             <Button variant="secondary" onClick={() => setDrawerOpen(false)}>
               Cancel
             </Button>
-            <Button
-              type="submit"
-              form="collection-form"
-              disabled={saveMutation.isPending}
-            >
+            <Button type="submit" form="collection-form" disabled={saveMutation.isPending}>
               {saveMutation.isPending ? "Saving..." : editing ? "Save Changes" : "Create"}
             </Button>
           </>
@@ -260,9 +254,7 @@ export function CategoriesPage() {
 
   const parentOptions = [
     { value: "", label: "None (Top-level)" },
-    ...categories
-      .filter((c) => c.id !== editing?.id)
-      .map((c) => ({ value: c.id, label: c.name })),
+    ...categories.filter((c) => c.id !== editing?.id).map((c) => ({ value: c.id, label: c.name })),
   ];
 
   const columns: DataTableColumn<ProductCategoryDTO>[] = [
@@ -278,9 +270,7 @@ export function CategoriesPage() {
             </div>
             <div>
               <p className="font-medium text-slate-900">{cat.name}</p>
-              {parent && (
-                <p className="text-xs text-slate-400">Parent: {parent.name}</p>
-              )}
+              {parent && <p className="text-xs text-slate-400">Parent: {parent.name}</p>}
             </div>
           </div>
         );
@@ -289,9 +279,7 @@ export function CategoriesPage() {
     {
       key: "handle",
       header: "Handle",
-      render: (cat) => (
-        <span className="font-mono text-xs text-slate-500">/{cat.handle}</span>
-      ),
+      render: (cat) => <span className="font-mono text-xs text-slate-500">/{cat.handle}</span>,
     },
     {
       key: "status",
@@ -388,22 +376,13 @@ export function CategoriesPage() {
             <Button variant="secondary" onClick={() => setDrawerOpen(false)}>
               Cancel
             </Button>
-            <Button
-              type="submit"
-              form="category-form"
-              disabled={saveMutation.isPending}
-            >
+            <Button type="submit" form="category-form" disabled={saveMutation.isPending}>
               {saveMutation.isPending ? "Saving..." : editing ? "Save Changes" : "Create"}
             </Button>
           </>
         }
       >
-        <form
-          id="category-form"
-          onSubmit={handleSubmit(onSubmit)}
-          className="space-y-4"
-          noValidate
-        >
+        <form id="category-form" onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
           <Field label="Name" required error={errors.name?.message}>
             <Input {...register("name")} placeholder="e.g. Apparel" />
           </Field>
@@ -432,11 +411,7 @@ export function CategoriesPage() {
               control={control}
               name="isActive"
               render={({ field }) => (
-                <Checkbox
-                  checked={field.value}
-                  onCheckedChange={field.onChange}
-                  label="Active"
-                />
+                <Checkbox checked={field.value} onCheckedChange={field.onChange} label="Active" />
               )}
             />
             <Controller

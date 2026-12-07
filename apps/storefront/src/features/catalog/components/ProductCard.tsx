@@ -63,7 +63,6 @@ export function ProductCard({
               <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-white/80 text-lg font-semibold tracking-wider text-neutral-700 shadow-xs">
                 {getInitials(product.title)}
               </span>
-            
             </div>
           )}
         </Link>
@@ -101,9 +100,7 @@ export function ProductCard({
             {formatStorePrice(price?.calculatedAmount, activeCurrency)}
           </p>
           {variantCount > 1 && (
-            <p className="mt-0.5 text-[11px] text-neutral-400">
-              {variantCount} options
-            </p>
+            <p className="mt-0.5 text-[11px] text-neutral-400">{variantCount} options</p>
           )}
         </div>
       </div>

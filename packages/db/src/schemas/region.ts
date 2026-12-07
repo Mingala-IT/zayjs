@@ -1,12 +1,4 @@
-import {
-  boolean,
-  index,
-  integer,
-  jsonb,
-  pgTable,
-  text,
-  timestamp,
-} from "drizzle-orm/pg-core";
+import { boolean, index, integer, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
 export const currencies = pgTable("currency", {
   code: text("code").primaryKey(),
@@ -24,10 +16,7 @@ export const regions = pgTable("region", {
     .references(() => currencies.code),
   taxInclusive: boolean("tax_inclusive").notNull().default(false),
   automaticTaxes: boolean("automatic_taxes").notNull().default(true),
-  paymentProviderIds: jsonb("payment_provider_ids")
-    .$type<string[]>()
-    .notNull()
-    .default(["manual"]),
+  paymentProviderIds: jsonb("payment_provider_ids").$type<string[]>().notNull().default(["manual"]),
   fulfillmentProviderIds: jsonb("fulfillment_provider_ids")
     .$type<string[]>()
     .notNull()

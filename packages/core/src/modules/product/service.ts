@@ -1,20 +1,12 @@
-import type {
-  AddVariantRecordInput,
-  ProductListFilters,
-  ProductRepository,
-} from "@zay/db";
+import type { AddVariantRecordInput, ProductListFilters, ProductRepository } from "@zay/db";
 import {
+  type CreateProductCategoryInput,
+  type CreateProductCollectionInput,
+  type CreateProductInput,
   createProductCategorySchema,
   createProductCollectionSchema,
   createProductSchema,
   createProductVariantSchema,
-  updateProductCategorySchema,
-  updateProductCollectionSchema,
-  updateProductSchema,
-  updateProductVariantSchema,
-  type CreateProductCategoryInput,
-  type CreateProductCollectionInput,
-  type CreateProductInput,
   type EventBusLike,
   type ProductCategoryDTO,
   type ProductCollectionDTO,
@@ -24,6 +16,10 @@ import {
   type UpdateProductCollectionInput,
   type UpdateProductInput,
   type UpdateProductVariantInput,
+  updateProductCategorySchema,
+  updateProductCollectionSchema,
+  updateProductSchema,
+  updateProductVariantSchema,
 } from "@zay/types";
 import { slugifyHandle } from "@zay/utils";
 
@@ -50,8 +46,7 @@ export class ProductService {
       return normalized;
     }
 
-    const prefix =
-      kind === "product" ? "item" : kind === "collection" ? "collection" : "category";
+    const prefix = kind === "product" ? "item" : kind === "collection" ? "collection" : "category";
     const base = slugifyHandle(fallbackTitle, prefix);
     if (!(await this.repo.hasHandle(kind, base, excludeId))) {
       return base;
@@ -93,7 +88,12 @@ export class ProductService {
     const parsed = updateProductSchema.parse(rawInput);
     const handle =
       parsed.handle !== undefined
-        ? await this.resolveUniqueHandle("product", parsed.handle, parsed.title ?? parsed.handle, id)
+        ? await this.resolveUniqueHandle(
+            "product",
+            parsed.handle,
+            parsed.title ?? parsed.handle,
+            id,
+          )
         : undefined;
     const updated = await this.repo.update(id, {
       ...parsed,
@@ -118,10 +118,7 @@ export class ProductService {
   }
 
   // Variant CRUD
-  async addVariant(
-    productId: string,
-    rawInput: AddVariantRecordInput,
-  ): Promise<ProductVariantDTO> {
+  async addVariant(productId: string, rawInput: AddVariantRecordInput): Promise<ProductVariantDTO> {
     const parsed = createProductVariantSchema.parse(rawInput);
     return this.repo.addVariant(productId, parsed);
   }
@@ -144,9 +141,7 @@ export class ProductService {
     return this.repo.listCollections();
   }
 
-  async createCollection(
-    rawInput: CreateProductCollectionInput,
-  ): Promise<ProductCollectionDTO> {
+  async createCollection(rawInput: CreateProductCollectionInput): Promise<ProductCollectionDTO> {
     const parsed = createProductCollectionSchema.parse(rawInput);
     const handle = await this.resolveUniqueHandle("collection", parsed.handle, parsed.title);
     return this.repo.createCollection({ ...parsed, handle });
@@ -181,9 +176,7 @@ export class ProductService {
     return this.repo.listCategories();
   }
 
-  async createCategory(
-    rawInput: CreateProductCategoryInput,
-  ): Promise<ProductCategoryDTO> {
+  async createCategory(rawInput: CreateProductCategoryInput): Promise<ProductCategoryDTO> {
     const parsed = createProductCategorySchema.parse(rawInput);
     const handle = await this.resolveUniqueHandle("category", parsed.handle, parsed.name);
     return this.repo.createCategory({ ...parsed, handle });

@@ -1,8 +1,8 @@
 import { createTrustedOriginsResolver, loadEnv } from "@zay/config";
+import { authTables, customerAuthTables, type ZayDbClient } from "@zay/db";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { bearer } from "better-auth/plugins";
-import { authTables, customerAuthTables, type ZayDbClient } from "@zay/db";
 
 export interface ResetPasswordCallbackPayload {
   user: { id: string; email: string; name?: string };

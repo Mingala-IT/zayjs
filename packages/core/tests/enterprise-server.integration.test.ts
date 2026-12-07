@@ -129,7 +129,9 @@ describe("Enterprise Server (Idempotency, Rate Limiting, Webhooks, Outbox, OpenA
       body: JSON.stringify({ title: "ERP Sync", type: "secret" }),
     });
     expect(createSecretRes.status).toBe(201);
-    const { data: { api_key: secretKey } } = (await createSecretRes.json()) as {
+    const {
+      data: { api_key: secretKey },
+    } = (await createSecretRes.json()) as {
       data: { api_key: { id: string; token: string } };
     };
     expect(secretKey.token).toMatch(/^sk_zay_/);
@@ -168,7 +170,9 @@ describe("Enterprise Server (Idempotency, Rate Limiting, Webhooks, Outbox, OpenA
       handle: "mobile-exclusive-hat",
       status: "published",
       salesChannelIds: [channelB.id],
-      variants: [{ title: "OS", sku: "MOB-HAT-OS", prices: [{ currencyCode: "usd", amount: 2500 }] }],
+      variants: [
+        { title: "OS", sku: "MOB-HAT-OS", prices: [{ currencyCode: "usd", amount: 2500 }] },
+      ],
     });
 
     const createPkRes = await kernel1.app.request("/admin/api-keys", {
@@ -176,18 +180,17 @@ describe("Enterprise Server (Idempotency, Rate Limiting, Webhooks, Outbox, OpenA
       headers: { "Content-Type": "application/json", "x-test-role": "super_admin" },
       body: JSON.stringify({ title: "Web Storefront Key", type: "publishable" }),
     });
-    const { data: { api_key: pubKey } } = (await createPkRes.json()) as {
+    const {
+      data: { api_key: pubKey },
+    } = (await createPkRes.json()) as {
       data: { api_key: { id: string; token: string } };
     };
 
-    const linkChRes = await kernel1.app.request(
-      `/admin/api-keys/${pubKey.id}/sales-channels`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-test-role": "super_admin" },
-        body: JSON.stringify({ add: [channelA.id] }),
-      },
-    );
+    const linkChRes = await kernel1.app.request(`/admin/api-keys/${pubKey.id}/sales-channels`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-test-role": "super_admin" },
+      body: JSON.stringify({ add: [channelA.id] }),
+    });
     expect(linkChRes.status).toBe(200);
 
     const scopedProductsRes = await kernel1.app.request("/store/products", {
@@ -287,9 +290,7 @@ describe("Enterprise Server (Idempotency, Rate Limiting, Webhooks, Outbox, OpenA
     };
     expect(catBody.product_categories.map((c) => c.handle)).toEqual(["footwear"]);
 
-    const shipOptRes = await kernel.app.request(
-      `/store/shipping-options?region_id=${region.id}`,
-    );
+    const shipOptRes = await kernel.app.request(`/store/shipping-options?region_id=${region.id}`);
     expect(shipOptRes.status).toBe(200);
     const { data: shipOptBody } = (await shipOptRes.json()) as {
       data: { shipping_options: Array<{ providerId: string; amount: number }> };
@@ -302,9 +303,7 @@ describe("Enterprise Server (Idempotency, Rate Limiting, Webhooks, Outbox, OpenA
       title: "Runner Sneaker",
       handle: "runner-sneaker",
       status: "published",
-      variants: [
-        { title: "42", sku: "RUN-42", prices: [{ currencyCode: "usd", amount: 9500 }] },
-      ],
+      variants: [{ title: "42", sku: "RUN-42", prices: [{ currencyCode: "usd", amount: 9500 }] }],
     });
     const variantId = createdProd.output.product.variants[0]!.id;
 
@@ -328,7 +327,9 @@ describe("Enterprise Server (Idempotency, Rate Limiting, Webhooks, Outbox, OpenA
       body: JSON.stringify({}),
     });
     expect(completeRes.status).toBe(201);
-    const { data: { order } } = (await completeRes.json()) as {
+    const {
+      data: { order },
+    } = (await completeRes.json()) as {
       data: { order: { id: string; items: Array<{ id: string; quantity: number }> } };
     };
     const itemId = order.items[0]!.id;
@@ -350,7 +351,9 @@ describe("Enterprise Server (Idempotency, Rate Limiting, Webhooks, Outbox, OpenA
       body: JSON.stringify({ items: [{ orderItemId: itemId, quantity: 1 }] }),
     });
     expect(f1Res.status).toBe(201);
-    const { data: { fulfillment: f1 } } = (await f1Res.json()) as {
+    const {
+      data: { fulfillment: f1 },
+    } = (await f1Res.json()) as {
       data: { fulfillment: { id: string; status: string; shippedAt: string | null } };
     };
     expect(f1.status).toBe("created");
@@ -383,8 +386,8 @@ describe("Enterprise Server (Idempotency, Rate Limiting, Webhooks, Outbox, OpenA
     );
     expect(deliverRes.status).toBe(200);
     expect(
-      ((await deliverRes.json()) as { data: { fulfillment: { status: string } } }).data
-        .fulfillment.status,
+      ((await deliverRes.json()) as { data: { fulfillment: { status: string } } }).data.fulfillment
+        .status,
     ).toBe("delivered");
 
     // Split fulfillment #2: create -> cancel -> verify fulfilledQuantity rolls back to 1
@@ -394,7 +397,9 @@ describe("Enterprise Server (Idempotency, Rate Limiting, Webhooks, Outbox, OpenA
       body: JSON.stringify({ items: [{ orderItemId: itemId, quantity: 1 }] }),
     });
     expect(f2Res.status).toBe(201);
-    const { data: { fulfillment: f2 } } = (await f2Res.json()) as {
+    const {
+      data: { fulfillment: f2 },
+    } = (await f2Res.json()) as {
       data: { fulfillment: { id: string } };
     };
 
@@ -503,7 +508,9 @@ describe("Enterprise Server (Idempotency, Rate Limiting, Webhooks, Outbox, OpenA
       }),
     });
     expect(hookRes.status).toBe(201);
-    const { data: { webhook } } = (await hookRes.json()) as {
+    const {
+      data: { webhook },
+    } = (await hookRes.json()) as {
       data: { webhook: { id: string; secret: string; redactedSecret: string } };
     };
     expect(webhook.secret).toMatch(/^whsec_/);
@@ -541,9 +548,7 @@ describe("Enterprise Server (Idempotency, Rate Limiting, Webhooks, Outbox, OpenA
     expect(delivery.headers["X-Zay-Event"]).toBe("order.placed");
     const sig = delivery.headers["X-Zay-Signature"]!;
     expect(verifyWebhookSignature(webhook.secret, sig, delivery.body)).toBe(true);
-    expect(verifyWebhookSignature(webhook.secret, sig, `${delivery.body}tampered`)).toBe(
-      false,
-    );
+    expect(verifyWebhookSignature(webhook.secret, sig, `${delivery.body}tampered`)).toBe(false);
 
     // OpenAPI 3.1 spec
     const openApiRes = await kernel.app.request("/openapi.json");

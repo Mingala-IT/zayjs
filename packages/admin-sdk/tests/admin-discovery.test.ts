@@ -84,13 +84,9 @@ describe("Admin Extension Discovery & Module RBAC Rendering", () => {
         adminSrcDir,
       });
 
-      expect(targets).toContain(
-        join(tempRoot, "src/modules/restaurant/src/admin.tsx"),
-      );
+      expect(targets).toContain(join(tempRoot, "src/modules/restaurant/src/admin.tsx"));
       expect(targets).toContain("@acme/zay-module-loyalty/admin");
-      expect(targets).toContain(
-        join(adminSrcDir, "extensions/custom-banner.tsx"),
-      );
+      expect(targets).toContain(join(adminSrcDir, "extensions/custom-banner.tsx"));
     } finally {
       await rm(tempRoot, { recursive: true, force: true });
     }

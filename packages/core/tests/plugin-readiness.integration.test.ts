@@ -1,5 +1,5 @@
+import { definePlugin, type NotificationProvider, type PaymentProvider } from "@zay/types";
 import { describe, expect, it, vi } from "vitest";
-import { definePlugin, type PaymentProvider, type NotificationProvider } from "@zay/types";
 import { createTestZayKernel } from "./helpers/test-db.js";
 
 describe("Zero-touch plugin readiness primitives", () => {
@@ -66,7 +66,9 @@ describe("Zero-touch plugin readiness primitives", () => {
       handle: "shan-highland-coffee",
       description: "Single-origin washed arabica",
       status: "published",
-      variants: [{ title: "250g", sku: "SHC-250", prices: [{ currencyCode: "mmk", amount: 15000 }] }],
+      variants: [
+        { title: "250g", sku: "SHC-250", prices: [{ currencyCode: "mmk", amount: 15000 }] },
+      ],
     });
     await kernel.events.emit("product.created", {
       productId: product.id,
@@ -164,14 +166,11 @@ describe("Zero-touch plugin readiness primitives", () => {
     });
     const cart = await kernel.modules.cart.create({ regionId: region.id });
 
-    const sessionRes = await kernel.app.request(
-      `/store/carts/${cart.id}/payment-sessions`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ providerId: "stripe" }),
-      },
-    );
+    const sessionRes = await kernel.app.request(`/store/carts/${cart.id}/payment-sessions`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ providerId: "stripe" }),
+    });
     expect(sessionRes.status).toBe(201);
     const sessionBody = (await sessionRes.json()) as {
       payment_session: {
@@ -180,9 +179,7 @@ describe("Zero-touch plugin readiness primitives", () => {
       };
     };
     expect(sessionBody.payment_session.providerId).toBe("stripe");
-    expect(sessionBody.payment_session.data.clientSecret).toBe(
-      `pi_${cart.id}_secret_test`,
-    );
+    expect(sessionBody.payment_session.data.clientSecret).toBe(`pi_${cart.id}_secret_test`);
 
     await kernel.shutdown();
   });

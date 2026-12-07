@@ -67,15 +67,9 @@ export function OrderTimelineCard({
 
       {canWrite && (
         <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-2" noValidate>
-          <Textarea
-            rows={2}
-            placeholder="Add an internal note..."
-            {...form.register("message")}
-          />
+          <Textarea rows={2} placeholder="Add an internal note..." {...form.register("message")} />
           {form.formState.errors.message && (
-            <p className="text-xs text-rose-600">
-              {form.formState.errors.message.message}
-            </p>
+            <p className="text-xs text-rose-600">{form.formState.errors.message.message}</p>
           )}
           <div className="flex justify-end">
             <Button type="submit" size="sm" variant="secondary" disabled={isAddingNote}>

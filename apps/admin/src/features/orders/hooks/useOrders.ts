@@ -57,14 +57,12 @@ export function useOrderActions(id: string) {
   });
 
   const refundMutation = useMutation({
-    mutationFn: (payload: { amount: number; reason: string }) =>
-      ordersApi.refund(id, payload),
+    mutationFn: (payload: { amount: number; reason: string }) => ordersApi.refund(id, payload),
     onSuccess: () => {
       invalidate();
       toast.success("Refund issued successfully.");
     },
-    onError: (err) =>
-      toast.error("Unable to issue refund.", { description: getErrorMessage(err) }),
+    onError: (err) => toast.error("Unable to issue refund.", { description: getErrorMessage(err) }),
   });
 
   const fulfillMutation = useMutation({
@@ -138,8 +136,7 @@ export function useOrderActions(id: string) {
       invalidate();
       toast.info("Order canceled.");
     },
-    onError: (err) =>
-      toast.error("Unable to cancel order.", { description: getErrorMessage(err) }),
+    onError: (err) => toast.error("Unable to cancel order.", { description: getErrorMessage(err) }),
   });
 
   return {

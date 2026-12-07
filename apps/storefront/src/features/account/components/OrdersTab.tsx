@@ -47,8 +47,7 @@ export function OrdersTab({ orders, isLoading }: { orders: OrderDTO[]; isLoading
                     <StatusBadge status={order.fulfillmentStatus} />
                   </div>
                   <p className="mt-0.5 text-xs text-neutral-500">
-                    {order.items.length} item(s) ·{" "}
-                    {new Date(order.createdAt).toLocaleDateString()}
+                    {order.items.length} item(s) · {new Date(order.createdAt).toLocaleDateString()}
                   </p>
                 </div>
               </div>

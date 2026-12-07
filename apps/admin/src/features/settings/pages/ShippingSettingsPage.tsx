@@ -229,9 +229,7 @@ export function ShippingSettingsPage() {
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <h3 className="text-sm font-semibold text-slate-900">
-                        {fset.name}
-                      </h3>
+                      <h3 className="text-sm font-semibold text-slate-900">{fset.name}</h3>
                       <Badge variant="accent">{fset.type}</Badge>
                     </div>
                     <p className="font-mono text-[11px] text-slate-400">{fset.id}</p>
@@ -240,11 +238,7 @@ export function ShippingSettingsPage() {
 
                 <PermissionGate permission="settings:manage">
                   <div className="flex items-center gap-1.5">
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => setZoneTarget(fset)}
-                    >
+                    <Button size="sm" variant="secondary" onClick={() => setZoneTarget(fset)}>
                       <Globe className="h-3.5 w-3.5" />
                       Add Service Zone
                     </Button>
@@ -273,9 +267,7 @@ export function ShippingSettingsPage() {
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2">
                           <MapPin className="h-3.5 w-3.5 text-slate-500" />
-                          <span className="text-xs font-semibold text-slate-900">
-                            {zone.name}
-                          </span>
+                          <span className="text-xs font-semibold text-slate-900">{zone.name}</span>
                           {zone.geoZones.map((gz, i) => (
                             <Badge key={`${gz.countryCode}-${i}`} variant="neutral">
                               {gz.countryCode.toUpperCase()}
@@ -358,11 +350,7 @@ export function ShippingSettingsPage() {
             <Button variant="secondary" onClick={() => setSetDrawerOpen(false)}>
               Cancel
             </Button>
-            <Button
-              type="submit"
-              form="fset-form"
-              disabled={createSetMutation.isPending}
-            >
+            <Button type="submit" form="fset-form" disabled={createSetMutation.isPending}>
               Create Set
             </Button>
           </>
@@ -374,11 +362,7 @@ export function ShippingSettingsPage() {
           className="space-y-4"
           noValidate
         >
-          <Field
-            label="Name"
-            required
-            error={fsetForm.formState.errors.name?.message}
-          >
+          <Field label="Name" required error={fsetForm.formState.errors.name?.message}>
             <Input {...fsetForm.register("name")} placeholder="e.g. Yangon Delivery" />
           </Field>
           <Field label="Type">
@@ -427,11 +411,7 @@ export function ShippingSettingsPage() {
             <Button variant="secondary" onClick={() => setZoneTarget(null)}>
               Cancel
             </Button>
-            <Button
-              type="submit"
-              form="zone-form"
-              disabled={createZoneMutation.isPending}
-            >
+            <Button type="submit" form="zone-form" disabled={createZoneMutation.isPending}>
               Add Zone
             </Button>
           </>
@@ -443,11 +423,7 @@ export function ShippingSettingsPage() {
           className="space-y-4"
           noValidate
         >
-          <Field
-            label="Zone Name"
-            required
-            error={zoneForm.formState.errors.name?.message}
-          >
+          <Field label="Zone Name" required error={zoneForm.formState.errors.name?.message}>
             <Input {...zoneForm.register("name")} placeholder="e.g. Southeast Asia" />
           </Field>
           <Field
@@ -469,11 +445,7 @@ export function ShippingSettingsPage() {
             <Button variant="secondary" onClick={() => setOptionTarget(null)}>
               Cancel
             </Button>
-            <Button
-              type="submit"
-              form="option-form"
-              disabled={createOptionMutation.isPending}
-            >
+            <Button type="submit" form="option-form" disabled={createOptionMutation.isPending}>
               Create Option
             </Button>
           </>
@@ -485,15 +457,8 @@ export function ShippingSettingsPage() {
           className="space-y-4"
           noValidate
         >
-          <Field
-            label="Option Name"
-            required
-            error={optionForm.formState.errors.name?.message}
-          >
-            <Input
-              {...optionForm.register("name")}
-              placeholder="e.g. Express Courier"
-            />
+          <Field label="Option Name" required error={optionForm.formState.errors.name?.message}>
+            <Input {...optionForm.register("name")} placeholder="e.g. Express Courier" />
           </Field>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field
@@ -509,11 +474,7 @@ export function ShippingSettingsPage() {
               required
               error={optionForm.formState.errors.currencyCode?.message}
             >
-              <Input
-                maxLength={3}
-                {...optionForm.register("currencyCode")}
-                className="uppercase"
-              />
+              <Input maxLength={3} {...optionForm.register("currencyCode")} className="uppercase" />
             </Field>
           </div>
         </form>

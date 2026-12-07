@@ -1,31 +1,14 @@
 export {
-  StatusBadge,
-  OrderStatus,
-  PaymentStatus,
-  InventoryStatus,
-  StockIndicator,
-  type StatusBadgeProps,
-  type StockIndicatorProps,
-} from "./status/status.js";
-export {
-  PriceDisplay,
-  DiscountBadge,
-  CurrencyInput,
-  type PriceDisplayProps,
-  type DiscountBadgeProps,
-  type CurrencyInputProps,
-} from "./pricing/pricing.js";
-export {
   ProductCard,
-  ProductSelector,
-  ProductVariantSelector,
-  WarehouseSelector,
   type ProductCardProps,
+  ProductSelector,
   type ProductSelectorItem,
   type ProductSelectorProps,
-  type VariantOption,
+  ProductVariantSelector,
   type ProductVariantSelectorProps,
+  type VariantOption,
   type WarehouseOption,
+  WarehouseSelector,
   type WarehouseSelectorProps,
 } from "./catalog/catalog.js";
 export {
@@ -33,3 +16,20 @@ export {
   type OrderTimelineEvent,
   type OrderTimelineProps,
 } from "./orders/order-timeline.js";
+export {
+  CurrencyInput,
+  type CurrencyInputProps,
+  DiscountBadge,
+  type DiscountBadgeProps,
+  PriceDisplay,
+  type PriceDisplayProps,
+} from "./pricing/pricing.js";
+export {
+  InventoryStatus,
+  OrderStatus,
+  PaymentStatus,
+  StatusBadge,
+  type StatusBadgeProps,
+  StockIndicator,
+  type StockIndicatorProps,
+} from "./status/status.js";

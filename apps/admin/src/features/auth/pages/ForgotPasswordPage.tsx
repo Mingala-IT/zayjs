@@ -37,8 +37,8 @@ export function ForgotPasswordPage() {
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
               <p>
                 If an admin account exists for{" "}
-                <span className="font-semibold">{submittedEmail}</span>, a password reset
-                link has been dispatched via the notification provider.
+                <span className="font-semibold">{submittedEmail}</span>, a password reset link has
+                been dispatched via the notification provider.
               </p>
             </div>
             <Link to="/login" className="block w-full">

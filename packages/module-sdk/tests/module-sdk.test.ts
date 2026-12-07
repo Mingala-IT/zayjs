@@ -42,9 +42,9 @@ describe("@zay/module-sdk", () => {
       maxPartySize: z.number().int().positive().default(12),
     });
     expect(validateModuleConfig(schema, {}, "restaurant")).toEqual({ maxPartySize: 12 });
-    expect(() =>
-      validateModuleConfig(schema, { maxPartySize: -3 }, "restaurant"),
-    ).toThrow(/restaurant.*maxPartySize/);
+    expect(() => validateModuleConfig(schema, { maxPartySize: -3 }, "restaurant")).toThrow(
+      /restaurant.*maxPartySize/,
+    );
   });
 
   it("tracks registered modules and migration plans in ModuleRegistry", () => {

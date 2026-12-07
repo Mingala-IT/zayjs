@@ -36,10 +36,6 @@ export const cartApi = {
   },
 
   applyPromo(cartId: string, code: string) {
-    return getStoreSdk().store.carts.applyPromotion(
-      cartId,
-      { code },
-      { cache: "no-store" },
-    );
+    return getStoreSdk().store.carts.applyPromotion(cartId, { code }, { cache: "no-store" });
   },
 };

@@ -14,11 +14,7 @@ export const checkoutApi = {
     return getStoreSdk().store.carts.update(cartId, payload, { cache: "no-store" });
   },
 
-  listShippingOptions(params: {
-    regionId?: string;
-    countryCode?: string;
-    subtotal?: number;
-  }) {
+  listShippingOptions(params: { regionId?: string; countryCode?: string; subtotal?: number }) {
     return getStoreSdk().store.shippingOptions.list(params, { cache: "no-store" });
   },
 

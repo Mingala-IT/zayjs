@@ -49,8 +49,7 @@ export function useTeamMutations() {
       toast.success("User removed successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings.users() });
     },
-    onError: (err) =>
-      toast.error("Unable to remove user.", { description: getErrorMessage(err) }),
+    onError: (err) => toast.error("Unable to remove user.", { description: getErrorMessage(err) }),
   });
 
   const createInviteMutation = useMutation({
@@ -134,8 +133,7 @@ export function useTaxMutations() {
       invalidate();
       toast.success("Tax rate added successfully.");
     },
-    onError: (err) =>
-      toast.error("Unable to add tax rate.", { description: getErrorMessage(err) }),
+    onError: (err) => toast.error("Unable to add tax rate.", { description: getErrorMessage(err) }),
   });
 
   const deleteRateMutation = useMutation({
@@ -211,9 +209,8 @@ export function useShippingMutations() {
   });
 
   const createSetMutation = useMutation({
-    mutationFn: (
-      payload: CreateFulfillmentSetInput & { stockLocationId?: string },
-    ) => operationsApi.createFulfillmentSet(payload),
+    mutationFn: (payload: CreateFulfillmentSetInput & { stockLocationId?: string }) =>
+      operationsApi.createFulfillmentSet(payload),
     onSuccess: () => {
       invalidateAll();
       toast.success("Fulfillment set created successfully.");
@@ -237,10 +234,8 @@ export function useShippingMutations() {
   });
 
   const createZoneMutation = useMutation({
-    mutationFn: (vars: {
-      fulfillmentSetId: string;
-      payload: CreateServiceZoneInput;
-    }) => operationsApi.createServiceZone(vars.fulfillmentSetId, vars.payload),
+    mutationFn: (vars: { fulfillmentSetId: string; payload: CreateServiceZoneInput }) =>
+      operationsApi.createServiceZone(vars.fulfillmentSetId, vars.payload),
     onSuccess: () => {
       invalidateAll();
       toast.success("Service zone added successfully.");
@@ -261,8 +256,7 @@ export function useShippingMutations() {
   });
 
   const createOptionMutation = useMutation({
-    mutationFn: (payload: CreateShippingOptionInput) =>
-      operationsApi.createShippingOption(payload),
+    mutationFn: (payload: CreateShippingOptionInput) => operationsApi.createShippingOption(payload),
     onSuccess: () => {
       invalidateAll();
       toast.success("Shipping option created successfully.");

@@ -1,5 +1,5 @@
 import { forwardRef, type HTMLAttributes } from "react";
-import { cn } from "../../utils.js";
+import { cn } from "#utils";
 
 export type BadgeVariant = "neutral" | "success" | "accent" | "warning" | "danger" | "outline";
 export type BadgeSize = "sm" | "md";
@@ -15,8 +15,7 @@ const BADGE_CLASSES: Record<BadgeVariant, string> = {
   accent: "bg-indigo-50 text-indigo-700",
   warning: "bg-amber-50 text-amber-700",
   danger: "bg-rose-50 text-rose-700",
-  outline:
-    "border border-slate-200 bg-transparent text-slate-700",
+  outline: "border border-slate-200 bg-transparent text-slate-700",
 };
 
 const SIZE_CLASSES: Record<BadgeSize, string> = {

@@ -1,8 +1,4 @@
-import {
-  cartPaymentCollectionLink,
-  orderPaymentCollectionLink,
-  type LinkRegistry,
-} from "@zay/db";
+import { cartPaymentCollectionLink, type LinkRegistry, orderPaymentCollectionLink } from "@zay/db";
 import type {
   CartDTO,
   EventBusLike,
@@ -59,16 +55,13 @@ export interface CompleteCartResult {
  * 5. Increment promotion usage, emit `orderCreated` hook & `order.placed` domain event, send confirmation email
  */
 export function buildCompleteCartWorkflow(deps: CompleteCartWorkflowDeps) {
-  const validateCartStep = createStep(
-    "validate-cart-step",
-    async (cartId: string) => {
-      const cart = await deps.cartService.retrieve(cartId);
-      if (!cart) throw new Error(`Cart "${cartId}" not found`);
-      if (cart.completedAt) throw new Error(`Cart "${cartId}" is already completed`);
-      if (cart.items.length === 0) throw new Error("Cannot complete an empty cart");
-      return stepResponse(cart);
-    },
-  );
+  const validateCartStep = createStep("validate-cart-step", async (cartId: string) => {
+    const cart = await deps.cartService.retrieve(cartId);
+    if (!cart) throw new Error(`Cart "${cartId}" not found`);
+    if (cart.completedAt) throw new Error(`Cart "${cartId}" is already completed`);
+    if (cart.items.length === 0) throw new Error("Cannot complete an empty cart");
+    return stepResponse(cart);
+  });
 
   const reserveInventoryStep = createAllocateAndReserveStep(deps.inventoryService);
 
@@ -138,16 +131,8 @@ export function buildCompleteCartWorkflow(deps: CompleteCartWorkflowDeps) {
         providerId: input.paymentProviderId,
       });
 
-      await deps.linkRegistry.createLink(
-        cartPaymentCollectionLink,
-        input.cart.id,
-        collection.id,
-      );
-      await deps.linkRegistry.createLink(
-        orderPaymentCollectionLink,
-        input.order.id,
-        collection.id,
-      );
+      await deps.linkRegistry.createLink(cartPaymentCollectionLink, input.cart.id, collection.id);
+      await deps.linkRegistry.createLink(orderPaymentCollectionLink, input.order.id, collection.id);
 
       const updatedOrder =
         (await deps.orderService.updateStatuses(input.order.id, {

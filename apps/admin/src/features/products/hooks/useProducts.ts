@@ -87,8 +87,7 @@ export function useProductDetailActions(id: string) {
       invalidate();
       toast.success("Variant added successfully.");
     },
-    onError: (err) =>
-      toast.error("Unable to add variant.", { description: getErrorMessage(err) }),
+    onError: (err) => toast.error("Unable to add variant.", { description: getErrorMessage(err) }),
   });
 
   const replacePricesMutation = useMutation({
@@ -134,9 +133,7 @@ export function useCollectionMutations() {
     },
     onSuccess: (_, vars) => {
       toast.success(
-        vars.id
-          ? "Collection updated successfully."
-          : "Collection created successfully.",
+        vars.id ? "Collection updated successfully." : "Collection created successfully.",
       );
       void queryClient.invalidateQueries({ queryKey: queryKeys.collections.all() });
     },
@@ -178,14 +175,10 @@ export function useCategoryMutations() {
       isInternal: boolean;
     }) => {
       const { id, ...payload } = vars;
-      return id
-        ? productsApi.updateCategory(id, payload)
-        : productsApi.createCategory(payload);
+      return id ? productsApi.updateCategory(id, payload) : productsApi.createCategory(payload);
     },
     onSuccess: (_, vars) => {
-      toast.success(
-        vars.id ? "Category updated successfully." : "Category created successfully.",
-      );
+      toast.success(vars.id ? "Category updated successfully." : "Category created successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.categories.all() });
     },
     onError: (err) =>

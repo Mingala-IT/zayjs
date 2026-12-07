@@ -83,9 +83,7 @@ export class PostgresPlatformRepository implements PlatformRepository {
       values.defaultCurrencyCode = input.defaultCurrencyCode.toLowerCase();
     }
     if (input.supportedCurrencyCodes !== undefined) {
-      values.supportedCurrencyCodes = input.supportedCurrencyCodes.map((c) =>
-        c.toLowerCase(),
-      );
+      values.supportedCurrencyCodes = input.supportedCurrencyCodes.map((c) => c.toLowerCase());
     }
     if (input.defaultRegionId !== undefined) values.defaultRegionId = input.defaultRegionId;
     if (input.defaultSalesChannelId !== undefined) {
@@ -110,19 +108,12 @@ export class PostgresPlatformRepository implements PlatformRepository {
   }
 
   async findApiKeyByToken(token: string): Promise<ApiKeyDTO | null> {
-    const rows = await this.db
-      .select()
-      .from(apiKeys)
-      .where(eq(apiKeys.token, token))
-      .limit(1);
+    const rows = await this.db.select().from(apiKeys).where(eq(apiKeys.token, token)).limit(1);
     if (!rows[0] || rows[0].revokedAt) return null;
     return this.toKeyDTO(rows[0]);
   }
 
-  async createApiKey(
-    input: CreateApiKeyInput,
-    createdBy?: string | null,
-  ): Promise<ApiKeyDTO> {
+  async createApiKey(input: CreateApiKeyInput, createdBy?: string | null): Promise<ApiKeyDTO> {
     const type = input.type ?? "publishable";
     const { token, redacted } = generateApiToken(type);
     const [row] = await this.db

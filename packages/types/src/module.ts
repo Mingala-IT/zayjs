@@ -3,7 +3,12 @@ import type { AdminZoneName } from "./admin.js";
 import type { CronSchedulerLike, EventBusLike } from "./events.js";
 import type { ModuleLinkDefinition, RemoteQueryEngineLike } from "./links.js";
 import type { ProviderRegistryLike } from "./plugin.js";
-import type { PermissionDefinition, PermissionString, RbacServiceLike, RoleDefinition } from "./rbac.js";
+import type {
+  PermissionDefinition,
+  PermissionString,
+  RbacServiceLike,
+  RoleDefinition,
+} from "./rbac.js";
 import type { WorkflowEngineLike } from "./workflow.js";
 
 export type ModuleDistribution = "private" | "public";
@@ -73,9 +78,7 @@ export const moduleManifestSchema = z.object({
       sdk: z.string().min(1).optional(),
     })
     .optional(),
-  dependencies: z
-    .union([z.array(z.string().min(1)), z.record(z.string().min(1))])
-    .optional(),
+  dependencies: z.union([z.array(z.string().min(1)), z.record(z.string().min(1))]).optional(),
   optionalDependencies: z.array(z.string().min(1)).optional(),
   capabilities: z.array(z.string().min(1)).optional(),
   tablePrefix: z
@@ -138,18 +141,13 @@ export interface ModuleAdminMetadata {
 }
 
 export interface ModuleDatabaseTransaction {
-  query<TRow = Record<string, unknown>>(
-    sql: string,
-    params?: unknown[],
-  ): Promise<{ rows: TRow[] }>;
+  query<TRow = Record<string, unknown>>(sql: string, params?: unknown[]): Promise<{ rows: TRow[] }>;
 }
 
 export interface ModuleDatabaseAccess extends ModuleDatabaseTransaction {
   readonly tablePrefix: string;
   readonly ownedTables: string[];
-  transaction<T>(
-    fn: (tx: ModuleDatabaseTransaction) => Promise<T>,
-  ): Promise<T>;
+  transaction<T>(fn: (tx: ModuleDatabaseTransaction) => Promise<T>): Promise<T>;
 }
 
 export interface ModuleServiceRegistryLike {
@@ -159,10 +157,7 @@ export interface ModuleServiceRegistryLike {
   list(): string[];
 }
 
-export interface ModuleContext<
-  TRouter = unknown,
-  TConfig = Record<string, unknown>,
-> {
+export interface ModuleContext<TRouter = unknown, TConfig = Record<string, unknown>> {
   readonly moduleName: string;
   readonly moduleVersion: string;
   readonly distribution: ModuleDistribution;
@@ -190,10 +185,7 @@ export interface ModuleContext<
   registerAdminExtension(extension: ModuleAdminMetadata): void;
 }
 
-export interface ZayModule<
-  TRouter = unknown,
-  TConfig = Record<string, unknown>,
-> {
+export interface ZayModule<TRouter = unknown, TConfig = Record<string, unknown>> {
   readonly manifest: ModuleManifest;
   readonly configSchema?: z.ZodType<TConfig>;
   readonly database?: ModuleDatabaseDeclaration;
@@ -225,9 +217,7 @@ export interface AnyZayModule<TRouter = unknown> {
   onShutdown?(ctx: ModuleContext<TRouter, never>): Promise<void> | void;
 }
 
-export type ZayModuleEntry<TRouter = unknown> =
-  | AnyZayModule<TRouter>
-  | ZayModuleDeclaration;
+export type ZayModuleEntry<TRouter = unknown> = AnyZayModule<TRouter> | ZayModuleDeclaration;
 
 export interface LoadedModuleSummary {
   readonly name: string;

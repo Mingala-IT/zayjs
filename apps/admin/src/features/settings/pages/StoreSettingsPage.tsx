@@ -4,15 +4,7 @@ import { useEffect } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { PermissionGate, PluginSlot } from "@zay/admin-sdk";
 import { DEFAULT_CURRENCY_CODE, DEFAULT_SUPPORTED_CURRENCY_CODES } from "@zay/utils";
-import {
-  Button,
-  Card,
-  Field,
-  Input,
-  PageHeader,
-  Select,
-  Skeleton,
-} from "@zay/ui";
+import { Button, Card, Field, Input, PageHeader, Select, Skeleton } from "@zay/ui";
 import { QueryErrorCard } from "@/shared/components/QueryState";
 import {
   useRegionsList,
@@ -102,10 +94,7 @@ export function StoreSettingsPage() {
       <PluginSlot name="settings.details.before" />
 
       {storeQuery.error ? (
-        <QueryErrorCard
-          error={storeQuery.error}
-          onRetry={() => void storeQuery.refetch()}
-        />
+        <QueryErrorCard error={storeQuery.error} onRetry={() => void storeQuery.refetch()} />
       ) : (
         <Card className="max-w-2xl space-y-5">
           {storeQuery.isLoading ? (
@@ -115,30 +104,20 @@ export function StoreSettingsPage() {
               <Skeleton className="h-10 w-full" />
             </div>
           ) : (
-            <form
-              onSubmit={form.handleSubmit(onSubmit)}
-              className="space-y-5"
-              noValidate
-            >
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5" noValidate>
               <div className="flex items-center gap-2.5">
                 <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900 text-white">
                   <Store className="h-4 w-4" />
                 </div>
                 <div>
-                  <h2 className="text-sm font-semibold text-slate-900">
-                    General Storefront
-                  </h2>
+                  <h2 className="text-sm font-semibold text-slate-900">General Storefront</h2>
                   <p className="text-xs text-slate-500">
                     Defaults used when creating new carts, regions, and channels.
                   </p>
                 </div>
               </div>
 
-              <Field
-                label="Store Name"
-                required
-                error={form.formState.errors.name?.message}
-              >
+              <Field label="Store Name" required error={form.formState.errors.name?.message}>
                 <Input {...form.register("name")} />
               </Field>
 

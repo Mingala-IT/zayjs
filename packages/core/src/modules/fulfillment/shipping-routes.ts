@@ -1,8 +1,8 @@
-import { Hono } from "hono";
+import { respond } from "@zay/module-sdk";
 import type { RbacServiceLike } from "@zay/types";
-import { respond } from "../../http/response/index.js";
-import { parseJsonBody, ZayHttpError } from "../../http/utils.js";
-import { requirePermission, type ZayHonoEnv } from "../../rbac/middleware.js";
+import { Hono } from "hono";
+import { parseJsonBody, ZayHttpError } from "#http/utils";
+import { requirePermission, type ZayHonoEnv } from "#rbac/middleware";
 import type { ShippingService } from "./shipping-service.js";
 
 export function createShippingProfilesAdminRouter(
@@ -49,10 +49,7 @@ export function createFulfillmentSetsAdminRouter(
         stockLocationId?: string;
       }
     >(c);
-    const fulfillment_set = await shippingService.createFulfillmentSet(
-      body,
-      body.stockLocationId,
-    );
+    const fulfillment_set = await shippingService.createFulfillmentSet(body, body.stockLocationId);
     return respond.created(c, { fulfillment_set });
   });
 
@@ -63,19 +60,11 @@ export function createFulfillmentSetsAdminRouter(
     return respond.ok(c, { id, deleted: true });
   });
 
-  router.post(
-    "/:id/service-zones",
-    requirePermission(rbac, "settings:manage"),
-    async (c) => {
-      const body =
-        await parseJsonBody<Parameters<ShippingService["createServiceZone"]>[1]>(c);
-      const service_zone = await shippingService.createServiceZone(
-        c.req.param("id"),
-        body,
-      );
-      return respond.created(c, { service_zone });
-    },
-  );
+  router.post("/:id/service-zones", requirePermission(rbac, "settings:manage"), async (c) => {
+    const body = await parseJsonBody<Parameters<ShippingService["createServiceZone"]>[1]>(c);
+    const service_zone = await shippingService.createServiceZone(c.req.param("id"), body);
+    return respond.created(c, { service_zone });
+  });
 
   router.delete(
     "/:id/service-zones/:zoneId",
@@ -106,19 +95,14 @@ export function createShippingOptionsAdminRouter(
   });
 
   router.post("/", requirePermission(rbac, "settings:manage"), async (c) => {
-    const body =
-      await parseJsonBody<Parameters<ShippingService["createShippingOption"]>[0]>(c);
+    const body = await parseJsonBody<Parameters<ShippingService["createShippingOption"]>[0]>(c);
     const shipping_option = await shippingService.createShippingOption(body);
     return respond.created(c, { shipping_option });
   });
 
   router.patch("/:id", requirePermission(rbac, "settings:manage"), async (c) => {
-    const body =
-      await parseJsonBody<Parameters<ShippingService["updateShippingOption"]>[1]>(c);
-    const shipping_option = await shippingService.updateShippingOption(
-      c.req.param("id"),
-      body,
-    );
+    const body = await parseJsonBody<Parameters<ShippingService["updateShippingOption"]>[1]>(c);
+    const shipping_option = await shippingService.updateShippingOption(c.req.param("id"), body);
     if (!shipping_option) {
       throw new ZayHttpError(404, "NOT_FOUND", "Shipping option not found");
     }

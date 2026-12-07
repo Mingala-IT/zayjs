@@ -53,9 +53,7 @@ export const operationsApi = {
 
   // Tax Regions & Rates
   listTaxRegions() {
-    return adminFetch<{ tax_regions: TaxRegionDTO[]; count: number }>(
-      "/admin/tax-regions",
-    );
+    return adminFetch<{ tax_regions: TaxRegionDTO[]; count: number }>("/admin/tax-regions");
   },
 
   createTaxRegion(payload: CreateTaxRegionInput) {
@@ -84,10 +82,9 @@ export const operationsApi = {
   },
 
   deleteTaxRate(regionId: string, rateId: string) {
-    return adminFetch<DeleteResponse>(
-      `/admin/tax-regions/${regionId}/rates/${rateId}`,
-      { method: "DELETE" },
-    );
+    return adminFetch<DeleteResponse>(`/admin/tax-regions/${regionId}/rates/${rateId}`, {
+      method: "DELETE",
+    });
   },
 
   // Shipping Profiles, Fulfillment Sets, Service Zones & Shipping Options
@@ -98,13 +95,10 @@ export const operationsApi = {
   },
 
   createShippingProfile(payload: CreateShippingProfileInput) {
-    return adminFetch<{ shipping_profile: ShippingProfileDTO }>(
-      "/admin/shipping-profiles",
-      {
-        method: "POST",
-        body: JSON.stringify(payload),
-      },
-    );
+    return adminFetch<{ shipping_profile: ShippingProfileDTO }>("/admin/shipping-profiles", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
   },
 
   deleteShippingProfile(id: string) {
@@ -119,9 +113,7 @@ export const operationsApi = {
     );
   },
 
-  createFulfillmentSet(
-    payload: CreateFulfillmentSetInput & { stockLocationId?: string },
-  ) {
+  createFulfillmentSet(payload: CreateFulfillmentSetInput & { stockLocationId?: string }) {
     return adminFetch<{ fulfillment_set: FulfillmentSetDTO }>("/admin/fulfillment-sets", {
       method: "POST",
       body: JSON.stringify(payload),
@@ -152,13 +144,10 @@ export const operationsApi = {
   },
 
   createShippingOption(payload: CreateShippingOptionInput) {
-    return adminFetch<{ shipping_option: ShippingOptionDTO }>(
-      "/admin/shipping-options",
-      {
-        method: "POST",
-        body: JSON.stringify(payload),
-      },
-    );
+    return adminFetch<{ shipping_option: ShippingOptionDTO }>("/admin/shipping-options", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
   },
 
   deleteShippingOption(id: string) {

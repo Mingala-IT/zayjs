@@ -2,11 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { RateLimitConsumeResult, RateLimitStore } from "@zay/types";
 
 export interface RedisEvalLike {
-  eval(
-    script: string,
-    numKeys: number,
-    ...args: Array<string | number>
-  ): Promise<unknown>;
+  eval(script: string, numKeys: number, ...args: Array<string | number>): Promise<unknown>;
 }
 
 const SLIDING_WINDOW_LUA = `
@@ -32,10 +28,7 @@ return { count, reset_at }
 export class RedisRateLimitStore implements RateLimitStore {
   constructor(private readonly redis: RedisEvalLike) {}
 
-  async consume(
-    key: string,
-    windowMs: number,
-  ): Promise<RateLimitConsumeResult> {
+  async consume(key: string, windowMs: number): Promise<RateLimitConsumeResult> {
     const now = Date.now();
     const member = `${now}:${randomUUID()}`;
     const result = (await this.redis.eval(

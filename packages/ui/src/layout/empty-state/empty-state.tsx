@@ -1,5 +1,5 @@
 import { forwardRef, type HTMLAttributes, type ReactNode } from "react";
-import { cn } from "../../utils.js";
+import { cn } from "#utils";
 
 export interface EmptyStateProps extends HTMLAttributes<HTMLDivElement> {
   title: string;
@@ -15,10 +15,7 @@ export const EmptyState = forwardRef<HTMLDivElement, EmptyStateProps>(function E
   return (
     <div
       ref={ref}
-      className={cn(
-        "flex flex-col items-center justify-center px-6 py-14 text-center",
-        className,
-      )}
+      className={cn("flex flex-col items-center justify-center px-6 py-14 text-center", className)}
       {...props}
     >
       {icon && <div className="mb-3 text-slate-400">{icon}</div>}

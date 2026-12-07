@@ -1,12 +1,12 @@
 import type { RegionRepository } from "@zay/db";
 import {
-  createRegionSchema,
-  updateRegionSchema,
   type CreateRegionInput,
   type CurrencyDTO,
+  createRegionSchema,
   type EventBusLike,
   type RegionDTO,
   type UpdateRegionInput,
+  updateRegionSchema,
 } from "@zay/types";
 
 export class RegionService {

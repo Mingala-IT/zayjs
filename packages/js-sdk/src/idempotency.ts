@@ -40,10 +40,7 @@ export function createIdempotencyKey(prefix?: string): string {
  * Convenience helper to construct a request-options object carrying an `Idempotency-Key`.
  * Pass an explicit `key` to reuse the same key across retries, or omit to generate a new one.
  */
-export function withIdempotency(
-  key?: string,
-  prefix?: string,
-): { idempotencyKey: string } {
+export function withIdempotency(key?: string, prefix?: string): { idempotencyKey: string } {
   return {
     idempotencyKey: key?.trim() || createIdempotencyKey(prefix),
   };

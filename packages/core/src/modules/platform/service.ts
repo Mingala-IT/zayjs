@@ -1,11 +1,11 @@
 import type { PlatformRepository } from "@zay/db";
 import {
-  createApiKeySchema,
-  updateStoreSchema,
   type ApiKeyDTO,
   type CreateApiKeyInput,
+  createApiKeySchema,
   type StoreSettingsDTO,
   type UpdateStoreInput,
+  updateStoreSchema,
 } from "@zay/types";
 
 export class PlatformService {
@@ -28,10 +28,7 @@ export class PlatformService {
     return this.repo.findApiKeyByToken(token);
   }
 
-  createApiKey(
-    rawInput: CreateApiKeyInput,
-    createdBy?: string | null,
-  ): Promise<ApiKeyDTO> {
+  createApiKey(rawInput: CreateApiKeyInput, createdBy?: string | null): Promise<ApiKeyDTO> {
     const parsed = createApiKeySchema.parse(rawInput);
     return this.repo.createApiKey(parsed, createdBy);
   }

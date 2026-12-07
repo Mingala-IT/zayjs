@@ -34,10 +34,7 @@ const FILTER_OPERATORS = new Set([
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return (
-    typeof value === "object" &&
-    value !== null &&
-    !Array.isArray(value) &&
-    !(value instanceof Date)
+    typeof value === "object" && value !== null && !Array.isArray(value) && !(value instanceof Date)
   );
 }
 
@@ -51,9 +48,7 @@ function cloneRecordShallow(record: Record<string, unknown>): Record<string, unk
   const out: Record<string, unknown> = { ...record };
   for (const [key, val] of Object.entries(out)) {
     if (Array.isArray(val)) {
-      out[key] = val.map((item) =>
-        isPlainObject(item) ? cloneRecordShallow(item) : item,
-      );
+      out[key] = val.map((item) => (isPlainObject(item) ? cloneRecordShallow(item) : item));
     } else if (isPlainObject(val)) {
       out[key] = cloneRecordShallow(val);
     }
@@ -135,11 +130,7 @@ function matchesOperators(value: unknown, ops: Record<string, unknown>): boolean
   return true;
 }
 
-function matchesPath(
-  current: unknown,
-  segments: string[],
-  condition: unknown,
-): boolean {
+function matchesPath(current: unknown, segments: string[], condition: unknown): boolean {
   if (segments.length === 0) {
     if (isOperatorObject(condition)) {
       return matchesOperators(current, condition);
@@ -248,11 +239,7 @@ function buildFieldSpec(fields: string[]): FieldSpec {
   return root;
 }
 
-function projectByFieldSpec(
-  value: unknown,
-  spec: FieldSpec,
-  preservedKeys?: Set<string>,
-): unknown {
+function projectByFieldSpec(value: unknown, spec: FieldSpec, preservedKeys?: Set<string>): unknown {
   if (Array.isArray(value)) {
     return value.map((item) => projectByFieldSpec(item, spec));
   }
@@ -301,9 +288,11 @@ function buildLinkTree(links?: Array<string | RemoteQueryLinkConfig>): Map<strin
 
   for (const entry of links) {
     const rawPath = typeof entry === "string" ? entry : entry.path;
-    const config: Omit<RemoteQueryLinkConfig, "path"> =
-      typeof entry === "string" ? {} : entry;
-    const segments = rawPath.split(".").map((s) => s.trim()).filter(Boolean);
+    const config: Omit<RemoteQueryLinkConfig, "path"> = typeof entry === "string" ? {} : entry;
+    const segments = rawPath
+      .split(".")
+      .map((s) => s.trim())
+      .filter(Boolean);
     if (segments.length === 0) continue;
 
     let levelMap = root;
@@ -364,9 +353,7 @@ export class RemoteQueryEngine implements RemoteQueryEngineLike {
   ): Promise<RemoteQueryGraphResult<TRecord>> {
     const baseAdapter = this.adapters.get(request.entity);
     if (!baseAdapter) {
-      throw new Error(
-        `No RemoteQueryAdapter registered for entity "${request.entity}"`,
-      );
+      throw new Error(`No RemoteQueryAdapter registered for entity "${request.entity}"`);
     }
 
     const linkTree = buildLinkTree(request.links);
@@ -445,32 +432,18 @@ export class RemoteQueryEngine implements RemoteQueryEngineLike {
       );
 
       if (hasRegisteredLink) {
-        await this.hydratePivotHop(
-          sourceEntity,
-          sourceRecords,
-          node,
-          visitedEntities,
-          depth,
-        );
+        await this.hydratePivotHop(sourceEntity, sourceRecords, node, visitedEntities, depth);
       } else {
         const hasEmbeddedData =
           targetEntityFromAlias !== undefined ||
           sourceRecords.some((rec) => rec[node.segment] !== undefined);
 
         if (!hasEmbeddedData) {
-          throw new Error(
-            `No registered link connects "${sourceEntity}" and "${node.segment}"`,
-          );
+          throw new Error(`No registered link connects "${sourceEntity}" and "${node.segment}"`);
         }
 
         const embeddedEntity = targetEntityFromAlias ?? node.segment;
-        await this.hydrateEmbeddedHop(
-          embeddedEntity,
-          sourceRecords,
-          node,
-          visitedEntities,
-          depth,
-        );
+        await this.hydrateEmbeddedHop(embeddedEntity, sourceRecords, node, visitedEntities, depth);
       }
     }
   }
@@ -485,14 +458,10 @@ export class RemoteQueryEngine implements RemoteQueryEngineLike {
     const targetEntity = node.segment;
     const targetAdapter = this.adapters.get(targetEntity);
     if (!targetAdapter) {
-      throw new Error(
-        `No RemoteQueryAdapter registered for linked entity "${targetEntity}"`,
-      );
+      throw new Error(`No RemoteQueryAdapter registered for linked entity "${targetEntity}"`);
     }
 
-    const sourceIds = sourceRecords
-      .map((r) => String(r.id ?? ""))
-      .filter((id) => id.length > 0);
+    const sourceIds = sourceRecords.map((r) => String(r.id ?? "")).filter((id) => id.length > 0);
 
     const { link, map } = await this.linkRegistry.findLinkedIds(
       sourceEntity,
@@ -513,13 +482,7 @@ export class RemoteQueryEngine implements RemoteQueryEngineLike {
     ) {
       const nextVisited = new Set(visitedEntities);
       nextVisited.add(targetEntity);
-      await this.hydrateNodes(
-        targetEntity,
-        hydratedTargets,
-        node.children,
-        nextVisited,
-        depth + 1,
-      );
+      await this.hydrateNodes(targetEntity, hydratedTargets, node.children, nextVisited, depth + 1);
     }
 
     const targetById = new Map<string, Record<string, unknown>>();
@@ -574,20 +537,10 @@ export class RemoteQueryEngine implements RemoteQueryEngineLike {
       }
     }
 
-    if (
-      node.children.size > 0 &&
-      childPool.length > 0 &&
-      !visitedEntities.has(embeddedEntity)
-    ) {
+    if (node.children.size > 0 && childPool.length > 0 && !visitedEntities.has(embeddedEntity)) {
       const nextVisited = new Set(visitedEntities);
       nextVisited.add(embeddedEntity);
-      await this.hydrateNodes(
-        embeddedEntity,
-        childPool,
-        node.children,
-        nextVisited,
-        depth + 1,
-      );
+      await this.hydrateNodes(embeddedEntity, childPool, node.children, nextVisited, depth + 1);
     }
 
     const childNames = new Set(node.children.keys());

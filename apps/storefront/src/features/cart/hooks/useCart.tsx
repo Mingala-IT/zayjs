@@ -14,11 +14,7 @@ import type { CartDTO } from "@zay/types";
 import { useToast } from "@zay/ui";
 import { storeQueryKeys } from "@/shared/api/query-keys";
 import { getErrorMessage } from "@/shared/lib/format";
-import {
-  cartApi,
-  CART_STORAGE_KEY,
-  REGION_STORAGE_KEY,
-} from "../api/cart.api";
+import { cartApi, CART_STORAGE_KEY, REGION_STORAGE_KEY } from "../api/cart.api";
 
 interface CartContextValue {
   cart: CartDTO | null;
@@ -72,11 +68,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   );
 
   const addMutation = useMutation({
-    mutationFn: async (vars: {
-      variantId: string;
-      regionId: string;
-      quantity?: number;
-    }) => {
+    mutationFn: async (vars: { variantId: string; regionId: string; quantity?: number }) => {
       let activeCartId = window.localStorage.getItem(CART_STORAGE_KEY);
       const savedRegion = window.localStorage.getItem(REGION_STORAGE_KEY);
 
@@ -88,11 +80,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         setCartId(activeCartId);
       }
 
-      const res = await cartApi.addLineItem(
-        activeCartId,
-        vars.variantId,
-        vars.quantity ?? 1,
-      );
+      const res = await cartApi.addLineItem(activeCartId, vars.variantId, vars.quantity ?? 1);
       return res.cart;
     },
     onSuccess: (nextCart) => {

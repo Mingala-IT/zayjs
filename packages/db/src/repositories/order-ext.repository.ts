@@ -146,10 +146,7 @@ export class PostgresOrderExtRepository implements OrderExtRepository {
   }
 
   async listReturnReasons(): Promise<ReturnReasonDTO[]> {
-    const rows = await this.db
-      .select()
-      .from(returnReasons)
-      .orderBy(desc(returnReasons.createdAt));
+    const rows = await this.db.select().from(returnReasons).orderBy(desc(returnReasons.createdAt));
     return rows.map((r) => ({
       id: r.id,
       value: r.value,
@@ -187,10 +184,7 @@ export class PostgresOrderExtRepository implements OrderExtRepository {
   }
 
   async listRefundReasons(): Promise<RefundReasonDTO[]> {
-    const rows = await this.db
-      .select()
-      .from(refundReasons)
-      .orderBy(desc(refundReasons.createdAt));
+    const rows = await this.db.select().from(refundReasons).orderBy(desc(refundReasons.createdAt));
     return rows.map((r) => ({
       id: r.id,
       label: r.label,
@@ -254,19 +248,12 @@ export class PostgresOrderExtRepository implements OrderExtRepository {
   }
 
   async listDraftOrders(): Promise<DraftOrderDTO[]> {
-    const rows = await this.db
-      .select()
-      .from(draftOrders)
-      .orderBy(desc(draftOrders.createdAt));
+    const rows = await this.db.select().from(draftOrders).orderBy(desc(draftOrders.createdAt));
     return rows.map((r) => this.toDraftDTO(r));
   }
 
   async findDraftOrderById(id: string): Promise<DraftOrderDTO | null> {
-    const [row] = await this.db
-      .select()
-      .from(draftOrders)
-      .where(eq(draftOrders.id, id))
-      .limit(1);
+    const [row] = await this.db.select().from(draftOrders).where(eq(draftOrders.id, id)).limit(1);
     return row ? this.toDraftDTO(row) : null;
   }
 
@@ -306,10 +293,7 @@ export class PostgresOrderExtRepository implements OrderExtRepository {
     return this.toDraftDTO(row!);
   }
 
-  async markDraftOrderCompleted(
-    id: string,
-    orderId: string,
-  ): Promise<DraftOrderDTO | null> {
+  async markDraftOrderCompleted(id: string, orderId: string): Promise<DraftOrderDTO | null> {
     const [row] = await this.db
       .update(draftOrders)
       .set({ status: "completed", orderId, updatedAt: new Date() })
@@ -358,11 +342,7 @@ export class PostgresOrderExtRepository implements OrderExtRepository {
     actions: OrderChangeActionDTO[],
     createdBy?: string | null,
   ): Promise<OrderChangeDTO> {
-    const [orderRow] = await this.db
-      .select()
-      .from(orders)
-      .where(eq(orders.id, orderId))
-      .limit(1);
+    const [orderRow] = await this.db.select().from(orders).where(eq(orders.id, orderId)).limit(1);
     if (!orderRow) throw new Error(`Order "${orderId}" not found`);
 
     const prevSubtotal = orderRow.subtotal;
@@ -391,9 +371,7 @@ export class PostgresOrderExtRepository implements OrderExtRepository {
           .limit(1);
         if (item && action.quantity !== undefined) {
           if (action.quantity <= 0) {
-            await this.db
-              .delete(orderItems)
-              .where(eq(orderItems.id, action.orderItemId));
+            await this.db.delete(orderItems).where(eq(orderItems.id, action.orderItemId));
           } else {
             await this.db
               .update(orderItems)
@@ -405,9 +383,7 @@ export class PostgresOrderExtRepository implements OrderExtRepository {
           }
         }
       } else if (action.type === "item_remove" && action.orderItemId) {
-        await this.db
-          .delete(orderItems)
-          .where(eq(orderItems.id, action.orderItemId));
+        await this.db.delete(orderItems).where(eq(orderItems.id, action.orderItemId));
       }
     }
 
@@ -575,11 +551,7 @@ export class PostgresOrderExtRepository implements OrderExtRepository {
   }
 
   async findClaimById(id: string): Promise<OrderClaimDTO | null> {
-    const rows = await this.db
-      .select()
-      .from(orderClaims)
-      .where(eq(orderClaims.id, id))
-      .limit(1);
+    const rows = await this.db.select().from(orderClaims).where(eq(orderClaims.id, id)).limit(1);
     return rows[0] ? this.toClaimDTO(rows[0]) : null;
   }
 

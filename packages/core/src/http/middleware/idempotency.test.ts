@@ -1,7 +1,7 @@
-import { Hono, type Context } from "hono";
-import { describe, expect, it, vi } from "vitest";
 import type { IdempotencyRepository } from "@zay/db";
 import type { IdempotencyRecordDTO } from "@zay/types";
+import { type Context, Hono } from "hono";
+import { describe, expect, it, vi } from "vitest";
 import { createIdempotencyMiddleware } from "./idempotency.js";
 
 const STUB_IDEMPOTENCY_RECORD: IdempotencyRecordDTO = {
@@ -41,7 +41,10 @@ describe("createIdempotencyMiddleware", () => {
     const repo = makeRepo();
     const app = buildApp(repo);
 
-    const getRes = await app.request("/items", { method: "GET", headers: { "idempotency-key": "k1" } });
+    const getRes = await app.request("/items", {
+      method: "GET",
+      headers: { "idempotency-key": "k1" },
+    });
     expect(getRes.status).toBe(200);
 
     const postRes = await app.request("/orders", { method: "POST", body: "{}" });

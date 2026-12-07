@@ -1,9 +1,9 @@
-import { Hono } from "hono";
-import { z, ZodError } from "zod";
+import { respond } from "@zay/module-sdk";
 import type { RbacServiceLike } from "@zay/types";
-import { respond } from "../../http/response/index.js";
-import { applyPagination, parsePagination } from "../../http/utils.js";
-import { requirePermission, type ZayHonoEnv } from "../../rbac/middleware.js";
+import { Hono } from "hono";
+import { ZodError, z } from "zod";
+import { applyPagination, parsePagination } from "#http/utils";
+import { requirePermission, type ZayHonoEnv } from "#rbac/middleware";
 import type { CustomerService } from "./service.js";
 
 const assignGroupCustomersSchema = z.object({
@@ -94,10 +94,10 @@ export function createCustomerAdminRouter(
       const customer = await customerService.update(c.req.param("id"), body);
       if (!customer) {
         return respond.error(c, {
-        status: 404,
-        code: "NOT_FOUND",
-        message: "Customer not found",
-      });
+          status: 404,
+          code: "NOT_FOUND",
+          message: "Customer not found",
+        });
       }
       return respond.ok(c, { customer });
     } catch (err) {
@@ -136,9 +136,7 @@ export function createCustomerAdminRouter(
   return router;
 }
 
-export function createCustomerStoreRouter(
-  customerService: CustomerService,
-): Hono<ZayHonoEnv> {
+export function createCustomerStoreRouter(customerService: CustomerService): Hono<ZayHonoEnv> {
   const router = new Hono<ZayHonoEnv>();
 
   router.get("/me", async (c) => {
@@ -241,16 +239,13 @@ export function createCustomerStoreRouter(
       });
     }
     const customer = await customerService.ensureCustomerForAuthUser(authUser);
-    const deleted = await customerService.deleteAddress(
-      customer.id,
-      c.req.param("addressId"),
-    );
+    const deleted = await customerService.deleteAddress(customer.id, c.req.param("addressId"));
     if (!deleted) {
       return respond.error(c, {
-          status: 404,
-          code: "NOT_FOUND",
-          message: "Address not found",
-        });
+        status: 404,
+        code: "NOT_FOUND",
+        message: "Address not found",
+      });
     }
     return respond.ok(c, { id: c.req.param("addressId"), deleted: true });
   });

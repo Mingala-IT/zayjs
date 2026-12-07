@@ -48,10 +48,7 @@ export const inventoryLevels = pgTable(
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
   (table) => [
-    uniqueIndex("uq_inventory_level_item_loc").on(
-      table.inventoryItemId,
-      table.locationId,
-    ),
+    uniqueIndex("uq_inventory_level_item_loc").on(table.inventoryItemId, table.locationId),
     index("idx_inventory_level_loc").on(table.locationId),
   ],
 );

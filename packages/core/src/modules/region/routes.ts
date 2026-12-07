@@ -1,8 +1,8 @@
+import { respond } from "@zay/module-sdk";
+import type { RbacServiceLike } from "@zay/types";
 import { Hono } from "hono";
 import { ZodError } from "zod";
-import type { RbacServiceLike } from "@zay/types";
-import { respond } from "../../http/response/index.js";
-import { requirePermission, type ZayHonoEnv } from "../../rbac/middleware.js";
+import { requirePermission, type ZayHonoEnv } from "#rbac/middleware";
 import type { RegionService } from "./service.js";
 
 export function createRegionAdminRouter(
@@ -52,10 +52,10 @@ export function createRegionAdminRouter(
       const region = await regionService.update(c.req.param("id"), body);
       if (!region) {
         return respond.error(c, {
-        status: 404,
-        code: "NOT_FOUND",
-        message: "Region not found",
-      });
+          status: 404,
+          code: "NOT_FOUND",
+          message: "Region not found",
+        });
       }
       return respond.ok(c, { region });
     } catch (err) {
@@ -81,9 +81,7 @@ export function createRegionAdminRouter(
   return router;
 }
 
-export function createRegionStoreRouter(
-  regionService: RegionService,
-): Hono<ZayHonoEnv> {
+export function createRegionStoreRouter(regionService: RegionService): Hono<ZayHonoEnv> {
   const router = new Hono<ZayHonoEnv>();
 
   router.get("/", async (c) => {

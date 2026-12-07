@@ -1,5 +1,5 @@
 import { forwardRef, type LabelHTMLAttributes } from "react";
-import { cn } from "../../utils.js";
+import { cn } from "#utils";
 
 export interface LabelProps extends LabelHTMLAttributes<HTMLLabelElement> {
   required?: boolean;

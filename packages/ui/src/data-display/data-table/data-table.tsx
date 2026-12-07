@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
-import { cn } from "../../utils.js";
+import { type ReactNode, useMemo, useState } from "react";
+import { cn } from "#utils";
 import { Pagination } from "../pagination/pagination.js";
 import { Skeleton } from "../skeleton/skeleton.js";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../table/table.js";
@@ -163,9 +163,7 @@ export function DataTable<T>({
           ))}
         </TableBody>
       </Table>
-      {pageSize && (
-        <Pagination page={safePage} totalPages={totalPages} onPageChange={setPage} />
-      )}
+      {pageSize && <Pagination page={safePage} totalPages={totalPages} onPageChange={setPage} />}
     </div>
   );
 }

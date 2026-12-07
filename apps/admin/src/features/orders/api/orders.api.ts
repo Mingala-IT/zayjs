@@ -1,9 +1,4 @@
-import type {
-  FulfillmentDTO,
-  OrderDTO,
-  OrderEventDTO,
-  StockLocationDTO,
-} from "@zay/types";
+import type { FulfillmentDTO, OrderDTO, OrderEventDTO, StockLocationDTO } from "@zay/types";
 import { adminFetch, buildQueryString } from "@/shared/api/client";
 
 export interface OrdersListParams {
@@ -29,9 +24,7 @@ export const ordersApi = {
   },
 
   listEvents(id: string) {
-    return adminFetch<{ events: OrderEventDTO[]; count: number }>(
-      `/admin/orders/${id}/events`,
-    );
+    return adminFetch<{ events: OrderEventDTO[]; count: number }>(`/admin/orders/${id}/events`);
   },
 
   addNote(id: string, message: string) {
@@ -68,11 +61,7 @@ export const ordersApi = {
     });
   },
 
-  shipFulfillment(
-    orderId: string,
-    fulfillmentId: string,
-    payload: { trackingNumber?: string },
-  ) {
+  shipFulfillment(orderId: string, fulfillmentId: string, payload: { trackingNumber?: string }) {
     return adminFetch<{ order: OrderDTO; fulfillment: FulfillmentDTO }>(
       `/admin/orders/${orderId}/fulfillments/${fulfillmentId}/ship`,
       {
@@ -104,8 +93,6 @@ export const ordersApi = {
   },
 
   listStockLocations() {
-    return adminFetch<{ stock_locations: StockLocationDTO[] }>(
-      "/admin/stock-locations",
-    );
+    return adminFetch<{ stock_locations: StockLocationDTO[] }>("/admin/stock-locations");
   },
 };

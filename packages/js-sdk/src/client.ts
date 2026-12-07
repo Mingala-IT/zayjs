@@ -83,8 +83,7 @@ export class ZayApiError extends Error {
   get isIdempotencyConflict(): boolean {
     return (
       this.status === 409 &&
-      (this.code === "IDEMPOTENCY_IN_PROGRESS" ||
-        this.code === "IDEMPOTENCY_KEY_MISMATCH")
+      (this.code === "IDEMPOTENCY_IN_PROGRESS" || this.code === "IDEMPOTENCY_KEY_MISMATCH")
     );
   }
 }
@@ -168,18 +167,11 @@ export class ZayHttpClient {
       if (explicitKey) {
         headers.set(IDEMPOTENCY_HEADER, explicitKey);
       } else if (this.idempotencyConfig.autoGenerate && !headers.has(IDEMPOTENCY_HEADER)) {
-        headers.set(
-          IDEMPOTENCY_HEADER,
-          createIdempotencyKey(this.idempotencyConfig.keyPrefix),
-        );
+        headers.set(IDEMPOTENCY_HEADER, createIdempotencyKey(this.idempotencyConfig.keyPrefix));
       }
     }
 
-    const { credentials } = await applyAuthToRequest(
-      normalizedPath,
-      headers,
-      this.authRuntime,
-    );
+    const { credentials } = await applyAuthToRequest(normalizedPath, headers, this.authRuntime);
 
     const init: RequestInit = {
       method: upperMethod,
@@ -215,9 +207,7 @@ export class ZayHttpClient {
         details?: unknown;
       };
       const nestedError =
-        typeof errBody.error === "object" && errBody.error !== null
-          ? errBody.error
-          : undefined;
+        typeof errBody.error === "object" && errBody.error !== null ? errBody.error : undefined;
       const code =
         nestedError?.code ??
         (typeof errBody.error === "string" ? errBody.error : undefined) ??
@@ -232,8 +222,7 @@ export class ZayHttpClient {
         status: res.status,
         code,
         message,
-        requestId:
-          nestedError?.request_id ?? errBody.requestId ?? errBody.request_id ?? requestId,
+        requestId: nestedError?.request_id ?? errBody.requestId ?? errBody.request_id ?? requestId,
         details: nestedError?.details ?? errBody.details,
       });
     }

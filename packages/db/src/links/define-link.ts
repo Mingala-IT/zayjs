@@ -8,11 +8,7 @@ import {
   uniqueIndex,
   type PgTable,
 } from "drizzle-orm/pg-core";
-import type {
-  ModuleEntityDescriptor,
-  ModuleLinkDefinition,
-  ModuleLinkOptions,
-} from "@zay/types";
+import type { ModuleEntityDescriptor, ModuleLinkDefinition, ModuleLinkOptions } from "@zay/types";
 
 function sanitizeIdentifier(value: string): string {
   return value
@@ -53,8 +49,7 @@ export function defineLink(
     );
   }
 
-  const tableName =
-    options.tableName ?? `link_${left.entity}_${right.entity}`;
+  const tableName = options.tableName ?? `link_${left.entity}_${right.entity}`;
   const linkName = `${left.module}.${left.entity}<->${right.module}.${right.entity}`;
 
   const pivotTable = pgTable(

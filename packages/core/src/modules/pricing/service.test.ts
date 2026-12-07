@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
 import type { PricingRepository } from "@zay/db";
 import type { PriceDTO, PriceListDTO, PriceSetDTO } from "@zay/types";
+import { describe, expect, it, vi } from "vitest";
 import { PricingService } from "./service.js";
 
 function makePrice(overrides: Partial<PriceDTO> = {}): PriceDTO {
@@ -74,10 +74,14 @@ describe("PricingService", () => {
 
   it("matches currency case-insensitively and returns null calculatedAmount when currency is absent", async () => {
     const repo = makeRepo({
-      findPriceSetsByIds: vi.fn().mockResolvedValue([
-        makePriceSet("pset_usd", [makePrice({ currencyCode: "USD", amount: 2500 })]),
-        makePriceSet("pset_eur", [makePrice({ id: "prc_2", priceSetId: "pset_eur", currencyCode: "eur", amount: 2100 })]),
-      ]),
+      findPriceSetsByIds: vi
+        .fn()
+        .mockResolvedValue([
+          makePriceSet("pset_usd", [makePrice({ currencyCode: "USD", amount: 2500 })]),
+          makePriceSet("pset_eur", [
+            makePrice({ id: "prc_2", priceSetId: "pset_eur", currencyCode: "eur", amount: 2100 }),
+          ]),
+        ]),
     });
     const service = new PricingService(repo);
 
@@ -108,9 +112,15 @@ describe("PricingService", () => {
     });
     const service = new PricingService(repo);
 
-    const qty1 = (await service.calculatePrices(["pset_1"], { currencyCode: "usd", quantity: 1 })).get("pset_1");
-    const qty5 = (await service.calculatePrices(["pset_1"], { currencyCode: "usd", quantity: 5 })).get("pset_1");
-    const qty12 = (await service.calculatePrices(["pset_1"], { currencyCode: "usd", quantity: 12 })).get("pset_1");
+    const qty1 = (
+      await service.calculatePrices(["pset_1"], { currencyCode: "usd", quantity: 1 })
+    ).get("pset_1");
+    const qty5 = (
+      await service.calculatePrices(["pset_1"], { currencyCode: "usd", quantity: 5 })
+    ).get("pset_1");
+    const qty12 = (
+      await service.calculatePrices(["pset_1"], { currencyCode: "usd", quantity: 12 })
+    ).get("pset_1");
 
     expect(qty1?.calculatedAmount).toBe(1000);
     expect(qty5?.calculatedAmount).toBe(800);
@@ -121,9 +131,11 @@ describe("PricingService", () => {
     const salePrice = makePrice({ id: "prc_sale", priceListId: "plist_sale", amount: 750 });
     const overridePrice = makePrice({ id: "prc_ovr", priceListId: "plist_override", amount: 900 });
     const repo = makeRepo({
-      findPriceSetsByIds: vi.fn().mockResolvedValue([
-        makePriceSet("pset_1", [makePrice({ amount: 1000 }), salePrice, overridePrice]),
-      ]),
+      findPriceSetsByIds: vi
+        .fn()
+        .mockResolvedValue([
+          makePriceSet("pset_1", [makePrice({ amount: 1000 }), salePrice, overridePrice]),
+        ]),
       findActivePriceLists: vi.fn().mockResolvedValue([
         makePriceList({
           id: "plist_sale",
@@ -134,7 +146,9 @@ describe("PricingService", () => {
     });
     const service = new PricingService(repo);
 
-    const saleResult = (await service.calculatePrices(["pset_1"], { currencyCode: "usd" })).get("pset_1");
+    const saleResult = (await service.calculatePrices(["pset_1"], { currencyCode: "usd" })).get(
+      "pset_1",
+    );
     expect(saleResult).toMatchObject({
       calculatedAmount: 750,
       originalAmount: 1000,
@@ -150,7 +164,9 @@ describe("PricingService", () => {
       }),
     ]);
 
-    const overrideResult = (await service.calculatePrices(["pset_1"], { currencyCode: "usd" })).get("pset_1");
+    const overrideResult = (await service.calculatePrices(["pset_1"], { currencyCode: "usd" })).get(
+      "pset_1",
+    );
     expect(overrideResult).toMatchObject({
       calculatedAmount: 900,
       originalAmount: 900,
@@ -163,9 +179,9 @@ describe("PricingService", () => {
     const priceA = makePrice({ id: "prc_a", priceListId: "plist_a", amount: 850 });
     const priceB = makePrice({ id: "prc_b", priceListId: "plist_b", amount: 600 });
     const repo = makeRepo({
-      findPriceSetsByIds: vi.fn().mockResolvedValue([
-        makePriceSet("pset_1", [makePrice({ amount: 1000 }), priceA, priceB]),
-      ]),
+      findPriceSetsByIds: vi
+        .fn()
+        .mockResolvedValue([makePriceSet("pset_1", [makePrice({ amount: 1000 }), priceA, priceB])]),
       findActivePriceLists: vi.fn().mockResolvedValue([
         makePriceList({
           id: "plist_a",
@@ -181,7 +197,9 @@ describe("PricingService", () => {
     });
     const service = new PricingService(repo);
 
-    const result = (await service.calculatePrices(["pset_1"], { currencyCode: "usd" })).get("pset_1");
+    const result = (await service.calculatePrices(["pset_1"], { currencyCode: "usd" })).get(
+      "pset_1",
+    );
     expect(result?.calculatedAmount).toBe(600);
     expect(result?.priceListId).toBe("plist_b");
   });

@@ -1,9 +1,4 @@
-import type {
-  CronJobInfo,
-  CronQueueAdapter,
-  CronSchedulerLike,
-  QueueStatsDTO,
-} from "@zay/types";
+import type { CronJobInfo, CronQueueAdapter, CronSchedulerLike, QueueStatsDTO } from "@zay/types";
 
 export const LOCAL_CRON_QUEUE_NAME = "zay-cron";
 
@@ -168,11 +163,7 @@ export class CronScheduler implements CronSchedulerLike {
     this.adapter = adapter;
   }
 
-  schedule(
-    name: string,
-    expression: string,
-    handler: () => Promise<void> | void,
-  ): void {
+  schedule(name: string, expression: string, handler: () => Promise<void> | void): void {
     const pattern = normalizeCronPattern(expression);
     const job: RegisteredCronJob = { name, expression, pattern, handler };
     this.jobs.set(name, job);

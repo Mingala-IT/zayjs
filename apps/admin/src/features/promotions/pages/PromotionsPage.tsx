@@ -4,23 +4,11 @@ import { useEffect, useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { PermissionGate } from "@zay/admin-sdk";
 import type { PromotionDTO } from "@zay/types";
-import {
-  Badge,
-  Button,
-  Drawer,
-  Field,
-  Input,
-  PageHeader,
-  Select,
-  StatusBadge,
-} from "@zay/ui";
+import { Badge, Button, Drawer, Field, Input, PageHeader, Select, StatusBadge } from "@zay/ui";
 import { DataTable, type DataTableColumn } from "@/shared/components/DataTable";
 import { formatMinorAmount } from "@/shared/lib/format";
 import { usePromotionMutations, usePromotionsList } from "../hooks/usePromotions";
-import {
-  promotionFormSchema,
-  type PromotionFormValues,
-} from "../schemas/promotion.schema";
+import { promotionFormSchema, type PromotionFormValues } from "../schemas/promotion.schema";
 
 const VALUE_TYPE_OPTIONS = [
   { value: "percentage", label: "Percentage (%)" },
@@ -86,8 +74,7 @@ export function PromotionsPage() {
         code: vals.code,
         valueType: vals.valueType,
         value: vals.value,
-        currencyCode:
-          vals.valueType === "fixed" ? vals.currencyCode.toLowerCase() || "usd" : null,
+        currencyCode: vals.valueType === "fixed" ? vals.currencyCode.toLowerCase() || "usd" : null,
         status: vals.status,
         usageLimit: parsedLimit,
       },
@@ -143,11 +130,7 @@ export function PromotionsPage() {
       render: (p) => (
         <PermissionGate permission="products:write">
           <div className="flex items-center justify-end gap-1.5">
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => toggleMutation.mutate(p)}
-            >
+            <Button size="sm" variant="secondary" onClick={() => toggleMutation.mutate(p)}>
               {p.status === "active" ? "Pause" : "Activate"}
             </Button>
             <Button
@@ -160,11 +143,7 @@ export function PromotionsPage() {
             >
               Edit
             </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => deleteMutation.mutate(p.id)}
-            >
+            <Button size="sm" variant="ghost" onClick={() => deleteMutation.mutate(p.id)}>
               <Trash2 className="h-3.5 w-3.5 text-rose-500" />
             </Button>
           </div>
@@ -224,11 +203,7 @@ export function PromotionsPage() {
             <Button variant="secondary" onClick={() => setDrawerOpen(false)}>
               Cancel
             </Button>
-            <Button
-              type="submit"
-              form="promotion-form"
-              disabled={saveMutation.isPending}
-            >
+            <Button type="submit" form="promotion-form" disabled={saveMutation.isPending}>
               {saveMutation.isPending ? "Saving..." : editing ? "Save Changes" : "Create"}
             </Button>
           </>
@@ -240,16 +215,8 @@ export function PromotionsPage() {
           className="space-y-4"
           noValidate
         >
-          <Field
-            label="Promo Code"
-            required
-            error={form.formState.errors.code?.message}
-          >
-            <Input
-              {...form.register("code")}
-              placeholder="WELCOME15"
-              className="uppercase"
-            />
+          <Field label="Promo Code" required error={form.formState.errors.code?.message}>
+            <Input {...form.register("code")} placeholder="WELCOME15" className="uppercase" />
           </Field>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Discount Type">
@@ -293,12 +260,7 @@ export function PromotionsPage() {
               />
             </Field>
             <Field label="Usage Limit" hint="Leave empty for unlimited">
-              <Input
-                type="number"
-                min={1}
-                {...form.register("usageLimit")}
-                placeholder="100"
-              />
+              <Input type="number" min={1} {...form.register("usageLimit")} placeholder="100" />
             </Field>
           </div>
         </form>

@@ -174,10 +174,7 @@ export class PostgresPricingRepository implements PricingRepository {
   }
 
   async listPriceLists(): Promise<PriceListDTO[]> {
-    const rows = await this.db
-      .select()
-      .from(priceLists)
-      .where(isNull(priceLists.deletedAt));
+    const rows = await this.db.select().from(priceLists).where(isNull(priceLists.deletedAt));
     return this.hydratePriceLists(rows);
   }
 
@@ -224,10 +221,7 @@ export class PostgresPricingRepository implements PricingRepository {
     return hydrated[0]!;
   }
 
-  async updatePriceList(
-    id: string,
-    input: UpdatePriceListInput,
-  ): Promise<PriceListDTO | null> {
+  async updatePriceList(id: string, input: UpdatePriceListInput): Promise<PriceListDTO | null> {
     const values: Partial<typeof priceLists.$inferInsert> = {
       updatedAt: new Date(),
     };

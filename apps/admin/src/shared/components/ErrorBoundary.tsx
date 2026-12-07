@@ -35,15 +35,10 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
           <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-rose-50 text-rose-600">
             <AlertTriangle className="h-5 w-5" />
           </div>
-          <h2 className="mt-4 text-base font-semibold text-slate-900">
-            Something went wrong
-          </h2>
+          <h2 className="mt-4 text-base font-semibold text-slate-900">Something went wrong</h2>
           <p className="mt-1 text-xs text-slate-500">{this.state.error.message}</p>
           <div className="mt-5 flex justify-center">
-            <Button
-              variant="secondary"
-              onClick={() => this.setState({ error: null })}
-            >
+            <Button variant="secondary" onClick={() => this.setState({ error: null })}>
               <RotateCcw className="h-3.5 w-3.5" />
               Try Again
             </Button>

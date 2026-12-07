@@ -98,9 +98,7 @@ export class OrderService {
       .addEvent(orderId, {
         type: "order.return_requested",
         actor: actor ?? null,
-        message: input.reason
-          ? `Return requested: ${input.reason}`
-          : "Return requested",
+        message: input.reason ? `Return requested: ${input.reason}` : "Return requested",
         metadata: { returnId: orderReturn.id, refundAmount },
       })
       .catch(() => {});
@@ -112,11 +110,7 @@ export class OrderService {
     return this.repo.cancelReturn(orderId, returnId);
   }
 
-  async cancel(
-    orderId: string,
-    reason?: string,
-    actor?: string | null,
-  ): Promise<OrderDTO | null> {
+  async cancel(orderId: string, reason?: string, actor?: string | null): Promise<OrderDTO | null> {
     const updated = await this.repo.updateStatuses(orderId, {
       status: "canceled",
       fulfillmentStatus: "canceled",
@@ -143,11 +137,7 @@ export class OrderService {
     return this.repo.listEvents(orderId);
   }
 
-  async addNote(
-    orderId: string,
-    message: string,
-    actor?: string | null,
-  ): Promise<OrderEventDTO> {
+  async addNote(orderId: string, message: string, actor?: string | null): Promise<OrderEventDTO> {
     const order = await this.repo.findById(orderId);
     if (!order) throw new Error(`Order "${orderId}" not found`);
     const event = await this.repo.addEvent(orderId, {

@@ -1,9 +1,4 @@
-import type {
-  SearchDocument,
-  SearchProvider,
-  SearchQuery,
-  SearchResult,
-} from "@zay/types";
+import type { SearchDocument, SearchProvider, SearchQuery, SearchResult } from "@zay/types";
 
 /**
  * Built-in zero-dependency SearchProvider fallback.

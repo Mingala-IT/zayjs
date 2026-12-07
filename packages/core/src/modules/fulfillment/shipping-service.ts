@@ -1,24 +1,24 @@
 import {
-  stockLocationFulfillmentSetLink,
   type LinkRegistry,
   type ShippingOptionQuery,
   type ShippingRepository,
+  stockLocationFulfillmentSetLink,
 } from "@zay/db";
 import {
-  createFulfillmentSetSchema,
-  createServiceZoneSchema,
-  createShippingOptionSchema,
-  createShippingProfileSchema,
-  updateShippingOptionSchema,
   type CreateFulfillmentSetInput,
   type CreateServiceZoneInput,
   type CreateShippingOptionInput,
   type CreateShippingProfileInput,
+  createFulfillmentSetSchema,
+  createServiceZoneSchema,
+  createShippingOptionSchema,
+  createShippingProfileSchema,
   type FulfillmentSetDTO,
   type ServiceZoneDTO,
   type ShippingOptionDTO,
   type ShippingProfileDTO,
   type UpdateShippingOptionInput,
+  updateShippingOptionSchema,
 } from "@zay/types";
 
 export class ShippingService {
@@ -51,11 +51,7 @@ export class ShippingService {
     const parsed = createFulfillmentSetSchema.parse(rawInput);
     const fset = await this.repo.createFulfillmentSet(parsed);
     if (stockLocationId && this.linkRegistry) {
-      await this.linkRegistry.createLink(
-        stockLocationFulfillmentSetLink,
-        stockLocationId,
-        fset.id,
-      );
+      await this.linkRegistry.createLink(stockLocationFulfillmentSetLink, stockLocationId, fset.id);
     }
     return fset;
   }

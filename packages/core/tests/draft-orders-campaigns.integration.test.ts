@@ -35,7 +35,9 @@ describe("Catalog Extensions, Campaigns, Draft Orders & Order Edits", () => {
       body: JSON.stringify({ value: "Organic" }),
     });
     expect(tagRes.status).toBe(201);
-    const { data: { product_tag } } = (await tagRes.json()) as {
+    const {
+      data: { product_tag },
+    } = (await tagRes.json()) as {
       data: { product_tag: { id: string } };
     };
 
@@ -154,18 +156,17 @@ describe("Catalog Extensions, Campaigns, Draft Orders & Order Edits", () => {
       }),
     });
     expect(draftRes.status).toBe(201);
-    const { data: { draft_order } } = (await draftRes.json()) as {
+    const {
+      data: { draft_order },
+    } = (await draftRes.json()) as {
       data: { draft_order: { id: string; total: number } };
     };
     expect(draft_order.total).toBe(12500);
 
-    const convertRes = await kernel.app.request(
-      `/admin/draft-orders/${draft_order.id}/convert`,
-      {
-        method: "POST",
-        headers: { "x-test-role": "super_admin" },
-      },
-    );
+    const convertRes = await kernel.app.request(`/admin/draft-orders/${draft_order.id}/convert`, {
+      method: "POST",
+      headers: { "x-test-role": "super_admin" },
+    });
     expect(convertRes.status).toBe(201);
     const { data: converted } = (await convertRes.json()) as {
       data: {
@@ -177,18 +178,13 @@ describe("Catalog Extensions, Campaigns, Draft Orders & Order Edits", () => {
     expect(converted.draft_order.orderId).toBe(converted.order.id);
 
     // Apply post-checkout Order Edit
-    const editRes = await kernel.app.request(
-      `/admin/orders/${converted.order.id}/edits`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-test-role": "super_admin" },
-        body: JSON.stringify({
-          actions: [
-            { type: "item_add", title: "Gift Wrap", unitPrice: 500, quantity: 1 },
-          ],
-        }),
-      },
-    );
+    const editRes = await kernel.app.request(`/admin/orders/${converted.order.id}/edits`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-test-role": "super_admin" },
+      body: JSON.stringify({
+        actions: [{ type: "item_add", title: "Gift Wrap", unitPrice: 500, quantity: 1 }],
+      }),
+    });
     expect(editRes.status).toBe(201);
     const { data: editBody } = (await editRes.json()) as {
       data: { order_change: { status: string; differenceAmount: number } };

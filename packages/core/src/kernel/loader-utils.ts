@@ -15,9 +15,7 @@ export function normalizeRoutePath(basePath: string): string {
 /**
  * Normalizes array or record dependency declarations into a `{ [name]: semverRange }` map.
  */
-export function normalizeDependencies(
-  dependencies?: DependencySpec,
-): Record<string, string> {
+export function normalizeDependencies(dependencies?: DependencySpec): Record<string, string> {
   if (!dependencies) return {};
   if (Array.isArray(dependencies)) {
     const normalized: Record<string, string> = {};

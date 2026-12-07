@@ -6,18 +6,18 @@ import type {
 } from "@zay/db";
 import {
   adjustInventoryLevelSchema,
-  createInventoryItemSchema,
-  createReservationSchema,
-  upsertInventoryLevelSchema,
   type CreateInventoryItemInput,
   type CreateReservationInput,
+  createInventoryItemSchema,
+  createReservationSchema,
   type EventBusLike,
   type InventoryItemDTO,
   type InventoryLevelDTO,
   type ReservationItemDTO,
   type UpsertInventoryLevelInput,
+  upsertInventoryLevelSchema,
 } from "@zay/types";
-import { createStep, stepResponse } from "../../workflow/engine.js";
+import { createStep, stepResponse } from "#workflow/engine";
 
 export class InventoryService {
   constructor(
@@ -70,9 +70,7 @@ export class InventoryService {
     return this.repo.listReservations(filters);
   }
 
-  async createReservation(
-    rawInput: CreateReservationInput,
-  ): Promise<ReservationItemDTO> {
+  async createReservation(rawInput: CreateReservationInput): Promise<ReservationItemDTO> {
     const parsed = createReservationSchema.parse(rawInput);
     const reservation = await this.repo.createReservation(parsed);
     await this.events?.emit("inventory.reserved", {
@@ -101,9 +99,7 @@ export class InventoryService {
     return this.repo.restoreShipmentStock(input);
   }
 
-  async allocateAndReserve(
-    inputs: AllocateReservationItemInput[],
-  ): Promise<ReservationItemDTO[]> {
+  async allocateAndReserve(inputs: AllocateReservationItemInput[]): Promise<ReservationItemDTO[]> {
     const created = await this.repo.allocateAndReserve(inputs);
     for (const res of created) {
       await this.events?.emit("inventory.reserved", {

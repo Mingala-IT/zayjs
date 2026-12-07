@@ -98,18 +98,15 @@ describe("Operations (Staff Invites, Tax Regions, Shipping Zones)", () => {
     } = (await regRes.json()) as { data: { tax_region: { id: string } } };
 
     // Add 0% zero-rated override for a specific product
-    const rateRes = await kernel.app.request(
-      `/admin/tax-regions/${tax_region.id}/rates`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-test-role": "super_admin" },
-        body: JSON.stringify({
-          name: "Zero-Rated Essentials",
-          rate: 0,
-          rules: [{ reference: "product", referenceId: "item_exempt" }],
-        }),
-      },
-    );
+    const rateRes = await kernel.app.request(`/admin/tax-regions/${tax_region.id}/rates`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-test-role": "super_admin" },
+      body: JSON.stringify({
+        name: "Zero-Rated Essentials",
+        rate: 0,
+        rules: [{ reference: "product", referenceId: "item_exempt" }],
+      }),
+    });
     expect(rateRes.status).toBe(201);
 
     const taxProvider = kernel.providers.get("tax");

@@ -133,10 +133,7 @@ export function createAdminNamespace(client: ZayHttpClient) {
 
     collections: {
       list(options?: ZayRequestOptions) {
-        return client.get<{ collections: ProductCollectionDTO[] }>(
-          "/admin/collections",
-          options,
-        );
+        return client.get<{ collections: ProductCollectionDTO[] }>("/admin/collections", options);
       },
 
       create(payload: CreateProductCollectionInput, options?: ZayRequestOptions) {
@@ -191,10 +188,7 @@ export function createAdminNamespace(client: ZayHttpClient) {
       },
 
       retrieve(id: string, options?: ZayRequestOptions) {
-        return client.get<{ order: OrderDTO }>(
-          `/admin/orders/${encodeURIComponent(id)}`,
-          options,
-        );
+        return client.get<{ order: OrderDTO }>(`/admin/orders/${encodeURIComponent(id)}`, options);
       },
 
       capturePayment(id: string, options?: ZayRequestOptions) {
@@ -244,11 +238,7 @@ export function createAdminNamespace(client: ZayHttpClient) {
         );
       },
 
-      cancelExchange(
-        orderId: string,
-        exchangeId: string,
-        options?: ZayRequestOptions,
-      ) {
+      cancelExchange(orderId: string, exchangeId: string, options?: ZayRequestOptions) {
         return client.post<{ exchange: OrderExchangeDTO }>(
           `/admin/orders/${encodeURIComponent(orderId)}/exchanges/${encodeURIComponent(exchangeId)}/cancel`,
           undefined,
@@ -263,11 +253,7 @@ export function createAdminNamespace(client: ZayHttpClient) {
         );
       },
 
-      createClaim(
-        orderId: string,
-        payload: CreateOrderClaimInput,
-        options?: ZayRequestOptions,
-      ) {
+      createClaim(orderId: string, payload: CreateOrderClaimInput, options?: ZayRequestOptions) {
         return client.post<{ claim: OrderClaimDTO }>(
           `/admin/orders/${encodeURIComponent(orderId)}/claims`,
           payload,
@@ -291,18 +277,11 @@ export function createAdminNamespace(client: ZayHttpClient) {
 
     draftOrders: {
       list(options?: ZayRequestOptions) {
-        return client.get<{ draft_orders: DraftOrderDTO[] }>(
-          "/admin/draft-orders",
-          options,
-        );
+        return client.get<{ draft_orders: DraftOrderDTO[] }>("/admin/draft-orders", options);
       },
 
       create(payload: CreateDraftOrderInput, options?: ZayRequestOptions) {
-        return client.post<{ draft_order: DraftOrderDTO }>(
-          "/admin/draft-orders",
-          payload,
-          options,
-        );
+        return client.post<{ draft_order: DraftOrderDTO }>("/admin/draft-orders", payload, options);
       },
 
       complete(id: string, options?: ZayRequestOptions) {
@@ -319,13 +298,10 @@ export function createAdminNamespace(client: ZayHttpClient) {
         params: { q?: string; limit?: number; offset?: number } = {},
         options?: ZayRequestOptions,
       ) {
-        return client.get<{ customers: CustomerDTO[]; count: number }>(
-          "/admin/customers",
-          {
-            ...options,
-            query: { ...params, ...options?.query },
-          },
-        );
+        return client.get<{ customers: CustomerDTO[]; count: number }>("/admin/customers", {
+          ...options,
+          query: { ...params, ...options?.query },
+        });
       },
 
       retrieve(id: string, options?: ZayRequestOptions) {
@@ -336,11 +312,7 @@ export function createAdminNamespace(client: ZayHttpClient) {
       },
 
       create(payload: CreateCustomerInput, options?: ZayRequestOptions) {
-        return client.post<{ customer: CustomerDTO }>(
-          "/admin/customers",
-          payload,
-          options,
-        );
+        return client.post<{ customer: CustomerDTO }>("/admin/customers", payload, options);
       },
 
       update(id: string, payload: UpdateCustomerInput, options?: ZayRequestOptions) {
@@ -420,11 +392,7 @@ export function createAdminNamespace(client: ZayHttpClient) {
       },
 
       create(payload: CreatePromotionInput, options?: ZayRequestOptions) {
-        return client.post<{ promotion: PromotionDTO }>(
-          "/admin/promotions",
-          payload,
-          options,
-        );
+        return client.post<{ promotion: PromotionDTO }>("/admin/promotions", payload, options);
       },
 
       update(id: string, payload: UpdatePromotionInput, options?: ZayRequestOptions) {
@@ -449,11 +417,7 @@ export function createAdminNamespace(client: ZayHttpClient) {
       },
 
       create(payload: CreatePriceListInput, options?: ZayRequestOptions) {
-        return client.post<{ price_list: PriceListDTO }>(
-          "/admin/price-lists",
-          payload,
-          options,
-        );
+        return client.post<{ price_list: PriceListDTO }>("/admin/price-lists", payload, options);
       },
     },
 
@@ -469,10 +433,7 @@ export function createAdminNamespace(client: ZayHttpClient) {
 
     salesChannels: {
       list(options?: ZayRequestOptions) {
-        return client.get<{ sales_channels: SalesChannelDTO[] }>(
-          "/admin/sales-channels",
-          options,
-        );
+        return client.get<{ sales_channels: SalesChannelDTO[] }>("/admin/sales-channels", options);
       },
 
       create(payload: CreateSalesChannelInput, options?: ZayRequestOptions) {
@@ -507,10 +468,7 @@ export function createAdminNamespace(client: ZayHttpClient) {
         );
       },
 
-      createFulfillmentSet(
-        payload: CreateFulfillmentSetInput,
-        options?: ZayRequestOptions,
-      ) {
+      createFulfillmentSet(payload: CreateFulfillmentSetInput, options?: ZayRequestOptions) {
         return client.post<{ fulfillment_set: FulfillmentSetDTO }>(
           "/admin/fulfillment-sets",
           payload,
@@ -552,18 +510,10 @@ export function createAdminNamespace(client: ZayHttpClient) {
       },
 
       createRegion(payload: CreateTaxRegionInput, options?: ZayRequestOptions) {
-        return client.post<{ tax_region: TaxRegionDTO }>(
-          "/admin/tax-regions",
-          payload,
-          options,
-        );
+        return client.post<{ tax_region: TaxRegionDTO }>("/admin/tax-regions", payload, options);
       },
 
-      createRate(
-        regionId: string,
-        payload: CreateTaxRateInput,
-        options?: ZayRequestOptions,
-      ) {
+      createRate(regionId: string, payload: CreateTaxRateInput, options?: ZayRequestOptions) {
         return client.post<{ tax_rate: TaxRateDTO }>(
           `/admin/tax-regions/${encodeURIComponent(regionId)}/rates`,
           payload,
@@ -574,17 +524,10 @@ export function createAdminNamespace(client: ZayHttpClient) {
 
     users: {
       list(options?: ZayRequestOptions) {
-        return client.get<{ users: StaffUserDTO[]; count: number }>(
-          "/admin/users",
-          options,
-        );
+        return client.get<{ users: StaffUserDTO[]; count: number }>("/admin/users", options);
       },
 
-      updateRoles(
-        userId: string,
-        payload: UpdateUserRolesInput,
-        options?: ZayRequestOptions,
-      ) {
+      updateRoles(userId: string, payload: UpdateUserRolesInput, options?: ZayRequestOptions) {
         return client.patch<{ user: StaffUserDTO }>(
           `/admin/users/${encodeURIComponent(userId)}/roles`,
           payload,
@@ -595,18 +538,11 @@ export function createAdminNamespace(client: ZayHttpClient) {
 
     invites: {
       list(options?: ZayRequestOptions) {
-        return client.get<{ invites: StaffInviteDTO[]; count: number }>(
-          "/admin/invites",
-          options,
-        );
+        return client.get<{ invites: StaffInviteDTO[]; count: number }>("/admin/invites", options);
       },
 
       create(payload: CreateInviteInput, options?: ZayRequestOptions) {
-        return client.post<{ invite: StaffInviteDTO }>(
-          "/admin/invites",
-          payload,
-          options,
-        );
+        return client.post<{ invite: StaffInviteDTO }>("/admin/invites", payload, options);
       },
 
       delete(id: string, options?: ZayRequestOptions) {
@@ -644,11 +580,7 @@ export function createAdminNamespace(client: ZayHttpClient) {
       },
 
       create(payload: CreateWebhookInput, options?: ZayRequestOptions) {
-        return client.post<{ webhook: WebhookEndpointDTO }>(
-          "/admin/webhooks",
-          payload,
-          options,
-        );
+        return client.post<{ webhook: WebhookEndpointDTO }>("/admin/webhooks", payload, options);
       },
 
       delete(id: string, options?: ZayRequestOptions) {
@@ -739,11 +671,7 @@ export function createAdminNamespace(client: ZayHttpClient) {
       },
 
       updateStore(payload: UpdateStoreInput, options?: ZayRequestOptions) {
-        return client.patch<{ store: StoreSettingsDTO }>(
-          "/admin/store",
-          payload,
-          options,
-        );
+        return client.patch<{ store: StoreSettingsDTO }>("/admin/store", payload, options);
       },
     },
 

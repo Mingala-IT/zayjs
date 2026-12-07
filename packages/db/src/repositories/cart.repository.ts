@@ -77,10 +77,7 @@ export class PostgresCartRepository implements CartRepository {
   private async hydrate(row: typeof carts.$inferSelect): Promise<RawCartRecord> {
     const [items, shippingRows] = await Promise.all([
       this.db.select().from(cartLineItems).where(eq(cartLineItems.cartId, row.id)),
-      this.db
-        .select()
-        .from(cartShippingMethods)
-        .where(eq(cartShippingMethods.cartId, row.id)),
+      this.db.select().from(cartShippingMethods).where(eq(cartShippingMethods.cartId, row.id)),
     ]);
 
     return {
@@ -177,9 +174,7 @@ export class PostgresCartRepository implements CartRepository {
     const existing = await this.db
       .select()
       .from(cartLineItems)
-      .where(
-        and(eq(cartLineItems.cartId, cartId), eq(cartLineItems.variantId, input.variantId)),
-      )
+      .where(and(eq(cartLineItems.cartId, cartId), eq(cartLineItems.variantId, input.variantId)))
       .limit(1);
 
     if (existing[0]) {
@@ -238,9 +233,7 @@ export class PostgresCartRepository implements CartRepository {
     cartId: string,
     input: { providerId: string; name: string; amount: number },
   ): Promise<CartShippingMethodDTO> {
-    await this.db
-      .delete(cartShippingMethods)
-      .where(eq(cartShippingMethods.cartId, cartId));
+    await this.db.delete(cartShippingMethods).where(eq(cartShippingMethods.cartId, cartId));
 
     const [inserted] = await this.db
       .insert(cartShippingMethods)

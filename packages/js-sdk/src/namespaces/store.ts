@@ -57,10 +57,7 @@ export function createStoreNamespace(client: ZayHttpClient) {
 
     collections: {
       list(options?: ZayRequestOptions) {
-        return client.get<{ collections: ProductCollectionDTO[] }>(
-          "/store/collections",
-          options,
-        );
+        return client.get<{ collections: ProductCollectionDTO[] }>("/store/collections", options);
       },
     },
 
@@ -99,21 +96,14 @@ export function createStoreNamespace(client: ZayHttpClient) {
         });
       },
 
-      retrieve(
-        id: string,
-        params: { currencyCode?: string } = {},
-        options?: ZayRequestOptions,
-      ) {
-        return client.get<{ product: ProductDTO }>(
-          `/store/products/${encodeURIComponent(id)}`,
-          {
-            ...options,
-            query: {
-              currency_code: params.currencyCode,
-              ...options?.query,
-            },
+      retrieve(id: string, params: { currencyCode?: string } = {}, options?: ZayRequestOptions) {
+        return client.get<{ product: ProductDTO }>(`/store/products/${encodeURIComponent(id)}`, {
+          ...options,
+          query: {
+            currency_code: params.currencyCode,
+            ...options?.query,
           },
-        );
+        });
       },
     },
 
@@ -184,17 +174,10 @@ export function createStoreNamespace(client: ZayHttpClient) {
       },
 
       retrieve(cartId: string, options?: ZayRequestOptions) {
-        return client.get<{ cart: CartDTO }>(
-          `/store/carts/${encodeURIComponent(cartId)}`,
-          options,
-        );
+        return client.get<{ cart: CartDTO }>(`/store/carts/${encodeURIComponent(cartId)}`, options);
       },
 
-      update(
-        cartId: string,
-        payload: UpdateCartInput,
-        options?: ZayRequestOptions,
-      ) {
+      update(cartId: string, payload: UpdateCartInput, options?: ZayRequestOptions) {
         return client.patch<{ cart: CartDTO }>(
           `/store/carts/${encodeURIComponent(cartId)}`,
           payload,
@@ -227,22 +210,14 @@ export function createStoreNamespace(client: ZayHttpClient) {
         );
       },
 
-      removeLineItem(
-        cartId: string,
-        lineId: string,
-        options?: ZayRequestOptions,
-      ) {
+      removeLineItem(cartId: string, lineId: string, options?: ZayRequestOptions) {
         return client.delete<{ cart: CartDTO }>(
           `/store/carts/${encodeURIComponent(cartId)}/line-items/${encodeURIComponent(lineId)}`,
           options,
         );
       },
 
-      applyPromotion(
-        cartId: string,
-        payload: { code: string },
-        options?: ZayRequestOptions,
-      ) {
+      applyPromotion(cartId: string, payload: { code: string }, options?: ZayRequestOptions) {
         return client.post<{ cart: CartDTO }>(
           `/store/carts/${encodeURIComponent(cartId)}/promotions`,
           payload,
@@ -289,17 +264,11 @@ export function createStoreNamespace(client: ZayHttpClient) {
 
     orders: {
       listMine(options?: ZayRequestOptions) {
-        return client.get<{ orders: OrderDTO[]; count: number }>(
-          "/store/orders",
-          options,
-        );
+        return client.get<{ orders: OrderDTO[]; count: number }>("/store/orders", options);
       },
 
       retrieve(id: string, options?: ZayRequestOptions) {
-        return client.get<{ order: OrderDTO }>(
-          `/store/orders/${encodeURIComponent(id)}`,
-          options,
-        );
+        return client.get<{ order: OrderDTO }>(`/store/orders/${encodeURIComponent(id)}`, options);
       },
     },
 
@@ -309,11 +278,7 @@ export function createStoreNamespace(client: ZayHttpClient) {
       },
 
       updateMe(payload: UpdateCustomerInput, options?: ZayRequestOptions) {
-        return client.patch<{ customer: CustomerDTO }>(
-          "/store/customers/me",
-          payload,
-          options,
-        );
+        return client.patch<{ customer: CustomerDTO }>("/store/customers/me", payload, options);
       },
 
       addAddress(payload: CreateCustomerAddressInput, options?: ZayRequestOptions) {

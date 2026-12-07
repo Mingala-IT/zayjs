@@ -1,17 +1,5 @@
-import {
-  boolean,
-  index,
-  integer,
-  jsonb,
-  pgTable,
-  text,
-  timestamp,
-} from "drizzle-orm/pg-core";
-import type {
-  CheckoutAddressDTO,
-  FulfillmentItemSnapshot,
-  GeoZoneDTO,
-} from "@zay/types";
+import { boolean, index, integer, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import type { CheckoutAddressDTO, FulfillmentItemSnapshot, GeoZoneDTO } from "@zay/types";
 
 export const fulfillments = pgTable("fulfillment", {
   id: text("id").primaryKey(),
@@ -65,10 +53,9 @@ export const shippingOptions = pgTable(
     serviceZoneId: text("service_zone_id")
       .notNull()
       .references(() => serviceZones.id, { onDelete: "cascade" }),
-    shippingProfileId: text("shipping_profile_id").references(
-      () => shippingProfiles.id,
-      { onDelete: "set null" },
-    ),
+    shippingProfileId: text("shipping_profile_id").references(() => shippingProfiles.id, {
+      onDelete: "set null",
+    }),
     providerId: text("provider_id").notNull().default("flat-rate"),
     name: text("name").notNull(),
     priceType: text("price_type").notNull().default("flat"),

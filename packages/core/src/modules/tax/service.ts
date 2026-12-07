@@ -1,11 +1,9 @@
 import type { TaxRepository } from "@zay/db";
 import {
-  createTaxRateSchema,
-  createTaxRegionSchema,
-  updateTaxRateSchema,
-  updateTaxRegionSchema,
   type CreateTaxRateInput,
   type CreateTaxRegionInput,
+  createTaxRateSchema,
+  createTaxRegionSchema,
   type TaxCalculationInput,
   type TaxCalculationResult,
   type TaxProvider,
@@ -13,6 +11,8 @@ import {
   type TaxRegionDTO,
   type UpdateTaxRateInput,
   type UpdateTaxRegionInput,
+  updateTaxRateSchema,
+  updateTaxRegionSchema,
 } from "@zay/types";
 
 export class TaxService {
@@ -38,10 +38,7 @@ export class TaxService {
     return this.repo.createRegion(parsed);
   }
 
-  updateRegion(
-    id: string,
-    rawInput: UpdateTaxRegionInput,
-  ): Promise<TaxRegionDTO | null> {
+  updateRegion(id: string, rawInput: UpdateTaxRegionInput): Promise<TaxRegionDTO | null> {
     const parsed = updateTaxRegionSchema.parse(rawInput);
     return this.repo.updateRegion(id, parsed);
   }
@@ -50,20 +47,14 @@ export class TaxService {
     return this.repo.deleteRegion(id);
   }
 
-  async createRate(
-    regionId: string,
-    rawInput: CreateTaxRateInput,
-  ): Promise<TaxRateDTO> {
+  async createRate(regionId: string, rawInput: CreateTaxRateInput): Promise<TaxRateDTO> {
     const region = await this.repo.findRegionById(regionId);
     if (!region) throw new Error(`Tax region "${regionId}" not found`);
     const parsed = createTaxRateSchema.parse(rawInput);
     return this.repo.createRate(regionId, parsed);
   }
 
-  updateRate(
-    rateId: string,
-    rawInput: UpdateTaxRateInput,
-  ): Promise<TaxRateDTO | null> {
+  updateRate(rateId: string, rawInput: UpdateTaxRateInput): Promise<TaxRateDTO | null> {
     const parsed = updateTaxRateSchema.parse(rawInput);
     return this.repo.updateRate(rateId, parsed);
   }
@@ -85,9 +76,7 @@ export class DatabaseTaxProvider implements TaxProvider {
     private readonly fallback: TaxProvider,
   ) {}
 
-  async calculateTaxLines(
-    input: TaxCalculationInput,
-  ): Promise<TaxCalculationResult> {
+  async calculateTaxLines(input: TaxCalculationInput): Promise<TaxCalculationResult> {
     const countryCode = input.countryCode?.toLowerCase();
     if (!countryCode) {
       return this.fallback.calculateTaxLines(input);
@@ -109,8 +98,7 @@ export class DatabaseTaxProvider implements TaxProvider {
           !r.isDefault &&
           r.rules.some(
             (rule) =>
-              rule.referenceId === item.id ||
-              (item.taxCode && rule.referenceId === item.taxCode),
+              rule.referenceId === item.id || (item.taxCode && rule.referenceId === item.taxCode),
           ),
       );
       const effectivePct = override ? override.rate : defaultRatePct;
@@ -137,8 +125,7 @@ export class DatabaseTaxProvider implements TaxProvider {
           : Math.round(shippingBase * shippingRateDecimal)
         : 0;
 
-    const totalTaxAmount =
-      lines.reduce((sum, l) => sum + l.amount, 0) + shippingTaxAmount;
+    const totalTaxAmount = lines.reduce((sum, l) => sum + l.amount, 0) + shippingTaxAmount;
 
     return { lines, shippingTaxAmount, totalTaxAmount };
   }

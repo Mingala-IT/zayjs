@@ -12,20 +12,14 @@ import {
   CustomersPage,
 } from "@/features/customers/pages/CustomersPages";
 import { DashboardPage } from "@/features/dashboard/pages/DashboardPage";
-import {
-  InventoryPage,
-  ReservationsPage,
-} from "@/features/inventory/pages/InventoryPages";
+import { InventoryPage, ReservationsPage } from "@/features/inventory/pages/InventoryPages";
 import { isStoreOnboardingCompleted } from "@/features/onboarding/constants/onboarding.constants";
 import { OnboardingPage } from "@/features/onboarding/pages/OnboardingPage";
 import { useStoreSettings } from "@/features/settings/hooks/useSettings";
 import { DraftOrdersPage } from "@/features/orders/pages/DraftOrdersPage";
 import { OrderDetailPage } from "@/features/orders/pages/OrderDetailPage";
 import { OrdersPage } from "@/features/orders/pages/OrdersPage";
-import {
-  PriceListDetailPage,
-  PriceListsPage,
-} from "@/features/price-lists/pages/PriceListsPages";
+import { PriceListDetailPage, PriceListsPage } from "@/features/price-lists/pages/PriceListsPages";
 import {
   CategoriesPage,
   CollectionsPage,
@@ -117,53 +111,44 @@ export function AdminRouter() {
 
         <Route element={<RequireOnboarding />}>
           <Route element={<AppShell />}>
-          <Route path="/" element={<DashboardPage />} />
+            <Route path="/" element={<DashboardPage />} />
 
-          <Route path="/orders" element={<OrdersPage />} />
-          <Route path="/orders/drafts" element={<DraftOrdersPage />} />
-          <Route path="/orders/:id" element={<OrderDetailPage />} />
+            <Route path="/orders" element={<OrdersPage />} />
+            <Route path="/orders/drafts" element={<DraftOrdersPage />} />
+            <Route path="/orders/:id" element={<OrderDetailPage />} />
 
-          <Route path="/products" element={<ProductsPage />} />
-          <Route path="/products/collections" element={<CollectionsPage />} />
-          <Route path="/products/categories" element={<CategoriesPage />} />
-          <Route path="/products/:id" element={<ProductDetailPage />} />
+            <Route path="/products" element={<ProductsPage />} />
+            <Route path="/products/collections" element={<CollectionsPage />} />
+            <Route path="/products/categories" element={<CategoriesPage />} />
+            <Route path="/products/:id" element={<ProductDetailPage />} />
 
-          <Route path="/inventory" element={<InventoryPage />} />
-          <Route path="/inventory/reservations" element={<ReservationsPage />} />
+            <Route path="/inventory" element={<InventoryPage />} />
+            <Route path="/inventory/reservations" element={<ReservationsPage />} />
 
-          <Route path="/customers" element={<CustomersPage />} />
-          <Route path="/customers/groups" element={<CustomerGroupsPage />} />
-          <Route path="/customers/:id" element={<CustomerDetailPage />} />
+            <Route path="/customers" element={<CustomersPage />} />
+            <Route path="/customers/groups" element={<CustomerGroupsPage />} />
+            <Route path="/customers/:id" element={<CustomerDetailPage />} />
 
-          <Route path="/promotions" element={<PromotionsPage />} />
-          <Route path="/promotions/campaigns" element={<CampaignsPage />} />
-          <Route path="/price-lists" element={<PriceListsPage />} />
-          <Route path="/price-lists/:id" element={<PriceListDetailPage />} />
+            <Route path="/promotions" element={<PromotionsPage />} />
+            <Route path="/promotions/campaigns" element={<CampaignsPage />} />
+            <Route path="/price-lists" element={<PriceListsPage />} />
+            <Route path="/price-lists/:id" element={<PriceListDetailPage />} />
 
-          <Route
-            path="/settings"
-            element={<Navigate to="/settings/store" replace />}
-          />
-          <Route path="/settings/store" element={<StoreSettingsPage />} />
-          <Route path="/settings/regions" element={<RegionsSettingsPage />} />
-          <Route path="/settings/taxes" element={<TaxSettingsPage />} />
-          <Route
-            path="/settings/product-types"
-            element={<CatalogTaxonomySettingsPage />}
-          />
-          <Route path="/settings/reasons" element={<ReturnAndRefundReasonsPage />} />
-          <Route
-            path="/settings/sales-channels"
-            element={<SalesChannelsSettingsPage />}
-          />
-          <Route path="/settings/locations" element={<LocationsSettingsPage />} />
-          <Route path="/settings/shipping" element={<ShippingSettingsPage />} />
-          <Route path="/settings/users" element={<UsersSettingsPage />} />
-          <Route path="/settings/roles" element={<RolesSettingsPage />} />
-          <Route path="/settings/api-keys" element={<ApiKeysSettingsPage />} />
-          <Route path="/settings/webhooks" element={<WebhooksSettingsPage />} />
-          <Route path="/settings/workflows" element={<WorkflowExecutionsPage />} />
-          <Route path="/settings/plugins" element={<PluginsSettingsPage />} />
+            <Route path="/settings" element={<Navigate to="/settings/store" replace />} />
+            <Route path="/settings/store" element={<StoreSettingsPage />} />
+            <Route path="/settings/regions" element={<RegionsSettingsPage />} />
+            <Route path="/settings/taxes" element={<TaxSettingsPage />} />
+            <Route path="/settings/product-types" element={<CatalogTaxonomySettingsPage />} />
+            <Route path="/settings/reasons" element={<ReturnAndRefundReasonsPage />} />
+            <Route path="/settings/sales-channels" element={<SalesChannelsSettingsPage />} />
+            <Route path="/settings/locations" element={<LocationsSettingsPage />} />
+            <Route path="/settings/shipping" element={<ShippingSettingsPage />} />
+            <Route path="/settings/users" element={<UsersSettingsPage />} />
+            <Route path="/settings/roles" element={<RolesSettingsPage />} />
+            <Route path="/settings/api-keys" element={<ApiKeysSettingsPage />} />
+            <Route path="/settings/webhooks" element={<WebhooksSettingsPage />} />
+            <Route path="/settings/workflows" element={<WorkflowExecutionsPage />} />
+            <Route path="/settings/plugins" element={<PluginsSettingsPage />} />
 
             {pluginRoutes.map((route) => {
               const Component = route.component;

@@ -1,8 +1,8 @@
+import { defineModule, type ModuleDatabaseAccess } from "@zay/module-sdk";
+import { integer, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { integer, pgTable, text, timestamp } from "drizzle-orm/pg-core";
-import { defineModule, type ModuleDatabaseAccess } from "@zay/module-sdk";
 import { applyModuleMigrations } from "../src/kernel/module-loader.js";
 import { requirePermission, type ZayHonoEnv } from "../src/rbac/middleware.js";
 import { createTestDbClient, createTestZayKernel } from "./helpers/test-db.js";
@@ -156,28 +156,21 @@ describe("Custom Module System Real PostgreSQL (PGlite) Integration", () => {
             const reservation = await svc.createReservation(body);
             return c.json({ reservation }, 201);
           } catch (err) {
-            return c.json(
-              { error: err instanceof Error ? err.message : String(err) },
-              400,
-            );
+            return c.json({ error: err instanceof Error ? err.message : String(err) }, 400);
           }
         });
         ctx.mountStoreRouter("restaurant", storeRouter);
 
         const adminRouter = new Hono<ZayHonoEnv>();
-        adminRouter.post(
-          "/tables",
-          requirePermission(ctx.rbac, "restaurant:write"),
-          async (c) => {
-            const body = (await c.req.json()) as {
-              id: string;
-              code: string;
-              seats: number;
-            };
-            const table = await svc.addTable(body);
-            return c.json({ table }, 201);
-          },
-        );
+        adminRouter.post("/tables", requirePermission(ctx.rbac, "restaurant:write"), async (c) => {
+          const body = (await c.req.json()) as {
+            id: string;
+            code: string;
+            seats: number;
+          };
+          const table = await svc.addTable(body);
+          return c.json({ table }, 201);
+        });
         ctx.mountAdminRouter("restaurant", adminRouter);
       },
     });

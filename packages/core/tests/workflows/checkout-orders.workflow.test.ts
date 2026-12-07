@@ -1,13 +1,6 @@
+import { salesChannelStockLocationLink, variantInventoryItemLink } from "@zay/db";
+import type { CartDTO, OrderDTO, PaymentProvider } from "@zay/types";
 import { describe, expect, it } from "vitest";
-import {
-  salesChannelStockLocationLink,
-  variantInventoryItemLink,
-} from "@zay/db";
-import type {
-  CartDTO,
-  OrderDTO,
-  PaymentProvider,
-} from "@zay/types";
 import { createTestZayKernel } from "../helpers/test-db.js";
 
 function createTestKernel() {
@@ -42,11 +35,7 @@ describe("Checkout & Orders (Carts, Promotions, Fulfillment, Refunds)", () => {
     const warehouse = await kernel.modules.stockLocation.create({
       name: "US East WH",
     });
-    await kernel.linkRegistry.createLink(
-      salesChannelStockLocationLink,
-      channel.id,
-      warehouse.id,
-    );
+    await kernel.linkRegistry.createLink(salesChannelStockLocationLink, channel.id, warehouse.id);
 
     const prodWf = await kernel.workflows.execute(kernel.createProductsWorkflow, {
       title: "Zay Studio Hoodie",
@@ -70,11 +59,7 @@ describe("Checkout & Orders (Carts, Promotions, Fulfillment, Refunds)", () => {
       locationId: warehouse.id,
       stockedQuantity: 20,
     });
-    await kernel.linkRegistry.createLink(
-      variantInventoryItemLink,
-      variant.id,
-      invItem.id,
-    );
+    await kernel.linkRegistry.createLink(variantInventoryItemLink, variant.id, invItem.id);
 
     await kernel.modules.promotion.create({
       code: "WELCOME10",
@@ -109,14 +94,11 @@ describe("Checkout & Orders (Carts, Promotions, Fulfillment, Refunds)", () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ code: "WELCOME10" }),
     });
-    const shipRes = await kernel.app.request(
-      `/store/carts/${createdCart.id}/shipping-methods`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ providerId: "flat-rate", name: "Standard" }),
-      },
-    );
+    const shipRes = await kernel.app.request(`/store/carts/${createdCart.id}/shipping-methods`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ providerId: "flat-rate", name: "Standard" }),
+    });
     const {
       data: { cart: pricedCart },
     } = (await shipRes.json()) as { data: { cart: CartDTO } };
@@ -133,10 +115,9 @@ describe("Checkout & Orders (Carts, Promotions, Fulfillment, Refunds)", () => {
       placedEvents.push(p.orderId);
     });
 
-    const completeRes = await kernel.app.request(
-      `/store/carts/${createdCart.id}/complete`,
-      { method: "POST" },
-    );
+    const completeRes = await kernel.app.request(`/store/carts/${createdCart.id}/complete`, {
+      method: "POST",
+    });
     expect(completeRes.status).toBe(201);
     const {
       data: { order },
@@ -196,9 +177,9 @@ describe("Checkout & Orders (Carts, Promotions, Fulfillment, Refunds)", () => {
       body: JSON.stringify({ amount: 2000, reason: "Shipping delay credit" }),
     });
     expect(refRes.status).toBe(200);
-    expect(
-      ((await refRes.json()) as { data: { order: OrderDTO } }).data.order.paymentStatus,
-    ).toBe("partially_refunded");
+    expect(((await refRes.json()) as { data: { order: OrderDTO } }).data.order.paymentStatus).toBe(
+      "partially_refunded",
+    );
 
     // 7. Return request on 1 item
     const retRes = await kernel.app.request(`/admin/orders/${order.id}/returns`, {
@@ -243,9 +224,7 @@ describe("Checkout & Orders (Carts, Promotions, Fulfillment, Refunds)", () => {
     const prodWf = await kernel.workflows.execute(kernel.createProductsWorkflow, {
       title: "Limited Jacket",
       status: "published",
-      variants: [
-        { title: "M", sku: "JKT-M", prices: [{ currencyCode: "usd", amount: 9000 }] },
-      ],
+      variants: [{ title: "M", sku: "JKT-M", prices: [{ currencyCode: "usd", amount: 9000 }] }],
     });
     const variant = prodWf.output.product.variants[0]!;
     const inv = await kernel.modules.inventory.createItem({ sku: "JKT-M" });
@@ -327,9 +306,7 @@ describe("Checkout & Orders (Carts, Promotions, Fulfillment, Refunds)", () => {
     const prodWf = await kernel.workflows.execute(kernel.createProductsWorkflow, {
       title: "Studio Mug",
       status: "published",
-      variants: [
-        { title: "White", sku: "MUG-W", prices: [{ currencyCode: "usd", amount: 2500 }] },
-      ],
+      variants: [{ title: "White", sku: "MUG-W", prices: [{ currencyCode: "usd", amount: 2500 }] }],
     });
     const variant = prodWf.output.product.variants[0]!;
     const inv = await kernel.modules.inventory.createItem({ sku: "MUG-W" });
@@ -388,7 +365,9 @@ describe("Checkout & Orders (Carts, Promotions, Fulfillment, Refunds)", () => {
     } = (await c2Res.json()) as { data: { order: OrderDTO } };
 
     // Before webhook: 2 (order1) + 3 (order2) = 5 reserved
-    expect((await kernel.modules.inventory.retrieveItem(inv.id))?.levels[0]?.reservedQuantity).toBe(5);
+    expect((await kernel.modules.inventory.retrieveItem(inv.id))?.levels[0]?.reservedQuantity).toBe(
+      5,
+    );
 
     const whFail = await kernel.app.request("/store/webhooks/payments/gateway-test", {
       method: "POST",
@@ -403,7 +382,9 @@ describe("Checkout & Orders (Carts, Promotions, Fulfillment, Refunds)", () => {
     expect(canceledOrder2?.status).toBe("canceled");
     expect(canceledOrder2?.paymentStatus).toBe("canceled");
     // 3 units from failed order2 released cleanly (only order1's 2 remain reserved)
-    expect((await kernel.modules.inventory.retrieveItem(inv.id))?.levels[0]?.reservedQuantity).toBe(2);
+    expect((await kernel.modules.inventory.retrieveItem(inv.id))?.levels[0]?.reservedQuantity).toBe(
+      2,
+    );
 
     await kernel.shutdown();
   });

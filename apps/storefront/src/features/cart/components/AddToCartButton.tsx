@@ -27,12 +27,7 @@ export function AddToCartButton({
   }
 
   return (
-    <Button
-      size="sm"
-      disabled={pending}
-      onClick={() => void handleAdd()}
-      className="w-full"
-    >
+    <Button size="sm" disabled={pending} onClick={() => void handleAdd()} className="w-full">
       <ShoppingBag className="h-3.5 w-3.5" />
       {pending ? "Adding..." : "Add to Cart"}
     </Button>

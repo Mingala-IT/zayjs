@@ -86,13 +86,7 @@ export class PostgresLinkStore implements LinkStore {
         await tx
           .update(tbl)
           .set({ deletedAt: new Date() })
-          .where(
-            and(
-              eq(tbl.leftId, leftId),
-              ne(tbl.rightId, rightId),
-              isNull(tbl.deletedAt),
-            ),
-          );
+          .where(and(eq(tbl.leftId, leftId), ne(tbl.rightId, rightId), isNull(tbl.deletedAt)));
         return runUpsert(tx);
       });
     }
@@ -100,30 +94,17 @@ export class PostgresLinkStore implements LinkStore {
     return runUpsert(this.db);
   }
 
-  async dismiss(
-    link: ModuleLinkDefinition,
-    leftId: string,
-    rightId: string,
-  ): Promise<boolean> {
+  async dismiss(link: ModuleLinkDefinition, leftId: string, rightId: string): Promise<boolean> {
     const tbl = this.asPivotTable(link);
     const updated = await this.db
       .update(tbl)
       .set({ deletedAt: new Date() })
-      .where(
-        and(
-          eq(tbl.leftId, leftId),
-          eq(tbl.rightId, rightId),
-          isNull(tbl.deletedAt),
-        ),
-      )
+      .where(and(eq(tbl.leftId, leftId), eq(tbl.rightId, rightId), isNull(tbl.deletedAt)))
       .returning({ id: tbl.id });
     return updated.length > 0;
   }
 
-  async findByLeftIds(
-    link: ModuleLinkDefinition,
-    leftIds: string[],
-  ): Promise<LinkRecord[]> {
+  async findByLeftIds(link: ModuleLinkDefinition, leftIds: string[]): Promise<LinkRecord[]> {
     if (leftIds.length === 0) return [];
     const tbl = this.asPivotTable(link);
     const rows = await this.db
@@ -151,10 +132,7 @@ export class PostgresLinkStore implements LinkStore {
     });
   }
 
-  async findByRightIds(
-    link: ModuleLinkDefinition,
-    rightIds: string[],
-  ): Promise<LinkRecord[]> {
+  async findByRightIds(link: ModuleLinkDefinition, rightIds: string[]): Promise<LinkRecord[]> {
     if (rightIds.length === 0) return [];
     const tbl = this.asPivotTable(link);
     const rows = await this.db

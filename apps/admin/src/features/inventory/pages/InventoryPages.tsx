@@ -42,9 +42,7 @@ export function InventoryPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [variantSearch, setVariantSearch] = useState("");
   const debouncedVariantSearch = useDebouncedValue(variantSearch.trim(), 250);
-  const [selectedVariantOption, setSelectedVariantOption] = useState<ComboboxOption | null>(
-    null,
-  );
+  const [selectedVariantOption, setSelectedVariantOption] = useState<ComboboxOption | null>(null);
   const [levelItem, setLevelItem] = useState<InventoryItemDTO | null>(null);
 
   const itemsQuery = useInventoryItems();
@@ -88,19 +86,14 @@ export function InventoryPage() {
     () =>
       Array.from(variantRecords.values()).map((entry) => ({
         value: entry.variantId,
-        label: entry.sku
-          ? `${entry.title}`
-          : `${entry.title} (no SKU)`,
+        label: entry.sku ? `${entry.title}` : `${entry.title} (no SKU)`,
         disabled: entry.alreadyTracked,
       })),
     [variantRecords],
   );
 
   const locations = locationsQuery.data?.stock_locations ?? [];
-  const locationMap = useMemo(
-    () => new Map(locations.map((l) => [l.id, l.name])),
-    [locations],
-  );
+  const locationMap = useMemo(() => new Map(locations.map((l) => [l.id, l.name])), [locations]);
   const locationOptions = useMemo(
     () => locations.map((l) => ({ value: l.id, label: l.name })),
     [locations],
@@ -112,8 +105,7 @@ export function InventoryPage() {
     if (!q) return items;
     return items.filter(
       (it) =>
-        (it.sku ?? "").toLowerCase().includes(q) ||
-        (it.title ?? "").toLowerCase().includes(q),
+        (it.sku ?? "").toLowerCase().includes(q) || (it.title ?? "").toLowerCase().includes(q),
     );
   }, [itemsQuery.data, search]);
 
@@ -138,9 +130,7 @@ export function InventoryPage() {
   useEffect(() => {
     if (levelItem) {
       const initialLocationId = levelItem.levels[0]?.locationId ?? locations[0]?.id ?? "";
-      const existingLevel = levelItem.levels.find(
-        (lvl) => lvl.locationId === initialLocationId,
-      );
+      const existingLevel = levelItem.levels.find((lvl) => lvl.locationId === initialLocationId);
       levelForm.reset({
         locationId: initialLocationId,
         stockedQuantity: existingLevel?.stockedQuantity ?? 0,
@@ -175,9 +165,7 @@ export function InventoryPage() {
             <Boxes className="h-4 w-4" />
           </div>
           <div>
-            <p className="font-medium text-slate-900">
-              {item.title ?? item.sku ?? item.id}
-            </p>
+            <p className="font-medium text-slate-900">{item.title ?? item.sku ?? item.id}</p>
             <p className="font-mono text-xs text-slate-500">{item.sku ?? "No SKU"}</p>
           </div>
         </div>
@@ -260,11 +248,7 @@ export function InventoryPage() {
             <Button size="sm" variant="secondary" onClick={() => setLevelItem(item)}>
               Set Stock
             </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => deleteMutation.mutate(item.id)}
-            >
+            <Button size="sm" variant="ghost" onClick={() => deleteMutation.mutate(item.id)}>
               <Trash2 className="h-3.5 w-3.5 text-rose-500" />
             </Button>
           </div>
@@ -372,10 +356,7 @@ export function InventoryPage() {
             />
           </Field>
           <Field label="Title" error={itemForm.formState.errors.title?.message}>
-            <Input
-              {...itemForm.register("title")}
-              placeholder="e.g. Heavyweight Tee — Black / L"
-            />
+            <Input {...itemForm.register("title")} placeholder="e.g. Heavyweight Tee — Black / L" />
           </Field>
           <Field label="SKU">
             <Input {...itemForm.register("sku")} placeholder="TEE-BLK-L" />
@@ -399,20 +380,14 @@ export function InventoryPage() {
         onClose={() => setLevelItem(null)}
         title="Set Warehouse Stock Level"
         description={
-          levelItem
-            ? `Item: ${levelItem.title ?? levelItem.sku ?? levelItem.id}`
-            : undefined
+          levelItem ? `Item: ${levelItem.title ?? levelItem.sku ?? levelItem.id}` : undefined
         }
         footer={
           <>
             <Button variant="secondary" onClick={() => setLevelItem(null)}>
               Cancel
             </Button>
-            <Button
-              type="submit"
-              form="stock-level-form"
-              disabled={upsertLevelMutation.isPending}
-            >
+            <Button type="submit" form="stock-level-form" disabled={upsertLevelMutation.isPending}>
               {upsertLevelMutation.isPending ? "Saving..." : "Save Stock Level"}
             </Button>
           </>
@@ -440,14 +415,8 @@ export function InventoryPage() {
                     const existingLevel = levelItem?.levels.find(
                       (lvl) => lvl.locationId === nextLocationId,
                     );
-                    levelForm.setValue(
-                      "stockedQuantity",
-                      existingLevel?.stockedQuantity ?? 0,
-                    );
-                    levelForm.setValue(
-                      "incomingQuantity",
-                      existingLevel?.incomingQuantity ?? 0,
-                    );
+                    levelForm.setValue("stockedQuantity", existingLevel?.stockedQuantity ?? 0);
+                    levelForm.setValue("incomingQuantity", existingLevel?.incomingQuantity ?? 0);
                   }}
                   options={locationOptions}
                   placeholder="Select warehouse..."
@@ -491,12 +460,12 @@ export function ReservationsPage() {
   const { createMutation, releaseMutation } = useReservationMutations();
 
   const items = itemsQuery.data?.inventory_items ?? [];
-  const pickerItemOptions: ComboboxOption[] = (
-    pickerItemsQuery.data?.inventory_items ?? []
-  ).map((it) => ({
-    value: it.id,
-    label: it.sku ? `${it.title ?? it.sku} — ${it.sku}` : (it.title ?? it.id),
-  }));
+  const pickerItemOptions: ComboboxOption[] = (pickerItemsQuery.data?.inventory_items ?? []).map(
+    (it) => ({
+      value: it.id,
+      label: it.sku ? `${it.title ?? it.sku} — ${it.sku}` : (it.title ?? it.id),
+    }),
+  );
   const locations = locationsQuery.data?.stock_locations ?? [];
   const itemMap = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
   const locMap = useMemo(() => new Map(locations.map((l) => [l.id, l.name])), [locations]);
@@ -545,9 +514,7 @@ export function ReservationsPage() {
             <p className="font-medium text-slate-900">
               {it?.title ?? it?.sku ?? r.inventoryItemId}
             </p>
-            {r.description && (
-              <p className="text-xs text-slate-500">{r.description}</p>
-            )}
+            {r.description && <p className="text-xs text-slate-500">{r.description}</p>}
           </div>
         );
       },
@@ -556,9 +523,7 @@ export function ReservationsPage() {
       key: "location",
       header: "Location",
       render: (r) => (
-        <span className="text-slate-700">
-          {locMap.get(r.locationId) ?? r.locationId}
-        </span>
+        <span className="text-slate-700">{locMap.get(r.locationId) ?? r.locationId}</span>
       ),
     },
     {
@@ -570,9 +535,7 @@ export function ReservationsPage() {
     {
       key: "createdAt",
       header: "Created",
-      render: (r) => (
-        <span className="text-xs text-slate-500">{formatDateTime(r.createdAt)}</span>
-      ),
+      render: (r) => <span className="text-xs text-slate-500">{formatDateTime(r.createdAt)}</span>,
     },
     {
       key: "actions",
@@ -628,11 +591,7 @@ export function ReservationsPage() {
             <Button variant="secondary" onClick={() => setDrawerOpen(false)}>
               Cancel
             </Button>
-            <Button
-              type="submit"
-              form="reservation-form"
-              disabled={createMutation.isPending}
-            >
+            <Button type="submit" form="reservation-form" disabled={createMutation.isPending}>
               {createMutation.isPending ? "Reserving..." : "Reserve Stock"}
             </Button>
           </>
@@ -663,9 +622,7 @@ export function ReservationsPage() {
                   onValueChange={(nextId) => {
                     field.onChange(nextId ?? "");
                     setSelectedItemOption(
-                      nextId
-                        ? (pickerItemOptions.find((o) => o.value === nextId) ?? null)
-                        : null,
+                      nextId ? (pickerItemOptions.find((o) => o.value === nextId) ?? null) : null,
                     );
                   }}
                   options={pickerItemOptions}
@@ -675,11 +632,7 @@ export function ReservationsPage() {
               )}
             />
           </Field>
-          <Field
-            label="Stock Location"
-            required
-            error={form.formState.errors.locationId?.message}
-          >
+          <Field label="Stock Location" required error={form.formState.errors.locationId?.message}>
             <Controller
               control={form.control}
               name="locationId"
@@ -693,11 +646,7 @@ export function ReservationsPage() {
               )}
             />
           </Field>
-          <Field
-            label="Quantity"
-            required
-            error={form.formState.errors.quantity?.message}
-          >
+          <Field label="Quantity" required error={form.formState.errors.quantity?.message}>
             <Input type="number" min={1} {...form.register("quantity")} />
           </Field>
           <Field label="Note / Description">

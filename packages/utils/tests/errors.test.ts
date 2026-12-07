@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  formatActionError,
-  getUserErrorMessage,
-  isTechnicalErrorMessage,
-} from "../src/errors.js";
+import { formatActionError, getUserErrorMessage, isTechnicalErrorMessage } from "../src/errors.js";
 
 describe("safe user error mapping", () => {
   it("maps structured backend error codes to safe human-readable messages", () => {
@@ -43,7 +39,7 @@ describe("safe user error mapping", () => {
     expect(
       getUserErrorMessage({
         status: 500,
-        message: "relation \"order_item\" does not exist",
+        message: 'relation "order_item" does not exist',
       }),
     ).toBe("Something went wrong on our side. Please try again.");
   });

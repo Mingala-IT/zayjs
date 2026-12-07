@@ -23,9 +23,7 @@ const PROGRESS_STEPS = [
 ] as const;
 
 function getProgressStepIndex(order: OrderDTO): number {
-  const activeFulfillments = (order.fulfillments ?? []).filter(
-    (f) => f.status !== "canceled",
-  );
+  const activeFulfillments = (order.fulfillments ?? []).filter((f) => f.status !== "canceled");
   if (activeFulfillments.some((f) => f.status === "delivered")) return 3;
   if (activeFulfillments.some((f) => f.status === "shipped")) return 2;
   if (
@@ -68,9 +66,7 @@ function formatAddressLines(order: OrderDTO): string[] {
   if (fullName) lines.push(fullName);
   if (addr.address1) lines.push(addr.address1);
   if (addr.address2) lines.push(addr.address2);
-  const locality = [addr.city, addr.province, addr.postalCode]
-    .filter(Boolean)
-    .join(", ");
+  const locality = [addr.city, addr.province, addr.postalCode].filter(Boolean).join(", ");
   if (locality) lines.push(locality);
   if (addr.countryCode) lines.push(addr.countryCode.toUpperCase());
   if (addr.phone) lines.push(addr.phone);
@@ -149,11 +145,7 @@ export function OrderConfirmationCard({ order }: { order: OrderDTO }) {
                               : "hidden h-4 w-4 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-[10px] font-semibold text-neutral-400 sm:inline-flex"
                           }
                         >
-                          {completed ? (
-                            <Check className="h-2.5 w-2.5" />
-                          ) : (
-                            idx + 1
-                          )}
+                          {completed ? <Check className="h-2.5 w-2.5" /> : idx + 1}
                         </span>
                         <span
                           className={
@@ -181,9 +173,7 @@ export function OrderConfirmationCard({ order }: { order: OrderDTO }) {
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Package className="h-4 w-4 text-neutral-500" />
-                  <h2 className="text-sm font-semibold text-neutral-950">
-                    Items ordered
-                  </h2>
+                  <h2 className="text-sm font-semibold text-neutral-950">Items ordered</h2>
                 </div>
                 <span className="text-xs text-neutral-500">
                   {totalItemCount} {totalItemCount === 1 ? "item" : "items"}
@@ -201,9 +191,7 @@ export function OrderConfirmationCard({ order }: { order: OrderDTO }) {
                     </div>
 
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-neutral-950">
-                        {item.title}
-                      </p>
+                      <p className="truncate text-sm font-medium text-neutral-950">{item.title}</p>
                       <p className="mt-0.5 text-xs text-neutral-500">
                         {item.variantTitle ?? "Standard"} · Qty {item.quantity}
                       </p>
@@ -263,9 +251,7 @@ export function OrderConfirmationCard({ order }: { order: OrderDTO }) {
                       <CreditCard className="h-3.5 w-3.5 text-neutral-400" />
                       Reference
                     </p>
-                    <p className="break-all font-mono text-[11px] text-neutral-500">
-                      {order.id}
-                    </p>
+                    <p className="break-all font-mono text-[11px] text-neutral-500">{order.id}</p>
                   </div>
                 </div>
               </div>
@@ -308,9 +294,7 @@ export function OrderConfirmationCard({ order }: { order: OrderDTO }) {
           <div className="lg:sticky lg:top-24 lg:col-span-5">
             <Card className="space-y-5">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-sm font-semibold text-neutral-950">
-                  Order summary
-                </h2>
+                <h2 className="text-sm font-semibold text-neutral-950">Order summary</h2>
                 <span className="text-xs font-medium uppercase text-neutral-400">
                   {order.currencyCode}
                 </span>

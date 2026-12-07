@@ -9,9 +9,7 @@ export const customersApi = {
       offset: params.offset ?? 0,
       q: params.q,
     });
-    return adminFetch<{ customers: CustomerDTO[]; count: number }>(
-      `/admin/customers${qs}`,
-    );
+    return adminFetch<{ customers: CustomerDTO[]; count: number }>(`/admin/customers${qs}`);
   },
 
   retrieve(id: string) {

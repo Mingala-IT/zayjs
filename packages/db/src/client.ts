@@ -20,9 +20,10 @@ export interface ZayDbClient<TSchema extends Record<string, unknown> = Record<st
   close(): Promise<void>;
 }
 
-export function createDbClient<
-  TSchema extends Record<string, unknown> = typeof allCoreTables,
->(connectionString: string, schema?: TSchema): ZayDbClient<TSchema> {
+export function createDbClient<TSchema extends Record<string, unknown> = typeof allCoreTables>(
+  connectionString: string,
+  schema?: TSchema,
+): ZayDbClient<TSchema> {
   const pool = new Pool({ connectionString });
   const mergedSchema = (schema ?? allCoreTables) as TSchema;
   const db = drizzle(pool, { schema: mergedSchema });

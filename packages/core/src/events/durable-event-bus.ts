@@ -37,14 +37,8 @@ export interface DurableEventBusOptions {
   onOutboxError?: (eventName: string, error: unknown) => void;
 }
 
-export function signWebhookPayload(
-  secret: string,
-  timestamp: string,
-  rawBody: string,
-): string {
-  const digest = createHmac("sha256", secret)
-    .update(`${timestamp}.${rawBody}`)
-    .digest("hex");
+export function signWebhookPayload(secret: string, timestamp: string, rawBody: string): string {
+  const digest = createHmac("sha256", secret).update(`${timestamp}.${rawBody}`).digest("hex");
   return `t=${timestamp},v1=${digest}`;
 }
 
@@ -63,9 +57,7 @@ export function verifyWebhookSignature(
   const provided = parts.v1;
   if (!timestamp || !provided) return false;
 
-  const expected = createHmac("sha256", secret)
-    .update(`${timestamp}.${rawBody}`)
-    .digest("hex");
+  const expected = createHmac("sha256", secret).update(`${timestamp}.${rawBody}`).digest("hex");
 
   const a = Buffer.from(provided, "utf8");
   const b = Buffer.from(expected, "utf8");
@@ -233,9 +225,7 @@ export class DurableEventBus extends InMemoryEventBus {
           errors.push(`${hook.url} returned HTTP ${res.status}`);
         }
       } catch (err) {
-        errors.push(
-          `${hook.url}: ${err instanceof Error ? err.message : String(err)}`,
-        );
+        errors.push(`${hook.url}: ${err instanceof Error ? err.message : String(err)}`);
       } finally {
         clearTimeout(timeout);
       }
@@ -246,17 +236,11 @@ export class DurableEventBus extends InMemoryEventBus {
       return { delivered: true, errors: [] };
     }
 
-    await this.outboxRepo.markRetryOrFailed(
-      item.eventId,
-      attemptNumber,
-      errors.join("; "),
-    );
+    await this.outboxRepo.markRetryOrFailed(item.eventId, attemptNumber, errors.join("; "));
     return { delivered: false, errors };
   }
 
-  async flush(
-    limit = 25,
-  ): Promise<{ processed: number; delivered: number; failed: number }> {
+  async flush(limit = 25): Promise<{ processed: number; delivered: number; failed: number }> {
     if (this.flushing) {
       return { processed: 0, delivered: 0, failed: 0 };
     }

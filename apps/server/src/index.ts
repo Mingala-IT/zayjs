@@ -113,9 +113,7 @@ async function bootstrap(): Promise<void> {
       }
     }
     console.info("[zay:server] Persistence: postgres");
-    console.info(
-      `[zay:server] Queue/Scale: ${kernel.queueMode} (role=${kernel.workerMode})`,
-    );
+    console.info(`[zay:server] Queue/Scale: ${kernel.queueMode} (role=${kernel.workerMode})`);
     console.info("[zay:server] Auth:        enabled (/auth/*)");
     console.info(`[zay:server] Loaded plugins: ${kernel.plugins.length}`);
     console.info(`[zay:server] Loaded modules: ${kernel.customModules.length}`);

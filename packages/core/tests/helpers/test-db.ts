@@ -1,20 +1,14 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
-import { drizzle } from "drizzle-orm/pglite";
-import { migrate } from "drizzle-orm/pglite/migrator";
-import { migrate as pgMigrate } from "drizzle-orm/node-postgres/migrator";
 import { allCoreTables, createDbClient, type ZayDbClient } from "@zay/db";
 import type { ZayConfig } from "@zay/types";
-import {
-  createZayKernel,
-  type ZayKernel,
-  type ZayKernelOptions,
-} from "../../src/kernel/create-kernel.js";
+import { migrate as pgMigrate } from "drizzle-orm/node-postgres/migrator";
+import { drizzle } from "drizzle-orm/pglite";
+import { migrate } from "drizzle-orm/pglite/migrator";
+import { createZayKernel, type ZayKernel, type ZayKernelOptions } from "#kernel/create-kernel";
 
-const MIGRATIONS_DIR = fileURLToPath(
-  new URL("../../../db/drizzle", import.meta.url),
-);
+const MIGRATIONS_DIR = fileURLToPath(new URL("../../../db/drizzle", import.meta.url));
 
 let migratedDumpPromise: Promise<Blob | File> | null = null;
 
@@ -40,9 +34,7 @@ async function getMigratedDataDir(): Promise<Blob | File> {
  * Creates an isolated, ephemeral in-process PGlite database client pre-migrated
  * with all Drizzle migrations in `packages/db/drizzle`.
  */
-export async function createTestDbClient(): Promise<
-  ZayDbClient<Record<string, unknown>>
-> {
+export async function createTestDbClient(): Promise<ZayDbClient<Record<string, unknown>>> {
   const snapshot = await getMigratedDataDir();
   const pg = new PGlite({ loadDataDir: snapshot });
   const db = drizzle(pg, {

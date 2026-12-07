@@ -1,5 +1,5 @@
 import { forwardRef, type HTMLAttributes } from "react";
-import { cn } from "../../utils.js";
+import { cn } from "#utils";
 
 export type SkeletonVariant = "default" | "circular" | "text";
 

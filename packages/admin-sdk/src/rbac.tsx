@@ -30,11 +30,7 @@ export interface RbacProviderProps {
 }
 
 export function RbacProvider({ permissions, roleLabel, children }: RbacProviderProps) {
-  return (
-    <RbacContext.Provider value={{ permissions, roleLabel }}>
-      {children}
-    </RbacContext.Provider>
-  );
+  return <RbacContext.Provider value={{ permissions, roleLabel }}>{children}</RbacContext.Provider>;
 }
 
 export function useRbac(): RbacContextValue {
@@ -53,11 +49,7 @@ export interface PermissionGateProps {
   children: ReactNode;
 }
 
-export function PermissionGate({
-  permission,
-  fallback = null,
-  children,
-}: PermissionGateProps) {
+export function PermissionGate({ permission, fallback = null, children }: PermissionGateProps) {
   const allowed = useCanPermission(permission);
   return <>{allowed ? children : fallback}</>;
 }

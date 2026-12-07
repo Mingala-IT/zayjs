@@ -1,7 +1,12 @@
 import { AlertDialog as BaseAlertDialog } from "@base-ui/react/alert-dialog";
-import { forwardRef, type ComponentPropsWithoutRef, type HTMLAttributes, type ReactNode } from "react";
-import { Button, type ButtonVariant } from "../../primitives/button/button.js";
-import { cn } from "../../utils.js";
+import {
+  type ComponentPropsWithoutRef,
+  forwardRef,
+  type HTMLAttributes,
+  type ReactNode,
+} from "react";
+import { Button, type ButtonVariant } from "#primitives/button/button";
+import { cn } from "#utils";
 
 export interface AlertDialogProps {
   open?: boolean;
@@ -59,10 +64,7 @@ export function AlertDialogDescription({
   ...props
 }: HTMLAttributes<HTMLParagraphElement>) {
   return (
-    <BaseAlertDialog.Description
-      className={cn("text-sm text-slate-500", className)}
-      {...props}
-    />
+    <BaseAlertDialog.Description className={cn("text-sm text-slate-500", className)} {...props} />
   );
 }
 
@@ -81,10 +83,6 @@ export interface AlertDialogActionProps extends ComponentPropsWithoutRef<typeof 
 
 export const AlertDialogAction = forwardRef<HTMLButtonElement, AlertDialogActionProps>(
   function AlertDialogAction({ variant = "primary", ...props }, ref) {
-    return (
-      <BaseAlertDialog.Close
-        render={<Button ref={ref} variant={variant} {...props} />}
-      />
-    );
+    return <BaseAlertDialog.Close render={<Button ref={ref} variant={variant} {...props} />} />;
   },
 );

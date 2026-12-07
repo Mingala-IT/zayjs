@@ -1,13 +1,13 @@
 import type { UserInviteRepository } from "@zay/db";
 import {
-  acceptInviteSchema,
-  createInviteSchema,
-  updateUserRolesSchema,
   type AcceptInviteInput,
+  acceptInviteSchema,
   type CreateInviteInput,
+  createInviteSchema,
   type StaffInviteDTO,
   type StaffUserDTO,
   type UpdateUserRolesInput,
+  updateUserRolesSchema,
 } from "@zay/types";
 
 export class UserInviteService {
@@ -21,10 +21,7 @@ export class UserInviteService {
     return this.repo.findStaffUserById(id);
   }
 
-  updateUserRoles(
-    userId: string,
-    rawInput: UpdateUserRolesInput,
-  ): Promise<StaffUserDTO | null> {
+  updateUserRoles(userId: string, rawInput: UpdateUserRolesInput): Promise<StaffUserDTO | null> {
     const parsed = updateUserRolesSchema.parse(rawInput);
     return this.repo.updateUserRoles(userId, parsed.roleIds);
   }
@@ -37,10 +34,7 @@ export class UserInviteService {
     return this.repo.listInvites();
   }
 
-  createInvite(
-    rawInput: CreateInviteInput,
-    invitedBy?: string | null,
-  ): Promise<StaffInviteDTO> {
+  createInvite(rawInput: CreateInviteInput, invitedBy?: string | null): Promise<StaffInviteDTO> {
     const parsed = createInviteSchema.parse(rawInput);
     return this.repo.createInvite(parsed, invitedBy);
   }

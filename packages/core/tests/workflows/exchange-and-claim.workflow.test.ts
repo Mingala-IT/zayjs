@@ -1,10 +1,10 @@
-import { afterEach, describe, expect, it } from "vitest";
 import {
   PostgresOrderExtRepository,
   salesChannelStockLocationLink,
   variantInventoryItemLink,
 } from "@zay/db";
-import type { ZayKernel } from "../../src/kernel/create-kernel.js";
+import { afterEach, describe, expect, it } from "vitest";
+import type { ZayKernel } from "#kernel/create-kernel";
 import { createTestDbClient, createTestZayKernel } from "../helpers/test-db.js";
 
 async function seedExchangeFixture(kernel: ZayKernel) {
@@ -21,11 +21,7 @@ async function seedExchangeFixture(kernel: ZayKernel) {
   const warehouse = await kernel.modules.stockLocation.create({
     name: "Main Warehouse",
   });
-  await kernel.linkRegistry.createLink(
-    salesChannelStockLocationLink,
-    channel.id,
-    warehouse.id,
-  );
+  await kernel.linkRegistry.createLink(salesChannelStockLocationLink, channel.id, warehouse.id);
 
   const prodA = await kernel.workflows.execute(kernel.createProductsWorkflow, {
     title: "Basic Shirt",

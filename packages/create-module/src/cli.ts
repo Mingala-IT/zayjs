@@ -33,11 +33,13 @@ async function main(): Promise<void> {
   const targetArg = positional[1];
 
   if (!rawName || flags.has("--help") || flags.has("-h")) {
+    console.log("Usage: create-zay-module <module-name> [target-directory] [--public|--private]");
     console.log(
-      "Usage: create-zay-module <module-name> [target-directory] [--public|--private]",
+      "Example (private local): npx create-zay-module restaurant ./src/modules/restaurant",
     );
-    console.log("Example (private local): npx create-zay-module restaurant ./src/modules/restaurant");
-    console.log("Example (public package): npx create-zay-module @acme/zay-module-loyalty --public");
+    console.log(
+      "Example (public package): npx create-zay-module @acme/zay-module-loyalty --public",
+    );
     process.exit(rawName ? 0 : 1);
   }
 

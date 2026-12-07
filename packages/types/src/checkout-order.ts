@@ -27,11 +27,19 @@ export interface PromotionDTO {
 }
 
 export const createPromotionSchema = z.object({
-  code: z.string().min(2).transform((v) => v.trim().toUpperCase()),
+  code: z
+    .string()
+    .min(2)
+    .transform((v) => v.trim().toUpperCase()),
   type: z.enum(["standard", "buyget"]).optional().default("standard"),
   valueType: z.enum(["percentage", "fixed"]),
   value: z.number().int().positive(),
-  currencyCode: z.string().length(3).transform((v) => v.toLowerCase()).nullable().optional(),
+  currencyCode: z
+    .string()
+    .length(3)
+    .transform((v) => v.toLowerCase())
+    .nullable()
+    .optional(),
   status: z.enum(["active", "draft", "inactive"]).optional().default("active"),
   usageLimit: z.number().int().positive().nullable().optional(),
   startsAt: z.string().datetime().nullable().optional(),
@@ -68,7 +76,10 @@ export const checkoutAddressSchema = z.object({
   city: z.string().min(1),
   province: z.string().nullable().optional(),
   postalCode: z.string().nullable().optional(),
-  countryCode: z.string().length(2).transform((v) => v.toLowerCase()),
+  countryCode: z
+    .string()
+    .length(2)
+    .transform((v) => v.toLowerCase()),
   phone: z.string().nullable().optional(),
 });
 
@@ -149,7 +160,10 @@ export const addCartShippingMethodSchema = z.object({
 });
 
 export const applyCartPromoSchema = z.object({
-  code: z.string().min(2).transform((v) => v.trim().toUpperCase()),
+  code: z
+    .string()
+    .min(2)
+    .transform((v) => v.trim().toUpperCase()),
 });
 
 export type CreateCartInput = z.input<typeof createCartSchema>;

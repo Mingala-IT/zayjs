@@ -38,8 +38,7 @@ export function SalesChannelsSettingsPage() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [linkChannel, setLinkChannel] = useState<SalesChannelDTO | null>(null);
   const [selectedProductId, setSelectedProductId] = useState("");
-  const [selectedProductOption, setSelectedProductOption] =
-    useState<ComboboxOption | null>(null);
+  const [selectedProductOption, setSelectedProductOption] = useState<ComboboxOption | null>(null);
   const [productSearch, setProductSearch] = useState("");
   const debouncedProductSearch = useDebouncedValue(productSearch.trim(), 250);
 
@@ -52,12 +51,8 @@ export function SalesChannelsSettingsPage() {
     { salesChannelId: linkChannel?.id, limit: 50 },
     Boolean(linkChannel),
   );
-  const {
-    createMutation,
-    linkProductMutation,
-    unlinkProductMutation,
-    deleteMutation,
-  } = useSalesChannelMutations();
+  const { createMutation, linkProductMutation, unlinkProductMutation, deleteMutation } =
+    useSalesChannelMutations();
 
   const linkedProducts = linkedProductsQuery.data?.products ?? [];
   const linkedProductIds = new Set(linkedProducts.map((p) => p.id));
@@ -110,9 +105,7 @@ export function SalesChannelsSettingsPage() {
           </div>
           <div>
             <p className="font-medium text-slate-900">{sc.name}</p>
-            {sc.description && (
-              <p className="text-xs text-slate-500">{sc.description}</p>
-            )}
+            {sc.description && <p className="text-xs text-slate-500">{sc.description}</p>}
           </div>
         </div>
       ),
@@ -148,11 +141,7 @@ export function SalesChannelsSettingsPage() {
               Manage Products
             </Button>
             {!sc.isDefault && (
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => deleteMutation.mutate(sc.id)}
-              >
+              <Button size="sm" variant="ghost" onClick={() => deleteMutation.mutate(sc.id)}>
                 <Trash2 className="h-3.5 w-3.5 text-rose-500" />
               </Button>
             )}
@@ -197,11 +186,7 @@ export function SalesChannelsSettingsPage() {
             <Button variant="secondary" onClick={() => setDrawerOpen(false)}>
               Cancel
             </Button>
-            <Button
-              type="submit"
-              form="sales-channel-form"
-              disabled={createMutation.isPending}
-            >
+            <Button type="submit" form="sales-channel-form" disabled={createMutation.isPending}>
               {createMutation.isPending ? "Creating..." : "Create Channel"}
             </Button>
           </>
@@ -213,11 +198,7 @@ export function SalesChannelsSettingsPage() {
           className="space-y-4"
           noValidate
         >
-          <Field
-            label="Channel Name"
-            required
-            error={form.formState.errors.name?.message}
-          >
+          <Field label="Channel Name" required error={form.formState.errors.name?.message}>
             <Input {...form.register("name")} placeholder="e.g. Mobile App Storefront" />
           </Field>
           <Field label="Description">
@@ -260,9 +241,7 @@ export function SalesChannelsSettingsPage() {
                 onInputValueChange={setProductSearch}
                 onValueChange={(nextId) => {
                   setSelectedProductId(nextId ?? "");
-                  const matched = (productsQuery.data?.products ?? []).find(
-                    (p) => p.id === nextId,
-                  );
+                  const matched = (productsQuery.data?.products ?? []).find((p) => p.id === nextId);
                   setSelectedProductOption(
                     matched ? { value: matched.id, label: matched.title } : null,
                   );
@@ -309,12 +288,8 @@ export function SalesChannelsSettingsPage() {
                     className="flex items-center justify-between gap-2 px-3 py-2.5 text-xs"
                   >
                     <div className="min-w-0">
-                      <p className="truncate font-medium text-slate-900">
-                        {product.title}
-                      </p>
-                      <p className="font-mono text-[11px] text-slate-400">
-                        {product.handle}
-                      </p>
+                      <p className="truncate font-medium text-slate-900">{product.title}</p>
+                      <p className="font-mono text-[11px] text-slate-400">{product.handle}</p>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
                       <StatusBadge status={product.status} />
@@ -346,8 +321,7 @@ export function LocationsSettingsPage() {
 
   const locationsQuery = useStockLocationsList();
   const channelsQuery = useSalesChannelsList(Boolean(linkLocation));
-  const { createMutation, linkChannelMutation, deleteMutation } =
-    useStockLocationMutations();
+  const { createMutation, linkChannelMutation, deleteMutation } = useStockLocationMutations();
 
   const form = useForm<StockLocationFormValues>({
     resolver: zodResolver(stockLocationFormSchema),
@@ -421,11 +395,7 @@ export function LocationsSettingsPage() {
               <Link2 className="h-3.5 w-3.5" />
               Link Channel
             </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => deleteMutation.mutate(loc.id)}
-            >
+            <Button size="sm" variant="ghost" onClick={() => deleteMutation.mutate(loc.id)}>
               <Trash2 className="h-3.5 w-3.5 text-rose-500" />
             </Button>
           </div>
@@ -469,11 +439,7 @@ export function LocationsSettingsPage() {
             <Button variant="secondary" onClick={() => setDrawerOpen(false)}>
               Cancel
             </Button>
-            <Button
-              type="submit"
-              form="location-form"
-              disabled={createMutation.isPending}
-            >
+            <Button type="submit" form="location-form" disabled={createMutation.isPending}>
               {createMutation.isPending ? "Saving..." : "Create Location"}
             </Button>
           </>
@@ -485,11 +451,7 @@ export function LocationsSettingsPage() {
           className="space-y-4"
           noValidate
         >
-          <Field
-            label="Warehouse Name"
-            required
-            error={form.formState.errors.name?.message}
-          >
+          <Field label="Warehouse Name" required error={form.formState.errors.name?.message}>
             <Input {...form.register("name")} placeholder="e.g. Yangon Fulfillment Hub" />
           </Field>
           <Field label="Street Address">

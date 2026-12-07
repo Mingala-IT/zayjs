@@ -1,9 +1,4 @@
-import type {
-  ProviderKind,
-  ProviderMap,
-  ProviderRegistryLike,
-  ZayProviderBase,
-} from "@zay/types";
+import type { ProviderKind, ProviderMap, ProviderRegistryLike, ZayProviderBase } from "@zay/types";
 
 export class ProviderRegistry implements ProviderRegistryLike {
   private readonly registries: {
@@ -94,9 +89,7 @@ export class ProviderRegistry implements ProviderRegistryLike {
     };
   }
 
-  listWithDefaults<K extends ProviderKind>(
-    kind: K,
-  ): Array<{ id: string; isDefault: boolean }> {
+  listWithDefaults<K extends ProviderKind>(kind: K): Array<{ id: string; isDefault: boolean }> {
     const defaultId = this.defaults[kind];
     return Array.from(this.registries[kind].keys()).map((id) => ({
       id,
@@ -113,9 +106,7 @@ export class ProviderRegistry implements ProviderRegistryLike {
           try {
             await provider.healthCheck();
           } catch (err) {
-            failures.push(
-              `${kind}:${id}: ${err instanceof Error ? err.message : String(err)}`,
-            );
+            failures.push(`${kind}:${id}: ${err instanceof Error ? err.message : String(err)}`);
           }
         }
       }
@@ -136,9 +127,7 @@ export class ProviderRegistry implements ProviderRegistryLike {
           try {
             await provider.shutdown();
           } catch (err) {
-            failures.push(
-              `${kind}:${id}: ${err instanceof Error ? err.message : String(err)}`,
-            );
+            failures.push(`${kind}:${id}: ${err instanceof Error ? err.message : String(err)}`);
           }
         }
       }

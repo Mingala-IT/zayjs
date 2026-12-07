@@ -1,9 +1,12 @@
 import { forwardRef, type InputHTMLAttributes } from "react";
-import { CONTROL_BASE_CLASSES } from "../../primitives/input/input.js";
-import { cn } from "../../utils.js";
+import { CONTROL_BASE_CLASSES } from "#primitives/input/input";
+import { cn } from "#utils";
 
 export interface DatePickerProps
-  extends Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "value" | "defaultValue" | "onChange"> {
+  extends Omit<
+    InputHTMLAttributes<HTMLInputElement>,
+    "type" | "value" | "defaultValue" | "onChange"
+  > {
   value?: string;
   defaultValue?: string;
   onValueChange?: (value: string) => void;

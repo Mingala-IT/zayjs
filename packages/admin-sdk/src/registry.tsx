@@ -23,9 +23,7 @@ export type ReactAdminExtension = AdminExtension<ComponentType<AdminWidgetProps>
   routes?: ReactAdminRoute[];
 };
 
-export function defineAdminExtension(
-  extension: ReactAdminExtension,
-): ReactAdminExtension {
+export function defineAdminExtension(extension: ReactAdminExtension): ReactAdminExtension {
   return extension;
 }
 
@@ -84,25 +82,15 @@ export interface PluginRegistryProviderProps {
   children?: ReactNode;
 }
 
-export function PluginRegistryProvider({
-  extensions,
-  children,
-}: PluginRegistryProviderProps) {
+export function PluginRegistryProvider({ extensions, children }: PluginRegistryProviderProps) {
   const value = useMemo(() => ({ extensions }), [extensions]);
-  return (
-    <PluginRegistryContext.Provider value={value}>
-      {children}
-    </PluginRegistryContext.Provider>
-  );
+  return <PluginRegistryContext.Provider value={value}>{children}</PluginRegistryContext.Provider>;
 }
 
 export function useAdminRoutes(): ReactAdminRoute[] {
   const { extensions } = useContext(PluginRegistryContext);
   const { permissions } = useRbac();
-  return useMemo(
-    () => collectAdminRoutes(extensions, permissions),
-    [extensions, permissions],
-  );
+  return useMemo(() => collectAdminRoutes(extensions, permissions), [extensions, permissions]);
 }
 
 class WidgetBoundary extends Component<

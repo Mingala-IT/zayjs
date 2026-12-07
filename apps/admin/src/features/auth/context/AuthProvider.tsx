@@ -10,11 +10,7 @@ import {
 } from "react";
 import { RbacProvider } from "@zay/admin-sdk";
 import type { PermissionString } from "@zay/types";
-import {
-  authApi,
-  type AdminAuthUser,
-  type AdminSessionDTO,
-} from "../api/auth.api";
+import { authApi, type AdminAuthUser, type AdminSessionDTO } from "../api/auth.api";
 
 export interface AuthContextValue {
   user: AdminAuthUser | null;
@@ -41,10 +37,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refreshSession = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [status, current] = await Promise.all([
-        authApi.getStatus(),
-        authApi.getAdminSession(),
-      ]);
+      const [status, current] = await Promise.all([authApi.getStatus(), authApi.getAdminSession()]);
       setHasAdmin(status.hasAdmin || Boolean(current?.user));
       setSession(current);
     } finally {

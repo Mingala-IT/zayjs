@@ -82,9 +82,27 @@ async function seed(): Promise<void> {
       await db
         .insert(regionCountries)
         .values([
-          { iso2: "us", iso3: "usa", name: "UNITED STATES", displayName: "United States", regionId: globalRegionId },
-          { iso2: "sg", iso3: "sgp", name: "SINGAPORE", displayName: "Singapore", regionId: globalRegionId },
-          { iso2: "mm", iso3: "mmr", name: "MYANMAR", displayName: "Myanmar", regionId: mmRegionId },
+          {
+            iso2: "us",
+            iso3: "usa",
+            name: "UNITED STATES",
+            displayName: "United States",
+            regionId: globalRegionId,
+          },
+          {
+            iso2: "sg",
+            iso3: "sgp",
+            name: "SINGAPORE",
+            displayName: "Singapore",
+            regionId: globalRegionId,
+          },
+          {
+            iso2: "mm",
+            iso3: "mmr",
+            name: "MYANMAR",
+            displayName: "Myanmar",
+            regionId: mmRegionId,
+          },
         ])
         .onConflictDoNothing();
       console.info("[zay:seed] Created default regions (Global USD, Myanmar MMK)");
@@ -121,11 +139,7 @@ async function seed(): Promise<void> {
           countryCode: "mm",
         },
       });
-      await linkStore.create(
-        salesChannelStockLocationLink,
-        defaultChannelId,
-        mainWarehouseId,
-      );
+      await linkStore.create(salesChannelStockLocationLink, defaultChannelId, mainWarehouseId);
       console.info("[zay:seed] Created Main Warehouse & linked to Default Web Storefront");
     } else {
       mainWarehouseId = existingLocations[0]!.id;

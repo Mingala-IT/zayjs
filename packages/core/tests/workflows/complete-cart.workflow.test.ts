@@ -1,10 +1,7 @@
-import { afterEach, describe, expect, it } from "vitest";
-import {
-  salesChannelStockLocationLink,
-  variantInventoryItemLink,
-} from "@zay/db";
+import { salesChannelStockLocationLink, variantInventoryItemLink } from "@zay/db";
 import type { PaymentProvider } from "@zay/types";
-import type { ZayKernel } from "../../src/kernel/create-kernel.js";
+import { afterEach, describe, expect, it } from "vitest";
+import type { ZayKernel } from "#kernel/create-kernel";
 import { createTestZayKernel } from "../helpers/test-db.js";
 
 async function seedCheckoutFixture(kernel: ZayKernel) {
@@ -21,11 +18,7 @@ async function seedCheckoutFixture(kernel: ZayKernel) {
   const warehouse = await kernel.modules.stockLocation.create({
     name: "US East WH",
   });
-  await kernel.linkRegistry.createLink(
-    salesChannelStockLocationLink,
-    channel.id,
-    warehouse.id,
-  );
+  await kernel.linkRegistry.createLink(salesChannelStockLocationLink, channel.id, warehouse.id);
 
   const prodWf = await kernel.workflows.execute(kernel.createProductsWorkflow, {
     title: "Zay Studio Tee",
@@ -49,11 +42,7 @@ async function seedCheckoutFixture(kernel: ZayKernel) {
     locationId: warehouse.id,
     stockedQuantity: 10,
   });
-  await kernel.linkRegistry.createLink(
-    variantInventoryItemLink,
-    variant.id,
-    invItem.id,
-  );
+  await kernel.linkRegistry.createLink(variantInventoryItemLink, variant.id, invItem.id);
 
   const cart = await kernel.modules.cart.create({
     regionId: region.id,

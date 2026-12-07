@@ -13,8 +13,7 @@ export const LOCAL_WEBHOOK_QUEUE_NAME = "zay-webhooks";
  */
 export class LocalOutboxQueue implements OutboxQueueAdapter {
   private readonly queueName: string;
-  private processor: ((job: OutboxWebhookJobData, attempt: number) => Promise<void>) | null =
-    null;
+  private processor: ((job: OutboxWebhookJobData, attempt: number) => Promise<void>) | null = null;
   private readonly pending: OutboxWebhookJobData[] = [];
   private readonly failedJobs = new Map<string, DeadLetterJobDTO>();
   private active = 0;
@@ -36,9 +35,7 @@ export class LocalOutboxQueue implements OutboxQueueAdapter {
     });
   }
 
-  startWorker(
-    processor: (job: OutboxWebhookJobData, attempt: number) => Promise<void>,
-  ): void {
+  startWorker(processor: (job: OutboxWebhookJobData, attempt: number) => Promise<void>): void {
     this.processor = processor;
     this.closed = false;
     while (this.pending.length > 0) {

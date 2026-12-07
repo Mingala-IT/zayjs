@@ -32,9 +32,18 @@ export interface StoreSettingsDTO {
 
 export const updateStoreSchema = z.object({
   name: z.string().min(1).optional(),
-  defaultCurrencyCode: z.string().length(3).transform((v) => v.toLowerCase()).optional(),
+  defaultCurrencyCode: z
+    .string()
+    .length(3)
+    .transform((v) => v.toLowerCase())
+    .optional(),
   supportedCurrencyCodes: z
-    .array(z.string().length(3).transform((v) => v.toLowerCase()))
+    .array(
+      z
+        .string()
+        .length(3)
+        .transform((v) => v.toLowerCase()),
+    )
     .min(1)
     .optional(),
   defaultRegionId: z.string().nullable().optional(),

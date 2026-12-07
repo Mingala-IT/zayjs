@@ -5,16 +5,7 @@ import { Controller, useForm } from "react-hook-form";
 import { PermissionGate } from "@zay/admin-sdk";
 import type { RegionDTO } from "@zay/types";
 import { DEFAULT_CURRENCY_CODE, getCountryPreset } from "@zay/utils";
-import {
-  Badge,
-  Button,
-  Checkbox,
-  Drawer,
-  Field,
-  Input,
-  PageHeader,
-  Textarea,
-} from "@zay/ui";
+import { Badge, Button, Checkbox, Drawer, Field, Input, PageHeader, Textarea } from "@zay/ui";
 import { DataTable, type DataTableColumn } from "@/shared/components/DataTable";
 import { useRegionMutations, useRegionsList } from "../hooks/useSettings";
 import { regionFormSchema, type RegionFormValues } from "../schemas/settings.schema";
@@ -141,11 +132,7 @@ export function RegionsSettingsPage() {
             >
               Edit
             </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => deleteMutation.mutate(r.id)}
-            >
+            <Button size="sm" variant="ghost" onClick={() => deleteMutation.mutate(r.id)}>
               <Trash2 className="h-3.5 w-3.5 text-rose-500" />
             </Button>
           </div>
@@ -194,16 +181,8 @@ export function RegionsSettingsPage() {
             <Button variant="secondary" onClick={() => setDrawerOpen(false)}>
               Cancel
             </Button>
-            <Button
-              type="submit"
-              form="region-form"
-              disabled={saveMutation.isPending}
-            >
-              {saveMutation.isPending
-                ? "Saving..."
-                : editing
-                  ? "Save Region"
-                  : "Create Region"}
+            <Button type="submit" form="region-form" disabled={saveMutation.isPending}>
+              {saveMutation.isPending ? "Saving..." : editing ? "Save Region" : "Create Region"}
             </Button>
           </>
         }
@@ -214,11 +193,7 @@ export function RegionsSettingsPage() {
           className="space-y-4"
           noValidate
         >
-          <Field
-            label="Region Name"
-            required
-            error={form.formState.errors.name?.message}
-          >
+          <Field label="Region Name" required error={form.formState.errors.name?.message}>
             <Input {...form.register("name")} placeholder="e.g. Southeast Asia" />
           </Field>
           <Field

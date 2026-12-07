@@ -48,6 +48,14 @@
     },
     "./tokens.css": "./src/tokens.css"
   },
+  "imports": {
+    "#utils": "./src/utils.ts",
+    "#primitives/*": "./src/primitives/*.tsx",
+    "#data-display/*": "./src/data-display/*.tsx",
+    "#forms/*": "./src/forms/*.tsx",
+    "#layout/*": "./src/layout/*.tsx",
+    "#feedback/*": "./src/feedback/*.tsx"
+  },
   "files": [
     "dist",
     "src/tokens.css"

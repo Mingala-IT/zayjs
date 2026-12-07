@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
 import { productSalesChannelLink, variantPriceSetLink } from "@zay/db";
+import { describe, expect, it } from "vitest";
 import { createTestZayKernel } from "./helpers/test-db.js";
 
 describe("RemoteQuery v2 (Nested Graphs, Operators, Sorting, Pagination)", () => {
@@ -31,16 +31,8 @@ describe("RemoteQuery v2 (Nested Graphs, Operators, Sorting, Pagination)", () =>
     await kernel.linkRegistry.createLink(productSalesChannelLink, p1.id, mobileChannel.id);
     await kernel.linkRegistry.createLink(productSalesChannelLink, p2.id, webChannel.id);
 
-    await kernel.linkRegistry.createLink(
-      variantPriceSetLink,
-      p1.variants[0]!.id,
-      psSmall.id,
-    );
-    await kernel.linkRegistry.createLink(
-      variantPriceSetLink,
-      p1.variants[1]!.id,
-      psLarge.id,
-    );
+    await kernel.linkRegistry.createLink(variantPriceSetLink, p1.variants[0]!.id, psSmall.id);
+    await kernel.linkRegistry.createLink(variantPriceSetLink, p1.variants[1]!.id, psLarge.id);
 
     const rows = await kernel.remoteQuery.graph<{
       id: string;

@@ -93,12 +93,7 @@ export const createCampaignSchema = z.object({
 });
 
 export const createPromotionRuleSchema = z.object({
-  attribute: z.enum([
-    "product_id",
-    "category_id",
-    "customer_group_id",
-    "currency_code",
-  ]),
+  attribute: z.enum(["product_id", "category_id", "customer_group_id", "currency_code"]),
   operator: z.enum(["in", "eq", "ne"]).optional().default("in"),
   values: z.array(z.string().trim().min(1)).min(1),
 });

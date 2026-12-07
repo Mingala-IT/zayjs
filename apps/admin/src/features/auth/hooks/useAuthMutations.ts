@@ -26,15 +26,13 @@ export function useLoginSubmit(isInitialSetup: boolean) {
       } else {
         await signInEmail(values.email, values.password);
         toast.success("Signed in successfully.");
-        const from =
-          (location.state as { from?: string } | null)?.from ?? "/";
+        const from = (location.state as { from?: string } | null)?.from ?? "/";
         navigate(from === "/login" ? "/" : from, { replace: true });
       }
     } catch (err) {
-      toast.error(
-        isInitialSetup ? "Unable to create admin account." : "Unable to sign in.",
-        { description: getErrorMessage(err, "Check your credentials and try again.") },
-      );
+      toast.error(isInitialSetup ? "Unable to create admin account." : "Unable to sign in.", {
+        description: getErrorMessage(err, "Check your credentials and try again."),
+      });
     }
   };
 }

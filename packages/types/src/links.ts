@@ -50,7 +50,9 @@ export interface RemoteQueryLinkConfig {
   fields?: string[];
 }
 
-export interface RemoteQueryAdapter<TRecord extends Record<string, unknown> = Record<string, unknown>> {
+export interface RemoteQueryAdapter<
+  TRecord extends Record<string, unknown> = Record<string, unknown>,
+> {
   readonly entity: string;
   readonly module: string;
   /** Optional mapping from embedded child property (e.g. `"variants"`) to its entity name (`"product_variant"`). */

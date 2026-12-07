@@ -75,9 +75,7 @@ export function OnboardingChecklistCard({
             <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
               <Sparkles className="h-3.5 w-3.5" />
             </span>
-            <h2 className="text-sm font-semibold text-slate-900">
-              Get started with your store
-            </h2>
+            <h2 className="text-sm font-semibold text-slate-900">Get started with your store</h2>
             <span className="text-xs font-medium text-slate-400">
               {completedCount}/{steps.length}
             </span>

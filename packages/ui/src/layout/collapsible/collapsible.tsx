@@ -1,6 +1,6 @@
 import { Collapsible as BaseCollapsible } from "@base-ui/react/collapsible";
 import type { ReactNode } from "react";
-import { cn } from "../../utils.js";
+import { cn } from "#utils";
 
 export interface CollapsibleProps {
   open?: boolean;
@@ -38,5 +38,7 @@ export function CollapsibleContent({
   className?: string;
   children: ReactNode;
 }) {
-  return <BaseCollapsible.Panel className={cn("mt-2", className)}>{children}</BaseCollapsible.Panel>;
+  return (
+    <BaseCollapsible.Panel className={cn("mt-2", className)}>{children}</BaseCollapsible.Panel>
+  );
 }

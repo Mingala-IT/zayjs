@@ -1,16 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  ArrowLeft,
-  Check,
-  CreditCard,
-  MapPin,
-  Minus,
-  Plus,
-  Tag,
-  Truck,
-} from "lucide-react";
+import { ArrowLeft, Check, CreditCard, MapPin, Minus, Plus, Tag, Truck } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -83,8 +74,7 @@ export function CheckoutView() {
 
   useEffect(() => {
     if (!customer || customerHydrated) return;
-    const defaultAddr =
-      savedAddresses.find((a) => a.isDefaultShipping) ?? savedAddresses[0];
+    const defaultAddr = savedAddresses.find((a) => a.isDefaultShipping) ?? savedAddresses[0];
     checkoutForm.setValue("email", customer.email);
     if (defaultAddr) {
       setSelectedAddressId(defaultAddr.id);
@@ -100,9 +90,7 @@ export function CheckoutView() {
     const existingName = cart?.shippingMethods[0]?.name;
     const matched =
       shippingOptions.find((o) => o.id === selectedOptionId) ??
-      (existingName
-        ? shippingOptions.find((o) => o.name === existingName)
-        : undefined) ??
+      (existingName ? shippingOptions.find((o) => o.name === existingName) : undefined) ??
       shippingOptions[0];
     if (matched && matched.id !== selectedOptionId) {
       setSelectedOptionId(matched.id);
@@ -113,9 +101,7 @@ export function CheckoutView() {
   }, [cart?.shippingMethods, selectedOptionId, selectShippingMutation, shippingOptions]);
 
   const activeShippingOption: StoreShippingOptionDTO | null =
-    shippingOptions.find((o) => o.id === selectedOptionId) ??
-    shippingOptions[0] ??
-    null;
+    shippingOptions.find((o) => o.id === selectedOptionId) ?? shippingOptions[0] ?? null;
 
   function applySavedAddress(addr: CustomerAddressDTO) {
     setSelectedAddressId(addr.id);
@@ -206,9 +192,7 @@ export function CheckoutView() {
               <span className="flex h-6 w-6 items-center justify-center rounded-full bg-neutral-950 text-xs font-semibold text-white">
                 1
               </span>
-              <h2 className="text-base font-semibold text-neutral-950">
-                Shipping address
-              </h2>
+              <h2 className="text-base font-semibold text-neutral-950">Shipping address</h2>
             </div>
 
             {savedAddresses.length > 0 && (
@@ -251,11 +235,7 @@ export function CheckoutView() {
               </div>
             )}
 
-            <Field
-              label="Email"
-              required
-              error={checkoutForm.formState.errors.email?.message}
-            >
+            <Field label="Email" required error={checkoutForm.formState.errors.email?.message}>
               <Input type="email" {...checkoutForm.register("email")} />
             </Field>
 
@@ -268,11 +248,7 @@ export function CheckoutView() {
             </Field>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field
-                label="City"
-                required
-                error={checkoutForm.formState.errors.city?.message}
-              >
+              <Field label="City" required error={checkoutForm.formState.errors.city?.message}>
                 <Input {...checkoutForm.register("city")} />
               </Field>
               <Field
@@ -294,9 +270,7 @@ export function CheckoutView() {
               <span className="flex h-6 w-6 items-center justify-center rounded-full bg-neutral-950 text-xs font-semibold text-white">
                 2
               </span>
-              <h2 className="text-base font-semibold text-neutral-950">
-                Shipping method
-              </h2>
+              <h2 className="text-base font-semibold text-neutral-950">Shipping method</h2>
             </div>
 
             {shippingOptionsQuery.isLoading ? (
@@ -341,9 +315,7 @@ export function CheckoutView() {
                           {selected && <Check className="h-2.5 w-2.5" />}
                         </span>
                         <div className="min-w-0 text-xs">
-                          <p className="truncate font-semibold text-neutral-950">
-                            {opt.name}
-                          </p>
+                          <p className="truncate font-semibold text-neutral-950">{opt.name}</p>
                           <p className="mt-0.5 text-neutral-500">
                             {opt.estimatedDays
                               ? `Estimated ${opt.estimatedDays} business day(s)`
@@ -352,9 +324,7 @@ export function CheckoutView() {
                         </div>
                       </div>
                       <span className="shrink-0 text-xs font-semibold tabular-nums text-neutral-950">
-                        {opt.amount === 0
-                          ? "Free"
-                          : formatStorePrice(opt.amount, opt.currencyCode)}
+                        {opt.amount === 0 ? "Free" : formatStorePrice(opt.amount, opt.currencyCode)}
                       </span>
                     </button>
                   );
@@ -379,9 +349,7 @@ export function CheckoutView() {
                     >
                       <CreditCard className="mt-0.5 h-4 w-4 shrink-0 text-neutral-700" />
                       <div className="text-xs">
-                        <p className="font-medium text-neutral-950">
-                          {provider.displayName}
-                        </p>
+                        <p className="font-medium text-neutral-950">{provider.displayName}</p>
                         <p className="mt-0.5 text-neutral-500">
                           {provider.id === "manual"
                             ? "Authorized immediately, captured on fulfillment"
@@ -424,10 +392,7 @@ export function CheckoutView() {
 
           <div className="divide-y divide-neutral-100">
             {cart.items.map((item) => (
-              <div
-                key={item.id}
-                className="flex items-center justify-between gap-3 py-3 text-sm"
-              >
+              <div key={item.id} className="flex items-center justify-between gap-3 py-3 text-sm">
                 <div className="flex min-w-0 items-center gap-3">
                   <div className="flex h-11 w-10 shrink-0 items-center justify-center rounded-lg bg-stone-100 text-[11px] font-semibold text-neutral-600">
                     {item.title.slice(0, 2).toUpperCase()}
@@ -517,9 +482,7 @@ export function CheckoutView() {
             <div className="flex justify-between">
               <span>
                 Shipping
-                {cart.shippingMethods[0]?.name
-                  ? ` (${cart.shippingMethods[0].name})`
-                  : ""}
+                {cart.shippingMethods[0]?.name ? ` (${cart.shippingMethods[0].name})` : ""}
               </span>
               <span className="tabular-nums">
                 {cart.shippingTotal === 0

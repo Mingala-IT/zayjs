@@ -4,16 +4,7 @@ import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { PermissionGate } from "@zay/admin-sdk";
 import type { TaxRegionDTO } from "@zay/types";
-import {
-  Badge,
-  Button,
-  Checkbox,
-  Drawer,
-  Field,
-  Input,
-  PageHeader,
-  Select,
-} from "@zay/ui";
+import { Badge, Button, Checkbox, Drawer, Field, Input, PageHeader, Select } from "@zay/ui";
 import { DataTable, type DataTableColumn } from "@/shared/components/DataTable";
 import { useTaxMutations, useTaxRegions } from "../hooks/useOperations";
 import {
@@ -28,12 +19,8 @@ export function TaxSettingsPage() {
   const [ratesTarget, setRatesTarget] = useState<TaxRegionDTO | null>(null);
 
   const query = useTaxRegions();
-  const {
-    createRegionMutation,
-    deleteRegionMutation,
-    createRateMutation,
-    deleteRateMutation,
-  } = useTaxMutations();
+  const { createRegionMutation, deleteRegionMutation, createRateMutation, deleteRateMutation } =
+    useTaxMutations();
 
   const regionForm = useForm<TaxRegionFormValues>({
     resolver: zodResolver(taxRegionFormSchema),
@@ -68,10 +55,9 @@ export function TaxSettingsPage() {
     }
   }, [regionDrawerOpen, regionForm]);
 
-  const activeRegion =
-    ratesTarget
-      ? (query.data?.tax_regions.find((r) => r.id === ratesTarget.id) ?? ratesTarget)
-      : null;
+  const activeRegion = ratesTarget
+    ? (query.data?.tax_regions.find((r) => r.id === ratesTarget.id) ?? ratesTarget)
+    : null;
 
   async function onCreateRegion(vals: TaxRegionFormValues) {
     await createRegionMutation.mutateAsync({
@@ -142,17 +128,13 @@ export function TaxSettingsPage() {
       key: "inclusive",
       header: "Pricing Mode",
       render: (r) => (
-        <Badge variant="neutral">
-          {r.isTaxInclusive ? "Tax Inclusive" : "Tax Exclusive"}
-        </Badge>
+        <Badge variant="neutral">{r.isTaxInclusive ? "Tax Inclusive" : "Tax Exclusive"}</Badge>
       ),
     },
     {
       key: "rates",
       header: "Override Rates",
-      render: (r) => (
-        <span className="text-xs text-slate-600">{r.rates.length} rate(s)</span>
-      ),
+      render: (r) => <span className="text-xs text-slate-600">{r.rates.length} rate(s)</span>,
     },
     {
       key: "actions",
@@ -165,11 +147,7 @@ export function TaxSettingsPage() {
             Rates
           </Button>
           <PermissionGate permission="settings:manage">
-            <Button
-              size="sm"
-              variant="danger"
-              onClick={() => deleteRegionMutation.mutate(r.id)}
-            >
+            <Button size="sm" variant="danger" onClick={() => deleteRegionMutation.mutate(r.id)}>
               <Trash2 className="h-3.5 w-3.5" />
             </Button>
           </PermissionGate>
@@ -213,11 +191,7 @@ export function TaxSettingsPage() {
             <Button variant="secondary" onClick={() => setRegionDrawerOpen(false)}>
               Cancel
             </Button>
-            <Button
-              type="submit"
-              form="tax-region-form"
-              disabled={createRegionMutation.isPending}
-            >
+            <Button type="submit" form="tax-region-form" disabled={createRegionMutation.isPending}>
               {createRegionMutation.isPending ? "Creating..." : "Create Region"}
             </Button>
           </>
@@ -252,11 +226,7 @@ export function TaxSettingsPage() {
             required
             error={regionForm.formState.errors.defaultRate?.message}
           >
-            <Input
-              type="number"
-              step="0.01"
-              {...regionForm.register("defaultRate")}
-            />
+            <Input type="number" step="0.01" {...regionForm.register("defaultRate")} />
           </Field>
 
           <Controller
@@ -303,9 +273,7 @@ export function TaxSettingsPage() {
                       </p>
                       <p className="mt-0.5 text-slate-500">
                         {rate.rules.length > 0
-                          ? rate.rules
-                              .map((rl) => `${rl.reference}: ${rl.referenceId}`)
-                              .join(", ")
+                          ? rate.rules.map((rl) => `${rl.reference}: ${rl.referenceId}`).join(", ")
                           : rate.isDefault
                             ? "Default rate"
                             : "General rate"}
@@ -338,23 +306,11 @@ export function TaxSettingsPage() {
               >
                 <p className="text-xs font-semibold text-slate-900">Add Override Rate</p>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <Field
-                    label="Rate Name"
-                    required
-                    error={rateForm.formState.errors.name?.message}
-                  >
+                  <Field label="Rate Name" required error={rateForm.formState.errors.name?.message}>
                     <Input {...rateForm.register("name")} placeholder="Reduced VAT" />
                   </Field>
-                  <Field
-                    label="Rate (%)"
-                    required
-                    error={rateForm.formState.errors.rate?.message}
-                  >
-                    <Input
-                      type="number"
-                      step="0.01"
-                      {...rateForm.register("rate")}
-                    />
+                  <Field label="Rate (%)" required error={rateForm.formState.errors.rate?.message}>
+                    <Input type="number" step="0.01" {...rateForm.register("rate")} />
                   </Field>
                 </div>
 
@@ -378,18 +334,11 @@ export function TaxSettingsPage() {
                     />
                   </Field>
                   <Field label="Target ID">
-                    <Input
-                      {...rateForm.register("ruleReferenceId")}
-                      placeholder="prod_..."
-                    />
+                    <Input {...rateForm.register("ruleReferenceId")} placeholder="prod_..." />
                   </Field>
                 </div>
 
-                <Button
-                  type="submit"
-                  size="sm"
-                  disabled={createRateMutation.isPending}
-                >
+                <Button type="submit" size="sm" disabled={createRateMutation.isPending}>
                   <Plus className="h-3.5 w-3.5" />
                   Add Rate
                 </Button>

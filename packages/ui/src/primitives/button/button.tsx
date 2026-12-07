@@ -1,7 +1,7 @@
 import { Button as BaseButton } from "@base-ui/react/button";
-import { forwardRef, type ComponentPropsWithoutRef } from "react";
-import { Spinner } from "../../feedback/spinner/spinner.js";
-import { cn } from "../../utils.js";
+import { type ComponentPropsWithoutRef, forwardRef } from "react";
+import { Spinner } from "#feedback/spinner/spinner";
+import { cn } from "#utils";
 
 export type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "danger" | "link";
 export type ButtonSize = "sm" | "md" | "lg";

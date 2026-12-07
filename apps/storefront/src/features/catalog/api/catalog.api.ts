@@ -1,10 +1,5 @@
 import type { PublicStoreConfigDTO, StoreShippingOptionDTO } from "@zay/js-sdk";
-import type {
-  ProductCategoryDTO,
-  ProductCollectionDTO,
-  ProductDTO,
-  RegionDTO,
-} from "@zay/types";
+import type { ProductCategoryDTO, ProductCollectionDTO, ProductDTO, RegionDTO } from "@zay/types";
 import { getStoreSdk, STORE_API_URL } from "@/shared/api/client";
 
 export type PublicStoreConfig = PublicStoreConfigDTO;

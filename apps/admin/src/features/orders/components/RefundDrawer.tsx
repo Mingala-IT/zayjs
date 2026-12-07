@@ -4,10 +4,7 @@ import { useForm } from "react-hook-form";
 import type { OrderDTO } from "@zay/types";
 import { formatOrderNumber } from "@zay/utils";
 import { Button, Drawer, Field, Input } from "@zay/ui";
-import {
-  refundOrderFormSchema,
-  type RefundOrderFormValues,
-} from "../schemas/order.schema";
+import { refundOrderFormSchema, type RefundOrderFormValues } from "../schemas/order.schema";
 
 export function RefundDrawer({
   open,
@@ -55,11 +52,7 @@ export function RefundDrawer({
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button
-            type="submit"
-            form="refund-order-form"
-            disabled={isPending}
-          >
+          <Button type="submit" form="refund-order-form" disabled={isPending}>
             {isPending ? "Refunding..." : "Confirm Refund"}
           </Button>
         </>
@@ -76,18 +69,10 @@ export function RefundDrawer({
           required
           error={errors.amount?.message}
         >
-          <Input
-            type="number"
-            min={1}
-            {...register("amount")}
-            placeholder="e.g. 500"
-          />
+          <Input type="number" min={1} {...register("amount")} placeholder="e.g. 500" />
         </Field>
         <Field label="Reason" error={errors.reason?.message}>
-          <Input
-            {...register("reason")}
-            placeholder="e.g. Partial item return"
-          />
+          <Input {...register("reason")} placeholder="e.g. Partial item return" />
         </Field>
       </form>
     </Drawer>

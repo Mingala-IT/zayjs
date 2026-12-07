@@ -71,12 +71,19 @@ export interface ProductRepository {
   deleteVariant(productId: string, variantId: string): Promise<boolean>;
   // Collections CRUD
   listCollections(): Promise<ProductCollectionDTO[]>;
-  createCollection(input: CreateProductCollectionInput & { handle: string }): Promise<ProductCollectionDTO>;
-  updateCollection(id: string, input: UpdateProductCollectionInput): Promise<ProductCollectionDTO | null>;
+  createCollection(
+    input: CreateProductCollectionInput & { handle: string },
+  ): Promise<ProductCollectionDTO>;
+  updateCollection(
+    id: string,
+    input: UpdateProductCollectionInput,
+  ): Promise<ProductCollectionDTO | null>;
   deleteCollection(id: string): Promise<boolean>;
   // Categories CRUD
   listCategories(): Promise<ProductCategoryDTO[]>;
-  createCategory(input: CreateProductCategoryInput & { handle: string }): Promise<ProductCategoryDTO>;
+  createCategory(
+    input: CreateProductCategoryInput & { handle: string },
+  ): Promise<ProductCategoryDTO>;
   updateCategory(id: string, input: UpdateProductCategoryInput): Promise<ProductCategoryDTO | null>;
   deleteCategory(id: string): Promise<boolean>;
 }
@@ -117,25 +124,17 @@ export class PostgresProductRepository implements ProductRepository {
     };
   }
 
-  private async hydrateProducts(
-    rows: Array<typeof products.$inferSelect>,
-  ): Promise<ProductDTO[]> {
+  private async hydrateProducts(rows: Array<typeof products.$inferSelect>): Promise<ProductDTO[]> {
     if (rows.length === 0) return [];
     const productIds = rows.map((p) => p.id);
 
     const [optRows, varRows] = await Promise.all([
-      this.db
-        .select()
-        .from(productOptions)
-        .where(inArray(productOptions.productId, productIds)),
+      this.db.select().from(productOptions).where(inArray(productOptions.productId, productIds)),
       this.db
         .select()
         .from(productVariants)
         .where(
-          and(
-            inArray(productVariants.productId, productIds),
-            isNull(productVariants.deletedAt),
-          ),
+          and(inArray(productVariants.productId, productIds), isNull(productVariants.deletedAt)),
         )
         .orderBy(asc(productVariants.variantRank)),
     ]);
@@ -209,9 +208,7 @@ export class PostgresProductRepository implements ProductRepository {
     const rows = await this.db
       .select()
       .from(productVariants)
-      .where(
-        and(inArray(productVariants.id, variantIds), isNull(productVariants.deletedAt)),
-      );
+      .where(and(inArray(productVariants.id, variantIds), isNull(productVariants.deletedAt)));
     return rows.map((v) => this.toVariantDTO(v));
   }
 
@@ -242,9 +239,7 @@ export class PostgresProductRepository implements ProductRepository {
     }
 
     const variantInputs =
-      input.variants && input.variants.length > 0
-        ? input.variants
-        : [{ title: "Default Variant" }];
+      input.variants && input.variants.length > 0 ? input.variants : [{ title: "Default Variant" }];
 
     for (let idx = 0; idx < variantInputs.length; idx++) {
       const v = variantInputs[idx]!;
@@ -303,10 +298,7 @@ export class PostgresProductRepository implements ProductRepository {
     return rows.length > 0;
   }
 
-  async addVariant(
-    productId: string,
-    input: AddVariantRecordInput,
-  ): Promise<ProductVariantDTO> {
+  async addVariant(productId: string, input: AddVariantRecordInput): Promise<ProductVariantDTO> {
     const [row] = await this.db
       .insert(productVariants)
       .values({

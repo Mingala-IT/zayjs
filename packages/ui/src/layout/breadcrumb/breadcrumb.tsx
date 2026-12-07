@@ -1,6 +1,6 @@
 import { ChevronRight } from "lucide-react";
 import type { AnchorHTMLAttributes, HTMLAttributes, ReactNode } from "react";
-import { cn } from "../../utils.js";
+import { cn } from "#utils";
 
 export function Breadcrumb({ className, ...props }: HTMLAttributes<HTMLElement>) {
   return <nav aria-label="Breadcrumb" className={cn("text-xs", className)} {...props} />;
@@ -9,10 +9,7 @@ export function Breadcrumb({ className, ...props }: HTMLAttributes<HTMLElement>)
 export function BreadcrumbList({ className, ...props }: HTMLAttributes<HTMLOListElement>) {
   return (
     <ol
-      className={cn(
-        "flex flex-wrap items-center gap-1.5 text-slate-500",
-        className,
-      )}
+      className={cn("flex flex-wrap items-center gap-1.5 text-slate-500", className)}
       {...props}
     />
   );
@@ -22,28 +19,13 @@ export function BreadcrumbItem({ className, ...props }: HTMLAttributes<HTMLLIEle
   return <li className={cn("inline-flex items-center gap-1.5", className)} {...props} />;
 }
 
-export function BreadcrumbLink({
-  className,
-  ...props
-}: AnchorHTMLAttributes<HTMLAnchorElement>) {
-  return (
-    <a
-      className={cn(
-        "transition-colors hover:text-slate-900",
-        className,
-      )}
-      {...props}
-    />
-  );
+export function BreadcrumbLink({ className, ...props }: AnchorHTMLAttributes<HTMLAnchorElement>) {
+  return <a className={cn("transition-colors hover:text-slate-900", className)} {...props} />;
 }
 
 export function BreadcrumbPage({ className, ...props }: HTMLAttributes<HTMLSpanElement>) {
   return (
-    <span
-      aria-current="page"
-      className={cn("font-medium text-slate-900", className)}
-      {...props}
-    />
+    <span aria-current="page" className={cn("font-medium text-slate-900", className)} {...props} />
   );
 }
 

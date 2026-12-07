@@ -1,7 +1,7 @@
-import type { MiddlewareHandler } from "hono";
+import { respond } from "@zay/module-sdk";
 import type { RateLimitConsumeResult, RateLimitStore } from "@zay/types";
-import type { ZayHonoEnv } from "../../rbac/middleware.js";
-import { respond } from "../response/index.js";
+import type { MiddlewareHandler } from "hono";
+import type { ZayHonoEnv } from "#rbac/middleware";
 
 export type { RateLimitConsumeResult, RateLimitStore };
 
@@ -54,9 +54,7 @@ export function createRateLimitMiddleware(
     const key = `${keyPrefix}:${clientIp}`;
 
     const activeStore =
-      typeof options.store === "function"
-        ? options.store()
-        : (options.store ?? defaultStore);
+      typeof options.store === "function" ? options.store() : (options.store ?? defaultStore);
 
     let result: RateLimitConsumeResult;
     try {

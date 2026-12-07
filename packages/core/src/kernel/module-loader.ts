@@ -3,14 +3,10 @@ import { existsSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { isAbsolute, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { Hono } from "hono";
+import type { LinkRegistry, RemoteQueryEngine, ZayDbClient, ZayQueryExecutor } from "@zay/db";
 import {
-  deriveModuleTablePrefix,
-  type ModuleRegistry,
-  validateModuleConfig,
-  validateModuleManifest,
-  ZAY_MODULE_SDK_VERSION,
   type CronSchedulerLike,
+  deriveModuleTablePrefix,
   type EventBusLike,
   type LoadedModuleSummary,
   type ModuleAdminMetadata,
@@ -20,16 +16,20 @@ import {
   type ModuleLinkDefinition,
   type ModuleMigrationEntry,
   type ModuleMigrationPlan,
+  type ModuleRegistry,
   type ModuleServiceRegistryLike,
   type PermissionDefinition,
   type PermissionString,
   type RoleDefinition,
+  validateModuleConfig,
+  validateModuleManifest,
+  ZAY_MODULE_SDK_VERSION,
   type ZayModule,
   type ZayModuleDeclaration,
   type ZayModuleEntry,
 } from "@zay/module-sdk";
 import { satisfiesSemverRange } from "@zay/utils";
-import type { LinkRegistry, RemoteQueryEngine, ZayDbClient, ZayQueryExecutor } from "@zay/db";
+import { Hono } from "hono";
 import type { DurableEventBus } from "../events/durable-event-bus.js";
 import type { ProviderRegistry } from "../providers/registry.js";
 import type { ZayHonoEnv } from "../rbac/middleware.js";
@@ -125,9 +125,7 @@ interface ActiveModuleRecord {
   scheduledCronJobs: string[];
 }
 
-function isModuleDeclaration(
-  entry: ZayModuleEntry,
-): entry is ZayModuleDeclaration {
+function isModuleDeclaration(entry: ZayModuleEntry): entry is ZayModuleDeclaration {
   return (
     typeof entry === "object" &&
     entry !== null &&
@@ -191,9 +189,10 @@ async function importLocalModule(
         return (await import(/* @vite-ignore */ candidatePath)) as Record<string, unknown>;
       } catch (err) {
         try {
-          return (await import(
-            /* @vite-ignore */ pathToFileURL(candidatePath).href
-          )) as Record<string, unknown>;
+          return (await import(/* @vite-ignore */ pathToFileURL(candidatePath).href)) as Record<
+            string,
+            unknown
+          >;
         } catch {
           try {
             return localRequire(candidatePath) as Record<string, unknown>;
@@ -221,9 +220,7 @@ async function importLocalModule(
     );
   }
 
-  return (await import(
-    /* @vite-ignore */ pathToFileURL(absBase).href
-  )) as Record<string, unknown>;
+  return (await import(/* @vite-ignore */ pathToFileURL(absBase).href)) as Record<string, unknown>;
 }
 
 async function importPackageModule(
@@ -272,20 +269,17 @@ async function resolveModuleDeclaration(
     );
   }
 
-  const exportedModule =
-    loadedModule.default ?? loadedModule.module ?? loadedModule.createModule;
+  const exportedModule = loadedModule.default ?? loadedModule.module ?? loadedModule.createModule;
   if (typeof exportedModule === "function") {
-    const resolved = await (
-      exportedModule as (opts?: Record<string, unknown>) => unknown
-    )(declaration.options ?? {});
+    const resolved = await (exportedModule as (opts?: Record<string, unknown>) => unknown)(
+      declaration.options ?? {},
+    );
     if (isZayModuleObject(resolved)) return resolved;
   } else if (isZayModuleObject(exportedModule)) {
     return exportedModule;
   }
 
-  throw new Error(
-    `Module "${specifier}" does not export a valid ZayModule or module factory`,
-  );
+  throw new Error(`Module "${specifier}" does not export a valid ZayModule or module factory`);
 }
 
 function orderModulesByDependencies(
@@ -315,9 +309,7 @@ function orderModulesByDependencies(
     for (const [depName, range] of Object.entries(reqDeps)) {
       const actualVersion = availableVersions.get(depName);
       if (actualVersion === undefined) {
-        throw new Error(
-          `Module "${name}" requires missing module dependency "${depName}"`,
-        );
+        throw new Error(`Module "${name}" requires missing module dependency "${depName}"`);
       }
       if (range !== "*" && !satisfiesSemverRange(actualVersion, range)) {
         throw new Error(
@@ -506,13 +498,10 @@ export async function applyModuleMigrations(
   return withDedicatedConnection(dbClient.pool, async (conn) => {
     let lockAcquired = false;
     if (!dryRun) {
-      const lockRes = await conn.query(
-        `SELECT pg_try_advisory_lock($1) AS acquired`,
-        [MIGRATION_ADVISORY_LOCK_ID],
-      );
-      const acquired = Boolean(
-        (lockRes.rows[0] as { acquired?: boolean } | undefined)?.acquired,
-      );
+      const lockRes = await conn.query(`SELECT pg_try_advisory_lock($1) AS acquired`, [
+        MIGRATION_ADVISORY_LOCK_ID,
+      ]);
+      const acquired = Boolean((lockRes.rows[0] as { acquired?: boolean } | undefined)?.acquired);
       if (!acquired) {
         throw new Error(
           `Could not acquire module migration advisory lock (${MIGRATION_ADVISORY_LOCK_ID}); another migration is currently running`,
@@ -530,9 +519,7 @@ export async function applyModuleMigrations(
 
       if (dryRun) {
         // Strictly non-mutating check: only query zay_module_migrations if it exists
-        const regRes = await conn.query(
-          `SELECT to_regclass('zay_module_migrations') AS tbl`,
-        );
+        const regRes = await conn.query(`SELECT to_regclass('zay_module_migrations') AS tbl`);
         const row = regRes.rows[0] as { tbl?: string | null } | undefined;
         if (row?.tbl) {
           const existing = await conn.query(
@@ -562,10 +549,7 @@ export async function applyModuleMigrations(
 
       const existingMap = new Map<string, string>();
       for (const row of existingRows) {
-        existingMap.set(
-          `${row.module_name}::${row.migration_id}`,
-          row.checksum ?? "",
-        );
+        existingMap.set(`${row.module_name}::${row.migration_id}`, row.checksum ?? "");
       }
 
       for (const mod of modules) {
@@ -707,9 +691,7 @@ export class ModuleLoader {
         const res = await client.pool.query(sql, params);
         return { rows: (res.rows ?? []) as TRow[] };
       },
-      async transaction<T>(
-        fn: (tx: ModuleDatabaseTransaction) => Promise<T>,
-      ): Promise<T> {
+      async transaction<T>(fn: (tx: ModuleDatabaseTransaction) => Promise<T>): Promise<T> {
         const client = assertClient();
         return withDedicatedConnection(client.pool, async (conn) => {
           await conn.query("BEGIN");
@@ -735,9 +717,7 @@ export class ModuleLoader {
     };
   }
 
-  private validateCompatibility(
-    mod: ZayModule<Hono<ZayHonoEnv>, Record<string, unknown>>,
-  ): void {
+  private validateCompatibility(mod: ZayModule<Hono<ZayHonoEnv>, Record<string, unknown>>): void {
     const coreVersion = this.deps.coreVersion ?? DEFAULT_CORE_VERSION;
     if (
       mod.manifest.compatibility?.core &&
@@ -759,9 +739,7 @@ export class ModuleLoader {
     }
   }
 
-  private async resolveEntries(
-    entries: ZayModuleEntry[],
-  ): Promise<ResolvedModuleEntry[]> {
+  private async resolveEntries(entries: ZayModuleEntry[]): Promise<ResolvedModuleEntry[]> {
     const baseDir = this.deps.baseDir ?? process.cwd();
     const resolvedList: ResolvedModuleEntry[] = [];
 
@@ -777,7 +755,7 @@ export class ModuleLoader {
       };
 
       this.validateCompatibility(normalizedMod);
-      const rawOptions = isModuleDeclaration(entry) ? entry.options ?? {} : {};
+      const rawOptions = isModuleDeclaration(entry) ? (entry.options ?? {}) : {};
       const validatedConfig = validateModuleConfig(
         normalizedMod.configSchema,
         rawOptions,
@@ -883,9 +861,7 @@ export class ModuleLoader {
     this.loaded.delete(name);
   }
 
-  private async registerOne(
-    item: ResolvedModuleEntry,
-  ): Promise<LoadedModuleSummary> {
+  private async registerOne(item: ResolvedModuleEntry): Promise<LoadedModuleSummary> {
     const { module: mod, validatedConfig } = item;
     const { manifest } = mod;
 
@@ -925,11 +901,7 @@ export class ModuleLoader {
     };
 
     const registerTables = (tables: Record<string, unknown>): void => {
-      validateModuleTableOwnership(
-        manifest.name,
-        migrationPlan.tablePrefix,
-        Object.keys(tables),
-      );
+      validateModuleTableOwnership(manifest.name, migrationPlan.tablePrefix, Object.keys(tables));
       for (const [key, table] of Object.entries(tables)) {
         if (key in this.deps.mergedTables) {
           throw new Error(
@@ -1068,9 +1040,7 @@ export class ModuleLoader {
       if (mod.links) registerLinks(mod.links);
 
       if (mod.permissions) {
-        const existingPerms = new Map(
-          this.deps.rbac.listPermissions().map((p) => [p.key, p]),
-        );
+        const existingPerms = new Map(this.deps.rbac.listPermissions().map((p) => [p.key, p]));
         for (const p of mod.permissions) {
           tempRecord.registeredPermissionSnapshots.push({
             key: p.key,
@@ -1081,9 +1051,7 @@ export class ModuleLoader {
       }
 
       if (mod.roles) {
-        const existingRoles = new Map(
-          this.deps.rbac.listRoles().map((r) => [r.id, r]),
-        );
+        const existingRoles = new Map(this.deps.rbac.listRoles().map((r) => [r.id, r]));
         for (const role of mod.roles) {
           tempRecord.registeredRoleSnapshots.push({
             id: role.id,

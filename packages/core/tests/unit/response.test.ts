@@ -1,10 +1,10 @@
+import { respond } from "@zay/module-sdk";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { requestContextMiddleware } from "../../src/http/middleware/request-context.js";
-import { respond } from "../../src/http/response/index.js";
-import { ZayHttpError } from "../../src/http/utils.js";
-import type { ZayHonoEnv } from "../../src/rbac/middleware.js";
+import { requestContextMiddleware } from "#http/middleware/request-context";
+import { ZayHttpError } from "#http/utils";
+import type { ZayHonoEnv } from "#rbac/middleware";
 
 describe("respond Hono HTTP integration", () => {
   const app = new Hono<ZayHonoEnv>();

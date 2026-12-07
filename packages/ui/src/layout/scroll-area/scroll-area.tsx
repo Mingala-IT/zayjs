@@ -1,6 +1,6 @@
 import { ScrollArea as BaseScrollArea } from "@base-ui/react/scroll-area";
 import { forwardRef, type HTMLAttributes } from "react";
-import { cn } from "../../utils.js";
+import { cn } from "#utils";
 
 export const ScrollArea = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(
   function ScrollArea({ className, children, ...props }, ref) {

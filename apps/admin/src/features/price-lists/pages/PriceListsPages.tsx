@@ -62,9 +62,7 @@ const COLUMNS: DataTableColumn<PriceListDTO>[] = [
         </div>
         <div>
           <p className="font-medium text-slate-900">{pl.title}</p>
-          {pl.description && (
-            <p className="text-xs text-slate-500">{pl.description}</p>
-          )}
+          {pl.description && <p className="text-xs text-slate-500">{pl.description}</p>}
         </div>
       </div>
     ),
@@ -72,9 +70,7 @@ const COLUMNS: DataTableColumn<PriceListDTO>[] = [
   {
     key: "type",
     header: "Type",
-    render: (pl) => (
-      <Badge variant={pl.type === "sale" ? "accent" : "neutral"}>{pl.type}</Badge>
-    ),
+    render: (pl) => <Badge variant={pl.type === "sale" ? "accent" : "neutral"}>{pl.type}</Badge>,
   },
   {
     key: "status",
@@ -84,9 +80,7 @@ const COLUMNS: DataTableColumn<PriceListDTO>[] = [
   {
     key: "prices",
     header: "Overrides",
-    render: (pl) => (
-      <span className="text-xs text-slate-600">{pl.prices.length} price(s)</span>
-    ),
+    render: (pl) => <span className="text-xs text-slate-600">{pl.prices.length} price(s)</span>,
   },
   {
     key: "window",
@@ -173,11 +167,7 @@ export function PriceListsPage() {
             <Button variant="secondary" onClick={() => setDrawerOpen(false)}>
               Cancel
             </Button>
-            <Button
-              type="submit"
-              form="create-pricelist-form"
-              disabled={createMutation.isPending}
-            >
+            <Button type="submit" form="create-pricelist-form" disabled={createMutation.isPending}>
               {createMutation.isPending ? "Creating..." : "Create Price List"}
             </Button>
           </>
@@ -189,11 +179,7 @@ export function PriceListsPage() {
           className="space-y-4"
           noValidate
         >
-          <Field
-            label="Title"
-            required
-            error={form.formState.errors.title?.message}
-          >
+          <Field label="Title" required error={form.formState.errors.title?.message}>
             <Input {...form.register("title")} placeholder="e.g. Black Friday Sale" />
           </Field>
           <Field label="Description">
@@ -246,8 +232,7 @@ export function PriceListDetailPage() {
   const navigate = useNavigate();
   const [addPriceOpen, setAddPriceOpen] = useState(false);
   const [selectedProductId, setSelectedProductId] = useState("");
-  const [selectedProductOption, setSelectedProductOption] =
-    useState<ComboboxOption | null>(null);
+  const [selectedProductOption, setSelectedProductOption] = useState<ComboboxOption | null>(null);
   const [productSearch, setProductSearch] = useState("");
   const debouncedProductSearch = useDebouncedValue(productSearch.trim(), 250);
 
@@ -257,8 +242,9 @@ export function PriceListDetailPage() {
     addPriceOpen,
   );
   const selectedProductQuery = useProductDetail(selectedProductId || undefined);
-  const { addPriceMutation, updateStatusMutation, deleteMutation } =
-    usePriceListDetailActions(id ?? "");
+  const { addPriceMutation, updateStatusMutation, deleteMutation } = usePriceListDetailActions(
+    id ?? "",
+  );
 
   const form = useForm<AddPriceOverrideFormValues>({
     resolver: zodResolver(addPriceOverrideFormSchema),
@@ -294,12 +280,7 @@ export function PriceListDetailPage() {
 
   if (detailQuery.isLoading) return <DetailLoadingSkeleton />;
   if (detailQuery.error) {
-    return (
-      <QueryErrorCard
-        error={detailQuery.error}
-        onRetry={() => void detailQuery.refetch()}
-      />
-    );
+    return <QueryErrorCard error={detailQuery.error} onRetry={() => void detailQuery.refetch()} />;
   }
   if (!priceList) {
     return (
@@ -322,17 +303,12 @@ export function PriceListDetailPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <Link
-            to="/price-lists"
-            className="rounded-xl p-2 text-slate-500 hover:bg-slate-200/60"
-          >
+          <Link to="/price-lists" className="rounded-xl p-2 text-slate-500 hover:bg-slate-200/60">
             <ArrowLeft className="h-4 w-4" />
           </Link>
           <div>
             <div className="flex items-center gap-2.5">
-              <h1 className="text-2xl font-semibold text-slate-900">
-                {priceList.title}
-              </h1>
+              <h1 className="text-2xl font-semibold text-slate-900">{priceList.title}</h1>
               <StatusBadge status={priceList.status} />
               <Badge variant="accent">{priceList.type}</Badge>
             </div>
@@ -346,9 +322,7 @@ export function PriceListDetailPage() {
             <Button
               variant="secondary"
               onClick={() =>
-                updateStatusMutation.mutate(
-                  priceList.status === "active" ? "draft" : "active",
-                )
+                updateStatusMutation.mutate(priceList.status === "active" ? "draft" : "active")
               }
             >
               {priceList.status === "active" ? "Move to Draft" : "Activate"}
@@ -370,16 +344,13 @@ export function PriceListDetailPage() {
         </h2>
         {priceList.prices.length === 0 ? (
           <p className="mt-3 text-xs text-slate-500">
-            No variant price overrides added yet. Click &ldquo;Add Variant Price&rdquo;
-            to attach sale prices to specific product variants.
+            No variant price overrides added yet. Click &ldquo;Add Variant Price&rdquo; to attach
+            sale prices to specific product variants.
           </p>
         ) : (
           <div className="mt-4 divide-y divide-slate-100">
             {priceList.prices.map((pr) => (
-              <div
-                key={pr.id}
-                className="flex items-center justify-between py-3 text-sm"
-              >
+              <div key={pr.id} className="flex items-center justify-between py-3 text-sm">
                 <p className="font-mono text-xs text-slate-500">{pr.priceSetId}</p>
                 <div className="flex items-center gap-2">
                   <Badge variant="neutral">{pr.currencyCode.toUpperCase()}</Badge>
@@ -428,9 +399,7 @@ export function PriceListDetailPage() {
               onInputValueChange={setProductSearch}
               onValueChange={(nextId) => {
                 setSelectedProductId(nextId ?? "");
-                const matched = (productsQuery.data?.products ?? []).find(
-                  (p) => p.id === nextId,
-                );
+                const matched = (productsQuery.data?.products ?? []).find((p) => p.id === nextId);
                 setSelectedProductOption(
                   matched ? { value: matched.id, label: matched.title } : null,
                 );
@@ -446,11 +415,7 @@ export function PriceListDetailPage() {
           </Field>
 
           {selectedProductId && (
-            <Field
-              label="Variant"
-              required
-              error={form.formState.errors.priceSetId?.message}
-            >
+            <Field label="Variant" required error={form.formState.errors.priceSetId?.message}>
               <Controller
                 control={form.control}
                 name="priceSetId"

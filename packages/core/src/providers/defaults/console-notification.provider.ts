@@ -1,9 +1,5 @@
 import { generateEntityId } from "@zay/db";
-import type {
-  NotificationInput,
-  NotificationProvider,
-  NotificationResult,
-} from "@zay/types";
+import type { NotificationInput, NotificationProvider, NotificationResult } from "@zay/types";
 
 /**
  * Built-in zero-plugin Console Notification Provider.

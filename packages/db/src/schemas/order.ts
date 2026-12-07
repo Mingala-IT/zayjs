@@ -1,12 +1,4 @@
-import {
-  index,
-  integer,
-  jsonb,
-  pgTable,
-  serial,
-  text,
-  timestamp,
-} from "drizzle-orm/pg-core";
+import { index, integer, jsonb, pgTable, serial, text, timestamp } from "drizzle-orm/pg-core";
 import type {
   CheckoutAddressDTO,
   DraftOrderItemDTO,
@@ -84,9 +76,8 @@ export const orderReturns = pgTable(
     status: text("status").notNull().default("requested"),
     receivedAt: timestamp("received_at", { withTimezone: true }),
     restockedLocationId: text("restocked_location_id"),
-    receivedItems: jsonb("received_items").$type<
-      Array<{ orderItemId: string; quantity: number }>
-    >(),
+    receivedItems:
+      jsonb("received_items").$type<Array<{ orderItemId: string; quantity: number }>>(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index("idx_order_return_order").on(table.orderId)],
@@ -175,10 +166,7 @@ export const orderExchanges = pgTable(
     status: text("status").notNull().default("requested"),
     returnId: text("return_id"),
     fulfillmentId: text("fulfillment_id"),
-    returnItems: jsonb("return_items")
-      .$type<OrderExchangeReturnItemDTO[]>()
-      .notNull()
-      .default([]),
+    returnItems: jsonb("return_items").$type<OrderExchangeReturnItemDTO[]>().notNull().default([]),
     additionalItems: jsonb("additional_items")
       .$type<OrderExchangeAdditionalItemDTO[]>()
       .notNull()
@@ -203,10 +191,7 @@ export const orderClaims = pgTable(
       .references(() => orders.id, { onDelete: "cascade" }),
     type: text("type").notNull(),
     status: text("status").notNull().default("open"),
-    claimItems: jsonb("claim_items")
-      .$type<OrderClaimItemDTO[]>()
-      .notNull()
-      .default([]),
+    claimItems: jsonb("claim_items").$type<OrderClaimItemDTO[]>().notNull().default([]),
     additionalItems: jsonb("additional_items")
       .$type<OrderExchangeAdditionalItemDTO[]>()
       .notNull()

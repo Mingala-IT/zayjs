@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
-import type { MiddlewareHandler } from "hono";
 import type { IdempotencyRepository } from "@zay/db";
-import type { ZayHonoEnv } from "../../rbac/middleware.js";
-import { respond } from "../response/index.js";
+import { respond } from "@zay/module-sdk";
+import type { MiddlewareHandler } from "hono";
+import type { ZayHonoEnv } from "#rbac/middleware";
 
 const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH"]);
 
@@ -69,9 +69,7 @@ export function createIdempotencyMiddleware(
 
     if (acquired.state === "replay") {
       c.header("X-Idempotency-Replayed", "true");
-      const status = (acquired.record.responseStatus ?? 200) as Parameters<
-        typeof c.json
-      >[1];
+      const status = (acquired.record.responseStatus ?? 200) as Parameters<typeof c.json>[1];
       return c.json(acquired.record.responseBody ?? {}, status);
     }
 
@@ -86,7 +84,10 @@ export function createIdempotencyMiddleware(
       let responseBody: unknown = null;
       const contentType = c.res.headers.get("content-type") ?? "";
       if (contentType.includes("application/json")) {
-        responseBody = await c.res.clone().json().catch(() => null);
+        responseBody = await c.res
+          .clone()
+          .json()
+          .catch(() => null);
       }
       await repo.complete(rawKey, status, responseBody);
     } catch (err) {

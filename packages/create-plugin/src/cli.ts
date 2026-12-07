@@ -15,9 +15,7 @@ function toCamel(slug: string): string {
   return slug
     .split("-")
     .filter(Boolean)
-    .map((part, idx) =>
-      idx === 0 ? part : part.charAt(0).toUpperCase() + part.slice(1),
-    )
+    .map((part, idx) => (idx === 0 ? part : part.charAt(0).toUpperCase() + part.slice(1)))
     .join("");
 }
 

@@ -1,7 +1,7 @@
 import { Toast as BaseToast } from "@base-ui/react/toast";
 import { CheckCircle2, Info, Loader2, TriangleAlert, X, XCircle } from "lucide-react";
-import { createContext, useContext, useMemo, useRef, type ReactNode } from "react";
-import { cn } from "../../utils.js";
+import { createContext, type ReactNode, useContext, useMemo, useRef } from "react";
+import { cn } from "#utils";
 
 export type ToastType = "success" | "error" | "warning" | "info" | "loading";
 
@@ -119,10 +119,7 @@ function ToastViewportRenderer({ position }: { position: ToastPosition }) {
                 />
               )}
               {toastType === "error" && (
-                <XCircle
-                  aria-hidden="true"
-                  className="mt-0.5 h-4 w-4 shrink-0 text-rose-600"
-                />
+                <XCircle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
               )}
               {toastType === "warning" && (
                 <TriangleAlert
@@ -131,10 +128,7 @@ function ToastViewportRenderer({ position }: { position: ToastPosition }) {
                 />
               )}
               {toastType === "info" && (
-                <Info
-                  aria-hidden="true"
-                  className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600"
-                />
+                <Info aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" />
               )}
               {toastType === "loading" && (
                 <Loader2
@@ -218,14 +212,12 @@ export function useToast(): { toast: ToastController } {
     controller.success = (message, options) =>
       emit({ type: "success", title: message, ...options });
 
-    controller.error = (message, options) =>
-      emit({ type: "error", title: message, ...options });
+    controller.error = (message, options) => emit({ type: "error", title: message, ...options });
 
     controller.warning = (message, options) =>
       emit({ type: "warning", title: message, ...options });
 
-    controller.info = (message, options) =>
-      emit({ type: "info", title: message, ...options });
+    controller.info = (message, options) => emit({ type: "info", title: message, ...options });
 
     controller.loading = (message, options) =>
       emit({ type: "loading", title: message, timeout: 0, ...options });

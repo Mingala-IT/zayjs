@@ -24,10 +24,7 @@ export function extractVariantPrices(variant: ProductVariantDTO): PriceDTO[] {
   if (!Array.isArray(raw)) return [];
   return raw.filter(
     (entry): entry is PriceDTO =>
-      typeof entry === "object" &&
-      entry !== null &&
-      "currencyCode" in entry &&
-      "amount" in entry,
+      typeof entry === "object" && entry !== null && "currencyCode" in entry && "amount" in entry,
   );
 }
 
@@ -45,9 +42,7 @@ export const productsApi = {
   },
 
   retrieve(id: string) {
-    return adminFetch<{ product: ProductDTO }>(
-      `/admin/products/${id}?currency_code=usd`,
-    );
+    return adminFetch<{ product: ProductDTO }>(`/admin/products/${id}?currency_code=usd`);
   },
 
   create(payload: {
@@ -98,13 +93,10 @@ export const productsApi = {
       prices: Array<{ currencyCode: string; amount: number }>;
     },
   ) {
-    return adminFetch<{ variant: ProductVariantDTO }>(
-      `/admin/products/${productId}/variants`,
-      {
-        method: "POST",
-        body: JSON.stringify(payload),
-      },
-    );
+    return adminFetch<{ variant: ProductVariantDTO }>(`/admin/products/${productId}/variants`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
   },
 
   replaceVariantPrices(
@@ -165,10 +157,10 @@ export const productsApi = {
     isActive: boolean;
     isInternal: boolean;
   }) {
-    return adminFetch<{ product_category: ProductCategoryDTO }>(
-      "/admin/product-categories",
-      { method: "POST", body: JSON.stringify(payload) },
-    );
+    return adminFetch<{ product_category: ProductCategoryDTO }>("/admin/product-categories", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
   },
 
   updateCategory(
@@ -181,10 +173,10 @@ export const productsApi = {
       isInternal: boolean;
     },
   ) {
-    return adminFetch<{ product_category: ProductCategoryDTO }>(
-      `/admin/product-categories/${id}`,
-      { method: "PATCH", body: JSON.stringify(payload) },
-    );
+    return adminFetch<{ product_category: ProductCategoryDTO }>(`/admin/product-categories/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
   },
 
   deleteCategory(id: string) {

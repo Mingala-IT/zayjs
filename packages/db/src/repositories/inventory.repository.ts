@@ -9,11 +9,7 @@ import type {
   UpsertInventoryLevelInput,
 } from "@zay/types";
 import { generateEntityId } from "../id.js";
-import {
-  inventoryItems,
-  inventoryLevels,
-  reservationItems,
-} from "../schemas/inventory.js";
+import { inventoryItems, inventoryLevels, reservationItems } from "../schemas/inventory.js";
 
 export class InsufficientInventoryError extends Error {
   readonly inventoryItemId: string;
@@ -164,9 +160,19 @@ export interface InventoryRepository {
   findItemsByIds(ids: string[]): Promise<InventoryItemDTO[]>;
   createItem(input: CreateInventoryItemInput): Promise<InventoryItemDTO>;
   deleteItem(id: string): Promise<boolean>;
-  upsertLevel(inventoryItemId: string, input: UpsertInventoryLevelInput): Promise<InventoryLevelDTO>;
-  adjustLevel(inventoryItemId: string, locationId: string, delta: number): Promise<InventoryLevelDTO | null>;
-  listReservations(filters?: { inventoryItemId?: string; lineItemId?: string }): Promise<ReservationItemDTO[]>;
+  upsertLevel(
+    inventoryItemId: string,
+    input: UpsertInventoryLevelInput,
+  ): Promise<InventoryLevelDTO>;
+  adjustLevel(
+    inventoryItemId: string,
+    locationId: string,
+    delta: number,
+  ): Promise<InventoryLevelDTO | null>;
+  listReservations(filters?: {
+    inventoryItemId?: string;
+    lineItemId?: string;
+  }): Promise<ReservationItemDTO[]>;
   createReservation(input: CreateReservationInput): Promise<ReservationItemDTO>;
   allocateAndReserve(inputs: AllocateReservationItemInput[]): Promise<ReservationItemDTO[]>;
   deleteReservation(id: string): Promise<boolean>;
@@ -214,12 +220,7 @@ export class PostgresInventoryRepository implements InventoryRepository {
     const levelRows = await this.db
       .select()
       .from(inventoryLevels)
-      .where(
-        and(
-          inArray(inventoryLevels.inventoryItemId, ids),
-          isNull(inventoryLevels.deletedAt),
-        ),
-      );
+      .where(and(inArray(inventoryLevels.inventoryItemId, ids), isNull(inventoryLevels.deletedAt)));
 
     const byItem = new Map<string, InventoryLevelDTO[]>();
     for (const lvl of levelRows) {
@@ -420,9 +421,7 @@ export class PostgresInventoryRepository implements InventoryRepository {
             ),
           )
           .limit(1);
-        const available = current[0]
-          ? current[0].stockedQuantity - current[0].reservedQuantity
-          : 0;
+        const available = current[0] ? current[0].stockedQuantity - current[0].reservedQuantity : 0;
         throw new InsufficientInventoryError({
           inventoryItemId: input.inventoryItemId,
           locationId: input.locationId,

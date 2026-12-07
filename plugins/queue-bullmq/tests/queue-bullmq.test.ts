@@ -69,7 +69,11 @@ describe("@zay/queue-bullmq", () => {
     const { BullMQCronAdapter } = await import("../src/cron-adapter.js");
     const adapter = new BullMQCronAdapter({ redisUrl: "redis://127.0.0.1:6379" });
     const removed: string[] = [];
-    (adapter as unknown as { queue: { removeJobScheduler: (id: string) => Promise<void>; close: () => Promise<void> } }).queue = {
+    (
+      adapter as unknown as {
+        queue: { removeJobScheduler: (id: string) => Promise<void>; close: () => Promise<void> };
+      }
+    ).queue = {
       async removeJobScheduler(id: string) {
         removed.push(id);
       },

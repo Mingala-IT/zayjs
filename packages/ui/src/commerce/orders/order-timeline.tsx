@@ -1,4 +1,4 @@
-import { cn } from "../../utils.js";
+import { cn } from "#utils";
 
 export interface OrderTimelineEvent {
   id: string;
@@ -28,9 +28,7 @@ export function OrderTimeline({
 }: OrderTimelineProps) {
   if (events.length === 0) {
     return (
-      <p className={cn("text-xs text-[var(--zay-fg-muted,#475569)]", className)}>
-        {emptyMessage}
-      </p>
+      <p className={cn("text-xs text-[var(--zay-fg-muted,#475569)]", className)}>{emptyMessage}</p>
     );
   }
 
@@ -49,9 +47,7 @@ export function OrderTimeline({
             <p className="text-sm font-medium text-slate-900">{ev.title}</p>
             <time className="text-xs text-slate-400">{ev.timestamp}</time>
           </div>
-          {ev.description && (
-            <p className="mt-0.5 text-xs text-slate-500">{ev.description}</p>
-          )}
+          {ev.description && <p className="mt-0.5 text-xs text-slate-500">{ev.description}</p>}
         </li>
       ))}
     </ol>

@@ -1,7 +1,7 @@
-import { Hono, type MiddlewareHandler } from "hono";
-import { z } from "zod";
 import type { ZayDbClient } from "@zay/db";
 import type { RbacPrincipal, ZayConfig } from "@zay/types";
+import { Hono, type MiddlewareHandler } from "hono";
+import { z } from "zod";
 import type { ZayAuthInstance } from "../auth/better-auth.js";
 import {
   bodyLimitMiddleware,
@@ -14,10 +14,7 @@ import {
 } from "../http/middleware/index.js";
 import { buildOpenApiSpec } from "../http/openapi.js";
 import { handleKernelError, parseJsonBody, ZayHttpError } from "../http/utils.js";
-import {
-  createCartStoreRouter,
-  createShippingOptionsStoreRouter,
-} from "../modules/cart/routes.js";
+import { createCartStoreRouter, createShippingOptionsStoreRouter } from "../modules/cart/routes.js";
 import {
   createCustomerAdminRouter,
   createCustomerStoreRouter,
@@ -37,10 +34,7 @@ import {
   createRefundReasonsAdminRouter,
   createReturnReasonsAdminRouter,
 } from "../modules/order/order-ext-routes.js";
-import {
-  createOrderAdminRouter,
-  createOrderStoreRouter,
-} from "../modules/order/routes.js";
+import { createOrderAdminRouter, createOrderStoreRouter } from "../modules/order/routes.js";
 import {
   createApiKeysAdminRouter,
   createRbacAdminRouter,
@@ -68,17 +62,11 @@ import {
   createPromotionRulesAdminRouter,
 } from "../modules/promotion/campaign-routes.js";
 import { createPromotionAdminRouter } from "../modules/promotion/routes.js";
-import {
-  createRegionAdminRouter,
-  createRegionStoreRouter,
-} from "../modules/region/routes.js";
+import { createRegionAdminRouter, createRegionStoreRouter } from "../modules/region/routes.js";
 import { createSalesChannelAdminRouter } from "../modules/sales-channel/routes.js";
 import { createStockLocationAdminRouter } from "../modules/stock-location/routes.js";
 import { createTaxAdminRouter } from "../modules/tax/routes.js";
-import {
-  createInvitesAdminRouter,
-  createUsersAdminRouter,
-} from "../modules/users/routes.js";
+import { createInvitesAdminRouter, createUsersAdminRouter } from "../modules/users/routes.js";
 import {
   createOutboxAdminRouter,
   createQueuesAdminRouter,
@@ -115,10 +103,7 @@ export function createKernelApps(opts: RouterBootstrapOptions): {
   adminApp.onError(handleKernelError);
 
   // Global edge middleware: request context, structured logging, security headers, body limit
-  app.use(
-    "*",
-    requestContextMiddleware({ logRequests: config.server?.logRequests ?? false }),
-  );
+  app.use("*", requestContextMiddleware({ logRequests: config.server?.logRequests ?? false }));
   app.use("*", securityHeadersMiddleware);
   app.use("*", bodyLimitMiddleware(config.server?.maxBodyBytes ?? 2 * 1024 * 1024));
 
@@ -297,8 +282,7 @@ export function createKernelApps(opts: RouterBootstrapOptions): {
     const updatedUser = await modules.users.updateUserRoles(signUpBody.user.id, {
       roleIds: [invite.roleId],
     });
-    const acceptedInvite =
-      (await modules.users.markInviteAccepted(invite.id)) ?? invite;
+    const acceptedInvite = (await modules.users.markInviteAccepted(invite.id)) ?? invite;
 
     const roles = updatedUser?.roles ?? [invite.roleId];
     const permissions = rbac.resolvePermissions({
@@ -351,10 +335,7 @@ export function createKernelApps(opts: RouterBootstrapOptions): {
   app.get("/auth/admin/me", async (c) => {
     const sessionUser = await adminAuth.resolveUser(c.req.raw.headers);
     if (!sessionUser) {
-      return c.json(
-        { error: "UNAUTHORIZED", message: "Authentication required." },
-        401,
-      );
+      return c.json({ error: "UNAUTHORIZED", message: "Authentication required." }, 401);
     }
     const roles = await resolveAdminRoles(sessionUser.id, sessionUser.role);
     if (roles.length === 0) {
@@ -559,8 +540,7 @@ export function createKernelApps(opts: RouterBootstrapOptions): {
       return {
         id,
         displayName:
-          provider.displayName ??
-          (id === "manual" ? "Manual Payment (Pay on Delivery)" : id),
+          provider.displayName ?? (id === "manual" ? "Manual Payment (Pay on Delivery)" : id),
         isDefault,
       };
     });
@@ -607,18 +587,12 @@ export function createKernelApps(opts: RouterBootstrapOptions): {
       headers[key.toLowerCase()] = value;
     });
 
-    const result = await modules.payment.reconcileWebhookEvent(
-      providerId,
-      rawBody,
-      headers,
-    );
+    const result = await modules.payment.reconcileWebhookEvent(providerId, rawBody, headers);
 
     if (result.handled && result.paymentCollectionId && result.collection) {
-      const { map } = await linkRegistry.findLinkedIds(
-        "payment_collection",
-        "order",
-        [result.paymentCollectionId],
-      );
+      const { map } = await linkRegistry.findLinkedIds("payment_collection", "order", [
+        result.paymentCollectionId,
+      ]);
       const orderIds = map.get(result.paymentCollectionId) ?? [];
 
       for (const orderId of orderIds) {
@@ -740,19 +714,10 @@ export function createKernelApps(opts: RouterBootstrapOptions): {
       rbac,
     }),
   );
-  adminApp.route(
-    "/product-types",
-    createProductTypesAdminRouter(container.catalogExtRepo, rbac),
-  );
-  adminApp.route(
-    "/product-tags",
-    createProductTagsAdminRouter(container.catalogExtRepo, rbac),
-  );
+  adminApp.route("/product-types", createProductTypesAdminRouter(container.catalogExtRepo, rbac));
+  adminApp.route("/product-tags", createProductTagsAdminRouter(container.catalogExtRepo, rbac));
   adminApp.route("/collections", createCollectionsAdminRouter(modules.product, rbac));
-  adminApp.route(
-    "/product-categories",
-    createCategoriesAdminRouter(modules.product, rbac),
-  );
+  adminApp.route("/product-categories", createCategoriesAdminRouter(modules.product, rbac));
   adminApp.route("/price-lists", createPriceListAdminRouter(modules.pricing, rbac));
   adminApp.route(
     "/stock-locations",
@@ -762,20 +727,11 @@ export function createKernelApps(opts: RouterBootstrapOptions): {
     "/inventory-items",
     createInventoryAdminRouter(modules.inventory, rbac, linkRegistry),
   );
-  adminApp.route(
-    "/reservations",
-    createReservationAdminRouter(modules.inventory, rbac),
-  );
+  adminApp.route("/reservations", createReservationAdminRouter(modules.inventory, rbac));
   adminApp.route("/customers", createCustomerAdminRouter(modules.customer, rbac));
   adminApp.route("/promotions", createPromotionAdminRouter(modules.promotion, rbac));
-  adminApp.route(
-    "/promotions",
-    createPromotionRulesAdminRouter(container.campaignRepo, rbac),
-  );
-  adminApp.route(
-    "/campaigns",
-    createCampaignsAdminRouter(container.campaignRepo, rbac),
-  );
+  adminApp.route("/promotions", createPromotionRulesAdminRouter(container.campaignRepo, rbac));
+  adminApp.route("/campaigns", createCampaignsAdminRouter(container.campaignRepo, rbac));
   adminApp.route("/orders", createOrderAdminRouter(orderRouteDeps));
   adminApp.route(
     "/orders",
@@ -802,19 +758,10 @@ export function createKernelApps(opts: RouterBootstrapOptions): {
       rbac,
     }),
   );
-  adminApp.route(
-    "/return-reasons",
-    createReturnReasonsAdminRouter(container.orderExtRepo, rbac),
-  );
-  adminApp.route(
-    "/refund-reasons",
-    createRefundReasonsAdminRouter(container.orderExtRepo, rbac),
-  );
+  adminApp.route("/return-reasons", createReturnReasonsAdminRouter(container.orderExtRepo, rbac));
+  adminApp.route("/refund-reasons", createRefundReasonsAdminRouter(container.orderExtRepo, rbac));
   adminApp.route("/store", createStoreSettingsAdminRouter(modules.platform, rbac));
-  adminApp.route(
-    "/api-keys",
-    createApiKeysAdminRouter(modules.platform, rbac, linkRegistry),
-  );
+  adminApp.route("/api-keys", createApiKeysAdminRouter(modules.platform, rbac, linkRegistry));
   adminApp.route("/uploads", createUploadsAdminRouter(providers, rbac));
   adminApp.route("/rbac", createRbacAdminRouter(rbac));
   adminApp.route("/users", createUsersAdminRouter(modules.users, rbac));
@@ -828,31 +775,16 @@ export function createKernelApps(opts: RouterBootstrapOptions): {
     ),
   );
   adminApp.route("/tax-regions", createTaxAdminRouter(modules.tax, rbac));
-  adminApp.route(
-    "/shipping-profiles",
-    createShippingProfilesAdminRouter(modules.shipping, rbac),
-  );
-  adminApp.route(
-    "/fulfillment-sets",
-    createFulfillmentSetsAdminRouter(modules.shipping, rbac),
-  );
-  adminApp.route(
-    "/shipping-options",
-    createShippingOptionsAdminRouter(modules.shipping, rbac),
-  );
+  adminApp.route("/shipping-profiles", createShippingProfilesAdminRouter(modules.shipping, rbac));
+  adminApp.route("/fulfillment-sets", createFulfillmentSetsAdminRouter(modules.shipping, rbac));
+  adminApp.route("/shipping-options", createShippingOptionsAdminRouter(modules.shipping, rbac));
   adminApp.route(
     "/workflows/executions",
     createWorkflowExecutionsAdminRouter(container.workflowExecutionRepo, rbac, workflows),
   );
   adminApp.route("/webhooks", createWebhooksAdminRouter(container.webhookRepo, rbac));
-  adminApp.route(
-    "/outbox",
-    createOutboxAdminRouter(container.outboxRepo, container.events, rbac),
-  );
-  adminApp.route(
-    "/queues",
-    createQueuesAdminRouter(container.events, container.cron, rbac),
-  );
+  adminApp.route("/outbox", createOutboxAdminRouter(container.outboxRepo, container.events, rbac));
+  adminApp.route("/queues", createQueuesAdminRouter(container.events, container.cron, rbac));
 
   adminApp.get("/rbac/me", (c) => {
     const principal: RbacPrincipal | null = c.get("principal");

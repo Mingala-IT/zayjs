@@ -1,21 +1,10 @@
+import { InsufficientInventoryError } from "@zay/db";
+import { type PaginationParams, WorkflowExecutionError } from "@zay/types";
 import type { Context } from "hono";
 import { ZodError, type ZodType, type ZodTypeDef } from "zod";
-import { InsufficientInventoryError } from "@zay/db";
-import { WorkflowExecutionError, type PaginationParams } from "@zay/types";
 import { respond } from "./response/index.js";
 
-export type ZayHttpStatus =
-  | 400
-  | 401
-  | 403
-  | 404
-  | 409
-  | 410
-  | 413
-  | 422
-  | 429
-  | 500
-  | 503;
+export type ZayHttpStatus = 400 | 401 | 403 | 404 | 409 | 410 | 413 | 422 | 429 | 500 | 503;
 
 export class ZayHttpError extends Error {
   constructor(
@@ -71,9 +60,7 @@ export function applyPagination<T>(
   let filtered = items;
   if (params.q && extractSearchText) {
     const needle = params.q.toLowerCase();
-    filtered = filtered.filter((item) =>
-      extractSearchText(item).toLowerCase().includes(needle),
-    );
+    filtered = filtered.filter((item) => extractSearchText(item).toLowerCase().includes(needle));
   }
   const count = filtered.length;
   const page = filtered.slice(params.offset, params.offset + params.limit);

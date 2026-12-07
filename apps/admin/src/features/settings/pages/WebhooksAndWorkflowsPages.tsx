@@ -38,10 +38,7 @@ import {
   useWebhooksList,
   useWorkflowExecutions,
 } from "../hooks/useSettings";
-import {
-  createWebhookFormSchema,
-  type CreateWebhookFormValues,
-} from "../schemas/settings.schema";
+import { createWebhookFormSchema, type CreateWebhookFormValues } from "../schemas/settings.schema";
 
 const WEBHOOK_EVENT_PRESETS = [
   "order.*",
@@ -114,12 +111,8 @@ export function WebhooksSettingsPage() {
             <Webhook className="h-4 w-4" />
           </div>
           <div className="min-w-0">
-            <p className="truncate font-mono text-xs font-medium text-slate-900">
-              {w.url}
-            </p>
-            <p className="text-xs text-slate-500">
-              {w.description || w.redactedSecret}
-            </p>
+            <p className="truncate font-mono text-xs font-medium text-slate-900">{w.url}</p>
+            <p className="text-xs text-slate-500">{w.description || w.redactedSecret}</p>
           </div>
         </div>
       ),
@@ -153,9 +146,7 @@ export function WebhooksSettingsPage() {
               size="sm"
               variant="secondary"
               disabled={toggleMutation.isPending}
-              onClick={() =>
-                toggleMutation.mutate({ id: w.id, isActive: !w.isActive })
-              }
+              onClick={() => toggleMutation.mutate({ id: w.id, isActive: !w.isActive })}
             >
               {w.isActive ? (
                 <>
@@ -201,11 +192,7 @@ export function WebhooksSettingsPage() {
       render: (e) => (
         <StatusBadge
           status={
-            e.status === "delivered"
-              ? "completed"
-              : e.status === "failed"
-                ? "canceled"
-                : "pending"
+            e.status === "delivered" ? "completed" : e.status === "failed" ? "canceled" : "pending"
           }
         />
       ),
@@ -224,9 +211,7 @@ export function WebhooksSettingsPage() {
       key: "createdAt",
       header: "Queued",
       align: "right",
-      render: (e) => (
-        <span className="text-xs text-slate-500">{formatDateTime(e.createdAt)}</span>
-      ),
+      render: (e) => <span className="text-xs text-slate-500">{formatDateTime(e.createdAt)}</span>,
     },
   ];
 
@@ -265,11 +250,7 @@ export function WebhooksSettingsPage() {
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => void outboxQuery.refetch()}
-            >
+            <Button size="sm" variant="secondary" onClick={() => void outboxQuery.refetch()}>
               <RefreshCw className="h-3.5 w-3.5" />
               Refresh
             </Button>
@@ -323,11 +304,7 @@ export function WebhooksSettingsPage() {
             <Button variant="secondary" onClick={() => setDrawerOpen(false)}>
               Cancel
             </Button>
-            <Button
-              type="submit"
-              form="webhook-form"
-              disabled={createMutation.isPending}
-            >
+            <Button type="submit" form="webhook-form" disabled={createMutation.isPending}>
               {createMutation.isPending ? "Creating..." : "Create Webhook"}
             </Button>
           </>
@@ -339,33 +316,18 @@ export function WebhooksSettingsPage() {
           className="space-y-5"
           noValidate
         >
-          <Field
-            label="Endpoint URL"
-            required
-            error={form.formState.errors.url?.message}
-          >
-            <Input
-              {...form.register("url")}
-              placeholder="https://api.example.com/webhooks/zay"
-            />
+          <Field label="Endpoint URL" required error={form.formState.errors.url?.message}>
+            <Input {...form.register("url")} placeholder="https://api.example.com/webhooks/zay" />
           </Field>
 
-          <Field
-            label="Description"
-            error={form.formState.errors.description?.message}
-          >
-            <Input
-              {...form.register("description")}
-              placeholder="e.g. ERP fulfillment sync"
-            />
+          <Field label="Description" error={form.formState.errors.description?.message}>
+            <Input {...form.register("description")} placeholder="e.g. ERP fulfillment sync" />
           </Field>
 
           <div className="space-y-2">
             <p className="text-xs font-medium text-slate-700">Subscribed Events</p>
             {form.formState.errors.events && (
-              <p className="text-xs text-rose-600">
-                {form.formState.errors.events.message}
-              </p>
+              <p className="text-xs text-rose-600">{form.formState.errors.events.message}</p>
             )}
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {WEBHOOK_EVENT_PRESETS.map((ev) => {
@@ -399,9 +361,7 @@ export function WebhooksSettingsPage() {
         ariaLabel="Save Webhook Signing Secret"
       >
         <div className="border-b border-slate-100 px-6 py-5">
-          <h3 className="text-base font-semibold text-slate-900">
-            Save Webhook Signing Secret
-          </h3>
+          <h3 className="text-base font-semibold text-slate-900">Save Webhook Signing Secret</h3>
           <p className="mt-0.5 text-xs text-slate-500">
             This secret is shown only once. Store it securely to verify X-Zay-Signature headers.
           </p>
@@ -503,9 +463,7 @@ export function WorkflowExecutionsPage() {
       key: "createdAt",
       header: "Started",
       align: "right",
-      render: (w) => (
-        <span className="text-xs text-slate-500">{formatDateTime(w.createdAt)}</span>
-      ),
+      render: (w) => <span className="text-xs text-slate-500">{formatDateTime(w.createdAt)}</span>,
     },
   ];
 
@@ -565,16 +523,12 @@ export function WorkflowExecutionsPage() {
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-slate-500">Started</span>
-                <span className="text-slate-700">
-                  {formatDateTime(selected.createdAt)}
-                </span>
+                <span className="text-slate-700">{formatDateTime(selected.createdAt)}</span>
               </div>
               {selected.finishedAt && (
                 <div className="flex items-center justify-between">
                   <span className="text-slate-500">Finished</span>
-                  <span className="text-slate-700">
-                    {formatDateTime(selected.finishedAt)}
-                  </span>
+                  <span className="text-slate-700">{formatDateTime(selected.finishedAt)}</span>
                 </div>
               )}
             </Card>
@@ -615,9 +569,7 @@ export function WorkflowExecutionsPage() {
                       className="flex items-center justify-between rounded-lg bg-amber-50/70 px-3 py-2"
                     >
                       <span className="font-mono text-slate-800">{comp.stepName}</span>
-                      <Badge
-                        variant={comp.status === "compensated" ? "warning" : "danger"}
-                      >
+                      <Badge variant={comp.status === "compensated" ? "warning" : "danger"}>
                         {comp.status}
                       </Badge>
                     </li>

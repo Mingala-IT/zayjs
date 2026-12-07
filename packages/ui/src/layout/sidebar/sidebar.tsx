@@ -1,5 +1,5 @@
 import type { AnchorHTMLAttributes, HTMLAttributes, ReactNode } from "react";
-import { cn } from "../../utils.js";
+import { cn } from "#utils";
 
 export function Sidebar({ className, ...props }: HTMLAttributes<HTMLElement>) {
   return (
@@ -14,12 +14,7 @@ export function Sidebar({ className, ...props }: HTMLAttributes<HTMLElement>) {
 }
 
 export function SidebarHeader({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return (
-    <div
-      className={cn("border-b border-slate-100 px-4 py-3.5", className)}
-      {...props}
-    />
-  );
+  return <div className={cn("border-b border-slate-100 px-4 py-3.5", className)} {...props} />;
 }
 
 export function SidebarContent({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
@@ -27,12 +22,7 @@ export function SidebarContent({ className, ...props }: HTMLAttributes<HTMLDivEl
 }
 
 export function SidebarFooter({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return (
-    <div
-      className={cn("border-t border-slate-100 px-4 py-3", className)}
-      {...props}
-    />
-  );
+  return <div className={cn("border-t border-slate-100 px-4 py-3", className)} {...props} />;
 }
 
 export function SidebarGroup({

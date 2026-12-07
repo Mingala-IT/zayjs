@@ -1,12 +1,4 @@
-import {
-  boolean,
-  index,
-  integer,
-  jsonb,
-  pgTable,
-  text,
-  timestamp,
-} from "drizzle-orm/pg-core";
+import { boolean, index, integer, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
 export const stores = pgTable("store", {
   id: text("id").primaryKey(),
@@ -118,9 +110,7 @@ export const eventOutbox = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     deliveredAt: timestamp("delivered_at", { withTimezone: true }),
   },
-  (table) => [
-    index("idx_event_outbox_status_retry").on(table.status, table.nextRetryAt),
-  ],
+  (table) => [index("idx_event_outbox_status_retry").on(table.status, table.nextRetryAt)],
 );
 
 export const webhookEndpoints = pgTable(

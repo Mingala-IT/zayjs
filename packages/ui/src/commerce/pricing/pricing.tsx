@@ -1,7 +1,7 @@
 import { forwardRef, type InputHTMLAttributes } from "react";
-import { Badge } from "../../data-display/badge/badge.js";
-import { CONTROL_BASE_CLASSES } from "../../primitives/input/input.js";
-import { cn } from "../../utils.js";
+import { Badge } from "#data-display/badge/badge";
+import { CONTROL_BASE_CLASSES } from "#primitives/input/input";
+import { cn } from "#utils";
 
 export interface PriceDisplayProps {
   amount: number;
@@ -42,8 +42,7 @@ export function PriceDisplay({
   className,
 }: PriceDisplayProps) {
   const hasDiscount = typeof originalAmount === "number" && originalAmount > amount;
-  const sizeClass =
-    size === "sm" ? "text-xs" : size === "lg" ? "text-lg" : "text-sm";
+  const sizeClass = size === "sm" ? "text-xs" : size === "lg" ? "text-lg" : "text-sm";
 
   return (
     <span className={cn("inline-flex items-baseline gap-2 tabular-nums", sizeClass, className)}>
@@ -115,10 +114,7 @@ export const CurrencyInput = forwardRef<HTMLInputElement, CurrencyInputProps>(
           onChange={(e) => onValueChange?.(e.target.value)}
           aria-invalid={isInvalid || undefined}
           data-invalid={isInvalid ? "" : undefined}
-          className={cn(
-            CONTROL_BASE_CLASSES,
-            "py-2 pr-14 pl-8 text-sm tabular-nums",
-          )}
+          className={cn(CONTROL_BASE_CLASSES, "py-2 pr-14 pl-8 text-sm tabular-nums")}
           {...props}
         />
         {currencyCode && (

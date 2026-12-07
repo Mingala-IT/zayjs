@@ -1,10 +1,6 @@
 import { eq, inArray } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import type {
-  CheckoutAddressDTO,
-  FulfillmentDTO,
-  FulfillmentItemSnapshot,
-} from "@zay/types";
+import type { CheckoutAddressDTO, FulfillmentDTO, FulfillmentItemSnapshot } from "@zay/types";
 import { generateEntityId } from "../id.js";
 import { fulfillments } from "../schemas/fulfillment.js";
 
@@ -69,10 +65,7 @@ export class PostgresFulfillmentRepository implements FulfillmentRepository {
     return toDTO(row!);
   }
 
-  async updateMetadata(
-    id: string,
-    patch: Record<string, unknown>,
-  ): Promise<FulfillmentDTO | null> {
+  async updateMetadata(id: string, patch: Record<string, unknown>): Promise<FulfillmentDTO | null> {
     const existing = await this.findById(id);
     if (!existing) return null;
     const rows = await this.db
@@ -87,20 +80,13 @@ export class PostgresFulfillmentRepository implements FulfillmentRepository {
   }
 
   async findById(id: string): Promise<FulfillmentDTO | null> {
-    const rows = await this.db
-      .select()
-      .from(fulfillments)
-      .where(eq(fulfillments.id, id))
-      .limit(1);
+    const rows = await this.db.select().from(fulfillments).where(eq(fulfillments.id, id)).limit(1);
     return rows[0] ? toDTO(rows[0]) : null;
   }
 
   async findByIds(ids: string[]): Promise<FulfillmentDTO[]> {
     if (ids.length === 0) return [];
-    const rows = await this.db
-      .select()
-      .from(fulfillments)
-      .where(inArray(fulfillments.id, ids));
+    const rows = await this.db.select().from(fulfillments).where(inArray(fulfillments.id, ids));
     return rows.map(toDTO);
   }
 

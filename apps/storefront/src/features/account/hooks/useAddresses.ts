@@ -41,9 +41,7 @@ export function useSaveAddress(options: {
     onSuccess: () => {
       onSaved?.();
       toast.success(
-        editingAddress
-          ? "Address updated successfully."
-          : "Address saved successfully.",
+        editingAddress ? "Address updated successfully." : "Address saved successfully.",
       );
       void queryClient.invalidateQueries({ queryKey: ["storefront", "customer"] });
     },

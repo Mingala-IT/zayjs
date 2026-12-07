@@ -25,7 +25,13 @@ describe("ZayUI Phase 3 Forms & Data Display", () => {
         <Field label="Store Name" required error="Store name is required">
           <Input placeholder="Acme" />
         </Field>
-        <NumberInput defaultValue={2} min={1} max={5} onValueChange={onNumChange} aria-label="Quantity" />
+        <NumberInput
+          defaultValue={2}
+          min={1}
+          max={5}
+          onValueChange={onNumChange}
+          aria-label="Quantity"
+        />
       </Form>,
     );
 

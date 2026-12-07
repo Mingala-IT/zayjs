@@ -15,10 +15,7 @@ export const customerAddressFormSchema = z.object({
   address1: z.string().trim().min(1, "Street address is required"),
   city: z.string().trim().min(1, "City is required"),
   postalCode: z.string().trim().optional(),
-  countryCode: z
-    .string()
-    .trim()
-    .length(2, "Use a 2-letter ISO country code (e.g. us, mm)"),
+  countryCode: z.string().trim().length(2, "Use a 2-letter ISO country code (e.g. us, mm)"),
 });
 
 export const customerGroupFormSchema = z.object({

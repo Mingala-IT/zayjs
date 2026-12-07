@@ -53,7 +53,9 @@ for (const metaPath of walk(contentRoot, (n) => n === "meta.json")) {
     const asFile = path.join(dir, `${page}.mdx`);
     const asDir = path.join(dir, page);
     if (!fs.existsSync(asFile) && !fs.existsSync(asDir)) {
-      errors.push(`meta.json entry "${page}" in ${path.relative(docsRoot, metaPath)} has no matching .mdx or directory`);
+      errors.push(
+        `meta.json entry "${page}" in ${path.relative(docsRoot, metaPath)} has no matching .mdx or directory`,
+      );
     }
   }
 }
@@ -73,10 +75,7 @@ for (const mdx of mdxFiles) {
 }
 
 // 4. Validate internal links, package names, and CLI commands
-const checkFiles = [
-  ...mdxFiles,
-  ...walk(srcRoot, (n) => n.endsWith(".ts") || n.endsWith(".tsx")),
-];
+const checkFiles = [...mdxFiles, ...walk(srcRoot, (n) => n.endsWith(".ts") || n.endsWith(".tsx"))];
 
 for (const file of checkFiles) {
   const content = fs.readFileSync(file, "utf8");

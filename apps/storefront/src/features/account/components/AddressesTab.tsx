@@ -79,29 +79,19 @@ export function AddressesTab({
                         [addr.firstName, addr.lastName].filter(Boolean).join(" ") ||
                         "Shipping address"}
                     </p>
-                    {addr.isDefaultShipping && (
-                      <Badge variant="success">Default</Badge>
-                    )}
+                    {addr.isDefaultShipping && <Badge variant="success">Default</Badge>}
                   </div>
                   <div className="space-y-0.5 text-xs text-neutral-600">
                     <p>{addr.address1}</p>
                     {addr.address2 && <p>{addr.address2}</p>}
-                    <p>
-                      {[addr.city, addr.province, addr.postalCode]
-                        .filter(Boolean)
-                        .join(", ")}
-                    </p>
+                    <p>{[addr.city, addr.province, addr.postalCode].filter(Boolean).join(", ")}</p>
                     <p className="uppercase">{addr.countryCode}</p>
                     {addr.phone && <p className="text-neutral-500">{addr.phone}</p>}
                   </div>
                 </div>
 
                 <div className="flex items-center justify-end gap-2 border-t border-neutral-100 pt-3">
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => openEditAddressModal(addr)}
-                  >
+                  <Button size="sm" variant="secondary" onClick={() => openEditAddressModal(addr)}>
                     <Edit2 className="h-3.5 w-3.5" />
                     Edit
                   </Button>
@@ -170,11 +160,7 @@ export function AddressesTab({
               required
               error={addressForm.formState.errors.countryCode?.message}
             >
-              <Input
-                maxLength={2}
-                {...addressForm.register("countryCode")}
-                className="uppercase"
-              />
+              <Input maxLength={2} {...addressForm.register("countryCode")} className="uppercase" />
             </Field>
           </div>
 
@@ -193,9 +179,7 @@ export function AddressesTab({
 
           <Checkbox
             checked={Boolean(addressForm.watch("isDefaultShipping"))}
-            onCheckedChange={(checked) =>
-              addressForm.setValue("isDefaultShipping", checked)
-            }
+            onCheckedChange={(checked) => addressForm.setValue("isDefaultShipping", checked)}
             label="Set as default shipping address"
           />
 

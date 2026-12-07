@@ -1,7 +1,7 @@
 import { Select as BaseSelect } from "@base-ui/react/select";
 import { Check, ChevronDown } from "lucide-react";
 import { forwardRef, type ReactNode } from "react";
-import { cn } from "../../utils.js";
+import { cn } from "#utils";
 import type { ControlSize } from "../input/input.js";
 
 export interface SelectOption {
@@ -54,7 +54,8 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
   },
   ref,
 ) {
-  const selectedOption = value !== undefined ? options.find((opt) => opt.value === value) : undefined;
+  const selectedOption =
+    value !== undefined ? options.find((opt) => opt.value === value) : undefined;
 
   return (
     <BaseSelect.Root
@@ -137,13 +138,7 @@ export function SelectItem({ value, disabled, className, children }: SelectItemP
   );
 }
 
-export function SelectGroup({
-  label,
-  children,
-}: {
-  label: string;
-  children: ReactNode;
-}) {
+export function SelectGroup({ label, children }: { label: string; children: ReactNode }) {
   return (
     <BaseSelect.Group>
       <BaseSelect.GroupLabel className="px-2.5 py-1 text-[11px] font-semibold tracking-wide text-slate-400 uppercase">

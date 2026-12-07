@@ -10,16 +10,36 @@ import type {
 export const CORE_PERMISSIONS: PermissionDefinition[] = [
   { key: "orders:read", description: "View orders and order details", module: "order" },
   { key: "orders:write", description: "Create, edit, capture, and refund orders", module: "order" },
-  { key: "products:read", description: "View products, variants, and collections", module: "product" },
+  {
+    key: "products:read",
+    description: "View products, variants, and collections",
+    module: "product",
+  },
   { key: "products:write", description: "Create, edit, and delete products", module: "product" },
   { key: "customers:read", description: "View customer profiles and groups", module: "customer" },
-  { key: "customers:write", description: "Manage customer profiles and groups", module: "customer" },
-  { key: "inventory:read", description: "View stock locations and reservations", module: "inventory" },
-  { key: "inventory:write", description: "Adjust stock levels and reservations", module: "inventory" },
+  {
+    key: "customers:write",
+    description: "Manage customer profiles and groups",
+    module: "customer",
+  },
+  {
+    key: "inventory:read",
+    description: "View stock locations and reservations",
+    module: "inventory",
+  },
+  {
+    key: "inventory:write",
+    description: "Adjust stock levels and reservations",
+    module: "inventory",
+  },
   { key: "fulfillment:read", description: "View shipments and tracking", module: "fulfillment" },
   { key: "fulfillment:write", description: "Create and cancel shipments", module: "fulfillment" },
   { key: "settings:read", description: "View kernel metadata and store settings", module: "core" },
-  { key: "settings:manage", description: "Modify roles, providers, and system settings", module: "core" },
+  {
+    key: "settings:manage",
+    description: "Modify roles, providers, and system settings",
+    module: "core",
+  },
 ];
 
 export const DEFAULT_ROLES: RoleDefinition[] = [
@@ -66,10 +86,7 @@ export const DEFAULT_ROLES: RoleDefinition[] = [
   },
 ];
 
-export function matchPermission(
-  granted: PermissionString,
-  required: PermissionString,
-): boolean {
+export function matchPermission(granted: PermissionString, required: PermissionString): boolean {
   if (granted === "*") return true;
   if (granted === required) return true;
 
@@ -167,10 +184,7 @@ export class RbacService implements RbacServiceLike {
     return Array.from(resolved);
   }
 
-  hasPermission(
-    principal: RbacPrincipal | null | undefined,
-    required: PermissionString,
-  ): boolean {
+  hasPermission(principal: RbacPrincipal | null | undefined, required: PermissionString): boolean {
     if (!principal) return false;
     const effective = this.resolvePermissions(principal);
     return effective.some((granted) => matchPermission(granted, required));

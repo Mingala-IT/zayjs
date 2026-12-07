@@ -1,5 +1,4 @@
 import type { WorkerMode } from "@zay/config";
-import type { Hono, MiddlewareHandler } from "hono";
 import type {
   IdempotencyRepository,
   LinkRegistry,
@@ -18,30 +17,23 @@ import type {
   LoadedModuleSummary,
   ModuleAdminMetadata,
   ModuleMigrationPlan,
+  ModuleRegistry,
   OutboxQueueAdapter,
   ProviderKind,
   RateLimitStore,
   ZayConfig,
 } from "@zay/module-sdk";
-import {
-  createAdminAuth,
-  createCustomerAuth,
-  type ZayAuthInstance,
-} from "../auth/better-auth.js";
+import type { Hono, MiddlewareHandler } from "hono";
+import { createAdminAuth, createCustomerAuth, type ZayAuthInstance } from "../auth/better-auth.js";
 import type { DurableEventBus, WebhookFetchFn } from "../events/durable-event-bus.js";
 import type { ProviderRegistry } from "../providers/registry.js";
 import { requirePermission, type ZayHonoEnv } from "../rbac/middleware.js";
 import type { RbacService } from "../rbac/rbac-service.js";
 import type { WorkflowEngine } from "../workflow/engine.js";
 import type { buildCreateProductsWorkflow } from "../workflows/create-products.workflow.js";
-import {
-  createKernelContainer,
-  type ZayCoreModules,
-  type ZayCoreWorkflows,
-} from "./container.js";
+import { createKernelContainer, type ZayCoreModules, type ZayCoreWorkflows } from "./container.js";
 import { ModuleLoader, type ModuleServiceRegistry } from "./module-loader.js";
-import type { ModuleRegistry } from "@zay/module-sdk";
-import { PluginLoader, type LoadedPluginSummary } from "./plugin-loader.js";
+import { type LoadedPluginSummary, PluginLoader } from "./plugin-loader.js";
 import { registerRemoteQueryAdapters } from "./remote-query-bootstrap.js";
 import { createKernelApps, ZAY_KERNEL_VERSION } from "./router-bootstrap.js";
 
@@ -132,12 +124,9 @@ export async function createZayKernel(
       await notifier.send({
         to: payload.user.email,
         channel: "email",
-        template:
-          audience === "admin" ? "admin.password_reset" : "customer.password_reset",
+        template: audience === "admin" ? "admin.password_reset" : "customer.password_reset",
         subject:
-          audience === "admin"
-            ? "Reset your Zay Admin password"
-            : "Reset your account password",
+          audience === "admin" ? "Reset your Zay Admin password" : "Reset your account password",
         data: {
           name: payload.user.name ?? payload.user.email,
           url: payload.url,
@@ -233,12 +222,8 @@ export async function createZayKernel(
     }
   };
 
-  container.events.subscribe("product.created", ({ productId }) =>
-    syncProductToSearch(productId),
-  );
-  container.events.subscribe("product.updated", ({ productId }) =>
-    syncProductToSearch(productId),
-  );
+  container.events.subscribe("product.created", ({ productId }) => syncProductToSearch(productId));
+  container.events.subscribe("product.updated", ({ productId }) => syncProductToSearch(productId));
   container.events.subscribe("product.deleted", async ({ productId }) => {
     try {
       await container.providers.get("search").deleteDocuments("products", [productId]);
@@ -299,34 +284,31 @@ export async function createZayKernel(
     throw err;
   }
 
-  adminApp.get(
-    "/kernel/meta",
-    requirePermission(container.rbac, "settings:read"),
-    (c) =>
-      c.json({
-        framework: "zay",
-        version: ZAY_KERNEL_VERSION,
-        persistence: "postgres",
-        authEnabled: true,
-        distributed: {
-          queueMode: container.queueMode,
-          workerMode: container.workerMode,
-        },
-        plugins: loadedPlugins,
-        customModules: loadedModules,
-        moduleMigrationPlans: container.moduleRegistry.getMigrationPlans(),
-        adminExtensions: container.adminExtensions,
-        providers: container.providers.list(),
-        permissions: container.rbac.listPermissions(),
-        roles: container.rbac.listRoles(),
-        links: container.linkRegistry.list().map((l) => ({
-          name: l.name,
-          tableName: l.tableName,
-          left: l.left,
-          right: l.right,
-        })),
-        cronJobs: container.cron.list(),
-      }),
+  adminApp.get("/kernel/meta", requirePermission(container.rbac, "settings:read"), (c) =>
+    c.json({
+      framework: "zay",
+      version: ZAY_KERNEL_VERSION,
+      persistence: "postgres",
+      authEnabled: true,
+      distributed: {
+        queueMode: container.queueMode,
+        workerMode: container.workerMode,
+      },
+      plugins: loadedPlugins,
+      customModules: loadedModules,
+      moduleMigrationPlans: container.moduleRegistry.getMigrationPlans(),
+      adminExtensions: container.adminExtensions,
+      providers: container.providers.list(),
+      permissions: container.rbac.listPermissions(),
+      roles: container.rbac.listRoles(),
+      links: container.linkRegistry.list().map((l) => ({
+        name: l.name,
+        tableName: l.tableName,
+        left: l.left,
+        right: l.right,
+      })),
+      cronJobs: container.cron.list(),
+    }),
   );
 
   app.route("/store", storeApp);

@@ -1,9 +1,9 @@
-import { Hono } from "hono";
-import { z, ZodError } from "zod";
-import { productSalesChannelLink, type LinkRegistry } from "@zay/db";
+import { type LinkRegistry, productSalesChannelLink } from "@zay/db";
+import { respond } from "@zay/module-sdk";
 import type { RbacServiceLike } from "@zay/types";
-import { respond } from "../../http/response/index.js";
-import { requirePermission, type ZayHonoEnv } from "../../rbac/middleware.js";
+import { Hono } from "hono";
+import { ZodError, z } from "zod";
+import { requirePermission, type ZayHonoEnv } from "#rbac/middleware";
 import type { SalesChannelService } from "./service.js";
 
 const batchProductsSchema = z.object({
@@ -54,10 +54,10 @@ export function createSalesChannelAdminRouter(
       const sales_channel = await salesChannelService.update(c.req.param("id"), body);
       if (!sales_channel) {
         return respond.error(c, {
-        status: 404,
-        code: "NOT_FOUND",
-        message: "Sales channel not found",
-      });
+          status: 404,
+          code: "NOT_FOUND",
+          message: "Sales channel not found",
+        });
       }
       return respond.ok(c, { sales_channel });
     } catch (err) {
@@ -74,10 +74,10 @@ export function createSalesChannelAdminRouter(
       const channel = await salesChannelService.retrieve(channelId);
       if (!channel) {
         return respond.error(c, {
-        status: 404,
-        code: "NOT_FOUND",
-        message: "Sales channel not found",
-      });
+          status: 404,
+          code: "NOT_FOUND",
+          message: "Sales channel not found",
+        });
       }
 
       const body = batchProductsSchema.parse(await c.req.json());

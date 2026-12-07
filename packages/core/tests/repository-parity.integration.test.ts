@@ -1,4 +1,3 @@
-import { describe, expect, it } from "vitest";
 import {
   cartPaymentCollectionLink,
   LinkRegistry,
@@ -12,6 +11,7 @@ import {
   PostgresStockLocationRepository,
   productSalesChannelLink,
 } from "@zay/db";
+import { describe, expect, it } from "vitest";
 import { createTestDbClient } from "./helpers/test-db.js";
 
 describe("Postgres Repository Soft-Delete Semantics & Concurrent-Safe Links", () => {
@@ -25,7 +25,10 @@ describe("Postgres Repository Soft-Delete Semantics & Concurrent-Safe Links", ()
       title: "Myanmar Green Tea",
       handle: "myanmar-green-tea",
       collectionId: col.id,
-      variants: [{ title: "100g", sku: "MGT-100" }, { title: "250g", sku: "MGT-250" }],
+      variants: [
+        { title: "100g", sku: "MGT-100" },
+        { title: "250g", sku: "MGT-250" },
+      ],
     });
 
     // Soft-delete one variant — hidden from product hydration and variant lookups

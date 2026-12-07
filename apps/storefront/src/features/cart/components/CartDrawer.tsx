@@ -62,9 +62,7 @@ export function CartDrawer() {
               <div className="min-w-0 flex-1">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-neutral-950">
-                      {item.title}
-                    </p>
+                    <p className="truncate text-sm font-medium text-neutral-950">{item.title}</p>
                     <p className="mt-0.5 text-xs text-neutral-500">
                       {item.variantTitle ?? "Standard"}
                     </p>

@@ -7,10 +7,7 @@ import { useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { Button, Card, Field, Input } from "@zay/ui";
 import { useResetPassword } from "../hooks/useAccountAuth";
-import {
-  resetPasswordSchema,
-  type ResetPasswordFormValues,
-} from "../schemas/account.schema";
+import { resetPasswordSchema, type ResetPasswordFormValues } from "../schemas/account.schema";
 
 export function ResetPasswordForm() {
   const searchParams = useSearchParams();
@@ -69,23 +66,14 @@ export function ResetPasswordForm() {
                 placeholder="At least 8 characters"
               />
             </Field>
-            <Field
-              label="Confirm Password"
-              required
-              error={errors.confirmPassword?.message}
-            >
+            <Field label="Confirm Password" required error={errors.confirmPassword?.message}>
               <Input
                 type="password"
                 {...register("confirmPassword")}
                 placeholder="Re-enter new password"
               />
             </Field>
-            <Button
-              type="submit"
-              size="lg"
-              className="w-full"
-              disabled={resetMutation.isPending}
-            >
+            <Button type="submit" size="lg" className="w-full" disabled={resetMutation.isPending}>
               {resetMutation.isPending ? "Updating..." : "Update password"}
             </Button>
           </form>

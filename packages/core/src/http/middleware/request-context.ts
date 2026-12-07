@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { MiddlewareHandler } from "hono";
-import type { ZayHonoEnv } from "../../rbac/middleware.js";
+import type { ZayHonoEnv } from "#rbac/middleware";
 
 export interface RequestContextOptions {
   logRequests?: boolean;

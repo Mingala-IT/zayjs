@@ -12,6 +12,17 @@
       "default": "./dist/index.js"
     }
   },
+  "imports": {
+    "#http/*": "./src/http/*.ts",
+    "#rbac/*": "./src/rbac/*.ts",
+    "#workflow/*": "./src/workflow/*.ts",
+    "#workflows/*": "./src/workflows/*.ts",
+    "#kernel/*": "./src/kernel/*.ts",
+    "#events/*": "./src/events/*.ts",
+    "#cron/*": "./src/cron/*.ts",
+    "#providers/*": "./src/providers/*.ts",
+    "#modules/*": "./src/modules/*.ts"
+  },
   "files": [
     "dist"
   ],

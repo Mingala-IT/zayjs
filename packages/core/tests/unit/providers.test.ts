@@ -2,12 +2,12 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { ConsoleNotificationProvider } from "../../src/providers/defaults/console-notification.provider.js";
-import { FlatRateFulfillmentProvider } from "../../src/providers/defaults/flat-rate-fulfillment.provider.js";
-import { FlatRateTaxProvider } from "../../src/providers/defaults/flat-rate-tax.provider.js";
-import { LocalDiskStorageProvider } from "../../src/providers/defaults/local-disk-storage.provider.js";
-import { ManualPaymentProvider } from "../../src/providers/defaults/manual-payment.provider.js";
-import { ProviderRegistry } from "../../src/providers/registry.js";
+import { ConsoleNotificationProvider } from "#providers/defaults/console-notification.provider";
+import { FlatRateFulfillmentProvider } from "#providers/defaults/flat-rate-fulfillment.provider";
+import { FlatRateTaxProvider } from "#providers/defaults/flat-rate-tax.provider";
+import { LocalDiskStorageProvider } from "#providers/defaults/local-disk-storage.provider";
+import { ManualPaymentProvider } from "#providers/defaults/manual-payment.provider";
+import { ProviderRegistry } from "#providers/registry";
 
 describe("ProviderRegistry & 5 Built-In Default Providers", () => {
   it("handles payment, fulfillment, tax, local disk storage, and notifications with zero plugins", async () => {
@@ -35,7 +35,9 @@ describe("ProviderRegistry & 5 Built-In Default Providers", () => {
       expect(auth.status).toBe("authorized");
       const cap = await registry.get("payment").capture(auth.transactionId);
       expect(cap.status).toBe("captured");
-      const ref = await registry.get("payment").refund(auth.transactionId, 2000, "Customer request");
+      const ref = await registry
+        .get("payment")
+        .refund(auth.transactionId, 2000, "Customer request");
       expect(ref.status).toBe("refunded");
 
       // 2. Fulfillment rate + shipment lifecycle
@@ -134,7 +136,9 @@ describe("ProviderRegistry & 5 Built-In Default Providers", () => {
     // Health check aggregates failures
     registry.register("payment", p2);
     registry.register("payment", p3);
-    await expect(registry.healthCheckAll()).rejects.toThrow(/payment:unhealthy-pay: gateway unreachable/);
+    await expect(registry.healthCheckAll()).rejects.toThrow(
+      /payment:unhealthy-pay: gateway unreachable/,
+    );
 
     // Shutdown runs in reverse registration order
     await registry.shutdownAll();

@@ -1,7 +1,7 @@
 import { Checkbox as BaseCheckbox } from "@base-ui/react/checkbox";
 import { Check, Minus } from "lucide-react";
 import { forwardRef, type ReactNode, useId } from "react";
-import { cn } from "../../utils.js";
+import { cn } from "#utils";
 
 export interface CheckboxProps {
   id?: string;
@@ -83,11 +83,7 @@ export const Checkbox = forwardRef<HTMLButtonElement, CheckboxProps>(function Ch
       {(label || description) && (
         <span className="text-sm leading-snug text-slate-700">
           {label && <span className="block">{label}</span>}
-          {description && (
-            <span className="block text-xs text-slate-400">
-              {description}
-            </span>
-          )}
+          {description && <span className="block text-xs text-slate-400">{description}</span>}
         </span>
       )}
     </label>

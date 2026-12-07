@@ -1,11 +1,11 @@
 import type { StockLocationRepository } from "@zay/db";
 import {
-  createStockLocationSchema,
-  updateStockLocationSchema,
   type CreateStockLocationInput,
+  createStockLocationSchema,
   type EventBusLike,
   type StockLocationDTO,
   type UpdateStockLocationInput,
+  updateStockLocationSchema,
 } from "@zay/types";
 
 export class StockLocationService {
@@ -36,10 +36,7 @@ export class StockLocationService {
     return location;
   }
 
-  async update(
-    id: string,
-    rawInput: UpdateStockLocationInput,
-  ): Promise<StockLocationDTO | null> {
+  async update(id: string, rawInput: UpdateStockLocationInput): Promise<StockLocationDTO | null> {
     const parsed = updateStockLocationSchema.parse(rawInput);
     return this.repo.update(id, parsed);
   }

@@ -1,17 +1,17 @@
-import { Hono } from "hono";
 import type { OutboxRepository, WebhookRepository } from "@zay/db";
+import { respond } from "@zay/module-sdk";
 import {
   createWebhookSchema,
-  updateWebhookSchema,
   type OutboxStatus,
   type RbacServiceLike,
+  updateWebhookSchema,
   type WebhookEndpointDTO,
 } from "@zay/types";
-import type { CronScheduler } from "../../cron/scheduler.js";
-import type { DurableEventBus } from "../../events/durable-event-bus.js";
-import { respond } from "../../http/response/index.js";
-import { parseJsonBody, ZayHttpError } from "../../http/utils.js";
-import { requirePermission, type ZayHonoEnv } from "../../rbac/middleware.js";
+import { Hono } from "hono";
+import type { CronScheduler } from "#cron/scheduler";
+import type { DurableEventBus } from "#events/durable-event-bus";
+import { parseJsonBody, ZayHttpError } from "#http/utils";
+import { requirePermission, type ZayHonoEnv } from "#rbac/middleware";
 
 function sanitizeWebhook(hook: WebhookEndpointDTO): Omit<WebhookEndpointDTO, "secret"> {
   const { secret: _hidden, ...safe } = hook;
@@ -93,10 +93,7 @@ export function createQueuesAdminRouter(
   const router = new Hono<ZayHonoEnv>();
 
   router.get("/stats", requirePermission(rbac, "settings:read"), async (c) => {
-    const [webhooks, cronStats] = await Promise.all([
-      eventBus.queue.getStats(),
-      cron.getStats(),
-    ]);
+    const [webhooks, cronStats] = await Promise.all([eventBus.queue.getStats(), cron.getStats()]);
     return respond.ok(c, {
       queues: {
         webhooks,

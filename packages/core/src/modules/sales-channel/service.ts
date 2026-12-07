@@ -1,11 +1,11 @@
 import type { SalesChannelRepository } from "@zay/db";
 import {
-  createSalesChannelSchema,
-  updateSalesChannelSchema,
   type CreateSalesChannelInput,
+  createSalesChannelSchema,
   type EventBusLike,
   type SalesChannelDTO,
   type UpdateSalesChannelInput,
+  updateSalesChannelSchema,
 } from "@zay/types";
 
 export class SalesChannelService {
@@ -40,10 +40,7 @@ export class SalesChannelService {
     return channel;
   }
 
-  async update(
-    id: string,
-    rawInput: UpdateSalesChannelInput,
-  ): Promise<SalesChannelDTO | null> {
+  async update(id: string, rawInput: UpdateSalesChannelInput): Promise<SalesChannelDTO | null> {
     const parsed = updateSalesChannelSchema.parse(rawInput);
     return this.repo.update(id, parsed);
   }

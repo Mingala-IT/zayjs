@@ -32,9 +32,7 @@ const ORDER_COLUMNS: DataTableColumn<OrderDTO>[] = [
   {
     key: "date",
     header: "Date",
-    render: (o) => (
-      <span className="text-xs text-slate-500">{formatDateTime(o.createdAt)}</span>
-    ),
+    render: (o) => <span className="text-xs text-slate-500">{formatDateTime(o.createdAt)}</span>,
   },
   {
     key: "customer",
@@ -79,10 +77,7 @@ export function OrdersPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Orders"
-        description="View orders, payments, and shipments."
-      />
+      <PageHeader title="Orders" description="View orders, payments, and shipments." />
 
       <PluginSlot name="order.list.before" />
 

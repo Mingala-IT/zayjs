@@ -1,10 +1,5 @@
 {
   "title": "Development",
   "description": "Follow ZayJS engineering standards, Vitest unit, PGlite or PostgreSQL integration, and Saga workflow testing conventions, topological workspace build and GitHub Actions CI pipelines, package creation rules, and pull request Definition of Done requirements.",
-  "pages": [
-    "testing",
-    "building-and-ci",
-    "creating-a-package",
-    "contributing"
-  ]
+  "pages": ["testing", "building-and-ci", "creating-a-package", "contributing"]
 }

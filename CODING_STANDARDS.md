@@ -114,6 +114,26 @@ Use standard, framework-independent naming for form inputs. Do **not** include `
 - Declare explicit return types on public exported APIs; let clear internal helpers infer return types.
 - Use `import type` for type-only imports.
 
+### Import Path Conventions
+
+Keep imports predictable across TypeScript, `tsup`, Vitest, and Node.js ESM without introducing unnecessary alias complexity:
+
+| Import Category | Convention | Example |
+|---|---|---|
+| External dependencies | Package name | `import { Hono } from "hono";` |
+| Cross-package (workspace) | Workspace package export (never relative, never re-export indirection) | `import { respond } from "@zay/module-sdk";` |
+| Same-package cross-directory (library packages) | Package-local Node.js subpath imports (`#...` in `package.json` `"imports"`) | `import { requirePermission, type ZayHonoEnv } from "#rbac/middleware";` · `import { cn } from "#utils";` |
+| Same-app cross-directory (`apps/admin`, `apps/storefront`) | App-local `@/*` alias (`./src/*`) | `import { api } from "@/shared/api/client";` |
+| Same-directory or 1-level nearby files | Short relative paths (`./` or `../`) | `import { ProductService } from "./service.js";` |
+| Type-only imports | `import type` (enforced by Biome) | `import type { ZayHonoEnv } from "#rbac/middleware";` |
+
+Rules:
+- **No deep relative imports (`../../+`)** in `src/` files; use a workspace package export or a package-local `#...` / `@/*` alias instead.
+- **Never import a package's own root entry point** from inside itself (e.g., never import `@zay/core` inside `packages/core/src`).
+- **Keep flat packages alias-free**: small packages with no deep internal trees use simple `./` and `../` imports.
+- **Zero runtime circular dependencies**: never point `#...` aliases at root barrel files.
+- Verified automatically via `pnpm check:imports`.
+
 ---
 
 ## 4. Error Handling & Notifications
@@ -170,6 +190,7 @@ Formatting and linting are enforced with **Biome** (`biome.json`) at the monorep
 ```bash
 pnpm format:check
 pnpm lint
+pnpm check:imports
 pnpm typecheck
 pnpm test
 pnpm build

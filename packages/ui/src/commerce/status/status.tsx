@@ -1,5 +1,5 @@
-import { Badge, type BadgeVariant } from "../../data-display/badge/badge.js";
-import { cn } from "../../utils.js";
+import { Badge, type BadgeVariant } from "#data-display/badge/badge";
+import { cn } from "#utils";
 
 const DOT_CLASSES: Record<BadgeVariant, string> = {
   success: "bg-emerald-500",

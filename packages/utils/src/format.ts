@@ -1,9 +1,6 @@
 import { getUserErrorMessage } from "./errors.js";
 
-export function formatDateTime(
-  iso: string | null | undefined,
-  locale?: string,
-): string {
+export function formatDateTime(iso: string | null | undefined, locale?: string): string {
   if (!iso) return "—";
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "—";

@@ -1,8 +1,5 @@
 import { generateEntityId, type WorkflowExecutionRepository } from "@zay/db";
 import {
-  WorkflowExecutionError,
-  WorkflowPersistenceError,
-  WorkflowStepTimeoutError,
   type AnyWorkflowStep,
   type CompensationOutcome,
   type StepContext,
@@ -11,13 +8,16 @@ import {
   type WorkflowEngineLike,
   type WorkflowExecuteOptions,
   type WorkflowExecutionDTO,
+  WorkflowExecutionError,
   type WorkflowHookContext,
   type WorkflowHookHandler,
+  WorkflowPersistenceError,
   type WorkflowRecoverySummary,
   type WorkflowResult,
   type WorkflowRunHelper,
   type WorkflowStep,
   type WorkflowStepOptions,
+  WorkflowStepTimeoutError,
 } from "@zay/types";
 
 export function stepResponse<TOutput, TCompensate = TOutput>(
@@ -135,10 +135,7 @@ export class WorkflowEngine implements WorkflowEngineLike {
   constructor(private readonly executionRepo?: WorkflowExecutionRepository) {}
 
   registerWorkflow<TInput, TOutput>(workflow: WorkflowDefinition<TInput, TOutput>): void {
-    this.definitions.set(
-      workflow.name,
-      workflow as WorkflowDefinition<unknown, unknown>,
-    );
+    this.definitions.set(workflow.name, workflow as WorkflowDefinition<unknown, unknown>);
     if (workflow.steps) {
       for (const step of workflow.steps) {
         this.registerStep(workflow.name, step);
@@ -146,10 +143,7 @@ export class WorkflowEngine implements WorkflowEngineLike {
     }
   }
 
-  private registerStep(
-    workflowName: string,
-    step: AnyWorkflowStep,
-  ): void {
+  private registerStep(workflowName: string, step: AnyWorkflowStep): void {
     let map = this.stepsByWorkflow.get(workflowName);
     if (!map) {
       map = new Map();
@@ -158,10 +152,7 @@ export class WorkflowEngine implements WorkflowEngineLike {
     map.set(step.name, step as WorkflowStep<unknown, unknown, unknown>);
   }
 
-  onHook<TPayload = unknown>(
-    hookName: string,
-    handler: WorkflowHookHandler<TPayload>,
-  ): () => void {
+  onHook<TPayload = unknown>(hookName: string, handler: WorkflowHookHandler<TPayload>): () => void {
     const handlers = this.hooks.get(hookName) ?? new Set();
     const wrapped = handler as WorkflowHookHandler<unknown>;
     handlers.add(wrapped);
@@ -235,8 +226,7 @@ export class WorkflowEngine implements WorkflowEngineLike {
 
       try {
         return await invokeWithTimeout(
-          (signal) =>
-            Promise.resolve(step.invoke(stepInput, { ...stepCtx, signal })),
+          (signal) => Promise.resolve(step.invoke(stepInput, { ...stepCtx, signal })),
           step.name,
           step.options?.timeoutMs,
         );
@@ -255,14 +245,12 @@ export class WorkflowEngine implements WorkflowEngineLike {
       }
     }
 
-    await this.executionRepo
-      ?.recordStepFailed(stepId, formatError(lastError))
-      .catch((err) => {
-        console.error(
-          `[zay:workflow:${workflowName}] Failed to record step failure for "${step.name}":`,
-          err,
-        );
-      });
+    await this.executionRepo?.recordStepFailed(stepId, formatError(lastError)).catch((err) => {
+      console.error(
+        `[zay:workflow:${workflowName}] Failed to record step failure for "${step.name}":`,
+        err,
+      );
+    });
     throw lastError;
   }
 
@@ -287,7 +275,10 @@ export class WorkflowEngine implements WorkflowEngineLike {
       ...(workflow.version ? { __workflowVersion: workflow.version } : {}),
     };
 
-    const priorSteps = new Map<number, { stepName: string; outputSnapshot: unknown; compensateInput: unknown }>();
+    const priorSteps = new Map<
+      number,
+      { stepName: string; outputSnapshot: unknown; compensateInput: unknown }
+    >();
     if (isResume && this.executionRepo) {
       const priorRun = await this.executionRepo.findById(runId);
       if (
@@ -416,9 +407,7 @@ export class WorkflowEngine implements WorkflowEngineLike {
         executedSteps,
       };
     } catch (causeError) {
-      await this.executionRepo
-        ?.markExecutionStatus(runId, "compensating")
-        .catch(() => {});
+      await this.executionRepo?.markExecutionStatus(runId, "compensating").catch(() => {});
 
       const compensations = await this.runCompensations(completedStack, stepCtx);
 
@@ -436,8 +425,7 @@ export class WorkflowEngine implements WorkflowEngineLike {
           compensations: compensations.map((c) => ({
             stepName: c.stepName,
             status: c.status,
-            error:
-              c.error !== undefined ? formatError(c.error) : undefined,
+            error: c.error !== undefined ? formatError(c.error) : undefined,
           })),
           errorMessage: formatError(causeError),
           durationMs: Date.now() - startedAt,
@@ -466,15 +454,11 @@ export class WorkflowEngine implements WorkflowEngineLike {
       const entry = completedStack[i]!;
       if (!entry.step.compensate) continue;
 
-      await this.executionRepo
-        ?.updateStepStatus(entry.stepId, "compensating")
-        .catch(() => {});
+      await this.executionRepo?.updateStepStatus(entry.stepId, "compensating").catch(() => {});
 
       try {
         await entry.step.compensate(entry.compensateInput, stepCtx);
-        await this.executionRepo
-          ?.updateStepStatus(entry.stepId, "compensated")
-          .catch(() => {});
+        await this.executionRepo?.updateStepStatus(entry.stepId, "compensated").catch(() => {});
         compensations.push({
           stepName: entry.step.name,
           status: "compensated",
@@ -516,10 +500,7 @@ export class WorkflowEngine implements WorkflowEngineLike {
     this.activeCompensations.add(executionId);
     try {
       if (this.executionRepo.claimForCompensation) {
-        const claimed = await this.executionRepo.claimForCompensation(
-          executionId,
-          options,
-        );
+        const claimed = await this.executionRepo.claimForCompensation(executionId, options);
         if (!claimed) {
           return await this.executionRepo.findById(executionId);
         }
@@ -575,8 +556,7 @@ export class WorkflowEngine implements WorkflowEngineLike {
           status: c.status,
           error: c.error !== undefined ? formatError(c.error) : undefined,
         })),
-        errorMessage:
-          run.errorMessage ?? "Recovered from interrupted workflow execution",
+        errorMessage: run.errorMessage ?? "Recovered from interrupted workflow execution",
         durationMs: Math.max(0, Date.now() - startedAt),
       });
 

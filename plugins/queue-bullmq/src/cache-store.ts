@@ -27,12 +27,7 @@ export class RedisCacheStore implements CacheStore {
   }
 
   async set<T>(key: string, value: T, ttlMs = 30_000): Promise<void> {
-    await this.redis.set(
-      `${this.namespace}${key}`,
-      JSON.stringify(value),
-      "PX",
-      ttlMs,
-    );
+    await this.redis.set(`${this.namespace}${key}`, JSON.stringify(value), "PX", ttlMs);
   }
 
   async del(key: string): Promise<void> {

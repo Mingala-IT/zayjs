@@ -18,10 +18,7 @@ export class InMemoryEventBus implements EventBusLike {
     };
   }
 
-  async emit<K extends keyof ZayEventMap>(
-    event: K,
-    payload: ZayEventMap[K],
-  ): Promise<void> {
+  async emit<K extends keyof ZayEventMap>(event: K, payload: ZayEventMap[K]): Promise<void> {
     const key = String(event);
     const exact = this.listeners.get(key) ?? new Set();
     const wildcard = this.listeners.get("*") ?? new Set();

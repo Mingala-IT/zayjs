@@ -32,7 +32,8 @@ export function StorefrontFooter({
               {storeName}
             </p>
             <p className="max-w-xs text-xs leading-relaxed text-neutral-500">
-              Thoughtfully crafted essentials delivered with reliable shipping and transparent pricing.
+              Thoughtfully crafted essentials delivered with reliable shipping and transparent
+              pricing.
             </p>
           </div>
 

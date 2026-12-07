@@ -1,5 +1,5 @@
 import { forwardRef } from "react";
-import { cn } from "../../utils.js";
+import { cn } from "#utils";
 import { Button, type ButtonProps, type ButtonSize } from "../button/button.js";
 
 export interface IconButtonProps extends Omit<ButtonProps, "aria-label"> {
@@ -17,11 +17,6 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
   ref,
 ) {
   return (
-    <Button
-      ref={ref}
-      size={size}
-      className={cn(ICON_SIZE_CLASSES[size], className)}
-      {...props}
-    />
+    <Button ref={ref} size={size} className={cn(ICON_SIZE_CLASSES[size], className)} {...props} />
   );
 });

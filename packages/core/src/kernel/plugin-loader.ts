@@ -2,9 +2,8 @@ import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import type { Hono } from "hono";
+import type { LinkRegistry, RemoteQueryEngine } from "@zay/db";
 import {
-  zayPluginMetadataSchema,
   type CronSchedulerLike,
   type EventSubscriber,
   type ModuleLinkDefinition,
@@ -18,9 +17,10 @@ import {
   type ZayPluginContext,
   type ZayPluginDeclaration,
   type ZayPluginEntry,
+  zayPluginMetadataSchema,
 } from "@zay/types";
 import { satisfiesSemverRange } from "@zay/utils";
-import type { LinkRegistry, RemoteQueryEngine } from "@zay/db";
+import type { Hono } from "hono";
 import type { InMemoryEventBus } from "../events/event-bus.js";
 import type { ProviderRegistry } from "../providers/registry.js";
 import type { ZayHonoEnv } from "../rbac/middleware.js";
@@ -118,9 +118,9 @@ async function resolvePluginDeclaration(
 
   const exportedPlugin = loadedModule.default ?? loadedModule.plugin ?? loadedModule.createPlugin;
   if (typeof exportedPlugin === "function") {
-    const resolved = await (
-      exportedPlugin as (opts?: Record<string, unknown>) => unknown
-    )(declaration.options ?? {});
+    const resolved = await (exportedPlugin as (opts?: Record<string, unknown>) => unknown)(
+      declaration.options ?? {},
+    );
     if (isZayPluginObject(resolved)) return resolved;
   } else if (isZayPluginObject(exportedPlugin)) {
     return exportedPlugin;
@@ -156,9 +156,7 @@ function orderPluginsByDependencies(
     for (const [depName, range] of Object.entries(requiredDependencies)) {
       const actualVersion = availableVersions.get(depName);
       if (actualVersion === undefined) {
-        throw new Error(
-          `Plugin "${plugin.name}" requires missing plugin dependency "${depName}"`,
-        );
+        throw new Error(`Plugin "${plugin.name}" requires missing plugin dependency "${depName}"`);
       }
       if (range !== "*" && !satisfiesSemverRange(actualVersion, range)) {
         throw new Error(
@@ -414,10 +412,7 @@ export class PluginLoader {
         rollback.links.push(link.name);
         rollback.tables.push({
           key: link.tableName,
-          existed: Object.hasOwn(
-            this.deps.mergedTables,
-            link.tableName,
-          ),
+          existed: Object.hasOwn(this.deps.mergedTables, link.tableName),
           previous: this.deps.mergedTables[link.tableName],
         });
         this.deps.mergedTables[link.tableName] = link.table;
@@ -441,8 +436,7 @@ export class PluginLoader {
       },
       unregister: <K extends ProviderKind>(kind: K, id: string) =>
         this.deps.providers.unregister(kind, id),
-      get: <K extends ProviderKind>(kind: K, id?: string) =>
-        this.deps.providers.get(kind, id),
+      get: <K extends ProviderKind>(kind: K, id?: string) => this.deps.providers.get(kind, id),
       getNotificationByChannel: (channel: string) =>
         this.deps.providers.getNotificationByChannel(channel),
       setDefault: <K extends ProviderKind>(kind: K, id: string) =>
@@ -516,10 +510,7 @@ export class PluginLoader {
         registerPublicConfig: (namespace, data) => {
           const key = namespace.trim();
           if (!key) return;
-          const existed = Object.hasOwn(
-            this.deps.publicPluginConfig,
-            key,
-          );
+          const existed = Object.hasOwn(this.deps.publicPluginConfig, key);
           rollback.publicConfig.push({
             namespace: key,
             existed,
@@ -557,9 +548,7 @@ export class PluginLoader {
         try {
           await plugin.teardown();
         } catch (err) {
-          errors.push(
-            `${plugin.name}: ${err instanceof Error ? err.message : String(err)}`,
-          );
+          errors.push(`${plugin.name}: ${err instanceof Error ? err.message : String(err)}`);
         }
       }
       this.rollbackPluginResources(plugin.name);

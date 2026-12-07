@@ -204,13 +204,10 @@ export class PostgresOrderRepository implements OrderRepository {
       const stripped = filters.q.trim().replace(/^#/, "");
       const asNum = Number.parseInt(stripped, 10);
       const pattern = `%${filters.q}%`;
-      const searchCond = /^\d+$/.test(stripped) && Number.isSafeInteger(asNum)
-        ? or(
-            eq(orders.displayId, asNum),
-            ilike(orders.id, pattern),
-            ilike(orders.email, pattern),
-          )
-        : or(ilike(orders.id, pattern), ilike(orders.email, pattern));
+      const searchCond =
+        /^\d+$/.test(stripped) && Number.isSafeInteger(asNum)
+          ? or(eq(orders.displayId, asNum), ilike(orders.id, pattern), ilike(orders.email, pattern))
+          : or(ilike(orders.id, pattern), ilike(orders.email, pattern));
       if (searchCond) conditions.push(searchCond);
     }
 
@@ -465,10 +462,7 @@ export class PostgresOrderRepository implements OrderRepository {
   }
 
   async hardDelete(id: string): Promise<boolean> {
-    const rows = await this.db
-      .delete(orders)
-      .where(eq(orders.id, id))
-      .returning({ id: orders.id });
+    const rows = await this.db.delete(orders).where(eq(orders.id, id)).returning({ id: orders.id });
     return rows.length > 0;
   }
 }

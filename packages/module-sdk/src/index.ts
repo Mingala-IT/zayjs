@@ -39,10 +39,7 @@ export function validateModuleManifest(manifest: ModuleManifest): ModuleManifest
     ...manifest,
     ...parsed,
     distribution: parsed.distribution ?? "private",
-    tablePrefix:
-      parsed.tablePrefix ??
-      manifest.tablePrefix ??
-      deriveModuleTablePrefix(parsed.name),
+    tablePrefix: parsed.tablePrefix ?? manifest.tablePrefix ?? deriveModuleTablePrefix(parsed.name),
   };
 }
 
@@ -64,9 +61,7 @@ export function validateModuleConfig<TConfig>(
     const details = parsed.error.issues
       .map((issue) => `${issue.path.join(".") || "root"}: ${issue.message}`)
       .join("; ");
-    throw new Error(
-      `Invalid configuration for module "${moduleName}": ${details}`,
-    );
+    throw new Error(`Invalid configuration for module "${moduleName}": ${details}`);
   }
   return parsed.data;
 }
@@ -74,10 +69,9 @@ export function validateModuleConfig<TConfig>(
 /**
  * Define a custom ZayJS business module (private or public) using the unified SDK contract.
  */
-export function defineModule<
-  TRouter = unknown,
-  TConfig = Record<string, unknown>,
->(moduleDef: ZayModule<TRouter, TConfig>): ZayModule<TRouter, TConfig> {
+export function defineModule<TRouter = unknown, TConfig = Record<string, unknown>>(
+  moduleDef: ZayModule<TRouter, TConfig>,
+): ZayModule<TRouter, TConfig> {
   const normalizedManifest = validateModuleManifest(moduleDef.manifest);
   return {
     ...moduleDef,
@@ -127,10 +121,7 @@ export class ModuleRegistry {
  * Framework-agnostic RBAC route guard for custom business module Admin routes.
  * Enforces `401` when unauthenticated and `403` when missing `permission`.
  */
-export function requireModulePermission(
-  rbac: RbacServiceLike,
-  permission: PermissionString,
-) {
+export function requireModulePermission(rbac: RbacServiceLike, permission: PermissionString) {
   return async (
     c: {
       get(key: "principal"): RbacPrincipal | null | undefined;

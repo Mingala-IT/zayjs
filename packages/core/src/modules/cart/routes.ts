@@ -1,23 +1,16 @@
-import { Hono } from "hono";
-import {
-  cartPaymentCollectionLink,
-  InsufficientInventoryError,
-  type LinkRegistry,
-} from "@zay/db";
+import { cartPaymentCollectionLink, InsufficientInventoryError, type LinkRegistry } from "@zay/db";
+import { respond } from "@zay/module-sdk";
 import {
   createPaymentSessionSchema,
-  WorkflowExecutionError,
   type ProviderRegistryLike,
   type WorkflowDefinition,
+  WorkflowExecutionError,
 } from "@zay/types";
-import { respond } from "../../http/response/index.js";
-import { parseJsonBody, ZayHttpError } from "../../http/utils.js";
-import type { ZayHonoEnv } from "../../rbac/middleware.js";
-import type { WorkflowEngine } from "../../workflow/engine.js";
-import type {
-  CompleteCartInput,
-  CompleteCartResult,
-} from "../../workflows/complete-cart.workflow.js";
+import { Hono } from "hono";
+import { parseJsonBody, ZayHttpError } from "#http/utils";
+import type { ZayHonoEnv } from "#rbac/middleware";
+import type { WorkflowEngine } from "#workflow/engine";
+import type { CompleteCartInput, CompleteCartResult } from "#workflows/complete-cart.workflow";
 import type { ShippingService } from "../fulfillment/shipping-service.js";
 import type { PaymentService } from "../payment/service.js";
 import type { RegionService } from "../region/service.js";
@@ -31,9 +24,7 @@ export interface CartStoreRouteDeps {
   completeCartWorkflow: WorkflowDefinition<CompleteCartInput, CompleteCartResult>;
 }
 
-export function createCartStoreRouter(
-  deps: CartStoreRouteDeps,
-): Hono<ZayHonoEnv> {
+export function createCartStoreRouter(deps: CartStoreRouteDeps): Hono<ZayHonoEnv> {
   const router = new Hono<ZayHonoEnv>();
 
   router.post("/", async (c) => {
@@ -43,11 +34,7 @@ export function createCartStoreRouter(
       return respond.created(c, { cart });
     } catch (err) {
       if (err instanceof Error && err.name === "ZodError") throw err;
-      throw new ZayHttpError(
-        400,
-        "BAD_REQUEST",
-        err instanceof Error ? err.message : String(err),
-      );
+      throw new ZayHttpError(400, "BAD_REQUEST", err instanceof Error ? err.message : String(err));
     }
   });
 
@@ -71,11 +58,7 @@ export function createCartStoreRouter(
       return respond.created(c, { cart });
     } catch (err) {
       if (err instanceof Error && err.name === "ZodError") throw err;
-      throw new ZayHttpError(
-        400,
-        "BAD_REQUEST",
-        err instanceof Error ? err.message : String(err),
-      );
+      throw new ZayHttpError(400, "BAD_REQUEST", err instanceof Error ? err.message : String(err));
     }
   });
 
@@ -91,10 +74,7 @@ export function createCartStoreRouter(
   });
 
   router.delete("/:id/line-items/:lineId", async (c) => {
-    const cart = await deps.cartService.deleteLineItem(
-      c.req.param("id"),
-      c.req.param("lineId"),
-    );
+    const cart = await deps.cartService.deleteLineItem(c.req.param("id"), c.req.param("lineId"));
     if (!cart) throw new ZayHttpError(404, "NOT_FOUND", "Line item not found");
     return respond.ok(c, { cart });
   });
@@ -109,11 +89,7 @@ export function createCartStoreRouter(
       const cart = await deps.cartService.addShippingMethod(c.req.param("id"), body);
       return respond.created(c, { cart });
     } catch (err) {
-      throw new ZayHttpError(
-        400,
-        "BAD_REQUEST",
-        err instanceof Error ? err.message : String(err),
-      );
+      throw new ZayHttpError(400, "BAD_REQUEST", err instanceof Error ? err.message : String(err));
     }
   });
 
@@ -124,30 +100,19 @@ export function createCartStoreRouter(
       return respond.ok(c, { cart });
     } catch (err) {
       if (err instanceof Error && err.name === "ZodError") throw err;
-      throw new ZayHttpError(
-        400,
-        "BAD_REQUEST",
-        err instanceof Error ? err.message : String(err),
-      );
+      throw new ZayHttpError(400, "BAD_REQUEST", err instanceof Error ? err.message : String(err));
     }
   });
 
   router.delete("/:id/promotions/:code", async (c) => {
-    const cart = await deps.cartService.removePromoCode(
-      c.req.param("id"),
-      c.req.param("code"),
-    );
+    const cart = await deps.cartService.removePromoCode(c.req.param("id"), c.req.param("code"));
     if (!cart) throw new ZayHttpError(404, "NOT_FOUND", "Cart not found");
     return respond.ok(c, { cart });
   });
 
   router.post("/:id/payment-sessions", async (c) => {
     if (!deps.paymentService || !deps.linkRegistry) {
-      throw new ZayHttpError(
-        500,
-        "PAYMENT_UNAVAILABLE",
-        "Payment session service not configured",
-      );
+      throw new ZayHttpError(500, "PAYMENT_UNAVAILABLE", "Payment session service not configured");
     }
     const cartId = c.req.param("id");
     const cart = await deps.cartService.retrieve(cartId);
@@ -173,11 +138,7 @@ export function createCartStoreRouter(
       referenceId: cart.id,
       providerId: body.providerId,
     });
-    await deps.linkRegistry.createLink(
-      cartPaymentCollectionLink,
-      cart.id,
-      collection.id,
-    );
+    await deps.linkRegistry.createLink(cartPaymentCollectionLink, cart.id, collection.id);
 
     return respond.created(c, {
       payment_collection: collection,
@@ -188,11 +149,9 @@ export function createCartStoreRouter(
 
   router.post("/:id/complete", async (c) => {
     try {
-      const body = await parseJsonBody<{ paymentProviderId?: string }>(
-        c,
-        undefined,
-        { allowEmpty: true },
-      );
+      const body = await parseJsonBody<{ paymentProviderId?: string }>(c, undefined, {
+        allowEmpty: true,
+      });
       const result = await deps.workflows.execute(deps.completeCartWorkflow, {
         cartId: c.req.param("id"),
         paymentProviderId: body.paymentProviderId,
@@ -288,10 +247,7 @@ export function createShippingOptionsStoreRouter(
         return {
           id: `so_${id}`,
           providerId: id,
-          name:
-            id === "flat-rate"
-              ? "Standard Flat-Rate Shipping"
-              : `${id} Shipping`,
+          name: id === "flat-rate" ? "Standard Flat-Rate Shipping" : `${id} Shipping`,
           amount: quote.amount,
           currencyCode: quote.currencyCode,
           estimatedDays: quote.estimatedDays ?? null,

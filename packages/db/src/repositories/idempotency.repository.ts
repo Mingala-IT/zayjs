@@ -45,9 +45,7 @@ export class PostgresIdempotencyRepository implements IdempotencyRepository {
   async acquire(input: AcquireIdempotencyInput): Promise<AcquireIdempotencyResult> {
     const now = new Date();
     // Clean expired lock if present
-    await this.db
-      .delete(idempotencyKeys)
-      .where(lt(idempotencyKeys.expiresAt, now));
+    await this.db.delete(idempotencyKeys).where(lt(idempotencyKeys.expiresAt, now));
 
     const expiresAt = new Date(now.getTime() + (input.ttlMs ?? DEFAULT_TTL_MS));
     const inserted = await this.db
@@ -91,11 +89,7 @@ export class PostgresIdempotencyRepository implements IdempotencyRepository {
     return { state: "in_progress", record: existing };
   }
 
-  async complete(
-    key: string,
-    responseStatus: number,
-    responseBody: unknown,
-  ): Promise<void> {
+  async complete(key: string, responseStatus: number, responseBody: unknown): Promise<void> {
     await this.db
       .update(idempotencyKeys)
       .set({

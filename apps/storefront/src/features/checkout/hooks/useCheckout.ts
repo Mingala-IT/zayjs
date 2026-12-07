@@ -106,9 +106,7 @@ export function usePlaceOrder() {
     },
     onSuccess: (completed) => {
       clearCart();
-      toast.success(
-        `Order ${formatOrderNumber(completed.order.displayId)} placed successfully.`,
-      );
+      toast.success(`Order ${formatOrderNumber(completed.order.displayId)} placed successfully.`);
       router.push(`/orders/${completed.order.id}`);
     },
     onError: (err) => {

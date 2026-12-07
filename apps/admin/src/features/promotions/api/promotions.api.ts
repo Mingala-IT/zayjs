@@ -1,8 +1,4 @@
-import type {
-  PromotionDTO,
-  PromotionStatus,
-  PromotionValueType,
-} from "@zay/types";
+import type { PromotionDTO, PromotionStatus, PromotionValueType } from "@zay/types";
 import { adminFetch } from "@/shared/api/client";
 import type { DeleteResponse } from "@/shared/api/types";
 

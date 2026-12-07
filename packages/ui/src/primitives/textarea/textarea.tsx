@@ -1,5 +1,5 @@
 import { forwardRef, type TextareaHTMLAttributes } from "react";
-import { cn } from "../../utils.js";
+import { cn } from "#utils";
 import { CONTROL_BASE_CLASSES, type ControlSize } from "../input/input.js";
 
 export interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {

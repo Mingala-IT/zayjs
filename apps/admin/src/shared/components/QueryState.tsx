@@ -14,27 +14,17 @@ export function QueryErrorCard({
   title?: string;
 }) {
   const isForbidden = error instanceof ZayApiError && error.status === 403;
-  const heading =
-    title ?? (isForbidden ? "Access restricted" : "Unable to load data");
-  const message = getErrorMessage(
-    error,
-    "Check that @zay/server is running and try again.",
-  );
+  const heading = title ?? (isForbidden ? "Access restricted" : "Unable to load data");
+  const message = getErrorMessage(error, "Check that @zay/server is running and try again.");
 
   return (
     <Card className="flex flex-col items-center justify-center py-12 text-center">
       <div
         className={`flex h-10 w-10 items-center justify-center rounded-2xl ${
-          isForbidden
-            ? "bg-amber-50 text-amber-600"
-            : "bg-rose-50 text-rose-600"
+          isForbidden ? "bg-amber-50 text-amber-600" : "bg-rose-50 text-rose-600"
         }`}
       >
-        {isForbidden ? (
-          <ShieldAlert className="h-5 w-5" />
-        ) : (
-          <AlertCircle className="h-5 w-5" />
-        )}
+        {isForbidden ? <ShieldAlert className="h-5 w-5" /> : <AlertCircle className="h-5 w-5" />}
       </div>
       <p className="mt-3 text-sm font-semibold text-slate-900">{heading}</p>
       <p className="mt-1 max-w-md text-xs text-slate-500">{message}</p>

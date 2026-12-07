@@ -1,7 +1,7 @@
 import { Radio } from "@base-ui/react/radio";
 import { RadioGroup as BaseRadioGroup } from "@base-ui/react/radio-group";
 import { forwardRef, type ReactNode, useId } from "react";
-import { cn } from "../../utils.js";
+import { cn } from "#utils";
 
 export interface RadioGroupProps {
   value?: string;
@@ -91,9 +91,7 @@ export const RadioGroupItem = forwardRef<HTMLButtonElement, RadioGroupItemProps>
         {(label || description) && (
           <span className="text-sm leading-snug text-slate-700">
             {label && <span className="block">{label}</span>}
-            {description && (
-              <span className="block text-xs text-slate-400">{description}</span>
-            )}
+            {description && <span className="block text-xs text-slate-400">{description}</span>}
           </span>
         )}
       </label>

@@ -26,13 +26,7 @@ export const ZERO_DECIMAL_CURRENCIES = new Set([
 /**
  * Three-decimal currencies stored in 1/1000 minor units (divisor = 1000).
  */
-export const THREE_DECIMAL_CURRENCIES = new Set([
-  "BHD",
-  "JOD",
-  "KWD",
-  "OMR",
-  "TND",
-]);
+export const THREE_DECIMAL_CURRENCIES = new Set(["BHD", "JOD", "KWD", "OMR", "TND"]);
 
 export function getCurrencyDecimals(currencyCode: string): number {
   const upper = currencyCode.trim().toUpperCase();

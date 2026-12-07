@@ -21,10 +21,7 @@ export const taxRegions = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
-    uniqueIndex("uq_tax_region_country_province").on(
-      table.countryCode,
-      table.provinceCode,
-    ),
+    uniqueIndex("uq_tax_region_country_province").on(table.countryCode, table.provinceCode),
     index("idx_tax_region_country").on(table.countryCode),
   ],
 );

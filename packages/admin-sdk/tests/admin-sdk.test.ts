@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { hasPermissionMatch } from "../src/rbac.js";
-import {
-  collectAdminRoutes,
-  collectZoneWidgets,
-  defineAdminExtension,
-} from "../src/registry.js";
+import { collectAdminRoutes, collectZoneWidgets, defineAdminExtension } from "../src/registry.js";
 
 const DummyWidget = () => null;
 

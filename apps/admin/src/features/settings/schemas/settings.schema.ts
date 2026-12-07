@@ -2,10 +2,7 @@ import { z } from "zod";
 
 export const storeFormSchema = z.object({
   name: z.string().trim().min(1, "Store name is required"),
-  defaultCurrencyCode: z
-    .string()
-    .trim()
-    .length(3, "Use a 3-letter ISO currency code"),
+  defaultCurrencyCode: z.string().trim().length(3, "Use a 3-letter ISO currency code"),
   supportedCurrencies: z.string().trim().min(3, "Provide at least one currency"),
   defaultRegionId: z.string(),
   defaultSalesChannelId: z.string(),

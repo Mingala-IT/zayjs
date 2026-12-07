@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
 import type { ProductDTO, RegionDTO, SalesChannelDTO } from "@zay/types";
+import { describe, expect, it } from "vitest";
 import { createTestZayKernel } from "./helpers/test-db.js";
 
 function createTestKernel() {
@@ -40,7 +40,9 @@ describe("Catalog & Pricing (Regions, Sales Channels, Products, Price Lists)", (
       }),
     });
     expect(created.status).toBe(201);
-    const { data: { region } } = (await created.json()) as {
+    const {
+      data: { region },
+    } = (await created.json()) as {
       data: { region: RegionDTO };
     };
     expect(region.currencyCode).toBe("mmk");
@@ -182,7 +184,9 @@ describe("Catalog & Pricing (Regions, Sales Channels, Products, Price Lists)", (
       }),
     });
     expect(prodRes.status).toBe(201);
-    const { data: { product } } = (await prodRes.json()) as {
+    const {
+      data: { product },
+    } = (await prodRes.json()) as {
       data: { product: ProductDTO };
     };
 
@@ -201,20 +205,15 @@ describe("Catalog & Pricing (Regions, Sales Channels, Products, Price Lists)", (
     });
 
     // Query /store/products scoped to POS channel -> 0 products until linked
-    const posEmpty = await kernel.app.request(
-      `/store/products?sales_channel_id=${posChannel.id}`,
-    );
+    const posEmpty = await kernel.app.request(`/store/products?sales_channel_id=${posChannel.id}`);
     expect(((await posEmpty.json()) as { data: { count: number } }).data.count).toBe(0);
 
     // Link product to POS channel via /admin/sales-channels/:id/products
-    const linkRes = await kernel.app.request(
-      `/admin/sales-channels/${posChannel.id}/products`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-zay-role": "store_manager" },
-        body: JSON.stringify({ add: [product.id] }),
-      },
-    );
+    const linkRes = await kernel.app.request(`/admin/sales-channels/${posChannel.id}/products`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-zay-role": "store_manager" },
+      body: JSON.stringify({ add: [product.id] }),
+    });
     expect(linkRes.status).toBe(200);
     const { data: linkBody } = (await linkRes.json()) as {
       data: {

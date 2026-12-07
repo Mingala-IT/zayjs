@@ -1,6 +1,6 @@
+import { definePlugin } from "@zay/types";
 import type { Hono } from "hono";
 import { describe, expect, it } from "vitest";
-import { definePlugin } from "@zay/types";
 import type { ZayHonoEnv } from "../src/rbac/middleware.js";
 import { createTestZayKernel } from "./helpers/test-db.js";
 
@@ -27,9 +27,9 @@ describe("Unicode Handles & Standardized Plugin Contracts", () => {
       handle: "café-crème",
     });
     expect(p4.handle).toBe("café-crème");
-    await expect(
-      product.create({ title: "Other", handle: "café-crème" }),
-    ).rejects.toThrow(/already in use/i);
+    await expect(product.create({ title: "Other", handle: "café-crème" })).rejects.toThrow(
+      /already in use/i,
+    );
 
     // Collections and categories share the same Unicode + collision guarantees
     const c1 = await product.createCollection({ title: "မိုးရာသီ အထူး" });

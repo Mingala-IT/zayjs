@@ -14,9 +14,7 @@ export interface ProviderRegistryLike {
   getNotificationByChannel(channel: string): ProviderMap["notification"];
   setDefault<K extends ProviderKind>(kind: K, id: string): void;
   list(): Record<ProviderKind, string[]>;
-  listWithDefaults<K extends ProviderKind>(
-    kind: K,
-  ): Array<{ id: string; isDefault: boolean }>;
+  listWithDefaults<K extends ProviderKind>(kind: K): Array<{ id: string; isDefault: boolean }>;
   healthCheckAll?(): Promise<void>;
   shutdownAll?(): Promise<void>;
 }
@@ -79,9 +77,7 @@ export const zayPluginMetadataSchema = z.object({
       core: z.string().min(1).optional(),
     })
     .optional(),
-  dependencies: z
-    .union([z.array(z.string().min(1)), z.record(z.string().min(1))])
-    .optional(),
+  dependencies: z.union([z.array(z.string().min(1)), z.record(z.string().min(1))]).optional(),
   optionalDependencies: z.array(z.string().min(1)).optional(),
   capabilities: z.array(z.string().min(1)).optional(),
 });
@@ -99,9 +95,7 @@ export interface ZayPluginDeclaration {
   options?: Record<string, unknown>;
 }
 
-export type ZayPluginEntry<TRouter = unknown> =
-  | ZayPlugin<TRouter>
-  | ZayPluginDeclaration;
+export type ZayPluginEntry<TRouter = unknown> = ZayPlugin<TRouter> | ZayPluginDeclaration;
 
 export interface ZayConfig {
   server?: {
@@ -124,9 +118,7 @@ export interface ZayConfig {
   modules?: ZayModuleEntry[];
 }
 
-export function definePlugin<TRouter = unknown>(
-  plugin: ZayPlugin<TRouter>,
-): ZayPlugin<TRouter> {
+export function definePlugin<TRouter = unknown>(plugin: ZayPlugin<TRouter>): ZayPlugin<TRouter> {
   zayPluginMetadataSchema.parse({
     name: plugin.name,
     version: plugin.version,

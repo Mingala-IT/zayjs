@@ -1,11 +1,7 @@
 import { mkdir, unlink, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { generateEntityId } from "@zay/db";
-import type {
-  StorageProvider,
-  StorageUploadInput,
-  StorageUploadResult,
-} from "@zay/types";
+import type { StorageProvider, StorageUploadInput, StorageUploadResult } from "@zay/types";
 
 /**
  * Built-in zero-plugin Local Disk Storage Provider with path-traversal confinement.

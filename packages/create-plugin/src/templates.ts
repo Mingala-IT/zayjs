@@ -13,6 +13,7 @@ This plugin targets the **Zay** headless commerce framework (\`@zay/core\`, \`@z
 ## Architectural Rules
 - **Domain Isolation**: Never import internal Drizzle tables from another module; declare cross-module links with \`defineLink(...)\` and read via \`ctx.remoteQuery.graph(...)\`.
 - **RBAC Required**: Every \`/admin/*\` route mounted by this plugin must declare a permission and guard it with \`requirePermission(ctx.rbac, "<resource>:<action>")\`.
+- **Import Conventions**: Import framework APIs from package exports (\`@zay/core\`, \`@zay/module-sdk\`, \`@zay/types\`, \`@zay/admin-sdk\`), use \`import type\` for type-only imports, and avoid deep \`../../\` relative paths.
 - **Clean-Room TypeScript**: Keep all code original, typed, and self-contained so merchants can install it via \`zay.config.ts\`.
 
 ## Verification

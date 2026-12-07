@@ -1,6 +1,6 @@
 import { Tabs as BaseTabs } from "@base-ui/react/tabs";
 import { forwardRef, type HTMLAttributes, type ReactNode } from "react";
-import { cn } from "../../utils.js";
+import { cn } from "#utils";
 
 export interface TabsProps {
   value?: string;
@@ -30,10 +30,7 @@ export const TabsList = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement
     return (
       <BaseTabs.List
         ref={ref}
-        className={cn(
-          "inline-flex items-center gap-1 rounded-xl bg-slate-100 p-1",
-          className,
-        )}
+        className={cn("inline-flex items-center gap-1 rounded-xl bg-slate-100 p-1", className)}
         {...props}
       />
     );
@@ -45,36 +42,38 @@ export interface TabsTriggerProps extends HTMLAttributes<HTMLButtonElement> {
   disabled?: boolean;
 }
 
-export const TabsTrigger = forwardRef<HTMLButtonElement, TabsTriggerProps>(
-  function TabsTrigger({ className, value, disabled, ...props }, ref) {
-    return (
-      <BaseTabs.Tab
-        ref={ref}
-        value={value}
-        disabled={disabled}
-        className={cn(
-          "cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium text-slate-600 transition outline-none hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-slate-900 data-[selected]:bg-white data-[selected]:text-slate-900 data-[selected]:shadow-xs disabled:cursor-not-allowed disabled:opacity-40",
-          className,
-        )}
-        {...props}
-      />
-    );
-  },
-);
+export const TabsTrigger = forwardRef<HTMLButtonElement, TabsTriggerProps>(function TabsTrigger(
+  { className, value, disabled, ...props },
+  ref,
+) {
+  return (
+    <BaseTabs.Tab
+      ref={ref}
+      value={value}
+      disabled={disabled}
+      className={cn(
+        "cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium text-slate-600 transition outline-none hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-slate-900 data-[selected]:bg-white data-[selected]:text-slate-900 data-[selected]:shadow-xs disabled:cursor-not-allowed disabled:opacity-40",
+        className,
+      )}
+      {...props}
+    />
+  );
+});
 
 export interface TabsContentProps extends HTMLAttributes<HTMLDivElement> {
   value: string;
 }
 
-export const TabsContent = forwardRef<HTMLDivElement, TabsContentProps>(
-  function TabsContent({ className, value, ...props }, ref) {
-    return (
-      <BaseTabs.Panel
-        ref={ref}
-        value={value}
-        className={cn("mt-3 outline-none", className)}
-        {...props}
-      />
-    );
-  },
-);
+export const TabsContent = forwardRef<HTMLDivElement, TabsContentProps>(function TabsContent(
+  { className, value, ...props },
+  ref,
+) {
+  return (
+    <BaseTabs.Panel
+      ref={ref}
+      value={value}
+      className={cn("mt-3 outline-none", className)}
+      {...props}
+    />
+  );
+});

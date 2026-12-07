@@ -1,16 +1,7 @@
 import { eq, inArray } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import type {
-  PermissionDefinition,
-  PermissionString,
-  RoleDefinition,
-} from "@zay/types";
-import {
-  zayPermissions,
-  zayRolePermissions,
-  zayRoles,
-  zayUserRoles,
-} from "../schemas/rbac.js";
+import type { PermissionDefinition, PermissionString, RoleDefinition } from "@zay/types";
+import { zayPermissions, zayRolePermissions, zayRoles, zayUserRoles } from "../schemas/rbac.js";
 
 export interface RbacRepository {
   listRoles(): Promise<RoleDefinition[]>;
@@ -94,9 +85,7 @@ export class PostgresRbacRepository implements RbacRepository {
         },
       });
 
-    await this.db
-      .delete(zayRolePermissions)
-      .where(eq(zayRolePermissions.roleId, role.id));
+    await this.db.delete(zayRolePermissions).where(eq(zayRolePermissions.roleId, role.id));
 
     const uniquePerms = Array.from(new Set(role.permissions));
     if (uniquePerms.length > 0) {

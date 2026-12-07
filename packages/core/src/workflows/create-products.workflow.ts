@@ -1,14 +1,5 @@
-import {
-  productSalesChannelLink,
-  variantPriceSetLink,
-  type LinkRegistry,
-} from "@zay/db";
-import type {
-  CreateProductInput,
-  EventBusLike,
-  PriceSetDTO,
-  ProductDTO,
-} from "@zay/types";
+import { type LinkRegistry, productSalesChannelLink, variantPriceSetLink } from "@zay/db";
+import type { CreateProductInput, EventBusLike, PriceSetDTO, ProductDTO } from "@zay/types";
 import type { PricingService } from "../modules/pricing/service.js";
 import type { ProductService } from "../modules/product/service.js";
 import type { SalesChannelService } from "../modules/sales-channel/service.js";
@@ -91,11 +82,7 @@ export function buildCreateProductsWorkflow(deps: CreateProductsWorkflowDeps) {
       }
 
       for (const pair of input.variantPriceSets) {
-        await deps.linkRegistry.createLink(
-          variantPriceSetLink,
-          pair.variantId,
-          pair.priceSet.id,
-        );
+        await deps.linkRegistry.createLink(variantPriceSetLink, pair.variantId, pair.priceSet.id);
         createdVariantLinks.push({
           variantId: pair.variantId,
           priceSetId: pair.priceSet.id,
@@ -103,11 +90,7 @@ export function buildCreateProductsWorkflow(deps: CreateProductsWorkflowDeps) {
       }
 
       for (const channelId of channelIds) {
-        await deps.linkRegistry.createLink(
-          productSalesChannelLink,
-          input.product.id,
-          channelId,
-        );
+        await deps.linkRegistry.createLink(productSalesChannelLink, input.product.id, channelId);
         createdChannelLinks.push({
           productId: input.product.id,
           channelId,
@@ -121,28 +104,17 @@ export function buildCreateProductsWorkflow(deps: CreateProductsWorkflowDeps) {
     },
     async (comp) => {
       for (const vl of comp.createdVariantLinks) {
-        await deps.linkRegistry.dismissLink(
-          variantPriceSetLink,
-          vl.variantId,
-          vl.priceSetId,
-        );
+        await deps.linkRegistry.dismissLink(variantPriceSetLink, vl.variantId, vl.priceSetId);
       }
       for (const cl of comp.createdChannelLinks) {
-        await deps.linkRegistry.dismissLink(
-          productSalesChannelLink,
-          cl.productId,
-          cl.channelId,
-        );
+        await deps.linkRegistry.dismissLink(productSalesChannelLink, cl.productId, cl.channelId);
       }
     },
   );
 
   return createWorkflow(
     "createProducts",
-    async (
-      rawInput: CreateProductInput,
-      helper,
-    ): Promise<CreateProductWorkflowResult> => {
+    async (rawInput: CreateProductInput, helper): Promise<CreateProductWorkflowResult> => {
       const product = await helper.runStep(createProductStep, rawInput);
       const variantPriceSets = await helper.runStep(createPriceSetsStep, {
         product,

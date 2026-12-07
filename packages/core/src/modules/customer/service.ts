@@ -1,19 +1,19 @@
 import type { CustomerRepository } from "@zay/db";
 import {
-  createCustomerAddressSchema,
-  createCustomerGroupSchema,
-  createCustomerSchema,
-  updateCustomerAddressSchema,
-  updateCustomerSchema,
   type CreateCustomerAddressInput,
   type CreateCustomerGroupInput,
   type CreateCustomerInput,
   type CustomerAddressDTO,
   type CustomerDTO,
   type CustomerGroupDTO,
+  createCustomerAddressSchema,
+  createCustomerGroupSchema,
+  createCustomerSchema,
   type EventBusLike,
   type UpdateCustomerAddressInput,
   type UpdateCustomerInput,
+  updateCustomerAddressSchema,
+  updateCustomerSchema,
 } from "@zay/types";
 
 export class CustomerService {
@@ -80,10 +80,7 @@ export class CustomerService {
     return customer;
   }
 
-  async update(
-    id: string,
-    rawInput: UpdateCustomerInput,
-  ): Promise<CustomerDTO | null> {
+  async update(id: string, rawInput: UpdateCustomerInput): Promise<CustomerDTO | null> {
     const parsed = updateCustomerSchema.parse(rawInput);
     return this.repo.update(id, parsed);
   }

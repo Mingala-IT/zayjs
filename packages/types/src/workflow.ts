@@ -53,14 +53,8 @@ export interface StepContext {
 export interface WorkflowStep<TInput = unknown, TOutput = unknown, TCompensate = unknown> {
   readonly name: string;
   readonly options?: WorkflowStepOptions;
-  invoke(
-    input: TInput,
-    ctx: StepContext,
-  ): Promise<StepResponse<TOutput, TCompensate> | TOutput>;
-  compensate?(
-    compensateInput: TCompensate,
-    ctx: StepContext,
-  ): Promise<void> | void;
+  invoke(input: TInput, ctx: StepContext): Promise<StepResponse<TOutput, TCompensate> | TOutput>;
+  compensate?(compensateInput: TCompensate, ctx: StepContext): Promise<void> | void;
 }
 
 export interface WorkflowRunHelper {
@@ -162,9 +156,7 @@ export class WorkflowExecutionError extends Error {
     compensations: CompensationOutcome[];
   }) {
     const baseMessage =
-      params.causeError instanceof Error
-        ? params.causeError.message
-        : String(params.causeError);
+      params.causeError instanceof Error ? params.causeError.message : String(params.causeError);
     super(
       `Workflow "${params.workflowName}" failed at step "${params.failedStep}": ${baseMessage}`,
     );

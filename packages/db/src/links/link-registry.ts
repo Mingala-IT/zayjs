@@ -62,9 +62,7 @@ export class LinkRegistry {
     metadata?: Record<string, unknown>,
   ): Promise<LinkRecord> {
     const def =
-      typeof linkOrTableName === "string"
-        ? this.definitions.get(linkOrTableName)
-        : linkOrTableName;
+      typeof linkOrTableName === "string" ? this.definitions.get(linkOrTableName) : linkOrTableName;
     if (!def) {
       throw new Error(`Link "${String(linkOrTableName)}" is not registered`);
     }
@@ -77,9 +75,7 @@ export class LinkRegistry {
     rightId: string,
   ): Promise<boolean> {
     const def =
-      typeof linkOrTableName === "string"
-        ? this.definitions.get(linkOrTableName)
-        : linkOrTableName;
+      typeof linkOrTableName === "string" ? this.definitions.get(linkOrTableName) : linkOrTableName;
     if (!def) {
       throw new Error(`Link "${String(linkOrTableName)}" is not registered`);
     }
@@ -120,9 +116,7 @@ export class LinkRegistry {
   }> {
     const found = this.findLinkBetween(sourceEntity, targetEntity);
     if (!found) {
-      throw new Error(
-        `No registered link connects "${sourceEntity}" and "${targetEntity}"`,
-      );
+      throw new Error(`No registered link connects "${sourceEntity}" and "${targetEntity}"`);
     }
 
     const { link, direction } = found;

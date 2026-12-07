@@ -1,6 +1,6 @@
 import { Switch as BaseSwitch } from "@base-ui/react/switch";
 import { forwardRef, type ReactNode, useId } from "react";
-import { cn } from "../../utils.js";
+import { cn } from "#utils";
 
 export type SwitchSize = "sm" | "md";
 
@@ -75,9 +75,7 @@ export const Switch = forwardRef<HTMLButtonElement, SwitchProps>(function Switch
       {(label || description) && (
         <span className="text-sm leading-snug text-slate-700">
           {label && <span className="block">{label}</span>}
-          {description && (
-            <span className="block text-xs text-slate-400">{description}</span>
-          )}
+          {description && <span className="block text-xs text-slate-400">{description}</span>}
         </span>
       )}
     </label>

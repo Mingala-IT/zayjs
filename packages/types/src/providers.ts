@@ -57,12 +57,7 @@ export interface PaymentSessionResult {
   data: Record<string, unknown>;
 }
 
-export type PaymentWebhookEvent =
-  | "authorized"
-  | "captured"
-  | "failed"
-  | "canceled"
-  | "refunded";
+export type PaymentWebhookEvent = "authorized" | "captured" | "failed" | "canceled" | "refunded";
 
 export interface PaymentWebhookResult {
   event: PaymentWebhookEvent;

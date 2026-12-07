@@ -1,6 +1,6 @@
 import { Field as BaseField } from "@base-ui/react/field";
 import type { ReactNode } from "react";
-import { cn } from "../../utils.js";
+import { cn } from "#utils";
 
 export interface FormFieldProps {
   label: string;
@@ -23,10 +23,7 @@ export function Field({
 }: FormFieldProps) {
   return (
     <BaseField.Root invalid={Boolean(error)} className={cn("space-y-1.5", className)}>
-      <BaseField.Label
-        htmlFor={htmlFor}
-        className="block text-xs font-medium text-slate-700"
-      >
+      <BaseField.Label htmlFor={htmlFor} className="block text-xs font-medium text-slate-700">
         {label}
         {required && (
           <span aria-hidden="true" className="ml-0.5 text-rose-500">

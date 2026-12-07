@@ -4,19 +4,7 @@
 
 export type HttpSuccessStatus = 200 | 201 | 202;
 
-export type HttpErrorStatus =
-  | 400
-  | 401
-  | 403
-  | 404
-  | 409
-  | 410
-  | 413
-  | 422
-  | 429
-  | 500
-  | 502
-  | 503;
+export type HttpErrorStatus = 400 | 401 | 403 | 404 | 409 | 410 | 413 | 422 | 429 | 500 | 502 | 503;
 
 /**
  * Minimal structural subset of Hono's `Context` required by `respond.*`.
