@@ -18,6 +18,11 @@ import {
   customers,
 } from "../schemas/customer.js";
 
+/**
+ * Customer persistence contract.
+ * - `findBy*`, `update`, and `updateAddress` return `null` when the target record does not exist.
+ * - `softDelete` and `deleteAddress` return `true` when a record was removed, or `false` if not found.
+ */
 export interface CustomerRepository {
   list(): Promise<CustomerDTO[]>;
   findById(id: string): Promise<CustomerDTO | null>;

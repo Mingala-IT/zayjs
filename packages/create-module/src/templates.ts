@@ -184,24 +184,36 @@ export class ${pascalName}Service {
 `,
     "src/routes.ts": `import { Hono } from "hono";
 import { z } from "zod";
-import { requireModulePermission, type RbacServiceLike } from "@zay/module-sdk";
+import {
+  requireModulePermission,
+  type RbacPrincipal,
+  type RbacServiceLike,
+} from "@zay/module-sdk";
 import type { ${pascalName}Service } from "./service.js";
+
+export type ${pascalName}AdminEnv = {
+  Variables: {
+    principal?: RbacPrincipal | null;
+  };
+};
 
 const createRecordSchema = z.object({
   name: z.string().trim().min(1, "name is required"),
 });
 
-export function create${pascalName}StoreRouter(service: ${pascalName}Service): Hono {
+export function create${pascalName}StoreRouter(
+  service: Pick<${pascalName}Service, "list">,
+): Hono {
   const router = new Hono();
   router.get("/", async (c) => c.json({ items: await service.list() }));
   return router;
 }
 
 export function create${pascalName}AdminRouter(
-  service: ${pascalName}Service,
-  rbac: RbacServiceLike,
-): Hono<any> {
-  const router = new Hono<any>();
+  service: Pick<${pascalName}Service, "list" | "create">,
+  rbac: Pick<RbacServiceLike, "hasPermission">,
+): Hono<${pascalName}AdminEnv> {
+  const router = new Hono<${pascalName}AdminEnv>();
 
   router.get(
     "/",
@@ -330,29 +342,40 @@ export { ${camelName}Tables, ${camelName}Migrations } from "./schema.js";
 `,
     [`tests/${slug}.test.ts`]: `import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
+import type { RbacPrincipal, RbacServiceLike } from "@zay/module-sdk";
 import { create${pascalName}Module } from "../src/index.js";
-import { create${pascalName}AdminRouter } from "../src/routes.js";
+import { create${pascalName}AdminRouter, type ${pascalName}AdminEnv } from "../src/routes.js";
+import type { ${pascalName}Record } from "../src/service.js";
 
 describe("${packageName}", () => {
   it("defines valid module manifest and database ownership", () => {
-    const mod = create${pascalName}Module();
-    expect(mod.manifest.name).toBe("${packageName}");
-    expect(mod.manifest.distribution).toBe("${distribution}");
-    expect(mod.database?.tablePrefix).toBe("${tablePrefix}");
-    expect(mod.database?.migrations).toHaveLength(1);
+    const moduleDefinition = create${pascalName}Module();
+    expect(moduleDefinition.manifest.name).toBe("${packageName}");
+    expect(moduleDefinition.manifest.distribution).toBe("${distribution}");
+    expect(moduleDefinition.database?.tablePrefix).toBe("${tablePrefix}");
+    expect(moduleDefinition.database?.migrations).toHaveLength(1);
   });
 
   it("enforces RBAC permissions on Admin routes (401, 403, 200)", async () => {
-    const app = new Hono<any>();
+    const app = new Hono<${pascalName}AdminEnv>();
     app.use("*", async (c, next) => {
       const role = c.req.header("x-role");
       c.set("principal", role ? { id: "u1", roles: [role] } : null);
       await next();
     });
-    const fakeService = { list: async () => [], create: async (x: any) => x } as any;
-    const fakeRbac = {
-      hasPermission: (p: any, _req: string) => Boolean(p?.roles?.includes("admin")),
-    } as any;
+    const fakeService = {
+      list: async (): Promise<${pascalName}Record[]> => [],
+      create: async (input: { name: string }): Promise<${pascalName}Record> => ({
+        id: "rec_test",
+        name: input.name,
+        status: "active",
+        createdAt: new Date().toISOString(),
+      }),
+    };
+    const fakeRbac: Pick<RbacServiceLike, "hasPermission"> = {
+      hasPermission: (principal: RbacPrincipal, _requiredPermission: string) =>
+        Boolean(principal.roles?.includes("admin")),
+    };
     app.route("/", create${pascalName}AdminRouter(fakeService, fakeRbac));
 
     expect((await app.request("/")).status).toBe(401);

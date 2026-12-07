@@ -1,6 +1,14 @@
 import type { RemoteQueryEngine } from "@zay/db";
 import type { ZayCoreModules } from "./container.js";
 
+/**
+ * Adapts strongly-typed domain entity arrays to the generic remote-query record shape
+ * without repeating double type assertions across every adapter.
+ */
+function toRemoteRecords<T extends object>(items: readonly T[]): Record<string, unknown>[] {
+  return items as unknown as Record<string, unknown>[];
+}
+
 export function registerRemoteQueryAdapters(
   remoteQuery: RemoteQueryEngine,
   modules: ZayCoreModules,
@@ -11,8 +19,7 @@ export function registerRemoteQueryAdapters(
     embeddedRelations: {
       variants: "product_variant",
     },
-    findByIds: async (ids) =>
-      (await modules.product.findByIds(ids)) as unknown as Record<string, unknown>[],
+    findByIds: async (ids) => toRemoteRecords(await modules.product.findByIds(ids)),
     findAll: async (filters) => {
       const listFilters = filters
         ? {
@@ -26,99 +33,66 @@ export function registerRemoteQueryAdapters(
             ids: Array.isArray(filters.ids) ? (filters.ids as string[]) : undefined,
           }
         : undefined;
-      return (await modules.product.list(listFilters)) as unknown as Record<
-        string,
-        unknown
-      >[];
+      return toRemoteRecords(await modules.product.list(listFilters));
     },
   });
 
   remoteQuery.registerAdapter({
     module: "product",
     entity: "product_variant",
-    findByIds: async (ids) =>
-      (await modules.product.findVariantsByIds(ids)) as unknown as Record<
-        string,
-        unknown
-      >[],
+    findByIds: async (ids) => toRemoteRecords(await modules.product.findVariantsByIds(ids)),
     findAll: async () => {
       const allProducts = await modules.product.list();
-      return allProducts.flatMap((p) => p.variants) as unknown as Record<
-        string,
-        unknown
-      >[];
+      return toRemoteRecords(allProducts.flatMap((product) => product.variants));
     },
   });
 
   remoteQuery.registerAdapter({
     module: "sales_channel",
     entity: "sales_channel",
-    findByIds: async (ids) =>
-      (await modules.salesChannel.findByIds(ids)) as unknown as Record<string, unknown>[],
-    findAll: async () =>
-      (await modules.salesChannel.list()) as unknown as Record<string, unknown>[],
+    findByIds: async (ids) => toRemoteRecords(await modules.salesChannel.findByIds(ids)),
+    findAll: async () => toRemoteRecords(await modules.salesChannel.list()),
   });
 
   remoteQuery.registerAdapter({
     module: "pricing",
     entity: "price_set",
-    findByIds: async (ids) =>
-      (await modules.pricing.findPriceSetsByIds(ids)) as unknown as Record<
-        string,
-        unknown
-      >[],
+    findByIds: async (ids) => toRemoteRecords(await modules.pricing.findPriceSetsByIds(ids)),
     findAll: async () => [],
   });
 
   remoteQuery.registerAdapter({
     module: "stock_location",
     entity: "stock_location",
-    findByIds: async (ids) =>
-      (await modules.stockLocation.findByIds(ids)) as unknown as Record<
-        string,
-        unknown
-      >[],
-    findAll: async () =>
-      (await modules.stockLocation.list()) as unknown as Record<string, unknown>[],
+    findByIds: async (ids) => toRemoteRecords(await modules.stockLocation.findByIds(ids)),
+    findAll: async () => toRemoteRecords(await modules.stockLocation.list()),
   });
 
   remoteQuery.registerAdapter({
     module: "inventory",
     entity: "inventory_item",
-    findByIds: async (ids) =>
-      (await modules.inventory.findItemsByIds(ids)) as unknown as Record<
-        string,
-        unknown
-      >[],
-    findAll: async () =>
-      (await modules.inventory.listItems()) as unknown as Record<string, unknown>[],
+    findByIds: async (ids) => toRemoteRecords(await modules.inventory.findItemsByIds(ids)),
+    findAll: async () => toRemoteRecords(await modules.inventory.listItems()),
   });
 
   remoteQuery.registerAdapter({
     module: "customer",
     entity: "customer",
-    findByIds: async (ids) =>
-      (await modules.customer.findByIds(ids)) as unknown as Record<string, unknown>[],
-    findAll: async () =>
-      (await modules.customer.list()) as unknown as Record<string, unknown>[],
+    findByIds: async (ids) => toRemoteRecords(await modules.customer.findByIds(ids)),
+    findAll: async () => toRemoteRecords(await modules.customer.list()),
   });
 
   remoteQuery.registerAdapter({
     module: "payment",
     entity: "payment_collection",
-    findByIds: async (ids) =>
-      (await modules.payment.findCollectionsByIds(ids)) as unknown as Record<
-        string,
-        unknown
-      >[],
+    findByIds: async (ids) => toRemoteRecords(await modules.payment.findCollectionsByIds(ids)),
     findAll: async () => [],
   });
 
   remoteQuery.registerAdapter({
     module: "fulfillment",
     entity: "fulfillment",
-    findByIds: async (ids) =>
-      (await modules.fulfillment.findByIds(ids)) as unknown as Record<string, unknown>[],
+    findByIds: async (ids) => toRemoteRecords(await modules.fulfillment.findByIds(ids)),
     findAll: async () => [],
   });
 
@@ -126,24 +100,22 @@ export function registerRemoteQueryAdapters(
     module: "region",
     entity: "region",
     findByIds: async (ids) => {
-      const all = await modules.region.list();
+      const allRegions = await modules.region.list();
       const idSet = new Set(ids);
-      return all.filter((r) => idSet.has(r.id)) as unknown as Record<string, unknown>[];
+      return toRemoteRecords(allRegions.filter((region) => idSet.has(region.id)));
     },
-    findAll: async () =>
-      (await modules.region.list()) as unknown as Record<string, unknown>[],
+    findAll: async () => toRemoteRecords(await modules.region.list()),
   });
 
   remoteQuery.registerAdapter({
     module: "promotion",
     entity: "promotion",
     findByIds: async (ids) => {
-      const all = await modules.promotion.list();
+      const allPromotions = await modules.promotion.list();
       const idSet = new Set(ids);
-      return all.filter((p) => idSet.has(p.id)) as unknown as Record<string, unknown>[];
+      return toRemoteRecords(allPromotions.filter((promotion) => idSet.has(promotion.id)));
     },
-    findAll: async () =>
-      (await modules.promotion.list()) as unknown as Record<string, unknown>[],
+    findAll: async () => toRemoteRecords(await modules.promotion.list()),
   });
 
   remoteQuery.registerAdapter({
@@ -154,9 +126,10 @@ export function registerRemoteQueryAdapters(
     },
     findByIds: async (ids) => {
       const results = await Promise.all(ids.map((id) => modules.order.retrieve(id)));
-      return results.filter(Boolean) as unknown as Record<string, unknown>[];
+      return toRemoteRecords(
+        results.filter((order): order is NonNullable<typeof order> => Boolean(order)),
+      );
     },
-    findAll: async () =>
-      (await modules.order.list()) as unknown as Record<string, unknown>[],
+    findAll: async () => toRemoteRecords(await modules.order.list()),
   });
 }

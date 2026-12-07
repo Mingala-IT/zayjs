@@ -21,6 +21,14 @@ Authoritative TypeScript coding, architecture, and tooling standards for the **`
 
 Avoid unnecessary abbreviations (`mod`, `req`, `p`, `candi`) outside short callback scopes. Prefer descriptive domain names (`resolvedModule`, `requiredDependencies`, `plugin`, `exportedFactory`).
 
+### Renaming Policy (3 Tiers)
+
+Standardization must respect API stability and backward compatibility. Classify every rename into one of three tiers before making changes:
+
+1. **Internal names (safe to improve)** — Local variables, private helpers, loop iterators, and unexported internal types. Rename freely whenever it improves clarity (`mod` → `loadedModule`, `req` → `workspaceRequire`, `candi` → `exportedModule`).
+2. **Public API names (change only with strong justification + compatibility)** — Exported functions, classes, and package names (`createZayKernel()`, `ProviderRegistry`, `ModuleLoader`, `PluginLoader`, `defineModule()`, `definePlugin()`). Do **not** rename purely for stylistic preference; any breaking rename requires deprecation aliases and a documented migration path.
+3. **Database, configuration, and plugin contracts (compatibility-sensitive)** — Table/column names, migration IDs, `zay.config.ts` keys, environment variables, HTTP payload keys, and module/plugin manifest contracts. Treat as frozen unless accompanied by a versioned migration.
+
 ### Standard Function Vocabulary
 
 | Prefix | Meaning | Example |

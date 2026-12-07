@@ -35,6 +35,11 @@ export interface AddRawLineItemInput {
   metadata?: Record<string, unknown>;
 }
 
+/**
+ * Shopping cart persistence contract.
+ * - `findById`, `update`, and `updateLineItem` return `null` when the target record does not exist.
+ * - `deleteLineItem` returns `true` when a line item was deleted, or `false` if not found.
+ */
 export interface CartRepository {
   findById(id: string): Promise<RawCartRecord | null>;
   create(input: CreateRawCartInput): Promise<RawCartRecord>;

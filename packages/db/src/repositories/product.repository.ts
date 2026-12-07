@@ -42,6 +42,11 @@ export interface AddVariantRecordInput {
   metadata?: Record<string, unknown>;
 }
 
+/**
+ * Product catalog persistence contract.
+ * - `findById` / `update*` return `null` when the target record does not exist.
+ * - `hardDelete`, `softDelete`, and `delete*` return `true` when a record was removed, or `false` if not found.
+ */
 export interface ProductRepository {
   list(filters?: ProductListFilters): Promise<ProductDTO[]>;
   findById(id: string): Promise<ProductDTO | null>;

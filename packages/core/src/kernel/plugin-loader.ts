@@ -144,16 +144,16 @@ function orderPluginsByDependencies(
   }
 
   const availableVersions = new Map<string, string>();
-  for (const [name, p] of alreadyLoaded.entries()) {
-    availableVersions.set(name, p.version);
+  for (const [name, loadedPlugin] of alreadyLoaded.entries()) {
+    availableVersions.set(name, loadedPlugin.version);
   }
-  for (const [name, p] of batchByName.entries()) {
-    availableVersions.set(name, p.version);
+  for (const [name, batchPlugin] of batchByName.entries()) {
+    availableVersions.set(name, batchPlugin.version);
   }
 
   for (const plugin of plugins) {
-    const reqDeps = normalizeDependencies(plugin.dependencies);
-    for (const [depName, range] of Object.entries(reqDeps)) {
+    const requiredDependencies = normalizeDependencies(plugin.dependencies);
+    for (const [depName, range] of Object.entries(requiredDependencies)) {
       const actualVersion = availableVersions.get(depName);
       if (actualVersion === undefined) {
         throw new Error(
@@ -310,23 +310,26 @@ export class PluginLoader {
     }
 
     for (let i = record.publicConfig.length - 1; i >= 0; i--) {
-      const cfg = record.publicConfig[i]!;
-      if (cfg.existed && cfg.previous !== undefined) {
-        this.deps.publicPluginConfig[cfg.namespace] = cfg.previous;
+      const configRecord = record.publicConfig[i]!;
+      if (configRecord.existed && configRecord.previous !== undefined) {
+        this.deps.publicPluginConfig[configRecord.namespace] = configRecord.previous;
       } else {
-        delete this.deps.publicPluginConfig[cfg.namespace];
+        delete this.deps.publicPluginConfig[configRecord.namespace];
       }
     }
 
     for (let i = record.providers.length - 1; i >= 0; i--) {
-      const prov = record.providers[i]!;
-      if (prov.existed && prov.previous) {
-        this.deps.providers.register(prov.kind, prov.previous as never);
+      const providerRecord = record.providers[i]!;
+      if (providerRecord.existed && providerRecord.previous) {
+        this.deps.providers.register(providerRecord.kind, providerRecord.previous as never);
       } else {
-        this.deps.providers.unregister(prov.kind, prov.id);
+        this.deps.providers.unregister(providerRecord.kind, providerRecord.id);
       }
-      if (prov.previousDefault && this.deps.providers.has(prov.kind, prov.previousDefault)) {
-        this.deps.providers.setDefault(prov.kind, prov.previousDefault);
+      if (
+        providerRecord.previousDefault &&
+        this.deps.providers.has(providerRecord.kind, providerRecord.previousDefault)
+      ) {
+        this.deps.providers.setDefault(providerRecord.kind, providerRecord.previousDefault);
       }
     }
 
@@ -339,11 +342,11 @@ export class PluginLoader {
     }
 
     for (let i = record.tables.length - 1; i >= 0; i--) {
-      const tbl = record.tables[i]!;
-      if (tbl.existed) {
-        this.deps.mergedTables[tbl.key] = tbl.previous;
+      const tableRecord = record.tables[i]!;
+      if (tableRecord.existed) {
+        this.deps.mergedTables[tableRecord.key] = tableRecord.previous;
       } else {
-        delete this.deps.mergedTables[tbl.key];
+        delete this.deps.mergedTables[tableRecord.key];
       }
     }
   }
@@ -355,8 +358,8 @@ export class PluginLoader {
       throw new Error(`Duplicate Zay plugin detected: "${plugin.name}"`);
     }
 
-    const reqDeps = normalizeDependencies(plugin.dependencies);
-    for (const [depName, range] of Object.entries(reqDeps)) {
+    const requiredDependencies = normalizeDependencies(plugin.dependencies);
+    for (const [depName, range] of Object.entries(requiredDependencies)) {
       const loadedDep = this.loaded.get(depName);
       if (!loadedDep) {
         throw new Error(
@@ -375,7 +378,7 @@ export class PluginLoader {
       version: plugin.version,
       description: plugin.description,
       capabilities: [...(plugin.capabilities ?? [])],
-      dependencies: Object.keys(reqDeps),
+      dependencies: Object.keys(requiredDependencies),
       mountedStorePaths: [],
       mountedAdminPaths: [],
       tableNames: [],

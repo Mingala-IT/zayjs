@@ -219,7 +219,7 @@ export interface AnyZayModule<TRouter = unknown> {
   readonly configSchema?: z.ZodType<unknown>;
   readonly database?: ModuleDatabaseDeclaration;
   readonly admin?: ModuleAdminMetadata;
-  register(ctx: ModuleContext<TRouter, never>): Promise<void> | void;
+  register?(ctx: ModuleContext<TRouter, never>): Promise<void> | void;
   onStart?(ctx: ModuleContext<TRouter, never>): Promise<void> | void;
   onHealthCheck?(ctx: ModuleContext<TRouter, never>): Promise<void> | void;
   onShutdown?(ctx: ModuleContext<TRouter, never>): Promise<void> | void;

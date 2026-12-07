@@ -13,7 +13,6 @@ const STUB_IDEMPOTENCY_RECORD: IdempotencyRecordDTO = {
   responseStatus: null,
   responseBody: null,
   createdAt: new Date(0).toISOString(),
-  updatedAt: new Date(0).toISOString(),
   expiresAt: new Date(60_000).toISOString(),
 };
 

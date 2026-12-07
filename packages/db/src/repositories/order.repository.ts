@@ -58,6 +58,10 @@ export interface AddOrderEventInput {
   metadata?: Record<string, unknown>;
 }
 
+/**
+ * Order persistence contract.
+ * - `findById` and `update*` return `null` when the target order does not exist.
+ */
 export interface OrderRepository {
   list(): Promise<OrderDTO[]>;
   listPaginated(

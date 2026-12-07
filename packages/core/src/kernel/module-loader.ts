@@ -183,23 +183,23 @@ async function importLocalModule(
   ];
   const candidates = isProd ? jsCandidates : [...jsCandidates, ...tsCandidates];
 
-  const req = createRequire(import.meta.url);
+  const localRequire = createRequire(import.meta.url);
   let sawTsOnlyError: unknown = null;
-  for (const candidate of candidates) {
-    if (existsSync(candidate) && statSync(candidate).isFile()) {
+  for (const candidatePath of candidates) {
+    if (existsSync(candidatePath) && statSync(candidatePath).isFile()) {
       try {
-        return (await import(/* @vite-ignore */ candidate)) as Record<string, unknown>;
+        return (await import(/* @vite-ignore */ candidatePath)) as Record<string, unknown>;
       } catch (err) {
         try {
           return (await import(
-            /* @vite-ignore */ pathToFileURL(candidate).href
+            /* @vite-ignore */ pathToFileURL(candidatePath).href
           )) as Record<string, unknown>;
         } catch {
           try {
-            return req(candidate) as Record<string, unknown>;
-          } catch (reqErr) {
-            if (candidate.endsWith(".ts")) {
-              sawTsOnlyError = reqErr ?? err;
+            return localRequire(candidatePath) as Record<string, unknown>;
+          } catch (requireError) {
+            if (candidatePath.endsWith(".ts")) {
+              sawTsOnlyError = requireError ?? err;
             }
           }
         }
@@ -239,8 +239,8 @@ async function importPackageModule(
   for (const pkgPath of pkgCandidates) {
     if (!existsSync(pkgPath)) continue;
     try {
-      const req = createRequire(pkgPath);
-      const resolvedPath = req.resolve(specifier);
+      const workspaceRequire = createRequire(pkgPath);
+      const resolvedPath = workspaceRequire.resolve(specifier);
       return (await import(/* @vite-ignore */ resolvedPath)) as Record<string, unknown>;
     } catch {
       // Try next candidate
@@ -259,9 +259,9 @@ async function resolveModuleDeclaration(
     throw new Error("Module declaration `resolve` specifier cannot be empty");
   }
 
-  let mod: Record<string, unknown>;
+  let loadedModule: Record<string, unknown>;
   try {
-    mod = isLocalPathSpecifier(specifier)
+    loadedModule = isLocalPathSpecifier(specifier)
       ? await importLocalModule(specifier, baseDir)
       : await importPackageModule(specifier, baseDir);
   } catch (err) {
@@ -272,14 +272,15 @@ async function resolveModuleDeclaration(
     );
   }
 
-  const candidate = mod.default ?? mod.module ?? mod.createModule;
-  if (typeof candidate === "function") {
+  const exportedModule =
+    loadedModule.default ?? loadedModule.module ?? loadedModule.createModule;
+  if (typeof exportedModule === "function") {
     const resolved = await (
-      candidate as (opts?: Record<string, unknown>) => unknown
+      exportedModule as (opts?: Record<string, unknown>) => unknown
     )(declaration.options ?? {});
     if (isZayModuleObject(resolved)) return resolved;
-  } else if (isZayModuleObject(candidate)) {
-    return candidate;
+  } else if (isZayModuleObject(exportedModule)) {
+    return exportedModule;
   }
 
   throw new Error(
@@ -384,44 +385,44 @@ export function validateModuleTableOwnership(
 }
 
 export function prepareModuleMigrationPlan(
-  mod: Pick<ZayModule, "manifest" | "database">,
+  moduleDefinition: Pick<ZayModule, "manifest" | "database">,
 ): ModuleMigrationPlan {
   const tablePrefix =
-    mod.database?.tablePrefix ??
-    mod.manifest.tablePrefix ??
-    deriveModuleTablePrefix(mod.manifest.name);
-  const ownedTables = Object.keys(mod.database?.tables ?? {});
+    moduleDefinition.database?.tablePrefix ??
+    moduleDefinition.manifest.tablePrefix ??
+    deriveModuleTablePrefix(moduleDefinition.manifest.name);
+  const ownedTables = Object.keys(moduleDefinition.database?.tables ?? {});
 
-  validateModuleTableOwnership(mod.manifest.name, tablePrefix, ownedTables);
+  validateModuleTableOwnership(moduleDefinition.manifest.name, tablePrefix, ownedTables);
 
   const seenIds = new Set<string>();
-  const migrations = (mod.database?.migrations ?? []).map((m) => {
-    if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(m.id)) {
+  const migrations = (moduleDefinition.database?.migrations ?? []).map((migration) => {
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(migration.id)) {
       throw new Error(
-        `Module "${mod.manifest.name}" has invalid migration ID "${m.id}"`,
+        `Module "${moduleDefinition.manifest.name}" has invalid migration ID "${migration.id}"`,
       );
     }
-    if (seenIds.has(m.id)) {
+    if (seenIds.has(migration.id)) {
       throw new Error(
-        `Module "${mod.manifest.name}" has duplicate migration ID "${m.id}"`,
+        `Module "${moduleDefinition.manifest.name}" has duplicate migration ID "${migration.id}"`,
       );
     }
-    seenIds.add(m.id);
-    if (!m.upSql || !m.upSql.trim()) {
+    seenIds.add(migration.id);
+    if (!migration.upSql || !migration.upSql.trim()) {
       throw new Error(
-        `Module "${mod.manifest.name}" migration "${m.id}" has empty upSql`,
+        `Module "${moduleDefinition.manifest.name}" migration "${migration.id}" has empty upSql`,
       );
     }
     return {
-      id: m.id,
-      description: m.description,
-      hasDownSql: Boolean(m.downSql && m.downSql.trim().length > 0),
+      id: migration.id,
+      description: migration.description,
+      hasDownSql: Boolean(migration.downSql && migration.downSql.trim().length > 0),
     };
   });
 
   return {
-    moduleName: mod.manifest.name,
-    moduleVersion: mod.manifest.version,
+    moduleName: moduleDefinition.manifest.name,
+    moduleVersion: moduleDefinition.manifest.version,
     tablePrefix,
     ownedTables,
     migrations,
@@ -480,23 +481,23 @@ export async function applyModuleMigrations(
   const skipped: Array<{ moduleName: string; migrationId: string; checksum: string }> = [];
 
   // Validate all migration entries upfront before touching the database
-  for (const mod of modules) {
+  for (const moduleEntry of modules) {
     const seen = new Set<string>();
-    for (const mig of mod.migrations) {
-      if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(mig.id)) {
+    for (const migration of moduleEntry.migrations) {
+      if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(migration.id)) {
         throw new Error(
-          `Module "${mod.moduleName}" has invalid migration ID "${mig.id}"`,
+          `Module "${moduleEntry.moduleName}" has invalid migration ID "${migration.id}"`,
         );
       }
-      if (seen.has(mig.id)) {
+      if (seen.has(migration.id)) {
         throw new Error(
-          `Module "${mod.moduleName}" has duplicate migration ID "${mig.id}"`,
+          `Module "${moduleEntry.moduleName}" has duplicate migration ID "${migration.id}"`,
         );
       }
-      seen.add(mig.id);
-      if (!mig.upSql || !mig.upSql.trim()) {
+      seen.add(migration.id);
+      if (!migration.upSql || !migration.upSql.trim()) {
         throw new Error(
-          `Module "${mod.moduleName}" migration "${mig.id}" has empty upSql`,
+          `Module "${moduleEntry.moduleName}" migration "${migration.id}" has empty upSql`,
         );
       }
     }
