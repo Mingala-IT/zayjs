@@ -1,19 +1,16 @@
-import type { CustomerDTO, CustomerGroupDTO } from "@zay/types";
-import { adminFetch, buildQueryString } from "@/shared/api/client";
-import type { DeleteResponse } from "@/shared/api/types";
+import { adminSdk } from "@/shared/api/client";
 
 export const customersApi = {
   list(params: { q?: string; limit?: number; offset?: number } = {}) {
-    const qs = buildQueryString({
+    return adminSdk.admin.customers.list({
       limit: params.limit ?? 20,
       offset: params.offset ?? 0,
       q: params.q,
     });
-    return adminFetch<{ customers: CustomerDTO[]; count: number }>(`/admin/customers${qs}`);
   },
 
   retrieve(id: string) {
-    return adminFetch<{ customer: CustomerDTO }>(`/admin/customers/${id}`);
+    return adminSdk.admin.customers.retrieve(id);
   },
 
   create(payload: {
@@ -23,10 +20,7 @@ export const customersApi = {
     phone: string | null;
     companyName: string | null;
   }) {
-    return adminFetch<{ customer: CustomerDTO }>("/admin/customers", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
+    return adminSdk.admin.customers.create(payload);
   },
 
   update(
@@ -38,14 +32,11 @@ export const customersApi = {
       companyName: string | null;
     },
   ) {
-    return adminFetch<{ customer: CustomerDTO }>(`/admin/customers/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify(payload),
-    });
+    return adminSdk.admin.customers.update(id, payload);
   },
 
   delete(id: string) {
-    return adminFetch<DeleteResponse>(`/admin/customers/${id}`, { method: "DELETE" });
+    return adminSdk.admin.customers.delete(id);
   },
 
   addAddress(
@@ -59,27 +50,18 @@ export const customersApi = {
       isDefaultShipping: boolean;
     },
   ) {
-    return adminFetch(`/admin/customers/${customerId}/addresses`, {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
+    return adminSdk.admin.customers.addAddress(customerId, payload);
   },
 
   listGroups() {
-    return adminFetch<{ customer_groups: CustomerGroupDTO[] }>("/admin/customers/groups");
+    return adminSdk.admin.customers.listGroups();
   },
 
   createGroup(name: string) {
-    return adminFetch<{ customer_group: CustomerGroupDTO }>("/admin/customers/groups", {
-      method: "POST",
-      body: JSON.stringify({ name }),
-    });
+    return adminSdk.admin.customers.createGroup({ name });
   },
 
   assignToGroup(groupId: string, customerIds: string[]) {
-    return adminFetch(`/admin/customers/groups/${groupId}/customers`, {
-      method: "POST",
-      body: JSON.stringify({ add: customerIds }),
-    });
+    return adminSdk.admin.customers.addGroupCustomers(groupId, { add: customerIds });
   },
 };

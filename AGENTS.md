@@ -135,7 +135,7 @@ Do not move responsibilities between packages without understanding the architec
 ## 3.3 HTTP and SDK Boundaries
 
 - Do not use raw `fetch()` directly inside Admin or Storefront feature components.
-- Route HTTP calls through the existing typed SDK (`@zay/js-sdk`).
+- Route HTTP calls through typed `@zay/js-sdk` resources (`adminSdk.admin.*`, `getStoreSdk().store.*`, `*.auth.*`) rather than generic `adminFetch()` / `storeFetch()` wrappers; reserve `client.request()` for dynamic third-party custom module endpoints.
 - Every new public API route must have a corresponding typed SDK method in the same change.
 - Keep API request and response types consistent.
 - **Standardized HTTP Responses (`respond`)**: All core module routes, middleware errors, official plugins, and custom business modules must use `respond` (`respond.ok`, `respond.created`, `respond.accepted`, `respond.noContent`, `respond.list`, `respond.error`) from `@zay/module-sdk` (re-exported by `@zay/core`) instead of raw `c.json(...)`. `@zay/js-sdk` transparently unwraps `{ data }` envelopes and parses `{ error: { code, message, details, request_id? } }`.

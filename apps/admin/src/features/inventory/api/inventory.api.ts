@@ -1,15 +1,12 @@
-import type { InventoryItemDTO, ReservationItemDTO, StockLocationDTO } from "@zay/types";
-import { adminFetch, buildQueryString } from "@/shared/api/client";
-import type { DeleteResponse } from "@/shared/api/types";
+import { adminSdk } from "@/shared/api/client";
 
 export const inventoryApi = {
   listItems(params?: { q?: string; limit?: number }) {
-    const qs = params ? buildQueryString({ q: params.q, limit: params.limit }) : "";
-    return adminFetch<{ inventory_items: InventoryItemDTO[] }>(`/admin/inventory-items${qs}`);
+    return adminSdk.admin.inventory.listItems(params);
   },
 
   listLocations() {
-    return adminFetch<{ stock_locations: StockLocationDTO[] }>("/admin/stock-locations");
+    return adminSdk.admin.inventory.listLocations();
   },
 
   createItem(payload: {
@@ -18,37 +15,26 @@ export const inventoryApi = {
     requiresShipping: boolean;
     variantId?: string;
   }) {
-    return adminFetch<{ inventory_item: InventoryItemDTO }>("/admin/inventory-items", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
+    return adminSdk.admin.inventory.createItem(payload);
   },
 
   deleteItem(id: string) {
-    return adminFetch<DeleteResponse>(`/admin/inventory-items/${id}`, {
-      method: "DELETE",
-    });
+    return adminSdk.admin.inventory.deleteItem(id);
   },
 
   upsertLevel(
     itemId: string,
     payload: { locationId: string; stockedQuantity: number; incomingQuantity: number },
   ) {
-    return adminFetch(`/admin/inventory-items/${itemId}/location-levels`, {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
+    return adminSdk.admin.inventory.upsertLevel(itemId, payload);
   },
 
   adjustLevel(itemId: string, locationId: string, delta: number) {
-    return adminFetch(`/admin/inventory-items/${itemId}/location-levels/${locationId}`, {
-      method: "PATCH",
-      body: JSON.stringify({ delta }),
-    });
+    return adminSdk.admin.inventory.adjustLevel(itemId, locationId, { delta });
   },
 
   listReservations() {
-    return adminFetch<{ reservations: ReservationItemDTO[] }>("/admin/reservations");
+    return adminSdk.admin.inventory.listReservations();
   },
 
   createReservation(payload: {
@@ -58,15 +44,10 @@ export const inventoryApi = {
     description: string | null;
     allowBackorder: boolean;
   }) {
-    return adminFetch("/admin/reservations", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
+    return adminSdk.admin.inventory.createReservation(payload);
   },
 
   releaseReservation(id: string) {
-    return adminFetch<DeleteResponse>(`/admin/reservations/${id}`, {
-      method: "DELETE",
-    });
+    return adminSdk.admin.inventory.releaseReservation(id);
   },
 };

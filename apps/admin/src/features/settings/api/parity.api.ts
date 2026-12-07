@@ -1,114 +1,79 @@
 import type {
-  CampaignDTO,
   CreateCampaignInput,
   CreateDraftOrderInput,
   CreateRefundReasonInput,
   CreateReturnReasonInput,
-  DraftOrderDTO,
-  OrderDTO,
-  ProductTagDTO,
-  ProductTypeDTO,
-  RefundReasonDTO,
-  ReturnReasonDTO,
 } from "@zay/types";
-import { adminFetch } from "@/shared/api/client";
-import type { DeleteResponse } from "@/shared/api/types";
+import { adminSdk } from "@/shared/api/client";
 
 export const catalogExtApi = {
   // Product Types & Tags
   listProductTypes() {
-    return adminFetch<{ product_types: ProductTypeDTO[] }>("/admin/product-types");
+    return adminSdk.admin.productTypes.list();
   },
   createProductType(value: string) {
-    return adminFetch<{ product_type: ProductTypeDTO }>("/admin/product-types", {
-      method: "POST",
-      body: JSON.stringify({ value }),
-    });
+    return adminSdk.admin.productTypes.create({ value });
   },
   deleteProductType(id: string) {
-    return adminFetch<DeleteResponse>(`/admin/product-types/${id}`, { method: "DELETE" });
+    return adminSdk.admin.productTypes.delete(id);
   },
 
   listProductTags() {
-    return adminFetch<{ product_tags: ProductTagDTO[] }>("/admin/product-tags");
+    return adminSdk.admin.productTags.list();
   },
   createProductTag(value: string) {
-    return adminFetch<{ product_tag: ProductTagDTO }>("/admin/product-tags", {
-      method: "POST",
-      body: JSON.stringify({ value }),
-    });
+    return adminSdk.admin.productTags.create({ value });
   },
   deleteProductTag(id: string) {
-    return adminFetch<DeleteResponse>(`/admin/product-tags/${id}`, { method: "DELETE" });
+    return adminSdk.admin.productTags.delete(id);
   },
 
   // Campaigns
   listCampaigns() {
-    return adminFetch<{ campaigns: CampaignDTO[] }>("/admin/campaigns");
+    return adminSdk.admin.campaigns.list();
   },
   createCampaign(payload: CreateCampaignInput) {
-    return adminFetch<{ campaign: CampaignDTO }>("/admin/campaigns", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
+    return adminSdk.admin.campaigns.create(payload);
   },
   deleteCampaign(id: string) {
-    return adminFetch<DeleteResponse>(`/admin/campaigns/${id}`, { method: "DELETE" });
+    return adminSdk.admin.campaigns.delete(id);
   },
 
   // Draft Orders
   listDraftOrders() {
-    return adminFetch<{ draft_orders: DraftOrderDTO[] }>("/admin/draft-orders");
+    return adminSdk.admin.draftOrders.list();
   },
   createDraftOrder(payload: CreateDraftOrderInput) {
-    return adminFetch<{ draft_order: DraftOrderDTO }>("/admin/draft-orders", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
+    return adminSdk.admin.draftOrders.create(payload);
   },
   convertDraftOrder(id: string) {
-    return adminFetch<{ draft_order: DraftOrderDTO; order: OrderDTO }>(
-      `/admin/draft-orders/${id}/convert`,
-      { method: "POST" },
-    );
+    return adminSdk.admin.draftOrders.convert(id);
   },
   cancelDraftOrder(id: string) {
-    return adminFetch<{ draft_order: DraftOrderDTO }>(`/admin/draft-orders/${id}/cancel`, {
-      method: "POST",
-    });
+    return adminSdk.admin.draftOrders.cancel(id);
   },
   deleteDraftOrder(id: string) {
-    return adminFetch<DeleteResponse>(`/admin/draft-orders/${id}`, { method: "DELETE" });
+    return adminSdk.admin.draftOrders.delete(id);
   },
 
-  // Refund Reasons
+  // Return & Refund Reasons
   listReturnReasons() {
-    return adminFetch<{ return_reasons: ReturnReasonDTO[] }>("/admin/return-reasons");
+    return adminSdk.admin.returnReasons.list();
   },
   createReturnReason(payload: CreateReturnReasonInput) {
-    return adminFetch<{ return_reason: ReturnReasonDTO }>("/admin/return-reasons", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
+    return adminSdk.admin.returnReasons.create(payload);
   },
   deleteReturnReason(id: string) {
-    return adminFetch<DeleteResponse>(`/admin/return-reasons/${id}`, {
-      method: "DELETE",
-    });
+    return adminSdk.admin.returnReasons.delete(id);
   },
 
   listRefundReasons() {
-    return adminFetch<{ refund_reasons: RefundReasonDTO[] }>("/admin/refund-reasons");
+    return adminSdk.admin.refundReasons.list();
   },
   createRefundReason(payload: CreateRefundReasonInput) {
-    return adminFetch<{ refund_reason: RefundReasonDTO }>("/admin/refund-reasons", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
+    return adminSdk.admin.refundReasons.create(payload);
   },
   deleteRefundReason(id: string) {
-    return adminFetch<DeleteResponse>(`/admin/refund-reasons/${id}`, {
-      method: "DELETE",
-    });
+    return adminSdk.admin.refundReasons.delete(id);
   },
 };

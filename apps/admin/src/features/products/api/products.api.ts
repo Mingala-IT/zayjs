@@ -1,14 +1,5 @@
-import type {
-  PriceDTO,
-  ProductCategoryDTO,
-  ProductCollectionDTO,
-  ProductDTO,
-  ProductStatus,
-  ProductVariantDTO,
-  SalesChannelDTO,
-} from "@zay/types";
-import { adminFetch, buildQueryString } from "@/shared/api/client";
-import type { DeleteResponse } from "@/shared/api/types";
+import type { PriceDTO, ProductStatus, ProductVariantDTO } from "@zay/types";
+import { adminSdk } from "@/shared/api/client";
 
 export interface ProductsListParams {
   q?: string;
@@ -30,7 +21,7 @@ export function extractVariantPrices(variant: ProductVariantDTO): PriceDTO[] {
 
 export const productsApi = {
   list(params: ProductsListParams = {}) {
-    const qs = buildQueryString({
+    return adminSdk.admin.products.list({
       currency_code: params.currencyCode ?? "usd",
       limit: params.limit ?? 15,
       offset: params.offset ?? 0,
@@ -38,11 +29,10 @@ export const productsApi = {
       status: params.status,
       sales_channel_id: params.salesChannelId,
     });
-    return adminFetch<{ products: ProductDTO[]; count: number }>(`/admin/products${qs}`);
   },
 
   retrieve(id: string) {
-    return adminFetch<{ product: ProductDTO }>(`/admin/products/${id}?currency_code=usd`);
+    return adminSdk.admin.products.retrieve(id, { query: { currency_code: "usd" } });
   },
 
   create(payload: {
@@ -60,10 +50,7 @@ export const productsApi = {
       prices: Array<{ currencyCode: string; amount: number }>;
     }>;
   }) {
-    return adminFetch<{ product: ProductDTO }>("/admin/products", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
+    return adminSdk.admin.products.create(payload);
   },
 
   update(
@@ -75,14 +62,11 @@ export const productsApi = {
       status: ProductStatus;
     },
   ) {
-    return adminFetch<{ product: ProductDTO }>(`/admin/products/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify(payload),
-    });
+    return adminSdk.admin.products.update(id, payload);
   },
 
   delete(id: string) {
-    return adminFetch<DeleteResponse>(`/admin/products/${id}`, { method: "DELETE" });
+    return adminSdk.admin.products.delete(id);
   },
 
   addVariant(
@@ -93,10 +77,7 @@ export const productsApi = {
       prices: Array<{ currencyCode: string; amount: number }>;
     },
   ) {
-    return adminFetch<{ variant: ProductVariantDTO }>(`/admin/products/${productId}/variants`, {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
+    return adminSdk.admin.products.addVariant(productId, payload);
   },
 
   replaceVariantPrices(
@@ -104,50 +85,35 @@ export const productsApi = {
     variantId: string,
     prices: Array<{ currencyCode: string; amount: number }>,
   ) {
-    return adminFetch(`/admin/products/${productId}/variants/${variantId}/prices`, {
-      method: "PUT",
-      body: JSON.stringify({ prices }),
-    });
+    return adminSdk.admin.products.replaceVariantPrices(productId, variantId, { prices });
   },
 
   listCollections(params: { q?: string; limit?: number; offset?: number } = {}) {
-    const qs = buildQueryString({
+    return adminSdk.admin.collections.list({
       limit: params.limit ?? 20,
       offset: params.offset ?? 0,
       q: params.q,
     });
-    return adminFetch<{ collections: ProductCollectionDTO[]; count: number }>(
-      `/admin/collections${qs}`,
-    );
   },
 
   createCollection(payload: { title: string; handle?: string }) {
-    return adminFetch<{ collection: ProductCollectionDTO }>("/admin/collections", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
+    return adminSdk.admin.collections.create(payload);
   },
 
   updateCollection(id: string, payload: { title: string; handle?: string }) {
-    return adminFetch<{ collection: ProductCollectionDTO }>(`/admin/collections/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify(payload),
-    });
+    return adminSdk.admin.collections.update(id, payload);
   },
 
   deleteCollection(id: string) {
-    return adminFetch<DeleteResponse>(`/admin/collections/${id}`, { method: "DELETE" });
+    return adminSdk.admin.collections.delete(id);
   },
 
   listCategories(params: { q?: string; limit?: number; offset?: number } = {}) {
-    const qs = buildQueryString({
+    return adminSdk.admin.categories.list({
       limit: params.limit ?? 20,
       offset: params.offset ?? 0,
       q: params.q,
     });
-    return adminFetch<{ product_categories: ProductCategoryDTO[]; count: number }>(
-      `/admin/product-categories${qs}`,
-    );
   },
 
   createCategory(payload: {
@@ -157,10 +123,7 @@ export const productsApi = {
     isActive: boolean;
     isInternal: boolean;
   }) {
-    return adminFetch<{ product_category: ProductCategoryDTO }>("/admin/product-categories", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
+    return adminSdk.admin.categories.create(payload);
   },
 
   updateCategory(
@@ -173,19 +136,14 @@ export const productsApi = {
       isInternal: boolean;
     },
   ) {
-    return adminFetch<{ product_category: ProductCategoryDTO }>(`/admin/product-categories/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify(payload),
-    });
+    return adminSdk.admin.categories.update(id, payload);
   },
 
   deleteCategory(id: string) {
-    return adminFetch<DeleteResponse>(`/admin/product-categories/${id}`, {
-      method: "DELETE",
-    });
+    return adminSdk.admin.categories.delete(id);
   },
 
   listSalesChannels() {
-    return adminFetch<{ sales_channels: SalesChannelDTO[] }>("/admin/sales-channels");
+    return adminSdk.admin.salesChannels.list();
   },
 };

@@ -250,5 +250,65 @@ describe("@zay/js-sdk", () => {
         isFormData: true,
       });
     });
+
+    it("routes extended typed admin resources with encoded paths and query params", async () => {
+      const calls: Array<{ url: string; method: string; body: string | null }> = [];
+      const mockFetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+        calls.push({
+          url: String(url),
+          method: init?.method ?? "GET",
+          body: typeof init?.body === "string" ? init.body : null,
+        });
+        return jsonResponse({ data: { ok: true } });
+      }) as unknown as typeof fetch;
+
+      const sdk = createZaySDK({ baseUrl: "http://localhost:9000", fetch: mockFetch });
+
+      await sdk.admin.products.list({ sales_channel_id: "sc_1", limit: 20 });
+      await sdk.admin.orders.shipFulfillment("ord_1", "ful_1", { trackingNumber: "TRK-99" });
+      await sdk.admin.inventory.adjustLevel("inv_1", "loc_1", { delta: 5 });
+      await sdk.admin.salesChannels.updateProducts("sc_1", { add: ["prod_1"] });
+      await sdk.admin.rbac.listRoles();
+      await sdk.admin.kernel.meta();
+      await sdk.admin.campaigns.list();
+
+      expect(calls).toEqual([
+        {
+          url: "http://localhost:9000/admin/products?sales_channel_id=sc_1&limit=20",
+          method: "GET",
+          body: null,
+        },
+        {
+          url: "http://localhost:9000/admin/orders/ord_1/fulfillments/ful_1/ship",
+          method: "POST",
+          body: JSON.stringify({ trackingNumber: "TRK-99" }),
+        },
+        {
+          url: "http://localhost:9000/admin/inventory-items/inv_1/location-levels/loc_1",
+          method: "PATCH",
+          body: JSON.stringify({ delta: 5 }),
+        },
+        {
+          url: "http://localhost:9000/admin/sales-channels/sc_1/products",
+          method: "POST",
+          body: JSON.stringify({ add: ["prod_1"] }),
+        },
+        {
+          url: "http://localhost:9000/admin/rbac/roles",
+          method: "GET",
+          body: null,
+        },
+        {
+          url: "http://localhost:9000/admin/kernel/meta",
+          method: "GET",
+          body: null,
+        },
+        {
+          url: "http://localhost:9000/admin/campaigns",
+          method: "GET",
+          body: null,
+        },
+      ]);
+    });
   });
 });

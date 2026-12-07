@@ -34,6 +34,10 @@ export function getStoreSdk(baseUrl?: string): ZaySDK {
   return sdk;
 }
 
+/**
+ * @deprecated Prefer typed SDK resources (`getStoreSdk().store.*` / `getStoreSdk().auth.*`) for all built-in routes.
+ * Use `getStoreSdk().client.request()` only for dynamic third-party custom module endpoints.
+ */
 export async function storeFetch<T>(
   path: string,
   init: RequestInit = {},

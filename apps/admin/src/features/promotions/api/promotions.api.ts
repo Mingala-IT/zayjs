@@ -1,6 +1,5 @@
-import type { PromotionDTO, PromotionStatus, PromotionValueType } from "@zay/types";
-import { adminFetch } from "@/shared/api/client";
-import type { DeleteResponse } from "@/shared/api/types";
+import type { PromotionStatus, PromotionValueType } from "@zay/types";
+import { adminSdk } from "@/shared/api/client";
 
 export interface UpsertPromotionPayload {
   code: string;
@@ -13,24 +12,18 @@ export interface UpsertPromotionPayload {
 
 export const promotionsApi = {
   list() {
-    return adminFetch<{ promotions: PromotionDTO[] }>("/admin/promotions");
+    return adminSdk.admin.promotions.list();
   },
 
   create(payload: UpsertPromotionPayload) {
-    return adminFetch<{ promotion: PromotionDTO }>("/admin/promotions", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
+    return adminSdk.admin.promotions.create(payload);
   },
 
   update(id: string, payload: Partial<UpsertPromotionPayload>) {
-    return adminFetch<{ promotion: PromotionDTO }>(`/admin/promotions/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify(payload),
-    });
+    return adminSdk.admin.promotions.update(id, payload);
   },
 
   delete(id: string) {
-    return adminFetch<DeleteResponse>(`/admin/promotions/${id}`, { method: "DELETE" });
+    return adminSdk.admin.promotions.delete(id);
   },
 };

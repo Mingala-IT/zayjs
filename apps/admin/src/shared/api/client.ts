@@ -18,6 +18,10 @@ export const adminSdk = createZaySDK({
   auth: { mode: "cookie" },
 });
 
+/**
+ * @deprecated Prefer typed SDK resources (`adminSdk.admin.*` / `adminSdk.auth.*`) for all built-in routes.
+ * Use `adminSdk.client.request()` only for dynamic third-party custom module endpoints.
+ */
 export async function adminFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   const method = (init.method ?? "GET").toUpperCase();
   const headers: Record<string, string> = {};

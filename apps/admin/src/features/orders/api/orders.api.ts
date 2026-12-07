@@ -1,5 +1,4 @@
-import type { FulfillmentDTO, OrderDTO, OrderEventDTO, StockLocationDTO } from "@zay/types";
-import { adminFetch, buildQueryString } from "@/shared/api/client";
+import { adminSdk } from "@/shared/api/client";
 
 export interface OrdersListParams {
   q?: string;
@@ -10,41 +9,32 @@ export interface OrdersListParams {
 
 export const ordersApi = {
   list(params: OrdersListParams = {}) {
-    const qs = buildQueryString({
+    return adminSdk.admin.orders.list({
       limit: params.limit ?? 15,
       offset: params.offset ?? 0,
       q: params.q,
       payment_status: params.paymentStatus,
     });
-    return adminFetch<{ orders: OrderDTO[]; count: number }>(`/admin/orders${qs}`);
   },
 
   retrieve(id: string) {
-    return adminFetch<{ order: OrderDTO }>(`/admin/orders/${id}`);
+    return adminSdk.admin.orders.retrieve(id);
   },
 
   listEvents(id: string) {
-    return adminFetch<{ events: OrderEventDTO[]; count: number }>(`/admin/orders/${id}/events`);
+    return adminSdk.admin.orders.listEvents(id);
   },
 
   addNote(id: string, message: string) {
-    return adminFetch<{ event: OrderEventDTO }>(`/admin/orders/${id}/notes`, {
-      method: "POST",
-      body: JSON.stringify({ message }),
-    });
+    return adminSdk.admin.orders.addNote(id, { message });
   },
 
   capture(id: string) {
-    return adminFetch<{ order: OrderDTO }>(`/admin/orders/${id}/capture`, {
-      method: "POST",
-    });
+    return adminSdk.admin.orders.capturePayment(id);
   },
 
   refund(id: string, payload: { amount: number; reason: string }) {
-    return adminFetch<{ order: OrderDTO }>(`/admin/orders/${id}/refund`, {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
+    return adminSdk.admin.orders.refund(id, payload);
   },
 
   createFulfillment(
@@ -55,44 +45,26 @@ export const ordersApi = {
       items: Array<{ orderItemId: string; quantity: number }>;
     },
   ) {
-    return adminFetch<{ order: OrderDTO }>(`/admin/orders/${id}/fulfillments`, {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
+    return adminSdk.admin.orders.createFulfillment(id, payload);
   },
 
   shipFulfillment(orderId: string, fulfillmentId: string, payload: { trackingNumber?: string }) {
-    return adminFetch<{ order: OrderDTO; fulfillment: FulfillmentDTO }>(
-      `/admin/orders/${orderId}/fulfillments/${fulfillmentId}/ship`,
-      {
-        method: "POST",
-        body: JSON.stringify(payload),
-      },
-    );
+    return adminSdk.admin.orders.shipFulfillment(orderId, fulfillmentId, payload);
   },
 
   deliverFulfillment(orderId: string, fulfillmentId: string) {
-    return adminFetch<{ order: OrderDTO; fulfillment: FulfillmentDTO }>(
-      `/admin/orders/${orderId}/fulfillments/${fulfillmentId}/deliver`,
-      { method: "POST" },
-    );
+    return adminSdk.admin.orders.deliverFulfillment(orderId, fulfillmentId);
   },
 
   cancelFulfillment(orderId: string, fulfillmentId: string) {
-    return adminFetch<{ order: OrderDTO; fulfillment: FulfillmentDTO }>(
-      `/admin/orders/${orderId}/fulfillments/${fulfillmentId}/cancel`,
-      { method: "POST" },
-    );
+    return adminSdk.admin.orders.cancelFulfillment(orderId, fulfillmentId);
   },
 
   cancel(id: string, reason = "Canceled by operator") {
-    return adminFetch<{ order: OrderDTO }>(`/admin/orders/${id}/cancel`, {
-      method: "POST",
-      body: JSON.stringify({ reason }),
-    });
+    return adminSdk.admin.orders.cancel(id, { reason });
   },
 
   listStockLocations() {
-    return adminFetch<{ stock_locations: StockLocationDTO[] }>("/admin/stock-locations");
+    return adminSdk.admin.inventory.listLocations();
   },
 };
