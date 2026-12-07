@@ -42,7 +42,9 @@ describe("Admin Platform APIs (Store, API Keys, Collections, Categories, Uploads
       body: JSON.stringify({ title: "Summer Drop" }),
     });
     expect(colRes.status).toBe(201);
-    const { collection } = (await colRes.json()) as { collection: ProductCollectionDTO };
+    const { data: { collection } } = (await colRes.json()) as {
+      data: { collection: ProductCollectionDTO };
+    };
     expect(collection.handle).toBe("summer-drop");
 
     const catRes = await kernel.app.request("/admin/product-categories", {
@@ -51,8 +53,8 @@ describe("Admin Platform APIs (Store, API Keys, Collections, Categories, Uploads
       body: JSON.stringify({ name: "Outerwear", rank: 1 }),
     });
     expect(catRes.status).toBe(201);
-    const { product_category } = (await catRes.json()) as {
-      product_category: ProductCategoryDTO;
+    const { data: { product_category } } = (await catRes.json()) as {
+      data: { product_category: ProductCategoryDTO };
     };
     expect(product_category.handle).toBe("outerwear");
 
@@ -67,7 +69,9 @@ describe("Admin Platform APIs (Store, API Keys, Collections, Categories, Uploads
         variants: [{ title: "M", sku: "ALP-M", prices: [{ currencyCode: "usd", amount: 5000 }] }],
       }),
     });
-    const { product: p1 } = (await p1Res.json()) as { product: ProductDTO };
+    const { data: { product: p1 } } = (await p1Res.json()) as {
+      data: { product: ProductDTO };
+    };
 
     await kernel.app.request("/admin/products", {
       method: "POST",
@@ -82,10 +86,12 @@ describe("Admin Platform APIs (Store, API Keys, Collections, Categories, Uploads
     const searchRes = await kernel.app.request("/admin/products?q=alpha&limit=1&offset=0", {
       headers,
     });
-    const searchBody = (await searchRes.json()) as {
-      products: ProductDTO[];
-      count: number;
-      limit: number;
+    const { data: searchBody } = (await searchRes.json()) as {
+      data: {
+        products: ProductDTO[];
+        count: number;
+        limit: number;
+      };
     };
     expect(searchBody.count).toBe(1);
     expect(searchBody.products[0]?.title).toBe("Alpha Jacket");
@@ -101,7 +107,9 @@ describe("Admin Platform APIs (Store, API Keys, Collections, Categories, Uploads
       }),
     });
     expect(addVarRes.status).toBe(201);
-    const { variant: varL } = (await addVarRes.json()) as { variant: { id: string } };
+    const { data: { variant: varL } } = (await addVarRes.json()) as {
+      data: { variant: { id: string } };
+    };
 
     const putPriceRes = await kernel.app.request(
       `/admin/products/${p1.id}/variants/${varL.id}/prices`,
@@ -122,7 +130,9 @@ describe("Admin Platform APIs (Store, API Keys, Collections, Categories, Uploads
       `/admin/products/${p1.id}?currency_code=mmk`,
       { headers },
     );
-    const { product: detail } = (await detailRes.json()) as { product: ProductDTO };
+    const { data: { product: detail } } = (await detailRes.json()) as {
+      data: { product: ProductDTO };
+    };
     const foundL = detail.variants.find((v) => v.id === varL.id);
     expect(foundL?.calculatedPrice?.calculatedAmount).toBe(88000);
 
@@ -142,7 +152,9 @@ describe("Admin Platform APIs (Store, API Keys, Collections, Categories, Uploads
         body: JSON.stringify({ name: "Zay Flagship Store", defaultCurrencyCode: "mmk" }),
       });
       expect(patchStore.status).toBe(200);
-      const { store } = (await patchStore.json()) as { store: StoreSettingsDTO };
+      const { data: { store } } = (await patchStore.json()) as {
+        data: { store: StoreSettingsDTO };
+      };
       expect(store.name).toBe("Zay Flagship Store");
       expect(store.defaultCurrencyCode).toBe("mmk");
 
@@ -153,7 +165,9 @@ describe("Admin Platform APIs (Store, API Keys, Collections, Categories, Uploads
         body: JSON.stringify({ title: "Mobile App Key", type: "publishable" }),
       });
       expect(keyRes.status).toBe(201);
-      const { api_key } = (await keyRes.json()) as { api_key: ApiKeyDTO };
+      const { data: { api_key } } = (await keyRes.json()) as {
+        data: { api_key: ApiKeyDTO };
+      };
       expect(api_key.token.startsWith("pk_zay_")).toBe(true);
 
       const revRes = await kernel.app.request(`/admin/api-keys/${api_key.id}/revoke`, {
@@ -161,7 +175,9 @@ describe("Admin Platform APIs (Store, API Keys, Collections, Categories, Uploads
         headers,
       });
       expect(revRes.status).toBe(200);
-      expect(((await revRes.json()) as { api_key: ApiKeyDTO }).api_key.revokedAt).not.toBeNull();
+      expect(
+        ((await revRes.json()) as { data: { api_key: ApiKeyDTO } }).data.api_key.revokedAt,
+      ).not.toBeNull();
 
       // Upload via StorageProvider (base64 JSON)
       const upRes = await kernel.app.request("/admin/uploads", {
@@ -174,7 +190,9 @@ describe("Admin Platform APIs (Store, API Keys, Collections, Categories, Uploads
         }),
       });
       expect(upRes.status).toBe(201);
-      const upBody = (await upRes.json()) as { file: { url: string; key: string } };
+      const { data: upBody } = (await upRes.json()) as {
+        data: { file: { url: string; key: string } };
+      };
       expect(upBody.file.url).toContain("/uploads/");
 
       // Custom RBAC role CRUD
@@ -188,7 +206,9 @@ describe("Admin Platform APIs (Store, API Keys, Collections, Categories, Uploads
         }),
       });
       expect(roleRes.status).toBe(201);
-      const { role } = (await roleRes.json()) as { role: RoleDefinition };
+      const { data: { role } } = (await roleRes.json()) as {
+        data: { role: RoleDefinition };
+      };
       expect(role.id).toBe("catalog_editor");
 
       // System role deletion rejected cleanly with 400

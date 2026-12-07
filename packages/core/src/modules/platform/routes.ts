@@ -12,6 +12,7 @@ import {
   type ProviderRegistryLike,
   type RbacServiceLike,
 } from "@zay/types";
+import { respond } from "../../http/response/index.js";
 import { parseJsonBody, ZayHttpError } from "../../http/utils.js";
 import { requirePermission, type ZayHonoEnv } from "../../rbac/middleware.js";
 import type { RbacService } from "../../rbac/rbac-service.js";
@@ -38,7 +39,7 @@ export function createStoreConfigStoreRouter(
 
   router.get("/", async (c) => {
     const full = await platformService.getStore();
-    return c.json({
+    return respond.ok(c, {
       store: {
         id: full.id,
         name: full.name,
@@ -62,13 +63,13 @@ export function createStoreSettingsAdminRouter(
 
   router.get("/", requirePermission(rbac, "settings:read"), async (c) => {
     const store = await platformService.getStore();
-    return c.json({ store });
+    return respond.ok(c, { store });
   });
 
   router.patch("/", requirePermission(rbac, "settings:manage"), async (c) => {
     const body = await parseJsonBody(c);
     const store = await platformService.updateStore(body);
-    return c.json({ store });
+    return respond.ok(c, { store });
   });
 
   return router;
@@ -84,7 +85,7 @@ export function createApiKeysAdminRouter(
   router.get("/", requirePermission(rbac, "settings:read"), async (c) => {
     const rawKeys = await platformService.listApiKeys();
     if (!linkRegistry || rawKeys.length === 0) {
-      return c.json({ api_keys: rawKeys, count: rawKeys.length });
+      return respond.ok(c, { api_keys: rawKeys, count: rawKeys.length });
     }
     const { map } = await linkRegistry.findLinkedIds(
       "api_key",
@@ -95,7 +96,7 @@ export function createApiKeysAdminRouter(
       ...k,
       salesChannelIds: map.get(k.id) ?? [],
     }));
-    return c.json({ api_keys, count: api_keys.length });
+    return respond.ok(c, { api_keys, count: api_keys.length });
   });
 
   router.post("/", requirePermission(rbac, "settings:manage"), async (c) => {
@@ -105,13 +106,13 @@ export function createApiKeysAdminRouter(
       body,
       principal?.email ?? principal?.id,
     );
-    return c.json({ api_key }, 201);
+    return respond.created(c, { api_key });
   });
 
   router.post("/:id/revoke", requirePermission(rbac, "settings:manage"), async (c) => {
     const api_key = await platformService.revokeApiKey(c.req.param("id"));
     if (!api_key) throw new ZayHttpError(404, "NOT_FOUND", "API key not found");
-    return c.json({ api_key });
+    return respond.ok(c, { api_key });
   });
 
   router.post(
@@ -141,7 +142,7 @@ export function createApiKeysAdminRouter(
       const { map } = await linkRegistry.findLinkedIds("api_key", "sales_channel", [
         keyId,
       ]);
-      return c.json({
+      return respond.ok(c, {
         api_key: {
           ...apiKey,
           salesChannelIds: map.get(keyId) ?? [],
@@ -180,7 +181,7 @@ export function createUploadsAdminRouter(
         content: bytes,
         folder: String(formData.get("folder") ?? "products"),
       });
-      return c.json({ file: uploaded }, 201);
+      return respond.created(c, { file: uploaded });
     }
 
     const parsed = await parseJsonBody(c, base64UploadSchema);
@@ -192,7 +193,7 @@ export function createUploadsAdminRouter(
       content: bytes,
       folder: parsed.folder ?? "products",
     });
-    return c.json({ file: uploaded }, 201);
+    return respond.created(c, { file: uploaded });
   });
 
   return router;
@@ -203,12 +204,12 @@ export function createRbacAdminRouter(rbac: RbacService): Hono<ZayHonoEnv> {
 
   router.get("/permissions", requirePermission(rbac, "settings:read"), (c) => {
     const permissions = rbac.listPermissions();
-    return c.json({ permissions, count: permissions.length });
+    return respond.ok(c, { permissions, count: permissions.length });
   });
 
   router.get("/roles", requirePermission(rbac, "settings:read"), (c) => {
     const roles = rbac.listRoles();
-    return c.json({ roles, count: roles.length });
+    return respond.ok(c, { roles, count: roles.length });
   });
 
   router.post("/roles", requirePermission(rbac, "settings:manage"), async (c) => {
@@ -227,7 +228,7 @@ export function createRbacAdminRouter(rbac: RbacService): Hono<ZayHonoEnv> {
       permissions: parsed.permissions as PermissionString[],
       isSystem: false,
     });
-    return c.json({ role }, 201);
+    return respond.created(c, { role });
   });
 
   router.patch("/roles/:id", requirePermission(rbac, "settings:manage"), async (c) => {
@@ -242,7 +243,7 @@ export function createRbacAdminRouter(rbac: RbacService): Hono<ZayHonoEnv> {
       permissions:
         (parsed.permissions as PermissionString[] | undefined) ?? existing.permissions,
     });
-    return c.json({ role: updated });
+    return respond.ok(c, { role: updated });
   });
 
   router.delete("/roles/:id", requirePermission(rbac, "settings:manage"), async (c) => {
@@ -253,7 +254,7 @@ export function createRbacAdminRouter(rbac: RbacService): Hono<ZayHonoEnv> {
       throw new ZayHttpError(400, "SYSTEM_ROLE", "Cannot delete built-in system role");
     }
     await rbac.removeRole(id);
-    return c.json({ id, deleted: true });
+    return respond.ok(c, { id, deleted: true });
   });
 
   return router;
@@ -270,7 +271,7 @@ export function createWorkflowExecutionsAdminRouter(
     const rawLimit = Number(c.req.query("limit") ?? "50");
     const limit = Number.isFinite(rawLimit) ? Math.min(200, Math.max(1, rawLimit)) : 50;
     const executions = await workflowRepo.list(limit);
-    return c.json({ executions, count: executions.length });
+    return respond.ok(c, { executions, count: executions.length });
   });
 
   router.get("/:id", requirePermission(rbac, "settings:read"), async (c) => {
@@ -278,7 +279,7 @@ export function createWorkflowExecutionsAdminRouter(
     if (!execution) {
       throw new ZayHttpError(404, "NOT_FOUND", "Workflow execution not found");
     }
-    return c.json({ execution });
+    return respond.ok(c, { execution });
   });
 
   if (workflows) {
@@ -290,7 +291,7 @@ export function createWorkflowExecutionsAdminRouter(
         if (!execution) {
           throw new ZayHttpError(404, "NOT_FOUND", "Workflow execution not found");
         }
-        return c.json({ execution });
+        return respond.ok(c, { execution });
       },
     );
   }

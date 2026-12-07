@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { ZodError } from "zod";
 import type { RbacServiceLike } from "@zay/types";
+import { respond } from "../../http/response/index.js";
 import { requirePermission, type ZayHonoEnv } from "../../rbac/middleware.js";
 import type { RegionService } from "./service.js";
 
@@ -12,30 +13,34 @@ export function createRegionAdminRouter(
 
   router.get("/", requirePermission(rbac, "settings:read"), async (c) => {
     const regions = await regionService.list();
-    return c.json({ regions, count: regions.length });
+    return respond.ok(c, { regions, count: regions.length });
   });
 
   router.get("/currencies", requirePermission(rbac, "settings:read"), async (c) => {
     const currencies = await regionService.listCurrencies();
-    return c.json({ currencies, count: currencies.length });
+    return respond.ok(c, { currencies, count: currencies.length });
   });
 
   router.get("/:id", requirePermission(rbac, "settings:read"), async (c) => {
     const region = await regionService.retrieve(c.req.param("id"));
     if (!region) {
-      return c.json({ error: "NOT_FOUND", message: "Region not found" }, 404);
+      return respond.error(c, {
+        status: 404,
+        code: "NOT_FOUND",
+        message: "Region not found",
+      });
     }
-    return c.json({ region });
+    return respond.ok(c, { region });
   });
 
   router.post("/", requirePermission(rbac, "settings:manage"), async (c) => {
     try {
       const body = await c.req.json();
       const region = await regionService.create(body);
-      return c.json({ region }, 201);
+      return respond.created(c, { region });
     } catch (err) {
       if (err instanceof ZodError) {
-        return c.json({ error: "VALIDATION_ERROR", issues: err.issues }, 400);
+        return respond.error(c, err);
       }
       throw err;
     }
@@ -46,12 +51,16 @@ export function createRegionAdminRouter(
       const body = await c.req.json();
       const region = await regionService.update(c.req.param("id"), body);
       if (!region) {
-        return c.json({ error: "NOT_FOUND", message: "Region not found" }, 404);
+        return respond.error(c, {
+        status: 404,
+        code: "NOT_FOUND",
+        message: "Region not found",
+      });
       }
-      return c.json({ region });
+      return respond.ok(c, { region });
     } catch (err) {
       if (err instanceof ZodError) {
-        return c.json({ error: "VALIDATION_ERROR", issues: err.issues }, 400);
+        return respond.error(c, err);
       }
       throw err;
     }
@@ -60,9 +69,13 @@ export function createRegionAdminRouter(
   router.delete("/:id", requirePermission(rbac, "settings:manage"), async (c) => {
     const deleted = await regionService.delete(c.req.param("id"));
     if (!deleted) {
-      return c.json({ error: "NOT_FOUND", message: "Region not found" }, 404);
+      return respond.error(c, {
+        status: 404,
+        code: "NOT_FOUND",
+        message: "Region not found",
+      });
     }
-    return c.json({ id: c.req.param("id"), deleted: true });
+    return respond.ok(c, { id: c.req.param("id"), deleted: true });
   });
 
   return router;
@@ -75,15 +88,19 @@ export function createRegionStoreRouter(
 
   router.get("/", async (c) => {
     const regions = await regionService.list();
-    return c.json({ regions, count: regions.length });
+    return respond.ok(c, { regions, count: regions.length });
   });
 
   router.get("/:id", async (c) => {
     const region = await regionService.retrieve(c.req.param("id"));
     if (!region) {
-      return c.json({ error: "NOT_FOUND", message: "Region not found" }, 404);
+      return respond.error(c, {
+        status: 404,
+        code: "NOT_FOUND",
+        message: "Region not found",
+      });
     }
-    return c.json({ region });
+    return respond.ok(c, { region });
   });
 
   return router;

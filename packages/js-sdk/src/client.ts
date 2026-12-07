@@ -200,23 +200,41 @@ export class ZayHttpClient {
 
     if (!res.ok) {
       const errBody = (await res.json().catch(() => ({}))) as {
-        error?: string;
+        error?:
+          | string
+          | {
+              code?: string;
+              message?: string;
+              details?: unknown;
+              request_id?: string;
+            };
         code?: string;
         message?: string;
         requestId?: string;
+        request_id?: string;
         details?: unknown;
       };
-      const code = errBody.error ?? errBody.code ?? `HTTP_${res.status}`;
+      const nestedError =
+        typeof errBody.error === "object" && errBody.error !== null
+          ? errBody.error
+          : undefined;
+      const code =
+        nestedError?.code ??
+        (typeof errBody.error === "string" ? errBody.error : undefined) ??
+        errBody.code ??
+        `HTTP_${res.status}`;
       const message =
+        nestedError?.message ??
         errBody.message ??
-        errBody.error ??
+        (typeof errBody.error === "string" ? errBody.error : undefined) ??
         getErrorMessage(errBody, `Request failed (${res.status})`);
       throw new ZayApiError({
         status: res.status,
         code,
         message,
-        requestId: errBody.requestId ?? requestId,
-        details: errBody.details,
+        requestId:
+          nestedError?.request_id ?? errBody.requestId ?? errBody.request_id ?? requestId,
+        details: nestedError?.details ?? errBody.details,
       });
     }
 
@@ -232,8 +250,16 @@ export class ZayHttpClient {
     }
 
     const text = await res.text();
-    const data = (text ? JSON.parse(text) : undefined) as T;
-    return { data, meta };
+    const parsed = (text ? JSON.parse(text) : undefined) as unknown;
+    const unwrapped =
+      parsed !== null &&
+      typeof parsed === "object" &&
+      !Array.isArray(parsed) &&
+      "data" in parsed &&
+      Object.keys(parsed).length === 1
+        ? (parsed as { data: unknown }).data
+        : parsed;
+    return { data: unwrapped as T, meta };
   }
 
   async request<T>(

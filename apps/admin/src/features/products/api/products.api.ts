@@ -13,6 +13,7 @@ import type { DeleteResponse } from "@/shared/api/types";
 export interface ProductsListParams {
   q?: string;
   status?: string;
+  salesChannelId?: string;
   limit?: number;
   offset?: number;
   currencyCode?: string;
@@ -38,6 +39,7 @@ export const productsApi = {
       offset: params.offset ?? 0,
       q: params.q,
       status: params.status,
+      sales_channel_id: params.salesChannelId,
     });
     return adminFetch<{ products: ProductDTO[]; count: number }>(`/admin/products${qs}`);
   },

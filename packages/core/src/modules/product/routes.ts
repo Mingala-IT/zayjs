@@ -20,6 +20,7 @@ import {
   ZayHttpError,
 } from "../../http/utils.js";
 import { projectFields } from "../../http/cache.js";
+import { respond } from "../../http/response/index.js";
 import { requirePermission, type ZayHonoEnv } from "../../rbac/middleware.js";
 import type { WorkflowEngine } from "../../workflow/engine.js";
 import type { CreateProductWorkflowResult } from "../../workflows/create-products.workflow.js";
@@ -146,18 +147,24 @@ export function createProductAdminRouter(
 
   router.get("/", requirePermission(deps.rbac, "products:read"), async (c) => {
     const currencyCode = c.req.query("currency_code") ?? "usd";
+    const salesChannelId = c.req.query("sales_channel_id")?.trim() || undefined;
     const pagination = parsePagination(c);
     const items = await deps.productService.list({
       status: pagination.status as ProductStatus | undefined,
     });
     const hydrated = await hydrateProducts(items, deps, { currencyCode });
+    const scoped = salesChannelId
+      ? hydrated.filter((p) =>
+          (p.salesChannels ?? []).some((sc) => sc.id === salesChannelId),
+        )
+      : hydrated;
     const page = applyPagination(
-      hydrated,
+      scoped,
       pagination,
       (p) => `${p.title} ${p.handle} ${p.variants.map((v) => v.sku ?? "").join(" ")}`,
     );
     const fields = c.req.query("fields");
-    return c.json({
+    return respond.ok(c, {
       products: fields ? projectFields(page.items, fields) : page.items,
       count: page.count,
       limit: page.limit,
@@ -173,7 +180,7 @@ export function createProductAdminRouter(
       currencyCode,
       includePriceSets: true,
     });
-    return c.json({ product: hydrated });
+    return respond.ok(c, { product: hydrated });
   });
 
   router.post("/", requirePermission(deps.rbac, "products:write"), async (c) => {
@@ -202,14 +209,11 @@ export function createProductAdminRouter(
       currencyCode: "usd",
       includePriceSets: true,
     });
-    return c.json(
-      {
-        product: hydrated,
-        price_sets: result.output.priceSets,
-        workflow_run_id: result.runId,
-      },
-      201,
-    );
+    return respond.created(c, {
+      product: hydrated,
+      price_sets: result.output.priceSets,
+      workflow_run_id: result.runId,
+    });
   });
 
   router.patch("/:id", requirePermission(deps.rbac, "products:write"), async (c) => {
@@ -220,7 +224,7 @@ export function createProductAdminRouter(
       currencyCode: "usd",
       includePriceSets: true,
     });
-    return c.json({ product: hydrated });
+    return respond.ok(c, { product: hydrated });
   });
 
   router.post(
@@ -241,7 +245,7 @@ export function createProductAdminRouter(
         currencyCode: "usd",
         includePriceSets: true,
       });
-      return c.json({ product: hydrated });
+      return respond.ok(c, { product: hydrated });
     },
   );
 
@@ -275,7 +279,7 @@ export function createProductAdminRouter(
           invItem.id,
         );
       }
-      return c.json({ variant, price_set: priceSet }, 201);
+      return respond.created(c, { variant, price_set: priceSet });
     },
   );
 
@@ -290,7 +294,7 @@ export function createProductAdminRouter(
         body,
       );
       if (!variant) throw new ZayHttpError(404, "NOT_FOUND", "Variant not found");
-      return c.json({ variant });
+      return respond.ok(c, { variant });
     },
   );
 
@@ -309,10 +313,10 @@ export function createProductAdminRouter(
       if (!priceSetId) {
         const created = await deps.pricingService.createPriceSet(prices);
         await deps.linkRegistry.createLink(variantPriceSetLink, variantId, created.id);
-        return c.json({ price_set: created });
+        return respond.ok(c, { price_set: created });
       }
       const updated = await deps.pricingService.replacePriceSetPrices(priceSetId, prices);
-      return c.json({ price_set: updated });
+      return respond.ok(c, { price_set: updated });
     },
   );
 
@@ -325,14 +329,14 @@ export function createProductAdminRouter(
         c.req.param("variantId"),
       );
       if (!deleted) throw new ZayHttpError(404, "NOT_FOUND", "Variant not found");
-      return c.json({ id: c.req.param("variantId"), deleted: true });
+      return respond.ok(c, { id: c.req.param("variantId"), deleted: true });
     },
   );
 
   router.delete("/:id", requirePermission(deps.rbac, "products:write"), async (c) => {
     const deleted = await deps.productService.delete(c.req.param("id"));
     if (!deleted) throw new ZayHttpError(404, "NOT_FOUND", "Product not found");
-    return c.json({ id: c.req.param("id"), deleted: true });
+    return respond.ok(c, { id: c.req.param("id"), deleted: true });
   });
 
   return router;
@@ -348,7 +352,7 @@ export function createCollectionsAdminRouter(
     const pagination = parsePagination(c);
     const items = await productService.listCollections();
     const page = applyPagination(items, pagination, (col) => `${col.title} ${col.handle}`);
-    return c.json({
+    return respond.ok(c, {
       collections: page.items,
       count: page.count,
       limit: page.limit,
@@ -358,7 +362,7 @@ export function createCollectionsAdminRouter(
 
   router.post("/", requirePermission(rbac, "products:write"), async (c) => {
     const collection = await productService.createCollection(await c.req.json());
-    return c.json({ collection }, 201);
+    return respond.created(c, { collection });
   });
 
   router.patch("/:id", requirePermission(rbac, "products:write"), async (c) => {
@@ -367,13 +371,13 @@ export function createCollectionsAdminRouter(
       await c.req.json(),
     );
     if (!collection) throw new ZayHttpError(404, "NOT_FOUND", "Collection not found");
-    return c.json({ collection });
+    return respond.ok(c, { collection });
   });
 
   router.delete("/:id", requirePermission(rbac, "products:write"), async (c) => {
     const deleted = await productService.deleteCollection(c.req.param("id"));
     if (!deleted) throw new ZayHttpError(404, "NOT_FOUND", "Collection not found");
-    return c.json({ id: c.req.param("id"), deleted: true });
+    return respond.ok(c, { id: c.req.param("id"), deleted: true });
   });
 
   return router;
@@ -389,7 +393,7 @@ export function createCategoriesAdminRouter(
     const pagination = parsePagination(c);
     const items = await productService.listCategories();
     const page = applyPagination(items, pagination, (cat) => `${cat.name} ${cat.handle}`);
-    return c.json({
+    return respond.ok(c, {
       product_categories: page.items,
       count: page.count,
       limit: page.limit,
@@ -399,7 +403,7 @@ export function createCategoriesAdminRouter(
 
   router.post("/", requirePermission(rbac, "products:write"), async (c) => {
     const product_category = await productService.createCategory(await c.req.json());
-    return c.json({ product_category }, 201);
+    return respond.created(c, { product_category });
   });
 
   router.patch("/:id", requirePermission(rbac, "products:write"), async (c) => {
@@ -408,13 +412,13 @@ export function createCategoriesAdminRouter(
       await c.req.json(),
     );
     if (!product_category) throw new ZayHttpError(404, "NOT_FOUND", "Category not found");
-    return c.json({ product_category });
+    return respond.ok(c, { product_category });
   });
 
   router.delete("/:id", requirePermission(rbac, "products:write"), async (c) => {
     const deleted = await productService.deleteCategory(c.req.param("id"));
     if (!deleted) throw new ZayHttpError(404, "NOT_FOUND", "Category not found");
-    return c.json({ id: c.req.param("id"), deleted: true });
+    return respond.ok(c, { id: c.req.param("id"), deleted: true });
   });
 
   return router;
@@ -481,7 +485,7 @@ export function createProductStoreRouter(
     );
 
     const fields = c.req.query("fields");
-    return c.json({
+    return respond.ok(c, {
       products: fields ? projectFields(page.items, fields) : page.items,
       count: page.count,
       limit: page.limit,
@@ -506,7 +510,7 @@ export function createProductStoreRouter(
       currencyCode,
       quantity,
     });
-    return c.json({ product: hydrated });
+    return respond.ok(c, { product: hydrated });
   });
 
   return router;
@@ -521,7 +525,7 @@ export function createCollectionsStoreRouter(
     const pagination = parsePagination(c);
     const items = await productService.listCollections();
     const page = applyPagination(items, pagination, (col) => `${col.title} ${col.handle}`);
-    return c.json({
+    return respond.ok(c, {
       collections: page.items,
       count: page.count,
       limit: page.limit,
@@ -534,7 +538,7 @@ export function createCollectionsStoreRouter(
     const items = await productService.listCollections();
     const collection = items.find((col) => col.id === idOrHandle || col.handle === idOrHandle);
     if (!collection) throw new ZayHttpError(404, "NOT_FOUND", "Collection not found");
-    return c.json({ collection });
+    return respond.ok(c, { collection });
   });
 
   return router;
@@ -551,7 +555,7 @@ export function createCategoriesStoreRouter(
       (cat) => cat.isActive && !cat.isInternal,
     );
     const page = applyPagination(items, pagination, (cat) => `${cat.name} ${cat.handle}`);
-    return c.json({
+    return respond.ok(c, {
       product_categories: page.items,
       count: page.count,
       limit: page.limit,
@@ -569,7 +573,7 @@ export function createCategoriesStoreRouter(
         !cat.isInternal,
     );
     if (!category) throw new ZayHttpError(404, "NOT_FOUND", "Category not found");
-    return c.json({ product_category: category });
+    return respond.ok(c, { product_category: category });
   });
 
   return router;

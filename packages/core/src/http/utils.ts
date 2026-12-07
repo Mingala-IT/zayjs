@@ -2,6 +2,7 @@ import type { Context } from "hono";
 import { ZodError, type ZodType, type ZodTypeDef } from "zod";
 import { InsufficientInventoryError } from "@zay/db";
 import { WorkflowExecutionError, type PaginationParams } from "@zay/types";
+import { respond } from "./response/index.js";
 
 export type ZayHttpStatus =
   | 400
@@ -95,79 +96,61 @@ function getRequestId(c: Context): string | undefined {
 
 export function handleKernelError(err: Error, c: Context): Response {
   const requestId = getRequestId(c);
-  const envelope = requestId ? { requestId } : {};
 
   if (err instanceof ZayHttpError) {
-    return c.json(
-      { error: err.code, message: err.message, details: err.details, ...envelope },
-      err.status,
-    );
+    return respond.error(c, {
+      status: err.status,
+      code: err.code,
+      message: err.message,
+      details: err.details,
+    });
   }
   if (err instanceof ZodError) {
-    return c.json(
-      {
-        error: "VALIDATION_ERROR",
-        message: "Request validation failed",
-        issues: err.issues,
-        ...envelope,
-      },
-      400,
-    );
+    return respond.error(c, err);
   }
   if (err instanceof InsufficientInventoryError) {
-    return c.json(
-      {
-        error: "INSUFFICIENT_INVENTORY",
-        message: err.message,
+    return respond.error(c, {
+      status: 409,
+      code: "INSUFFICIENT_INVENTORY",
+      message: err.message,
+      details: {
         available: err.available,
         requested: err.requested,
-        ...envelope,
       },
-      409,
-    );
+    });
   }
   if (err instanceof WorkflowExecutionError) {
     if (err.causeError instanceof ZodError) {
-      return c.json(
-        {
-          error: "VALIDATION_ERROR",
-          message: "Workflow input validation failed",
-          issues: err.causeError.issues,
-          ...envelope,
-        },
-        400,
-      );
+      return respond.error(c, {
+        status: 400,
+        code: "VALIDATION_ERROR",
+        message: "Workflow input validation failed.",
+        details: err.causeError.issues,
+      });
     }
     if (err.causeError instanceof InsufficientInventoryError) {
-      return c.json(
-        {
-          error: "INSUFFICIENT_INVENTORY",
-          message: err.causeError.message,
-          compensations: err.compensations,
-          ...envelope,
-        },
-        409,
-      );
+      return respond.error(c, {
+        status: 409,
+        code: "INSUFFICIENT_INVENTORY",
+        message: err.causeError.message,
+        details: { compensations: err.compensations },
+      });
     }
-    return c.json(
-      {
-        error: "WORKFLOW_ERROR",
-        message: err.message,
+    return respond.error(c, {
+      status: 400,
+      code: "WORKFLOW_ERROR",
+      message: err.message,
+      details: {
         failedStep: err.failedStep,
         compensations: err.compensations,
-        ...envelope,
       },
-      400,
-    );
+    });
   }
 
   console.error("[zay:http] Unhandled error:", { requestId, err });
-  return c.json(
-    {
-      error: "INTERNAL_ERROR",
-      message: err.message || "Unexpected server error",
-      ...envelope,
-    },
-    500,
-  );
+  return respond.error(c, {
+    status: 500,
+    code: "INTERNAL_ERROR",
+    message: "An unexpected error occurred.",
+  });
 }

@@ -341,7 +341,7 @@ export function ReturnAndRefundReasonsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Return & Refund Reasons"
+        title="Refund Reasons"
         description="Standardize reason codes used when processing returns and refunds."
       />
 

@@ -43,8 +43,10 @@ describe("Staff invite lifecycle, customer address updates, and dynamic shipping
         body: JSON.stringify({ email: "ops@zay.local", roleId: "store_manager" }),
       });
       expect(createRes.status).toBe(201);
-      const { invite } = (await createRes.json()) as {
-        invite: { id: string; token: string; email: string; roleId: string };
+      const {
+        data: { invite },
+      } = (await createRes.json()) as {
+        data: { invite: { id: string; token: string; email: string; roleId: string } };
       };
 
       const previewRes = await kernel.app.request(`/auth/admin/invite/${invite.token}`);
@@ -96,8 +98,10 @@ describe("Staff invite lifecycle, customer address updates, and dynamic shipping
         }),
       });
       expect(addRes.status).toBe(201);
-      const { address } = (await addRes.json()) as {
-        address: { id: string; city: string; addressName: string | null };
+      const {
+        data: { address },
+      } = (await addRes.json()) as {
+        data: { address: { id: string; city: string; addressName: string | null } };
       };
       expect(address.addressName).toBe("Home");
 
@@ -113,8 +117,8 @@ describe("Staff invite lifecycle, customer address updates, and dynamic shipping
         },
       );
       expect(patchRes.status).toBe(200);
-      const updated = (await patchRes.json()) as {
-        address: { id: string; city: string; addressName: string | null };
+      const { data: updated } = (await patchRes.json()) as {
+        data: { address: { id: string; city: string; addressName: string | null } };
       };
       expect(updated.address.addressName).toBe("Office");
       expect(updated.address.city).toBe("Mandalay");
@@ -123,8 +127,8 @@ describe("Staff invite lifecycle, customer address updates, and dynamic shipping
         headers: customerHeaders,
       });
       expect(meRes.status).toBe(200);
-      const me = (await meRes.json()) as {
-        customer: { addresses: Array<{ id: string; city: string }> };
+      const { data: me } = (await meRes.json()) as {
+        data: { customer: { addresses: Array<{ id: string; city: string }> } };
       };
       expect(me.customer.addresses).toHaveLength(1);
       expect(me.customer.addresses[0]?.city).toBe("Mandalay");
@@ -174,8 +178,10 @@ describe("Staff invite lifecycle, customer address updates, and dynamic shipping
         }),
       });
       expect(res.status).toBe(201);
-      const body = (await res.json()) as {
-        cart: { shippingTotal: number; shippingMethods: Array<{ name: string; amount: number }> };
+      const { data: body } = (await res.json()) as {
+        data: {
+          cart: { shippingTotal: number; shippingMethods: Array<{ name: string; amount: number }> };
+        };
       };
       expect(body.cart.shippingTotal).toBe(1500);
       expect(body.cart.shippingMethods[0]?.name).toBe("Express Courier");

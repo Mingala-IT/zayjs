@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import type { ProviderRegistryLike, RbacServiceLike } from "@zay/types";
+import { respond } from "../../http/response/index.js";
 import { parseJsonBody, ZayHttpError } from "../../http/utils.js";
 import { requirePermission, type ZayHonoEnv } from "../../rbac/middleware.js";
 import type { UserInviteService } from "./service.js";
@@ -12,14 +13,14 @@ export function createUsersAdminRouter(
 
   router.get("/", requirePermission(rbac, "settings:read"), async (c) => {
     const users = await service.listUsers();
-    return c.json({ users, count: users.length });
+    return respond.ok(c, { users, count: users.length });
   });
 
   router.patch("/:id/roles", requirePermission(rbac, "settings:manage"), async (c) => {
     const body = await parseJsonBody<{ roleIds: string[] }>(c);
     const user = await service.updateUserRoles(c.req.param("id"), body);
     if (!user) throw new ZayHttpError(404, "NOT_FOUND", "User not found");
-    return c.json({ user });
+    return respond.ok(c, { user });
   });
 
   router.delete("/:id", requirePermission(rbac, "settings:manage"), async (c) => {
@@ -30,7 +31,7 @@ export function createUsersAdminRouter(
     }
     const deleted = await service.deleteUser(id);
     if (!deleted) throw new ZayHttpError(404, "NOT_FOUND", "User not found");
-    return c.json({ id, deleted: true });
+    return respond.ok(c, { id, deleted: true });
   });
 
   return router;
@@ -46,7 +47,7 @@ export function createInvitesAdminRouter(
 
   router.get("/", requirePermission(rbac, "settings:read"), async (c) => {
     const invites = await service.listInvites();
-    return c.json({ invites, count: invites.length });
+    return respond.ok(c, { invites, count: invites.length });
   });
 
   router.post("/", requirePermission(rbac, "settings:manage"), async (c) => {
@@ -78,14 +79,14 @@ export function createInvitesAdminRouter(
         // Non-blocking notification
       }
     }
-    return c.json({ invite }, 201);
+    return respond.created(c, { invite });
   });
 
   router.delete("/:id", requirePermission(rbac, "settings:manage"), async (c) => {
     const id = c.req.param("id");
     const deleted = await service.deleteInvite(id);
     if (!deleted) throw new ZayHttpError(404, "NOT_FOUND", "Invite not found");
-    return c.json({ id, deleted: true });
+    return respond.ok(c, { id, deleted: true });
   });
 
   return router;
@@ -104,7 +105,7 @@ export function createInviteAcceptRouter(
     }>(c);
     try {
       const result = await service.acceptInvite(body);
-      return c.json(result, 201);
+      return respond.created(c, result);
     } catch (err) {
       if (err instanceof Error && err.name === "ZodError") throw err;
       throw new ZayHttpError(

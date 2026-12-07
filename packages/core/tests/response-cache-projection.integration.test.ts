@@ -31,8 +31,8 @@ describe("Response Caching & Field Projection", () => {
 
     const res = await kernel.app.request("/store/products?fields=id,handle");
     expect(res.status).toBe(200);
-    const body = (await res.json()) as {
-      products: Array<Record<string, unknown>>;
+    const { data: body } = (await res.json()) as {
+      data: { products: Array<Record<string, unknown>> };
     };
     expect(Object.keys(body.products[0] ?? {}).sort()).toEqual(["handle", "id"]);
   });

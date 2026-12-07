@@ -185,7 +185,9 @@ describe("Warehouse Allocation, Shipment Decrement, Exchanges & Claims", () => {
       }),
     });
     expect(exchRes.status).toBe(201);
-    const { exchange } = (await exchRes.json()) as { exchange: OrderExchangeDTO };
+    const {
+      data: { exchange },
+    } = (await exchRes.json()) as { data: { exchange: OrderExchangeDTO } };
     expect(exchange.differenceAmount).toBe(5000);
     expect(exchange.paymentCollectionId).toBeTruthy();
     expect(exchange.fulfillmentId).toBeTruthy();
@@ -224,7 +226,9 @@ describe("Warehouse Allocation, Shipment Decrement, Exchanges & Claims", () => {
       }),
     });
     expect(claimRes.status).toBe(201);
-    const { claim } = (await claimRes.json()) as { claim: OrderClaimDTO };
+    const {
+      data: { claim },
+    } = (await claimRes.json()) as { data: { claim: OrderClaimDTO } };
     expect(claim.type).toBe("replace");
     expect(claim.status).toBe("resolved");
     expect(claim.fulfillmentId).toBeTruthy();
@@ -237,12 +241,12 @@ describe("Warehouse Allocation, Shipment Decrement, Exchanges & Claims", () => {
     const listExch = await kernel.app.request(`/admin/orders/${order.id}/exchanges`, {
       headers: { "x-zay-role": "super_admin" },
     });
-    expect(((await listExch.json()) as { count: number }).count).toBe(1);
+    expect(((await listExch.json()) as { data: { count: number } }).data.count).toBe(1);
 
     const listClaims = await kernel.app.request(`/admin/orders/${order.id}/claims`, {
       headers: { "x-zay-role": "super_admin" },
     });
-    expect(((await listClaims.json()) as { count: number }).count).toBe(1);
+    expect(((await listClaims.json()) as { data: { count: number } }).data.count).toBe(1);
 
     await kernel.shutdown();
   });

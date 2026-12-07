@@ -46,8 +46,10 @@ describe("Inventory Variant Auto-Linking & Provisioning", () => {
       }),
     });
     expect(productRes.status).toBe(201);
-    const { product } = (await productRes.json()) as {
-      product: { id: string; variants: Array<{ id: string; sku: string }> };
+    const {
+      data: { product },
+    } = (await productRes.json()) as {
+      data: { product: { id: string; variants: Array<{ id: string; sku: string }> } };
     };
     const variantId = product.variants[0]!.id;
 
@@ -65,9 +67,13 @@ describe("Inventory Variant Auto-Linking & Provisioning", () => {
       }),
     });
     expect(invRes.status).toBe(201);
-    const { inventory_item, linked_variant_id } = (await invRes.json()) as {
-      inventory_item: { id: string; sku: string };
-      linked_variant_id?: string;
+    const {
+      data: { inventory_item, linked_variant_id },
+    } = (await invRes.json()) as {
+      data: {
+        inventory_item: { id: string; sku: string };
+        linked_variant_id?: string;
+      };
     };
     expect(linked_variant_id).toBe(variantId);
 
@@ -94,8 +100,10 @@ describe("Inventory Variant Auto-Linking & Provisioning", () => {
       }),
     });
     expect(productRes.status).toBe(201);
-    const { product } = (await productRes.json()) as {
-      product: { id: string; variants: Array<{ id: string; sku: string }> };
+    const {
+      data: { product },
+    } = (await productRes.json()) as {
+      data: { product: { id: string; variants: Array<{ id: string; sku: string }> } };
     };
     const variantId = product.variants[0]!.id;
 

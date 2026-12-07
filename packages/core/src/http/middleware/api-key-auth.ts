@@ -2,6 +2,7 @@ import type { MiddlewareHandler } from "hono";
 import type { LinkRegistry } from "@zay/db";
 import type { PlatformService } from "../../modules/platform/service.js";
 import type { ZayHonoEnv } from "../../rbac/middleware.js";
+import { respond } from "../response/index.js";
 
 export interface PublishableKeyMiddlewareOptions {
   required?: boolean;
@@ -24,14 +25,11 @@ export function createPublishableKeyMiddleware(
     const token = c.req.header("x-publishable-api-key")?.trim();
     if (!token) {
       if (required && c.req.path !== "/health" && !c.req.path.endsWith("/health")) {
-        return c.json(
-          {
-            error: "PUBLISHABLE_KEY_REQUIRED",
-            message: "A valid x-publishable-api-key header is required",
-            requestId: c.get("requestId"),
-          },
-          401,
-        );
+        return respond.error(c, {
+          status: 401,
+          code: "PUBLISHABLE_KEY_REQUIRED",
+          message: "A valid x-publishable-api-key header is required.",
+        });
       }
       await next();
       return;
@@ -39,14 +37,11 @@ export function createPublishableKeyMiddleware(
 
     const apiKey = await platformService.findApiKeyByToken(token);
     if (apiKey?.type !== "publishable" || apiKey.revokedAt) {
-      return c.json(
-        {
-          error: "INVALID_API_KEY",
-          message: "Publishable API key is invalid or revoked",
-          requestId: c.get("requestId"),
-        },
-        401,
-      );
+      return respond.error(c, {
+        status: 401,
+        code: "INVALID_API_KEY",
+        message: "Publishable API key is invalid or revoked.",
+      });
     }
 
     c.set("apiKey", apiKey);
@@ -79,14 +74,11 @@ export function createSecretKeyAuthMiddleware(
         if (token.startsWith("sk_zay_")) {
           const apiKey = await platformService.findApiKeyByToken(token);
           if (apiKey?.type !== "secret" || apiKey.revokedAt) {
-            return c.json(
-              {
-                error: "INVALID_API_KEY",
-                message: "Secret API key is invalid or revoked",
-                requestId: c.get("requestId"),
-              },
-              401,
-            );
+            return respond.error(c, {
+              status: 401,
+              code: "INVALID_API_KEY",
+              message: "Secret API key is invalid or revoked.",
+            });
           }
           c.set("apiKey", apiKey);
           c.set("principal", {

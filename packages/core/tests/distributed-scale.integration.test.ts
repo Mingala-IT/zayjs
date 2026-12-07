@@ -159,8 +159,8 @@ describe("Pluggable queues, cron, and rate limiting", () => {
 
     const statsRes = await kernel.app.request("/admin/queues/stats");
     expect(statsRes.status).toBe(200);
-    const body = (await statsRes.json()) as {
-      queues: { webhooks: QueueStatsDTO; cron: QueueStatsDTO };
+    const { data: body } = (await statsRes.json()) as {
+      data: { queues: { webhooks: QueueStatsDTO; cron: QueueStatsDTO } };
     };
     expect(body.queues.webhooks.mode).toBe("local");
     expect(body.queues.cron.mode).toBe("local");
@@ -276,15 +276,17 @@ describe("Pluggable queues, cron, and rate limiting", () => {
 
     const statsRes = await kernel.app.request("/admin/queues/stats");
     expect(statsRes.status).toBe(200);
-    const statsBody = (await statsRes.json()) as {
-      queues: { webhooks: QueueStatsDTO; cron: QueueStatsDTO };
+    const { data: statsBody } = (await statsRes.json()) as {
+      data: { queues: { webhooks: QueueStatsDTO; cron: QueueStatsDTO } };
     };
     expect(statsBody.queues.webhooks.mode).toBe("bullmq");
     expect(statsBody.queues.webhooks.failed).toBe(1);
 
     const dlqRes = await kernel.app.request("/admin/queues/webhooks/failed");
     expect(dlqRes.status).toBe(200);
-    const dlqBody = (await dlqRes.json()) as { count: number; jobs: DeadLetterJobDTO[] };
+    const { data: dlqBody } = (await dlqRes.json()) as {
+      data: { count: number; jobs: DeadLetterJobDTO[] };
+    };
     expect(dlqBody.count).toBe(1);
     expect(dlqBody.jobs[0]?.jobId).toBe(jobId);
 

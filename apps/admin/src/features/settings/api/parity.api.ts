@@ -81,7 +81,7 @@ export const catalogExtApi = {
     return adminFetch<DeleteResponse>(`/admin/draft-orders/${id}`, { method: "DELETE" });
   },
 
-  // Return & Refund Reasons
+  // Refund Reasons
   listReturnReasons() {
     return adminFetch<{ return_reasons: ReturnReasonDTO[] }>("/admin/return-reasons");
   },

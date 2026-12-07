@@ -69,11 +69,10 @@ describe("Enterprise Server (Idempotency, Rate Limiting, Webhooks, Outbox, OpenA
     });
     expect(badJsonRes.status).toBe(400);
     const badJsonBody = (await badJsonRes.json()) as {
-      error: string;
-      requestId?: string;
+      error: { code: string; request_id?: string };
     };
-    expect(badJsonBody.error).toBe("INVALID_JSON");
-    expect(badJsonBody.requestId).toMatch(/^req_/);
+    expect(badJsonBody.error.code).toBe("INVALID_JSON");
+    expect(badJsonBody.error.request_id).toMatch(/^req_/);
 
     // Checkout rate limiting triggers 429 on 3rd call (maxRequests: 2)
     await kernel.app.request("/store/carts/cart_missing/complete", {
@@ -90,8 +89,8 @@ describe("Enterprise Server (Idempotency, Rate Limiting, Webhooks, Outbox, OpenA
     });
     expect(limitedRes.status).toBe(429);
     expect(limitedRes.headers.get("Retry-After")).toBeTruthy();
-    const limitedBody = (await limitedRes.json()) as { error: string };
-    expect(limitedBody.error).toBe("RATE_LIMIT_EXCEEDED");
+    const limitedBody = (await limitedRes.json()) as { error: { code: string } };
+    expect(limitedBody.error.code).toBe("RATE_LIMIT_EXCEEDED");
   });
 
   it("B2: persists custom RBAC roles across boots, enforces Publishable/Secret API keys, and guarantees Idempotency-Key replays", async () => {
@@ -130,8 +129,8 @@ describe("Enterprise Server (Idempotency, Rate Limiting, Webhooks, Outbox, OpenA
       body: JSON.stringify({ title: "ERP Sync", type: "secret" }),
     });
     expect(createSecretRes.status).toBe(201);
-    const { api_key: secretKey } = (await createSecretRes.json()) as {
-      api_key: { id: string; token: string };
+    const { data: { api_key: secretKey } } = (await createSecretRes.json()) as {
+      data: { api_key: { id: string; token: string } };
     };
     expect(secretKey.token).toMatch(/^sk_zay_/);
 
@@ -177,8 +176,8 @@ describe("Enterprise Server (Idempotency, Rate Limiting, Webhooks, Outbox, OpenA
       headers: { "Content-Type": "application/json", "x-test-role": "super_admin" },
       body: JSON.stringify({ title: "Web Storefront Key", type: "publishable" }),
     });
-    const { api_key: pubKey } = (await createPkRes.json()) as {
-      api_key: { id: string; token: string };
+    const { data: { api_key: pubKey } } = (await createPkRes.json()) as {
+      data: { api_key: { id: string; token: string } };
     };
 
     const linkChRes = await kernel1.app.request(
@@ -195,8 +194,8 @@ describe("Enterprise Server (Idempotency, Rate Limiting, Webhooks, Outbox, OpenA
       headers: { "x-publishable-api-key": pubKey.token },
     });
     expect(scopedProductsRes.status).toBe(200);
-    const scopedBody = (await scopedProductsRes.json()) as {
-      products: Array<{ handle: string }>;
+    const { data: scopedBody } = (await scopedProductsRes.json()) as {
+      data: { products: Array<{ handle: string }> };
     };
     expect(scopedBody.products.map((p) => p.handle)).toEqual(["web-exclusive-jacket"]);
 
@@ -218,7 +217,9 @@ describe("Enterprise Server (Idempotency, Rate Limiting, Webhooks, Outbox, OpenA
       body: cartPayload,
     });
     expect(firstCart.status).toBe(201);
-    const firstCartBody = (await firstCart.json()) as { cart: { id: string } };
+    const { data: firstCartBody } = (await firstCart.json()) as {
+      data: { cart: { id: string } };
+    };
 
     const replayCart = await kernel1.app.request("/store/carts", {
       method: "POST",
@@ -231,7 +232,9 @@ describe("Enterprise Server (Idempotency, Rate Limiting, Webhooks, Outbox, OpenA
     });
     expect(replayCart.status).toBe(201);
     expect(replayCart.headers.get("X-Idempotency-Replayed")).toBe("true");
-    const replayCartBody = (await replayCart.json()) as { cart: { id: string } };
+    const { data: replayCartBody } = (await replayCart.json()) as {
+      data: { cart: { id: string } };
+    };
     expect(replayCartBody.cart.id).toBe(firstCartBody.cart.id);
 
     const mismatchCart = await kernel1.app.request("/store/carts", {
@@ -275,12 +278,12 @@ describe("Enterprise Server (Idempotency, Rate Limiting, Webhooks, Outbox, OpenA
 
     const colRes = await kernel.app.request("/store/collections");
     expect(colRes.status).toBe(200);
-    expect(((await colRes.json()) as { count: number }).count).toBe(1);
+    expect(((await colRes.json()) as { data: { count: number } }).data.count).toBe(1);
 
     const catRes = await kernel.app.request("/store/product-categories");
     expect(catRes.status).toBe(200);
-    const catBody = (await catRes.json()) as {
-      product_categories: Array<{ handle: string }>;
+    const { data: catBody } = (await catRes.json()) as {
+      data: { product_categories: Array<{ handle: string }> };
     };
     expect(catBody.product_categories.map((c) => c.handle)).toEqual(["footwear"]);
 
@@ -288,8 +291,8 @@ describe("Enterprise Server (Idempotency, Rate Limiting, Webhooks, Outbox, OpenA
       `/store/shipping-options?region_id=${region.id}`,
     );
     expect(shipOptRes.status).toBe(200);
-    const shipOptBody = (await shipOptRes.json()) as {
-      shipping_options: Array<{ providerId: string; amount: number }>;
+    const { data: shipOptBody } = (await shipOptRes.json()) as {
+      data: { shipping_options: Array<{ providerId: string; amount: number }> };
     };
     expect(shipOptBody.shipping_options[0]?.providerId).toBe("flat-rate");
     expect(shipOptBody.shipping_options[0]?.amount).toBe(500);
@@ -325,8 +328,8 @@ describe("Enterprise Server (Idempotency, Rate Limiting, Webhooks, Outbox, OpenA
       body: JSON.stringify({}),
     });
     expect(completeRes.status).toBe(201);
-    const { order } = (await completeRes.json()) as {
-      order: { id: string; items: Array<{ id: string; quantity: number }> };
+    const { data: { order } } = (await completeRes.json()) as {
+      data: { order: { id: string; items: Array<{ id: string; quantity: number }> } };
     };
     const itemId = order.items[0]!.id;
 
@@ -338,7 +341,7 @@ describe("Enterprise Server (Idempotency, Rate Limiting, Webhooks, Outbox, OpenA
       headers: { "x-test-customer-email": "buyer@zay.test" },
     });
     expect(custOrders.status).toBe(200);
-    expect(((await custOrders.json()) as { count: number }).count).toBe(1);
+    expect(((await custOrders.json()) as { data: { count: number } }).data.count).toBe(1);
 
     // Split fulfillment #1: create -> ship -> deliver
     const f1Res = await kernel.app.request(`/admin/orders/${order.id}/fulfillments`, {
@@ -347,8 +350,8 @@ describe("Enterprise Server (Idempotency, Rate Limiting, Webhooks, Outbox, OpenA
       body: JSON.stringify({ items: [{ orderItemId: itemId, quantity: 1 }] }),
     });
     expect(f1Res.status).toBe(201);
-    const { fulfillment: f1 } = (await f1Res.json()) as {
-      fulfillment: { id: string; status: string; shippedAt: string | null };
+    const { data: { fulfillment: f1 } } = (await f1Res.json()) as {
+      data: { fulfillment: { id: string; status: string; shippedAt: string | null } };
     };
     expect(f1.status).toBe("created");
     expect(f1.shippedAt).toBeNull();
@@ -362,8 +365,10 @@ describe("Enterprise Server (Idempotency, Rate Limiting, Webhooks, Outbox, OpenA
       },
     );
     expect(shipRes.status).toBe(200);
-    const shipBody = (await shipRes.json()) as {
-      fulfillment: { status: string; trackingNumber: string; shippedAt: string | null };
+    const { data: shipBody } = (await shipRes.json()) as {
+      data: {
+        fulfillment: { status: string; trackingNumber: string; shippedAt: string | null };
+      };
     };
     expect(shipBody.fulfillment.status).toBe("shipped");
     expect(shipBody.fulfillment.trackingNumber).toBe("DHL-998877");
@@ -378,8 +383,8 @@ describe("Enterprise Server (Idempotency, Rate Limiting, Webhooks, Outbox, OpenA
     );
     expect(deliverRes.status).toBe(200);
     expect(
-      ((await deliverRes.json()) as { fulfillment: { status: string } }).fulfillment
-        .status,
+      ((await deliverRes.json()) as { data: { fulfillment: { status: string } } }).data
+        .fulfillment.status,
     ).toBe("delivered");
 
     // Split fulfillment #2: create -> cancel -> verify fulfilledQuantity rolls back to 1
@@ -389,8 +394,8 @@ describe("Enterprise Server (Idempotency, Rate Limiting, Webhooks, Outbox, OpenA
       body: JSON.stringify({ items: [{ orderItemId: itemId, quantity: 1 }] }),
     });
     expect(f2Res.status).toBe(201);
-    const { fulfillment: f2 } = (await f2Res.json()) as {
-      fulfillment: { id: string };
+    const { data: { fulfillment: f2 } } = (await f2Res.json()) as {
+      data: { fulfillment: { id: string } };
     };
 
     const cancelF2Res = await kernel.app.request(
@@ -401,9 +406,11 @@ describe("Enterprise Server (Idempotency, Rate Limiting, Webhooks, Outbox, OpenA
       },
     );
     expect(cancelF2Res.status).toBe(200);
-    const cancelBody = (await cancelF2Res.json()) as {
-      order: { fulfillmentStatus: string; items: Array<{ fulfilledQuantity: number }> };
-      fulfillment: { status: string };
+    const { data: cancelBody } = (await cancelF2Res.json()) as {
+      data: {
+        order: { fulfillmentStatus: string; items: Array<{ fulfilledQuantity: number }> };
+        fulfillment: { status: string };
+      };
     };
     expect(cancelBody.fulfillment.status).toBe("canceled");
     expect(cancelBody.order.items[0]!.fulfilledQuantity).toBe(1);
@@ -421,8 +428,8 @@ describe("Enterprise Server (Idempotency, Rate Limiting, Webhooks, Outbox, OpenA
       headers: { "x-test-role": "super_admin" },
     });
     expect(eventsRes.status).toBe(200);
-    const eventsBody = (await eventsRes.json()) as {
-      events: Array<{ type: string }>;
+    const { data: eventsBody } = (await eventsRes.json()) as {
+      data: { events: Array<{ type: string }> };
     };
     const eventTypes = eventsBody.events.map((e) => e.type);
     expect(eventTypes).toContain("order.placed");
@@ -451,8 +458,8 @@ describe("Enterprise Server (Idempotency, Rate Limiting, Webhooks, Outbox, OpenA
       headers: { "x-test-role": "super_admin" },
     });
     expect(execRes.status).toBe(200);
-    const execBody = (await execRes.json()) as {
-      executions: Array<{ workflowName: string; status: string }>;
+    const { data: execBody } = (await execRes.json()) as {
+      data: { executions: Array<{ workflowName: string; status: string }> };
     };
     expect(
       execBody.executions.some(
@@ -496,8 +503,8 @@ describe("Enterprise Server (Idempotency, Rate Limiting, Webhooks, Outbox, OpenA
       }),
     });
     expect(hookRes.status).toBe(201);
-    const { webhook } = (await hookRes.json()) as {
-      webhook: { id: string; secret: string; redactedSecret: string };
+    const { data: { webhook } } = (await hookRes.json()) as {
+      data: { webhook: { id: string; secret: string; redactedSecret: string } };
     };
     expect(webhook.secret).toMatch(/^whsec_/);
 
@@ -505,8 +512,8 @@ describe("Enterprise Server (Idempotency, Rate Limiting, Webhooks, Outbox, OpenA
     const listHooksRes = await kernel.app.request("/admin/webhooks", {
       headers: { "x-test-role": "super_admin" },
     });
-    const listHooksBody = (await listHooksRes.json()) as {
-      webhooks: Array<Record<string, unknown>>;
+    const { data: listHooksBody } = (await listHooksRes.json()) as {
+      data: { webhooks: Array<Record<string, unknown>> };
     };
     expect(listHooksBody.webhooks[0]?.secret).toBeUndefined();
     expect(listHooksBody.webhooks[0]?.redactedSecret).toBe(webhook.redactedSecret);
@@ -523,7 +530,9 @@ describe("Enterprise Server (Idempotency, Rate Limiting, Webhooks, Outbox, OpenA
       headers: { "x-test-role": "super_admin" },
     });
     expect(flushRes.status).toBe(200);
-    const flushBody = (await flushRes.json()) as { delivered: number; failed: number };
+    const { data: flushBody } = (await flushRes.json()) as {
+      data: { delivered: number; failed: number };
+    };
     expect(flushBody.delivered).toBeGreaterThanOrEqual(1);
     expect(flushBody.failed).toBe(0);
 

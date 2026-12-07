@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import { respond } from "./response/index.js";
 import {
   moduleManifestSchema,
   type LoadedModuleSummary,
@@ -134,30 +135,27 @@ export function requireModulePermission(
     c: {
       get(key: "principal"): RbacPrincipal | null | undefined;
       json(data: unknown, status?: number): Response;
+      body?: (data: null, status?: number) => Response;
     },
     next: () => Promise<void>,
   ): Promise<Response | undefined> => {
     const principal = c.get("principal");
     if (!principal) {
-      return c.json(
-        {
-          error: "UNAUTHORIZED",
-          message: "Authentication required for admin endpoint",
-          requiredPermission: permission,
-        },
-        401,
-      );
+      return respond.error(c as unknown as Parameters<typeof respond.error>[0], {
+        status: 401,
+        code: "UNAUTHORIZED",
+        message: "Authentication required for admin endpoint.",
+        details: { requiredPermission: permission },
+      });
     }
 
     if (!rbac.hasPermission(principal, permission)) {
-      return c.json(
-        {
-          error: "FORBIDDEN",
-          message: `Missing required permission "${permission}"`,
-          requiredPermission: permission,
-        },
-        403,
-      );
+      return respond.error(c as unknown as Parameters<typeof respond.error>[0], {
+        status: 403,
+        code: "FORBIDDEN",
+        message: `Missing required permission "${permission}".`,
+        details: { requiredPermission: permission },
+      });
     }
 
     await next();

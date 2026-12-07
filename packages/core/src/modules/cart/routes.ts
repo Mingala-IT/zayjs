@@ -10,6 +10,7 @@ import {
   type ProviderRegistryLike,
   type WorkflowDefinition,
 } from "@zay/types";
+import { respond } from "../../http/response/index.js";
 import { parseJsonBody, ZayHttpError } from "../../http/utils.js";
 import type { ZayHonoEnv } from "../../rbac/middleware.js";
 import type { WorkflowEngine } from "../../workflow/engine.js";
@@ -39,7 +40,7 @@ export function createCartStoreRouter(
     const body = await parseJsonBody<Parameters<CartService["create"]>[0]>(c);
     try {
       const cart = await deps.cartService.create(body);
-      return c.json({ cart }, 201);
+      return respond.created(c, { cart });
     } catch (err) {
       if (err instanceof Error && err.name === "ZodError") throw err;
       throw new ZayHttpError(
@@ -53,21 +54,21 @@ export function createCartStoreRouter(
   router.get("/:id", async (c) => {
     const cart = await deps.cartService.retrieve(c.req.param("id"));
     if (!cart) throw new ZayHttpError(404, "NOT_FOUND", "Cart not found");
-    return c.json({ cart });
+    return respond.ok(c, { cart });
   });
 
   router.patch("/:id", async (c) => {
     const body = await parseJsonBody<Parameters<CartService["update"]>[1]>(c);
     const cart = await deps.cartService.update(c.req.param("id"), body);
     if (!cart) throw new ZayHttpError(404, "NOT_FOUND", "Cart not found");
-    return c.json({ cart });
+    return respond.ok(c, { cart });
   });
 
   router.post("/:id/line-items", async (c) => {
     const body = await parseJsonBody<Parameters<CartService["addLineItem"]>[1]>(c);
     try {
       const cart = await deps.cartService.addLineItem(c.req.param("id"), body);
-      return c.json({ cart }, 201);
+      return respond.created(c, { cart });
     } catch (err) {
       if (err instanceof Error && err.name === "ZodError") throw err;
       throw new ZayHttpError(
@@ -86,7 +87,7 @@ export function createCartStoreRouter(
       body,
     );
     if (!cart) throw new ZayHttpError(404, "NOT_FOUND", "Line item not found");
-    return c.json({ cart });
+    return respond.ok(c, { cart });
   });
 
   router.delete("/:id/line-items/:lineId", async (c) => {
@@ -95,7 +96,7 @@ export function createCartStoreRouter(
       c.req.param("lineId"),
     );
     if (!cart) throw new ZayHttpError(404, "NOT_FOUND", "Line item not found");
-    return c.json({ cart });
+    return respond.ok(c, { cart });
   });
 
   router.post("/:id/shipping-methods", async (c) => {
@@ -106,7 +107,7 @@ export function createCartStoreRouter(
     );
     try {
       const cart = await deps.cartService.addShippingMethod(c.req.param("id"), body);
-      return c.json({ cart }, 201);
+      return respond.created(c, { cart });
     } catch (err) {
       throw new ZayHttpError(
         400,
@@ -120,7 +121,7 @@ export function createCartStoreRouter(
     const body = await parseJsonBody<Parameters<CartService["applyPromoCode"]>[1]>(c);
     try {
       const cart = await deps.cartService.applyPromoCode(c.req.param("id"), body);
-      return c.json({ cart });
+      return respond.ok(c, { cart });
     } catch (err) {
       if (err instanceof Error && err.name === "ZodError") throw err;
       throw new ZayHttpError(
@@ -137,7 +138,7 @@ export function createCartStoreRouter(
       c.req.param("code"),
     );
     if (!cart) throw new ZayHttpError(404, "NOT_FOUND", "Cart not found");
-    return c.json({ cart });
+    return respond.ok(c, { cart });
   });
 
   router.post("/:id/payment-sessions", async (c) => {
@@ -178,14 +179,11 @@ export function createCartStoreRouter(
       collection.id,
     );
 
-    return c.json(
-      {
-        payment_collection: collection,
-        payment,
-        cart,
-      },
-      201,
-    );
+    return respond.created(c, {
+      payment_collection: collection,
+      payment,
+      cart,
+    });
   });
 
   router.post("/:id/complete", async (c) => {
@@ -199,39 +197,32 @@ export function createCartStoreRouter(
         cartId: c.req.param("id"),
         paymentProviderId: body.paymentProviderId,
       });
-      return c.json(
-        {
-          type: "order",
-          order: result.output.order,
-          payment_collection: result.output.paymentCollection,
-          reservation_ids: result.output.reservationIds,
-          workflow_run_id: result.runId,
-        },
-        201,
-      );
+      return respond.created(c, {
+        type: "order",
+        order: result.output.order,
+        payment_collection: result.output.paymentCollection,
+        reservation_ids: result.output.reservationIds,
+        workflow_run_id: result.runId,
+      });
     } catch (err) {
       if (err instanceof WorkflowExecutionError) {
         if (err.causeError instanceof InsufficientInventoryError) {
-          return c.json(
-            {
-              error: "INSUFFICIENT_INVENTORY",
-              message: err.causeError.message,
-              compensations: err.compensations,
-              requestId: c.get("requestId"),
-            },
-            409,
-          );
+          return respond.error(c, {
+            status: 409,
+            code: "INSUFFICIENT_INVENTORY",
+            message: err.causeError.message,
+            details: { compensations: err.compensations },
+          });
         }
-        return c.json(
-          {
-            error: "CHECKOUT_FAILED",
-            message: err.message,
+        return respond.error(c, {
+          status: 400,
+          code: "CHECKOUT_FAILED",
+          message: err.message,
+          details: {
             failedStep: err.failedStep,
             compensations: err.compensations,
-            requestId: c.get("requestId"),
           },
-          400,
-        );
+        });
       }
       throw err;
     }
@@ -280,7 +271,7 @@ export function createShippingOptionsStoreRouter(
           currencyCode: opt.currencyCode,
           estimatedDays: null,
         }));
-        return c.json({ shipping_options, count: shipping_options.length });
+        return respond.ok(c, { shipping_options, count: shipping_options.length });
       }
     }
 
@@ -308,7 +299,7 @@ export function createShippingOptionsStoreRouter(
       }),
     );
 
-    return c.json({ shipping_options, count: shipping_options.length });
+    return respond.ok(c, { shipping_options, count: shipping_options.length });
   });
 
   return router;

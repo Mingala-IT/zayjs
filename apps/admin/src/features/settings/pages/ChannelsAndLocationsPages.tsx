@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Link2, MapPin, Plus, ShoppingBag, Trash2 } from "lucide-react";
+import { Link2, MapPin, Plus, ShoppingBag, Trash2, Unlink } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { PermissionGate } from "@zay/admin-sdk";
@@ -48,8 +48,19 @@ export function SalesChannelsSettingsPage() {
     { q: debouncedProductSearch || undefined, limit: 20 },
     Boolean(linkChannel),
   );
-  const { createMutation, linkProductMutation, deleteMutation } =
-    useSalesChannelMutations();
+  const linkedProductsQuery = useProductsList(
+    { salesChannelId: linkChannel?.id, limit: 50 },
+    Boolean(linkChannel),
+  );
+  const {
+    createMutation,
+    linkProductMutation,
+    unlinkProductMutation,
+    deleteMutation,
+  } = useSalesChannelMutations();
+
+  const linkedProducts = linkedProductsQuery.data?.products ?? [];
+  const linkedProductIds = new Set(linkedProducts.map((p) => p.id));
 
   const form = useForm<SalesChannelFormValues>({
     resolver: zodResolver(salesChannelFormSchema),
@@ -75,8 +86,17 @@ export function SalesChannelsSettingsPage() {
       channelId: linkChannel.id,
       productId: selectedProductId,
     });
-    setLinkChannel(null);
     setSelectedProductId("");
+    setSelectedProductOption(null);
+    setProductSearch("");
+  }
+
+  async function onUnlink(productId: string) {
+    if (!linkChannel) return;
+    await unlinkProductMutation.mutateAsync({
+      channelId: linkChannel.id,
+      productId,
+    });
   }
 
   const columns: DataTableColumn<SalesChannelDTO>[] = [
@@ -120,10 +140,12 @@ export function SalesChannelsSettingsPage() {
               onClick={() => {
                 setLinkChannel(sc);
                 setSelectedProductId("");
+                setSelectedProductOption(null);
+                setProductSearch("");
               }}
             >
               <Link2 className="h-3.5 w-3.5" />
-              Link Product
+              Manage Products
             </Button>
             {!sc.isDefault && (
               <Button
@@ -218,47 +240,100 @@ export function SalesChannelsSettingsPage() {
       <Drawer
         open={Boolean(linkChannel)}
         onClose={() => setLinkChannel(null)}
-        title="Link Product to Sales Channel"
+        title="Manage Channel Products"
         description={linkChannel ? `Channel: ${linkChannel.name}` : undefined}
         footer={
-          <>
-            <Button variant="secondary" onClick={() => setLinkChannel(null)}>
-              Cancel
-            </Button>
+          <Button variant="secondary" onClick={() => setLinkChannel(null)}>
+            Done
+          </Button>
+        }
+      >
+        <div className="space-y-6">
+          <div className="space-y-3">
+            <Field label="Add Product to Channel">
+              <Combobox
+                aria-label="Add Product to Channel"
+                filterMode="server"
+                value={selectedProductId || null}
+                selectedOption={selectedProductOption}
+                loading={productsQuery.isFetching}
+                onInputValueChange={setProductSearch}
+                onValueChange={(nextId) => {
+                  setSelectedProductId(nextId ?? "");
+                  const matched = (productsQuery.data?.products ?? []).find(
+                    (p) => p.id === nextId,
+                  );
+                  setSelectedProductOption(
+                    matched ? { value: matched.id, label: matched.title } : null,
+                  );
+                }}
+                options={(productsQuery.data?.products ?? []).map((p) => {
+                  const alreadyLinked = linkedProductIds.has(p.id);
+                  return {
+                    value: p.id,
+                    label: alreadyLinked ? `${p.title} (already linked)` : p.title,
+                    disabled: alreadyLinked,
+                  };
+                })}
+                placeholder="Search products by title or SKU..."
+                emptyMessage="No matching products."
+              />
+            </Field>
             <Button
+              size="sm"
               disabled={!selectedProductId || linkProductMutation.isPending}
               onClick={() => void onLink()}
             >
+              <Link2 className="h-3.5 w-3.5" />
               {linkProductMutation.isPending ? "Linking..." : "Link Product"}
             </Button>
-          </>
-        }
-      >
-        <Field label="Select Product">
-          <Combobox
-            aria-label="Select Product"
-            filterMode="server"
-            value={selectedProductId || null}
-            selectedOption={selectedProductOption}
-            loading={productsQuery.isFetching}
-            onInputValueChange={setProductSearch}
-            onValueChange={(nextId) => {
-              setSelectedProductId(nextId ?? "");
-              const matched = (productsQuery.data?.products ?? []).find(
-                (p) => p.id === nextId,
-              );
-              setSelectedProductOption(
-                matched ? { value: matched.id, label: matched.title } : null,
-              );
-            }}
-            options={(productsQuery.data?.products ?? []).map((p) => ({
-              value: p.id,
-              label: p.title,
-            }))}
-            placeholder="Search products by title or SKU..."
-            emptyMessage="No matching products."
-          />
-        </Field>
+          </div>
+
+          <div className="space-y-2 border-t border-slate-100 pt-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Linked Products ({linkedProductsQuery.data?.count ?? linkedProducts.length})
+              </h3>
+            </div>
+            {linkedProductsQuery.isLoading ? (
+              <p className="text-xs text-slate-400">Loading linked products...</p>
+            ) : linkedProducts.length === 0 ? (
+              <p className="rounded-xl bg-slate-50 px-3 py-4 text-center text-xs text-slate-400">
+                No products linked to this sales channel yet.
+              </p>
+            ) : (
+              <ul className="divide-y divide-slate-100 rounded-xl border border-slate-100">
+                {linkedProducts.map((product) => (
+                  <li
+                    key={product.id}
+                    className="flex items-center justify-between gap-2 px-3 py-2.5 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-medium text-slate-900">
+                        {product.title}
+                      </p>
+                      <p className="font-mono text-[11px] text-slate-400">
+                        {product.handle}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <StatusBadge status={product.status} />
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={unlinkProductMutation.isPending}
+                        onClick={() => void onUnlink(product.id)}
+                      >
+                        <Unlink className="h-3.5 w-3.5 text-rose-500" />
+                        Unlink
+                      </Button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
       </Drawer>
     </div>
   );

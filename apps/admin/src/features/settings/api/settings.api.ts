@@ -97,6 +97,13 @@ export const settingsApi = {
     });
   },
 
+  unlinkProductFromChannel(channelId: string, productId: string) {
+    return adminFetch(`/admin/sales-channels/${channelId}/products`, {
+      method: "POST",
+      body: JSON.stringify({ remove: [productId] }),
+    });
+  },
+
   listLocations() {
     return adminFetch<{ stock_locations: StockLocationDTO[] }>("/admin/stock-locations");
   },

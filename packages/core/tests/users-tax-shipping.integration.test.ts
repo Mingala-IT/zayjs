@@ -31,8 +31,10 @@ describe("Operations (Staff Invites, Tax Regions, Shipping Zones)", () => {
       }),
     });
     expect(invRes.status).toBe(201);
-    const { invite } = (await invRes.json()) as {
-      invite: { id: string; token: string; roleId: string };
+    const {
+      data: { invite },
+    } = (await invRes.json()) as {
+      data: { invite: { id: string; token: string; roleId: string } };
     };
     expect(invite.token).toMatch(/^inv_/);
 
@@ -71,7 +73,7 @@ describe("Operations (Staff Invites, Tax Regions, Shipping Zones)", () => {
       body: JSON.stringify({ roleIds: ["store_manager", "fulfillment_staff"] }),
     });
     expect(roleRes.status).toBe(200);
-    const updated = (await roleRes.json()) as { user: { roles: string[] } };
+    const { data: updated } = (await roleRes.json()) as { data: { user: { roles: string[] } } };
     expect(updated.user.roles).toEqual(["store_manager", "fulfillment_staff"]);
   });
 
@@ -91,7 +93,9 @@ describe("Operations (Staff Invites, Tax Regions, Shipping Zones)", () => {
       }),
     });
     expect(regRes.status).toBe(201);
-    const { tax_region } = (await regRes.json()) as { tax_region: { id: string } };
+    const {
+      data: { tax_region },
+    } = (await regRes.json()) as { data: { tax_region: { id: string } } };
 
     // Add 0% zero-rated override for a specific product
     const rateRes = await kernel.app.request(
@@ -144,8 +148,10 @@ describe("Operations (Staff Invites, Tax Regions, Shipping Zones)", () => {
       body: JSON.stringify({ name: "Yangon Hub", type: "shipping" }),
     });
     expect(fsetRes.status).toBe(201);
-    const { fulfillment_set } = (await fsetRes.json()) as {
-      fulfillment_set: { id: string };
+    const {
+      data: { fulfillment_set },
+    } = (await fsetRes.json()) as {
+      data: { fulfillment_set: { id: string } };
     };
 
     const zoneRes = await kernel.app.request(
@@ -160,8 +166,10 @@ describe("Operations (Staff Invites, Tax Regions, Shipping Zones)", () => {
       },
     );
     expect(zoneRes.status).toBe(201);
-    const { service_zone } = (await zoneRes.json()) as {
-      service_zone: { id: string };
+    const {
+      data: { service_zone },
+    } = (await zoneRes.json()) as {
+      data: { service_zone: { id: string } };
     };
 
     const optRes = await kernel.app.request("/admin/shipping-options", {
@@ -180,8 +188,8 @@ describe("Operations (Staff Invites, Tax Regions, Shipping Zones)", () => {
       `/store/shipping-options?region_id=${region.id}`,
     );
     expect(storeQuoteRes.status).toBe(200);
-    const quoteBody = (await storeQuoteRes.json()) as {
-      shipping_options: Array<{ name: string; amount: number; currencyCode: string }>;
+    const { data: quoteBody } = (await storeQuoteRes.json()) as {
+      data: { shipping_options: Array<{ name: string; amount: number; currencyCode: string }> };
     };
     expect(quoteBody.shipping_options).toHaveLength(1);
     expect(quoteBody.shipping_options[0]?.name).toBe("Same-Day Yangon Express");

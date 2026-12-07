@@ -110,6 +110,19 @@ export function useSalesChannelMutations() {
       }),
   });
 
+  const unlinkProductMutation = useMutation({
+    mutationFn: (vars: { channelId: string; productId: string }) =>
+      settingsApi.unlinkProductFromChannel(vars.channelId, vars.productId),
+    onSuccess: () => {
+      toast.success("Product unlinked from sales channel successfully.");
+      void queryClient.invalidateQueries({ queryKey: queryKeys.products.all() });
+    },
+    onError: (err) =>
+      toast.error("Unable to unlink product from sales channel.", {
+        description: getErrorMessage(err),
+      }),
+  });
+
   const deleteMutation = useMutation({
     mutationFn: settingsApi.deleteSalesChannel,
     onSuccess: () => {
@@ -124,7 +137,7 @@ export function useSalesChannelMutations() {
       }),
   });
 
-  return { createMutation, linkProductMutation, deleteMutation };
+  return { createMutation, linkProductMutation, unlinkProductMutation, deleteMutation };
 }
 
 export function useStockLocationsList() {

@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { z, ZodError } from "zod";
 import type { RbacServiceLike } from "@zay/types";
+import { respond } from "../../http/response/index.js";
 import { applyPagination, parsePagination } from "../../http/utils.js";
 import { requirePermission, type ZayHonoEnv } from "../../rbac/middleware.js";
 import type { CustomerService } from "./service.js";
@@ -23,7 +24,7 @@ export function createCustomerAdminRouter(
       pagination,
       (cus) => `${cus.email} ${cus.firstName ?? ""} ${cus.lastName ?? ""}`,
     );
-    return c.json({
+    return respond.ok(c, {
       customers: page.items,
       count: page.count,
       limit: page.limit,
@@ -33,17 +34,17 @@ export function createCustomerAdminRouter(
 
   router.get("/groups", requirePermission(rbac, "customers:read"), async (c) => {
     const customer_groups = await customerService.listGroups();
-    return c.json({ customer_groups, count: customer_groups.length });
+    return respond.ok(c, { customer_groups, count: customer_groups.length });
   });
 
   router.post("/groups", requirePermission(rbac, "customers:write"), async (c) => {
     try {
       const body = await c.req.json();
       const customer_group = await customerService.createGroup(body);
-      return c.json({ customer_group }, 201);
+      return respond.created(c, { customer_group });
     } catch (err) {
       if (err instanceof ZodError) {
-        return c.json({ error: "VALIDATION_ERROR", issues: err.issues }, 400);
+        return respond.error(c, err);
       }
       throw err;
     }
@@ -58,26 +59,30 @@ export function createCustomerAdminRouter(
       for (const cusId of add) {
         await customerService.addCustomerToGroup(cusId, groupId);
       }
-      return c.json({ groupId, added: add.length });
+      return respond.ok(c, { groupId, added: add.length });
     },
   );
 
   router.get("/:id", requirePermission(rbac, "customers:read"), async (c) => {
     const customer = await customerService.retrieve(c.req.param("id"));
     if (!customer) {
-      return c.json({ error: "NOT_FOUND", message: "Customer not found" }, 404);
+      return respond.error(c, {
+        status: 404,
+        code: "NOT_FOUND",
+        message: "Customer not found",
+      });
     }
-    return c.json({ customer });
+    return respond.ok(c, { customer });
   });
 
   router.post("/", requirePermission(rbac, "customers:write"), async (c) => {
     try {
       const body = await c.req.json();
       const customer = await customerService.create(body);
-      return c.json({ customer }, 201);
+      return respond.created(c, { customer });
     } catch (err) {
       if (err instanceof ZodError) {
-        return c.json({ error: "VALIDATION_ERROR", issues: err.issues }, 400);
+        return respond.error(c, err);
       }
       throw err;
     }
@@ -88,12 +93,16 @@ export function createCustomerAdminRouter(
       const body = await c.req.json();
       const customer = await customerService.update(c.req.param("id"), body);
       if (!customer) {
-        return c.json({ error: "NOT_FOUND", message: "Customer not found" }, 404);
+        return respond.error(c, {
+        status: 404,
+        code: "NOT_FOUND",
+        message: "Customer not found",
+      });
       }
-      return c.json({ customer });
+      return respond.ok(c, { customer });
     } catch (err) {
       if (err instanceof ZodError) {
-        return c.json({ error: "VALIDATION_ERROR", issues: err.issues }, 400);
+        return respond.error(c, err);
       }
       throw err;
     }
@@ -103,10 +112,10 @@ export function createCustomerAdminRouter(
     try {
       const body = await c.req.json();
       const address = await customerService.addAddress(c.req.param("id"), body);
-      return c.json({ address }, 201);
+      return respond.created(c, { address });
     } catch (err) {
       if (err instanceof ZodError) {
-        return c.json({ error: "VALIDATION_ERROR", issues: err.issues }, 400);
+        return respond.error(c, err);
       }
       throw err;
     }
@@ -115,9 +124,13 @@ export function createCustomerAdminRouter(
   router.delete("/:id", requirePermission(rbac, "customers:write"), async (c) => {
     const deleted = await customerService.delete(c.req.param("id"));
     if (!deleted) {
-      return c.json({ error: "NOT_FOUND", message: "Customer not found" }, 404);
+      return respond.error(c, {
+        status: 404,
+        code: "NOT_FOUND",
+        message: "Customer not found",
+      });
     }
-    return c.json({ id: c.req.param("id"), deleted: true });
+    return respond.ok(c, { id: c.req.param("id"), deleted: true });
   });
 
   return router;
@@ -131,25 +144,33 @@ export function createCustomerStoreRouter(
   router.get("/me", async (c) => {
     const authUser = c.get("authUser");
     if (!authUser) {
-      return c.json({ error: "UNAUTHORIZED", message: "Sign in required" }, 401);
+      return respond.error(c, {
+        status: 401,
+        code: "UNAUTHORIZED",
+        message: "Sign in required",
+      });
     }
     const customer = await customerService.ensureCustomerForAuthUser(authUser);
-    return c.json({ customer });
+    return respond.ok(c, { customer });
   });
 
   router.patch("/me", async (c) => {
     const authUser = c.get("authUser");
     if (!authUser) {
-      return c.json({ error: "UNAUTHORIZED", message: "Sign in required" }, 401);
+      return respond.error(c, {
+        status: 401,
+        code: "UNAUTHORIZED",
+        message: "Sign in required",
+      });
     }
     try {
       const customer = await customerService.ensureCustomerForAuthUser(authUser);
       const body = await c.req.json();
       const updated = await customerService.update(customer.id, body);
-      return c.json({ customer: updated });
+      return respond.ok(c, { customer: updated });
     } catch (err) {
       if (err instanceof ZodError) {
-        return c.json({ error: "VALIDATION_ERROR", issues: err.issues }, 400);
+        return respond.error(c, err);
       }
       throw err;
     }
@@ -158,16 +179,20 @@ export function createCustomerStoreRouter(
   router.post("/me/addresses", async (c) => {
     const authUser = c.get("authUser");
     if (!authUser) {
-      return c.json({ error: "UNAUTHORIZED", message: "Sign in required" }, 401);
+      return respond.error(c, {
+        status: 401,
+        code: "UNAUTHORIZED",
+        message: "Sign in required",
+      });
     }
     try {
       const customer = await customerService.ensureCustomerForAuthUser(authUser);
       const body = await c.req.json();
       const address = await customerService.addAddress(customer.id, body);
-      return c.json({ address }, 201);
+      return respond.created(c, { address });
     } catch (err) {
       if (err instanceof ZodError) {
-        return c.json({ error: "VALIDATION_ERROR", issues: err.issues }, 400);
+        return respond.error(c, err);
       }
       throw err;
     }
@@ -176,7 +201,11 @@ export function createCustomerStoreRouter(
   router.patch("/me/addresses/:addressId", async (c) => {
     const authUser = c.get("authUser");
     if (!authUser) {
-      return c.json({ error: "UNAUTHORIZED", message: "Sign in required" }, 401);
+      return respond.error(c, {
+        status: 401,
+        code: "UNAUTHORIZED",
+        message: "Sign in required",
+      });
     }
     try {
       const customer = await customerService.ensureCustomerForAuthUser(authUser);
@@ -187,12 +216,16 @@ export function createCustomerStoreRouter(
         body,
       );
       if (!address) {
-        return c.json({ error: "NOT_FOUND", message: "Address not found" }, 404);
+        return respond.error(c, {
+          status: 404,
+          code: "NOT_FOUND",
+          message: "Address not found",
+        });
       }
-      return c.json({ address });
+      return respond.ok(c, { address });
     } catch (err) {
       if (err instanceof ZodError) {
-        return c.json({ error: "VALIDATION_ERROR", issues: err.issues }, 400);
+        return respond.error(c, err);
       }
       throw err;
     }
@@ -201,7 +234,11 @@ export function createCustomerStoreRouter(
   router.delete("/me/addresses/:addressId", async (c) => {
     const authUser = c.get("authUser");
     if (!authUser) {
-      return c.json({ error: "UNAUTHORIZED", message: "Sign in required" }, 401);
+      return respond.error(c, {
+        status: 401,
+        code: "UNAUTHORIZED",
+        message: "Sign in required",
+      });
     }
     const customer = await customerService.ensureCustomerForAuthUser(authUser);
     const deleted = await customerService.deleteAddress(
@@ -209,9 +246,13 @@ export function createCustomerStoreRouter(
       c.req.param("addressId"),
     );
     if (!deleted) {
-      return c.json({ error: "NOT_FOUND", message: "Address not found" }, 404);
+      return respond.error(c, {
+          status: 404,
+          code: "NOT_FOUND",
+          message: "Address not found",
+        });
     }
-    return c.json({ id: c.req.param("addressId"), deleted: true });
+    return respond.ok(c, { id: c.req.param("addressId"), deleted: true });
   });
 
   return router;

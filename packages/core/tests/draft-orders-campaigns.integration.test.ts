@@ -35,7 +35,9 @@ describe("Catalog Extensions, Campaigns, Draft Orders & Order Edits", () => {
       body: JSON.stringify({ value: "Organic" }),
     });
     expect(tagRes.status).toBe(201);
-    const { product_tag } = (await tagRes.json()) as { product_tag: { id: string } };
+    const { data: { product_tag } } = (await tagRes.json()) as {
+      data: { product_tag: { id: string } };
+    };
 
     // CSV Import -> Export roundtrip
     const csvRes = await kernel.app.request("/admin/products/import/csv", {
@@ -50,9 +52,11 @@ describe("Catalog Extensions, Campaigns, Draft Orders & Order Edits", () => {
       }),
     });
     expect(csvRes.status).toBe(201);
-    const csvBody = (await csvRes.json()) as {
-      importedCount: number;
-      productIds: string[];
+    const { data: csvBody } = (await csvRes.json()) as {
+      data: {
+        importedCount: number;
+        productIds: string[];
+      };
     };
     expect(csvBody.importedCount).toBe(1);
     const productId = csvBody.productIds[0]!;
@@ -150,8 +154,8 @@ describe("Catalog Extensions, Campaigns, Draft Orders & Order Edits", () => {
       }),
     });
     expect(draftRes.status).toBe(201);
-    const { draft_order } = (await draftRes.json()) as {
-      draft_order: { id: string; total: number };
+    const { data: { draft_order } } = (await draftRes.json()) as {
+      data: { draft_order: { id: string; total: number } };
     };
     expect(draft_order.total).toBe(12500);
 
@@ -163,9 +167,11 @@ describe("Catalog Extensions, Campaigns, Draft Orders & Order Edits", () => {
       },
     );
     expect(convertRes.status).toBe(201);
-    const converted = (await convertRes.json()) as {
-      draft_order: { status: string; orderId: string };
-      order: { id: string; total: number };
+    const { data: converted } = (await convertRes.json()) as {
+      data: {
+        draft_order: { status: string; orderId: string };
+        order: { id: string; total: number };
+      };
     };
     expect(converted.draft_order.status).toBe("completed");
     expect(converted.draft_order.orderId).toBe(converted.order.id);
@@ -184,8 +190,8 @@ describe("Catalog Extensions, Campaigns, Draft Orders & Order Edits", () => {
       },
     );
     expect(editRes.status).toBe(201);
-    const editBody = (await editRes.json()) as {
-      order_change: { status: string; differenceAmount: number };
+    const { data: editBody } = (await editRes.json()) as {
+      data: { order_change: { status: string; differenceAmount: number } };
     };
     expect(editBody.order_change.status).toBe("confirmed");
     expect(editBody.order_change.differenceAmount).toBe(500);

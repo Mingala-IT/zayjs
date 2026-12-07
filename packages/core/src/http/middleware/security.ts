@@ -1,5 +1,6 @@
 import type { MiddlewareHandler } from "hono";
 import type { ZayHonoEnv } from "../../rbac/middleware.js";
+import { respond } from "../response/index.js";
 
 export const securityHeadersMiddleware: MiddlewareHandler<ZayHonoEnv> = async (
   c,
@@ -20,14 +21,11 @@ export function bodyLimitMiddleware(
     if (contentLength) {
       const bytes = Number(contentLength);
       if (Number.isFinite(bytes) && bytes > maxBytes) {
-        return c.json(
-          {
-            error: "PAYLOAD_TOO_LARGE",
-            message: `Request body exceeds maximum size of ${maxBytes} bytes`,
-            requestId: c.get("requestId"),
-          },
-          413,
-        );
+        return respond.error(c, {
+          status: 413,
+          code: "PAYLOAD_TOO_LARGE",
+          message: `Request body exceeds maximum size of ${maxBytes} bytes.`,
+        });
       }
     }
     await next();

@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { ZodError } from "zod";
 import type { RbacServiceLike } from "@zay/types";
+import { respond } from "../../http/response/index.js";
 import { requirePermission, type ZayHonoEnv } from "../../rbac/middleware.js";
 import type { PricingService } from "./service.js";
 
@@ -12,25 +13,29 @@ export function createPriceListAdminRouter(
 
   router.get("/", requirePermission(rbac, "products:read"), async (c) => {
     const price_lists = await pricingService.listPriceLists();
-    return c.json({ price_lists, count: price_lists.length });
+    return respond.ok(c, { price_lists, count: price_lists.length });
   });
 
   router.get("/:id", requirePermission(rbac, "products:read"), async (c) => {
     const price_list = await pricingService.retrievePriceList(c.req.param("id"));
     if (!price_list) {
-      return c.json({ error: "NOT_FOUND", message: "Price list not found" }, 404);
+      return respond.error(c, {
+        status: 404,
+        code: "NOT_FOUND",
+        message: "Price list not found",
+      });
     }
-    return c.json({ price_list });
+    return respond.ok(c, { price_list });
   });
 
   router.post("/", requirePermission(rbac, "products:write"), async (c) => {
     try {
       const body = await c.req.json();
       const price_list = await pricingService.createPriceList(body);
-      return c.json({ price_list }, 201);
+      return respond.created(c, { price_list });
     } catch (err) {
       if (err instanceof ZodError) {
-        return c.json({ error: "VALIDATION_ERROR", issues: err.issues }, 400);
+        return respond.error(c, err);
       }
       throw err;
     }
@@ -41,12 +46,16 @@ export function createPriceListAdminRouter(
       const body = await c.req.json();
       const price_list = await pricingService.updatePriceList(c.req.param("id"), body);
       if (!price_list) {
-        return c.json({ error: "NOT_FOUND", message: "Price list not found" }, 404);
+        return respond.error(c, {
+        status: 404,
+        code: "NOT_FOUND",
+        message: "Price list not found",
+      });
       }
-      return c.json({ price_list });
+      return respond.ok(c, { price_list });
     } catch (err) {
       if (err instanceof ZodError) {
-        return c.json({ error: "VALIDATION_ERROR", issues: err.issues }, 400);
+        return respond.error(c, err);
       }
       throw err;
     }
@@ -61,17 +70,25 @@ export function createPriceListAdminRouter(
       body.prices ?? [],
     );
     if (!price_list) {
-      return c.json({ error: "NOT_FOUND", message: "Price list not found" }, 404);
+      return respond.error(c, {
+        status: 404,
+        code: "NOT_FOUND",
+        message: "Price list not found",
+      });
     }
-    return c.json({ price_list }, 201);
+    return respond.created(c, { price_list });
   });
 
   router.delete("/:id", requirePermission(rbac, "products:write"), async (c) => {
     const deleted = await pricingService.deletePriceList(c.req.param("id"));
     if (!deleted) {
-      return c.json({ error: "NOT_FOUND", message: "Price list not found" }, 404);
+      return respond.error(c, {
+        status: 404,
+        code: "NOT_FOUND",
+        message: "Price list not found",
+      });
     }
-    return c.json({ id: c.req.param("id"), deleted: true });
+    return respond.ok(c, { id: c.req.param("id"), deleted: true });
   });
 
   return router;

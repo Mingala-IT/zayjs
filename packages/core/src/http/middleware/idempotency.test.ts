@@ -60,7 +60,9 @@ describe("createIdempotencyMiddleware", () => {
     });
 
     expect(res.status).toBe(400);
-    await expect(res.json()).resolves.toMatchObject({ error: "INVALID_IDEMPOTENCY_KEY" });
+    await expect(res.json()).resolves.toMatchObject({
+      error: { code: "INVALID_IDEMPOTENCY_KEY" },
+    });
     expect(repo.acquire).not.toHaveBeenCalled();
   });
 
@@ -74,7 +76,9 @@ describe("createIdempotencyMiddleware", () => {
       body: JSON.stringify({ amount: 100 }),
     });
     expect(resMismatch.status).toBe(409);
-    await expect(resMismatch.json()).resolves.toMatchObject({ error: "IDEMPOTENCY_KEY_MISMATCH" });
+    await expect(resMismatch.json()).resolves.toMatchObject({
+      error: { code: "IDEMPOTENCY_KEY_MISMATCH" },
+    });
 
     const repoInFlight = makeRepo({
       acquire: vi.fn().mockResolvedValue({ state: "in_progress", record: STUB_IDEMPOTENCY_RECORD }),
@@ -85,7 +89,9 @@ describe("createIdempotencyMiddleware", () => {
       body: "{}",
     });
     expect(resInFlight.status).toBe(409);
-    await expect(resInFlight.json()).resolves.toMatchObject({ error: "IDEMPOTENCY_IN_PROGRESS" });
+    await expect(resInFlight.json()).resolves.toMatchObject({
+      error: { code: "IDEMPOTENCY_IN_PROGRESS" },
+    });
   });
 
   it("replays stored response with X-Idempotency-Replayed header without re-running handler", async () => {

@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { z, ZodError } from "zod";
 import { productSalesChannelLink, type LinkRegistry } from "@zay/db";
 import type { RbacServiceLike } from "@zay/types";
+import { respond } from "../../http/response/index.js";
 import { requirePermission, type ZayHonoEnv } from "../../rbac/middleware.js";
 import type { SalesChannelService } from "./service.js";
 
@@ -19,25 +20,29 @@ export function createSalesChannelAdminRouter(
 
   router.get("/", requirePermission(rbac, "products:read"), async (c) => {
     const sales_channels = await salesChannelService.list();
-    return c.json({ sales_channels, count: sales_channels.length });
+    return respond.ok(c, { sales_channels, count: sales_channels.length });
   });
 
   router.get("/:id", requirePermission(rbac, "products:read"), async (c) => {
     const sales_channel = await salesChannelService.retrieve(c.req.param("id"));
     if (!sales_channel) {
-      return c.json({ error: "NOT_FOUND", message: "Sales channel not found" }, 404);
+      return respond.error(c, {
+        status: 404,
+        code: "NOT_FOUND",
+        message: "Sales channel not found",
+      });
     }
-    return c.json({ sales_channel });
+    return respond.ok(c, { sales_channel });
   });
 
   router.post("/", requirePermission(rbac, "products:write"), async (c) => {
     try {
       const body = await c.req.json();
       const sales_channel = await salesChannelService.create(body);
-      return c.json({ sales_channel }, 201);
+      return respond.created(c, { sales_channel });
     } catch (err) {
       if (err instanceof ZodError) {
-        return c.json({ error: "VALIDATION_ERROR", issues: err.issues }, 400);
+        return respond.error(c, err);
       }
       throw err;
     }
@@ -48,12 +53,16 @@ export function createSalesChannelAdminRouter(
       const body = await c.req.json();
       const sales_channel = await salesChannelService.update(c.req.param("id"), body);
       if (!sales_channel) {
-        return c.json({ error: "NOT_FOUND", message: "Sales channel not found" }, 404);
+        return respond.error(c, {
+        status: 404,
+        code: "NOT_FOUND",
+        message: "Sales channel not found",
+      });
       }
-      return c.json({ sales_channel });
+      return respond.ok(c, { sales_channel });
     } catch (err) {
       if (err instanceof ZodError) {
-        return c.json({ error: "VALIDATION_ERROR", issues: err.issues }, 400);
+        return respond.error(c, err);
       }
       throw err;
     }
@@ -64,7 +73,11 @@ export function createSalesChannelAdminRouter(
       const channelId = c.req.param("id");
       const channel = await salesChannelService.retrieve(channelId);
       if (!channel) {
-        return c.json({ error: "NOT_FOUND", message: "Sales channel not found" }, 404);
+        return respond.error(c, {
+        status: 404,
+        code: "NOT_FOUND",
+        message: "Sales channel not found",
+      });
       }
 
       const body = batchProductsSchema.parse(await c.req.json());
@@ -75,14 +88,14 @@ export function createSalesChannelAdminRouter(
         await linkRegistry.dismissLink(productSalesChannelLink, productId, channelId);
       }
 
-      return c.json({
+      return respond.ok(c, {
         sales_channel: channel,
         added: body.add.length,
         removed: body.remove.length,
       });
     } catch (err) {
       if (err instanceof ZodError) {
-        return c.json({ error: "VALIDATION_ERROR", issues: err.issues }, 400);
+        return respond.error(c, err);
       }
       throw err;
     }
@@ -91,9 +104,13 @@ export function createSalesChannelAdminRouter(
   router.delete("/:id", requirePermission(rbac, "products:write"), async (c) => {
     const deleted = await salesChannelService.delete(c.req.param("id"));
     if (!deleted) {
-      return c.json({ error: "NOT_FOUND", message: "Sales channel not found" }, 404);
+      return respond.error(c, {
+        status: 404,
+        code: "NOT_FOUND",
+        message: "Sales channel not found",
+      });
     }
-    return c.json({ id: c.req.param("id"), deleted: true });
+    return respond.ok(c, { id: c.req.param("id"), deleted: true });
   });
 
   return router;

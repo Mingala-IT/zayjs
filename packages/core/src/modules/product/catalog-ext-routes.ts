@@ -12,6 +12,7 @@ import {
   type RbacServiceLike,
   type WorkflowDefinition,
 } from "@zay/types";
+import { respond } from "../../http/response/index.js";
 import { parseJsonBody, ZayHttpError } from "../../http/utils.js";
 import { requirePermission, type ZayHonoEnv } from "../../rbac/middleware.js";
 import type { WorkflowEngine } from "../../workflow/engine.js";
@@ -47,20 +48,20 @@ export function createProductTypesAdminRouter(
 
   router.get("/", requirePermission(rbac, "products:read"), async (c) => {
     const product_types = await repo.listTypes();
-    return c.json({ product_types, count: product_types.length });
+    return respond.ok(c, { product_types, count: product_types.length });
   });
 
   router.post("/", requirePermission(rbac, "products:write"), async (c) => {
     const body = await parseJsonBody(c, createProductTypeSchema);
     const product_type = await repo.createType(body);
-    return c.json({ product_type }, 201);
+    return respond.created(c, { product_type });
   });
 
   router.delete("/:id", requirePermission(rbac, "products:write"), async (c) => {
     const id = c.req.param("id");
     const deleted = await repo.deleteType(id);
     if (!deleted) throw new ZayHttpError(404, "NOT_FOUND", "Product type not found");
-    return c.json({ id, deleted: true });
+    return respond.ok(c, { id, deleted: true });
   });
 
   return router;
@@ -74,20 +75,20 @@ export function createProductTagsAdminRouter(
 
   router.get("/", requirePermission(rbac, "products:read"), async (c) => {
     const product_tags = await repo.listTags();
-    return c.json({ product_tags, count: product_tags.length });
+    return respond.ok(c, { product_tags, count: product_tags.length });
   });
 
   router.post("/", requirePermission(rbac, "products:write"), async (c) => {
     const body = await parseJsonBody(c, createProductTagSchema);
     const product_tag = await repo.createTag(body);
-    return c.json({ product_tag }, 201);
+    return respond.created(c, { product_tag });
   });
 
   router.delete("/:id", requirePermission(rbac, "products:write"), async (c) => {
     const id = c.req.param("id");
     const deleted = await repo.deleteTag(id);
     if (!deleted) throw new ZayHttpError(404, "NOT_FOUND", "Product tag not found");
-    return c.json({ id, deleted: true });
+    return respond.ok(c, { id, deleted: true });
   });
 
   return router;
@@ -205,22 +206,23 @@ export function createProductExtensionsRouter(deps: {
       }
     }
 
-    return c.json(
-      { importedCount: created.length, productIds: created, errors },
-      201,
-    );
+    return respond.created(c, {
+      importedCount: created.length,
+      productIds: created,
+      errors,
+    });
   });
 
   // Multi-image gallery
   router.get("/:id/images", requirePermission(deps.rbac, "products:read"), async (c) => {
     const images = await deps.catalogExtRepo.listImages(c.req.param("id"));
-    return c.json({ images, count: images.length });
+    return respond.ok(c, { images, count: images.length });
   });
 
   router.post("/:id/images", requirePermission(deps.rbac, "products:write"), async (c) => {
     const body = await parseJsonBody(c, addProductImageSchema);
     const image = await deps.catalogExtRepo.addImage(c.req.param("id"), body);
-    return c.json({ image }, 201);
+    return respond.created(c, { image });
   });
 
   router.delete(
@@ -230,20 +232,20 @@ export function createProductExtensionsRouter(deps: {
       const imageId = c.req.param("imageId");
       const deleted = await deps.catalogExtRepo.deleteImage(imageId);
       if (!deleted) throw new ZayHttpError(404, "NOT_FOUND", "Image not found");
-      return c.json({ id: imageId, deleted: true });
+      return respond.ok(c, { id: imageId, deleted: true });
     },
   );
 
   // Product tags assignment
   router.get("/:id/tags", requirePermission(deps.rbac, "products:read"), async (c) => {
     const tags = await deps.catalogExtRepo.listProductTags(c.req.param("id"));
-    return c.json({ tags, count: tags.length });
+    return respond.ok(c, { tags, count: tags.length });
   });
 
   router.put("/:id/tags", requirePermission(deps.rbac, "products:write"), async (c) => {
     const body = await parseJsonBody(c, setTagsSchema);
     const tags = await deps.catalogExtRepo.setProductTags(c.req.param("id"), body.tagIds);
-    return c.json({ tags });
+    return respond.ok(c, { tags });
   });
 
   // Variant <-> Inventory Item linking
@@ -257,7 +259,7 @@ export function createProductExtensionsRouter(deps: {
         "inventory_item",
         [variantId],
       );
-      return c.json({ inventoryItemIds: map.get(variantId) ?? [] });
+      return respond.ok(c, { inventoryItemIds: map.get(variantId) ?? [] });
     },
   );
 
@@ -272,7 +274,11 @@ export function createProductExtensionsRouter(deps: {
         variantId,
         body.inventoryItemId,
       );
-      return c.json({ variantId, inventoryItemId: body.inventoryItemId, linked: true }, 201);
+      return respond.created(c, {
+        variantId,
+        inventoryItemId: body.inventoryItemId,
+        linked: true,
+      });
     },
   );
 

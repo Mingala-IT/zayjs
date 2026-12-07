@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { z, ZodError } from "zod";
 import { salesChannelStockLocationLink, type LinkRegistry } from "@zay/db";
 import type { RbacServiceLike } from "@zay/types";
+import { respond } from "../../http/response/index.js";
 import { requirePermission, type ZayHonoEnv } from "../../rbac/middleware.js";
 import type { StockLocationService } from "./service.js";
 
@@ -27,25 +28,29 @@ export function createStockLocationAdminRouter(
 
   router.get("/", requirePermission(rbac, "inventory:read"), async (c) => {
     const stock_locations = await stockLocationService.list();
-    return c.json({ stock_locations, count: stock_locations.length });
+    return respond.ok(c, { stock_locations, count: stock_locations.length });
   });
 
   router.get("/:id", requirePermission(rbac, "inventory:read"), async (c) => {
     const stock_location = await stockLocationService.retrieve(c.req.param("id"));
     if (!stock_location) {
-      return c.json({ error: "NOT_FOUND", message: "Stock location not found" }, 404);
+      return respond.error(c, {
+        status: 404,
+        code: "NOT_FOUND",
+        message: "Stock location not found",
+      });
     }
-    return c.json({ stock_location });
+    return respond.ok(c, { stock_location });
   });
 
   router.post("/", requirePermission(rbac, "inventory:write"), async (c) => {
     try {
       const body = await c.req.json();
       const stock_location = await stockLocationService.create(body);
-      return c.json({ stock_location }, 201);
+      return respond.created(c, { stock_location });
     } catch (err) {
       if (err instanceof ZodError) {
-        return c.json({ error: "VALIDATION_ERROR", issues: err.issues }, 400);
+        return respond.error(c, err);
       }
       throw err;
     }
@@ -56,12 +61,16 @@ export function createStockLocationAdminRouter(
       const body = await c.req.json();
       const stock_location = await stockLocationService.update(c.req.param("id"), body);
       if (!stock_location) {
-        return c.json({ error: "NOT_FOUND", message: "Stock location not found" }, 404);
+        return respond.error(c, {
+        status: 404,
+        code: "NOT_FOUND",
+        message: "Stock location not found",
+      });
       }
-      return c.json({ stock_location });
+      return respond.ok(c, { stock_location });
     } catch (err) {
       if (err instanceof ZodError) {
-        return c.json({ error: "VALIDATION_ERROR", issues: err.issues }, 400);
+        return respond.error(c, err);
       }
       throw err;
     }
@@ -75,7 +84,11 @@ export function createStockLocationAdminRouter(
         const locationId = c.req.param("id");
         const location = await stockLocationService.retrieve(locationId);
         if (!location) {
-          return c.json({ error: "NOT_FOUND", message: "Stock location not found" }, 404);
+          return respond.error(c, {
+        status: 404,
+        code: "NOT_FOUND",
+        message: "Stock location not found",
+      });
         }
         const body = batchSalesChannelsSchema.parse(await c.req.json());
         for (const entry of body.add) {
@@ -94,14 +107,14 @@ export function createStockLocationAdminRouter(
         for (const scId of body.remove) {
           await linkRegistry.dismissLink(salesChannelStockLocationLink, scId, locationId);
         }
-        return c.json({
+        return respond.ok(c, {
           stock_location: location,
           added: body.add.length,
           removed: body.remove.length,
         });
       } catch (err) {
         if (err instanceof ZodError) {
-          return c.json({ error: "VALIDATION_ERROR", issues: err.issues }, 400);
+          return respond.error(c, err);
         }
         throw err;
       }
@@ -111,9 +124,13 @@ export function createStockLocationAdminRouter(
   router.delete("/:id", requirePermission(rbac, "inventory:write"), async (c) => {
     const deleted = await stockLocationService.delete(c.req.param("id"));
     if (!deleted) {
-      return c.json({ error: "NOT_FOUND", message: "Stock location not found" }, 404);
+      return respond.error(c, {
+        status: 404,
+        code: "NOT_FOUND",
+        message: "Stock location not found",
+      });
     }
-    return c.json({ id: c.req.param("id"), deleted: true });
+    return respond.ok(c, { id: c.req.param("id"), deleted: true });
   });
 
   return router;

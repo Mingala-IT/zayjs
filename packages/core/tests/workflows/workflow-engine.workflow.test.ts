@@ -315,7 +315,9 @@ describe("WorkflowEngine (Durable Checkpoints + Saga Compensations + Recovery)",
       { method: "POST" },
     );
     expect(compRes.status).toBe(200);
-    const body = (await compRes.json()) as { execution: { status: string } };
+    const { data: body } = (await compRes.json()) as {
+      data: { execution: { status: string } };
+    };
     expect(body.execution.status).toBe("compensated");
     await kernel.shutdown();
   });

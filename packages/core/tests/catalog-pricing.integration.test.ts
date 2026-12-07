@@ -40,7 +40,9 @@ describe("Catalog & Pricing (Regions, Sales Channels, Products, Price Lists)", (
       }),
     });
     expect(created.status).toBe(201);
-    const { region } = (await created.json()) as { region: RegionDTO };
+    const { data: { region } } = (await created.json()) as {
+      data: { region: RegionDTO };
+    };
     expect(region.currencyCode).toBe("mmk");
     expect(region.taxInclusive).toBe(true);
     expect(region.countries).toHaveLength(1);
@@ -48,7 +50,9 @@ describe("Catalog & Pricing (Regions, Sales Channels, Products, Price Lists)", (
     // Public storefront reads regions without auth
     const storeRes = await kernel.app.request("/store/regions");
     expect(storeRes.status).toBe(200);
-    const storeBody = (await storeRes.json()) as { regions: RegionDTO[]; count: number };
+    const { data: storeBody } = (await storeRes.json()) as {
+      data: { regions: RegionDTO[]; count: number };
+    };
     expect(storeBody.count).toBe(1);
     expect(storeBody.regions[0]?.id).toBe(region.id);
 
@@ -178,14 +182,18 @@ describe("Catalog & Pricing (Regions, Sales Channels, Products, Price Lists)", (
       }),
     });
     expect(prodRes.status).toBe(201);
-    const { product } = (await prodRes.json()) as { product: ProductDTO };
+    const { data: { product } } = (await prodRes.json()) as {
+      data: { product: ProductDTO };
+    };
 
     // Query /store/products scoped to Web channel + Myanmar region -> priced in MMK
     const webStoreRes = await kernel.app.request(
       `/store/products?sales_channel_id=${webChannel.id}&region_id=${mmRegion.id}`,
     );
     expect(webStoreRes.status).toBe(200);
-    const webBody = (await webStoreRes.json()) as { products: ProductDTO[]; count: number };
+    const { data: webBody } = (await webStoreRes.json()) as {
+      data: { products: ProductDTO[]; count: number };
+    };
     expect(webBody.count).toBe(1);
     expect(webBody.products[0]?.variants[0]?.calculatedPrice).toMatchObject({
       currencyCode: "mmk",
@@ -196,7 +204,7 @@ describe("Catalog & Pricing (Regions, Sales Channels, Products, Price Lists)", (
     const posEmpty = await kernel.app.request(
       `/store/products?sales_channel_id=${posChannel.id}`,
     );
-    expect(((await posEmpty.json()) as { count: number }).count).toBe(0);
+    expect(((await posEmpty.json()) as { data: { count: number } }).data.count).toBe(0);
 
     // Link product to POS channel via /admin/sales-channels/:id/products
     const linkRes = await kernel.app.request(
@@ -208,16 +216,18 @@ describe("Catalog & Pricing (Regions, Sales Channels, Products, Price Lists)", (
       },
     );
     expect(linkRes.status).toBe(200);
-    const linkBody = (await linkRes.json()) as {
-      sales_channel: SalesChannelDTO;
-      added: number;
+    const { data: linkBody } = (await linkRes.json()) as {
+      data: {
+        sales_channel: SalesChannelDTO;
+        added: number;
+      };
     };
     expect(linkBody.added).toBe(1);
 
     const posPopulated = await kernel.app.request(
       `/store/products?sales_channel_id=${posChannel.id}`,
     );
-    expect(((await posPopulated.json()) as { count: number }).count).toBe(1);
+    expect(((await posPopulated.json()) as { data: { count: number } }).data.count).toBe(1);
 
     await kernel.shutdown();
   });

@@ -17,6 +17,7 @@ import {
   type EventBusLike,
   type RbacServiceLike,
 } from "@zay/types";
+import { respond } from "../../http/response/index.js";
 import { parseJsonBody, ZayHttpError } from "../../http/utils.js";
 import { requirePermission, type ZayHonoEnv } from "../../rbac/middleware.js";
 import type { WorkflowEngine } from "../../workflow/engine.js";
@@ -34,20 +35,20 @@ export function createReturnReasonsAdminRouter(
 
   router.get("/", requirePermission(rbac, "settings:read"), async (c) => {
     const return_reasons = await repo.listReturnReasons();
-    return c.json({ return_reasons, count: return_reasons.length });
+    return respond.ok(c, { return_reasons, count: return_reasons.length });
   });
 
   router.post("/", requirePermission(rbac, "settings:manage"), async (c) => {
     const body = await parseJsonBody(c, createReturnReasonSchema);
     const return_reason = await repo.createReturnReason(body);
-    return c.json({ return_reason }, 201);
+    return respond.created(c, { return_reason });
   });
 
   router.delete("/:id", requirePermission(rbac, "settings:manage"), async (c) => {
     const id = c.req.param("id");
     const deleted = await repo.deleteReturnReason(id);
     if (!deleted) throw new ZayHttpError(404, "NOT_FOUND", "Return reason not found");
-    return c.json({ id, deleted: true });
+    return respond.ok(c, { id, deleted: true });
   });
 
   return router;
@@ -61,20 +62,20 @@ export function createRefundReasonsAdminRouter(
 
   router.get("/", requirePermission(rbac, "settings:read"), async (c) => {
     const refund_reasons = await repo.listRefundReasons();
-    return c.json({ refund_reasons, count: refund_reasons.length });
+    return respond.ok(c, { refund_reasons, count: refund_reasons.length });
   });
 
   router.post("/", requirePermission(rbac, "settings:manage"), async (c) => {
     const body = await parseJsonBody(c, createRefundReasonSchema);
     const refund_reason = await repo.createRefundReason(body);
-    return c.json({ refund_reason }, 201);
+    return respond.created(c, { refund_reason });
   });
 
   router.delete("/:id", requirePermission(rbac, "settings:manage"), async (c) => {
     const id = c.req.param("id");
     const deleted = await repo.deleteRefundReason(id);
     if (!deleted) throw new ZayHttpError(404, "NOT_FOUND", "Refund reason not found");
-    return c.json({ id, deleted: true });
+    return respond.ok(c, { id, deleted: true });
   });
 
   return router;
@@ -92,19 +93,19 @@ export function createDraftOrdersAdminRouter(deps: {
 
   router.get("/", requirePermission(deps.rbac, "orders:read"), async (c) => {
     const draft_orders = await deps.orderExtRepo.listDraftOrders();
-    return c.json({ draft_orders, count: draft_orders.length });
+    return respond.ok(c, { draft_orders, count: draft_orders.length });
   });
 
   router.get("/:id", requirePermission(deps.rbac, "orders:read"), async (c) => {
     const draft_order = await deps.orderExtRepo.findDraftOrderById(c.req.param("id"));
     if (!draft_order) throw new ZayHttpError(404, "NOT_FOUND", "Draft order not found");
-    return c.json({ draft_order });
+    return respond.ok(c, { draft_order });
   });
 
   router.post("/", requirePermission(deps.rbac, "orders:write"), async (c) => {
     const body = await parseJsonBody(c, createDraftOrderSchema);
     const draft_order = await deps.orderExtRepo.createDraftOrder(body);
-    return c.json({ draft_order }, 201);
+    return respond.created(c, { draft_order });
   });
 
   router.post(
@@ -170,7 +171,7 @@ export function createDraftOrdersAdminRouter(deps: {
         currencyCode: order.currencyCode,
       });
 
-      return c.json({ draft_order: updatedDraft, order }, 201);
+      return respond.created(c, { draft_order: updatedDraft, order });
     },
   );
 
@@ -180,7 +181,7 @@ export function createDraftOrdersAdminRouter(deps: {
     async (c) => {
       const draft = await deps.orderExtRepo.cancelDraftOrder(c.req.param("id"));
       if (!draft) throw new ZayHttpError(404, "NOT_FOUND", "Draft order not found");
-      return c.json({ draft_order: draft });
+      return respond.ok(c, { draft_order: draft });
     },
   );
 
@@ -188,7 +189,7 @@ export function createDraftOrdersAdminRouter(deps: {
     const id = c.req.param("id");
     const deleted = await deps.orderExtRepo.deleteDraftOrder(id);
     if (!deleted) throw new ZayHttpError(404, "NOT_FOUND", "Draft order not found");
-    return c.json({ id, deleted: true });
+    return respond.ok(c, { id, deleted: true });
   });
 
   return router;
@@ -261,14 +262,14 @@ export function createOrderAdvancedRouter(deps: {
         })
         .catch(() => {});
 
-      return c.json({ return: received });
+      return respond.ok(c, { return: received });
     },
   );
 
   // Order edits / changes
   router.get("/:id/changes", requirePermission(deps.rbac, "orders:read"), async (c) => {
     const changes = await deps.orderExtRepo.listOrderChanges(c.req.param("id"));
-    return c.json({ order_changes: changes, count: changes.length });
+    return respond.ok(c, { order_changes: changes, count: changes.length });
   });
 
   router.post("/:id/edits", requirePermission(deps.rbac, "orders:write"), async (c) => {
@@ -289,7 +290,7 @@ export function createOrderAdvancedRouter(deps: {
       .catch(() => {});
 
     const updatedOrder = await deps.orderService.retrieve(orderId);
-    return c.json({ order_change: change, order: updatedOrder }, 201);
+    return respond.created(c, { order_change: change, order: updatedOrder });
   });
 
   // Exchanges
@@ -298,7 +299,7 @@ export function createOrderAdvancedRouter(deps: {
     const order = await deps.orderService.retrieve(orderId);
     if (!order) throw new ZayHttpError(404, "NOT_FOUND", "Order not found");
     const exchanges = await deps.orderExtRepo.listExchanges(orderId);
-    return c.json({ exchanges, count: exchanges.length });
+    return respond.ok(c, { exchanges, count: exchanges.length });
   });
 
   router.post("/:id/exchanges", requirePermission(deps.rbac, "orders:write"), async (c) => {
@@ -311,7 +312,7 @@ export function createOrderAdvancedRouter(deps: {
         actor,
         ...body,
       });
-      return c.json({ exchange: res.output }, 201);
+      return respond.created(c, { exchange: res.output });
     } catch (err) {
       if (err instanceof WorkflowExecutionError) {
         throw new ZayHttpError(400, "EXCHANGE_FAILED", err.message);
@@ -331,7 +332,7 @@ export function createOrderAdvancedRouter(deps: {
         throw new ZayHttpError(404, "NOT_FOUND", "Exchange not found for this order");
       }
       if (existing.status === "canceled") {
-        return c.json({ exchange: existing });
+        return respond.ok(c, { exchange: existing });
       }
 
       const reservationIds = Array.isArray(existing.metadata?.reservationIds)
@@ -360,7 +361,7 @@ export function createOrderAdvancedRouter(deps: {
         })
         .catch(() => {});
       await deps.events.emit("order.exchange_canceled", { orderId, exchangeId });
-      return c.json({ exchange: canceled });
+      return respond.ok(c, { exchange: canceled });
     },
   );
 
@@ -370,7 +371,7 @@ export function createOrderAdvancedRouter(deps: {
     const order = await deps.orderService.retrieve(orderId);
     if (!order) throw new ZayHttpError(404, "NOT_FOUND", "Order not found");
     const claims = await deps.orderExtRepo.listClaims(orderId);
-    return c.json({ claims, count: claims.length });
+    return respond.ok(c, { claims, count: claims.length });
   });
 
   router.post("/:id/claims", requirePermission(deps.rbac, "orders:write"), async (c) => {
@@ -383,7 +384,7 @@ export function createOrderAdvancedRouter(deps: {
         actor,
         ...body,
       });
-      return c.json({ claim: res.output }, 201);
+      return respond.created(c, { claim: res.output });
     } catch (err) {
       if (err instanceof WorkflowExecutionError) {
         throw new ZayHttpError(400, "CLAIM_FAILED", err.message);
@@ -417,7 +418,7 @@ export function createOrderAdvancedRouter(deps: {
         })
         .catch(() => {});
       await deps.events.emit("order.claim_resolved", { orderId, claimId });
-      return c.json({ claim: resolved });
+      return respond.ok(c, { claim: resolved });
     },
   );
 

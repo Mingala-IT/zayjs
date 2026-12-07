@@ -9,6 +9,7 @@ import {
 } from "@zay/types";
 import type { CronScheduler } from "../../cron/scheduler.js";
 import type { DurableEventBus } from "../../events/durable-event-bus.js";
+import { respond } from "../../http/response/index.js";
 import { parseJsonBody, ZayHttpError } from "../../http/utils.js";
 import { requirePermission, type ZayHonoEnv } from "../../rbac/middleware.js";
 
@@ -25,7 +26,7 @@ export function createWebhooksAdminRouter(
 
   router.get("/", requirePermission(rbac, "settings:read"), async (c) => {
     const items = await webhookRepo.list();
-    return c.json({
+    return respond.ok(c, {
       webhooks: items.map(sanitizeWebhook),
       count: items.length,
     });
@@ -35,20 +36,20 @@ export function createWebhooksAdminRouter(
     const input = await parseJsonBody(c, createWebhookSchema);
     const webhook = await webhookRepo.create(input);
     // Secret is returned once on creation for HMAC-SHA256 verification setup
-    return c.json({ webhook }, 201);
+    return respond.created(c, { webhook });
   });
 
   router.patch("/:id", requirePermission(rbac, "settings:manage"), async (c) => {
     const input = await parseJsonBody(c, updateWebhookSchema);
     const updated = await webhookRepo.update(c.req.param("id"), input);
     if (!updated) throw new ZayHttpError(404, "NOT_FOUND", "Webhook not found");
-    return c.json({ webhook: sanitizeWebhook(updated) });
+    return respond.ok(c, { webhook: sanitizeWebhook(updated) });
   });
 
   router.delete("/:id", requirePermission(rbac, "settings:manage"), async (c) => {
     const deleted = await webhookRepo.delete(c.req.param("id"));
     if (!deleted) throw new ZayHttpError(404, "NOT_FOUND", "Webhook not found");
-    return c.json({ id: c.req.param("id"), deleted: true });
+    return respond.ok(c, { id: c.req.param("id"), deleted: true });
   });
 
   return router;
@@ -73,12 +74,12 @@ export function createOutboxAdminRouter(
         : undefined;
 
     const { events, count } = await outboxRepo.listPaginated({ limit, offset, status });
-    return c.json({ events, count, limit, offset });
+    return respond.ok(c, { events, count, limit, offset });
   });
 
   router.post("/flush", requirePermission(rbac, "settings:manage"), async (c) => {
     const summary = await eventBus.flush();
-    return c.json({ flushed: true, ...summary });
+    return respond.ok(c, { flushed: true, ...summary });
   });
 
   return router;
@@ -96,7 +97,7 @@ export function createQueuesAdminRouter(
       eventBus.queue.getStats(),
       cron.getStats(),
     ]);
-    return c.json({
+    return respond.ok(c, {
       queues: {
         webhooks,
         cron: cronStats,
@@ -111,7 +112,7 @@ export function createQueuesAdminRouter(
       eventBus.queue.listFailed(limit),
       eventBus.queue.getStats(),
     ]);
-    return c.json({ mode: stats.mode, jobs, count: jobs.length });
+    return respond.ok(c, { mode: stats.mode, jobs, count: jobs.length });
   });
 
   router.post(
@@ -123,7 +124,7 @@ export function createQueuesAdminRouter(
       if (!retried) {
         throw new ZayHttpError(404, "NOT_FOUND", "Failed webhook job not found");
       }
-      return c.json({ jobId, retried: true });
+      return respond.ok(c, { jobId, retried: true });
     },
   );
 
@@ -136,7 +137,7 @@ export function createQueuesAdminRouter(
       if (!removed) {
         throw new ZayHttpError(404, "NOT_FOUND", "Failed webhook job not found");
       }
-      return c.json({ jobId, removed: true });
+      return respond.ok(c, { jobId, removed: true });
     },
   );
 

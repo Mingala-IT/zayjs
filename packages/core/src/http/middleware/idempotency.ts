@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { MiddlewareHandler } from "hono";
 import type { IdempotencyRepository } from "@zay/db";
 import type { ZayHonoEnv } from "../../rbac/middleware.js";
+import { respond } from "../response/index.js";
 
 const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH"]);
 
@@ -25,14 +26,11 @@ export function createIdempotencyMiddleware(
     }
 
     if (rawKey.length > 255) {
-      return c.json(
-        {
-          error: "INVALID_IDEMPOTENCY_KEY",
-          message: "Idempotency-Key header must be 255 characters or fewer",
-          requestId: c.get("requestId"),
-        },
-        400,
-      );
+      return respond.error(c, {
+        status: 400,
+        code: "INVALID_IDEMPOTENCY_KEY",
+        message: "Idempotency-Key header must be 255 characters or fewer.",
+      });
     }
 
     let bodyText = "";
@@ -54,25 +52,19 @@ export function createIdempotencyMiddleware(
     });
 
     if (acquired.state === "mismatch") {
-      return c.json(
-        {
-          error: "IDEMPOTENCY_KEY_MISMATCH",
-          message: "Idempotency-Key was already used with a different request payload",
-          requestId: c.get("requestId"),
-        },
-        409,
-      );
+      return respond.error(c, {
+        status: 409,
+        code: "IDEMPOTENCY_KEY_MISMATCH",
+        message: "Idempotency-Key was already used with a different request payload.",
+      });
     }
 
     if (acquired.state === "in_progress") {
-      return c.json(
-        {
-          error: "IDEMPOTENCY_IN_PROGRESS",
-          message: "A request with this Idempotency-Key is currently being processed",
-          requestId: c.get("requestId"),
-        },
-        409,
-      );
+      return respond.error(c, {
+        status: 409,
+        code: "IDEMPOTENCY_IN_PROGRESS",
+        message: "A request with this Idempotency-Key is currently being processed.",
+      });
     }
 
     if (acquired.state === "replay") {

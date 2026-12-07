@@ -50,7 +50,9 @@ describe("Inventory & Customers (Stock Locations, Reservations, Customers)", () 
       }),
     });
     expect(locRes.status).toBe(201);
-    const { stock_location } = (await locRes.json()) as { stock_location: StockLocationDTO };
+    const {
+      data: { stock_location },
+    } = (await locRes.json()) as { data: { stock_location: StockLocationDTO } };
 
     // Link warehouse to sales channel
     const linkRes = await kernel.app.request(
@@ -70,7 +72,9 @@ describe("Inventory & Customers (Stock Locations, Reservations, Customers)", () 
       body: JSON.stringify({ sku: "TEE-M", title: "Tee M" }),
     });
     expect(invRes.status).toBe(201);
-    const { inventory_item } = (await invRes.json()) as { inventory_item: InventoryItemDTO };
+    const {
+      data: { inventory_item },
+    } = (await invRes.json()) as { data: { inventory_item: InventoryItemDTO } };
 
     await kernel.modules.inventory.upsertLevel(inventory_item.id, {
       locationId: stock_location.id,
@@ -88,7 +92,9 @@ describe("Inventory & Customers (Stock Locations, Reservations, Customers)", () 
       }),
     });
     expect(res1.status).toBe(201);
-    const { reservation } = (await res1.json()) as { reservation: ReservationItemDTO };
+    const {
+      data: { reservation },
+    } = (await res1.json()) as { data: { reservation: ReservationItemDTO } };
 
     // Attempt to reserve 5 more -> 409 Conflict (only 3 available!)
     const oversell = await kernel.app.request("/admin/reservations", {
@@ -172,7 +178,9 @@ describe("Inventory & Customers (Stock Locations, Reservations, Customers)", () 
       headers: { "x-zay-customer-email": "alice@example.com" },
     });
     expect(meRes.status).toBe(200);
-    const { customer } = (await meRes.json()) as { customer: CustomerDTO };
+    const {
+      data: { customer },
+    } = (await meRes.json()) as { data: { customer: CustomerDTO } };
     expect(customer.email).toBe("alice@example.com");
     expect(customer.hasAccount).toBe(true);
 
@@ -197,7 +205,9 @@ describe("Inventory & Customers (Stock Locations, Reservations, Customers)", () 
       headers: { "x-zay-role": "viewer" },
     });
     expect(viewerList.status).toBe(200);
-    const listBody = (await viewerList.json()) as { customers: CustomerDTO[]; count: number };
+    const { data: listBody } = (await viewerList.json()) as {
+      data: { customers: CustomerDTO[]; count: number };
+    };
     expect(listBody.count).toBe(1);
     expect(listBody.customers[0]?.addresses).toHaveLength(1);
 

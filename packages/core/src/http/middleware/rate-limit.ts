@@ -1,6 +1,7 @@
 import type { MiddlewareHandler } from "hono";
 import type { RateLimitConsumeResult, RateLimitStore } from "@zay/types";
 import type { ZayHonoEnv } from "../../rbac/middleware.js";
+import { respond } from "../response/index.js";
 
 export type { RateLimitConsumeResult, RateLimitStore };
 
@@ -78,15 +79,12 @@ export function createRateLimitMiddleware(
 
     if (result.count > maxRequests) {
       c.header("Retry-After", String(resetSeconds));
-      return c.json(
-        {
-          error: "RATE_LIMIT_EXCEEDED",
-          message: "Too many requests, please retry later",
-          retryAfterSeconds: resetSeconds,
-          requestId: c.get("requestId"),
-        },
-        429,
-      );
+      return respond.error(c, {
+        status: 429,
+        code: "RATE_LIMIT_EXCEEDED",
+        message: "Too many requests, please retry later.",
+        details: { retryAfterSeconds: resetSeconds },
+      });
     }
 
     await next();

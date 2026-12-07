@@ -6,6 +6,7 @@ import {
   type LinkRegistry,
 } from "@zay/db";
 import type { RbacServiceLike } from "@zay/types";
+import { respond } from "../../http/response/index.js";
 import { requirePermission, type ZayHonoEnv } from "../../rbac/middleware.js";
 import type { InventoryService } from "./service.js";
 
@@ -38,15 +39,19 @@ export function createInventoryAdminRouter(
         ? filtered.slice(0, Math.min(Math.floor(parsedLimit), 200))
         : filtered;
 
-    return c.json({ inventory_items, count: total });
+    return respond.ok(c, { inventory_items, count: total });
   });
 
   router.get("/:id", requirePermission(rbac, "inventory:read"), async (c) => {
     const inventory_item = await inventoryService.retrieveItem(c.req.param("id"));
     if (!inventory_item) {
-      return c.json({ error: "NOT_FOUND", message: "Inventory item not found" }, 404);
+      return respond.error(c, {
+        status: 404,
+        code: "NOT_FOUND",
+        message: "Inventory item not found",
+      });
     }
-    return c.json({ inventory_item });
+    return respond.ok(c, { inventory_item });
   });
 
   router.post("/", requirePermission(rbac, "inventory:write"), async (c) => {
@@ -64,13 +69,13 @@ export function createInventoryAdminRouter(
           inventory_item.id,
         );
       }
-      return c.json(
-        { inventory_item, ...(variantId ? { linked_variant_id: variantId } : {}) },
-        201,
-      );
+      return respond.created(c, {
+        inventory_item,
+        ...(variantId ? { linked_variant_id: variantId } : {}),
+      });
     } catch (err) {
       if (err instanceof ZodError) {
-        return c.json({ error: "VALIDATION_ERROR", issues: err.issues }, 400);
+        return respond.error(c, err);
       }
       throw err;
     }
@@ -86,10 +91,10 @@ export function createInventoryAdminRouter(
           c.req.param("id"),
           body,
         );
-        return c.json({ inventory_level }, 201);
+        return respond.created(c, { inventory_level });
       } catch (err) {
         if (err instanceof ZodError) {
-          return c.json({ error: "VALIDATION_ERROR", issues: err.issues }, 400);
+          return respond.error(c, err);
         }
         throw err;
       }
@@ -108,12 +113,16 @@ export function createInventoryAdminRouter(
           body,
         );
         if (!inventory_level) {
-          return c.json({ error: "NOT_FOUND", message: "Inventory level not found" }, 404);
+          return respond.error(c, {
+            status: 404,
+            code: "NOT_FOUND",
+            message: "Inventory level not found",
+          });
         }
-        return c.json({ inventory_level });
+        return respond.ok(c, { inventory_level });
       } catch (err) {
         if (err instanceof ZodError) {
-          return c.json({ error: "VALIDATION_ERROR", issues: err.issues }, 400);
+          return respond.error(c, err);
         }
         throw err;
       }
@@ -123,9 +132,13 @@ export function createInventoryAdminRouter(
   router.delete("/:id", requirePermission(rbac, "inventory:write"), async (c) => {
     const deleted = await inventoryService.deleteItem(c.req.param("id"));
     if (!deleted) {
-      return c.json({ error: "NOT_FOUND", message: "Inventory item not found" }, 404);
+      return respond.error(c, {
+        status: 404,
+        code: "NOT_FOUND",
+        message: "Inventory item not found",
+      });
     }
-    return c.json({ id: c.req.param("id"), deleted: true });
+    return respond.ok(c, { id: c.req.param("id"), deleted: true });
   });
 
   return router;
@@ -144,28 +157,28 @@ export function createReservationAdminRouter(
       inventoryItemId,
       lineItemId,
     });
-    return c.json({ reservations, count: reservations.length });
+    return respond.ok(c, { reservations, count: reservations.length });
   });
 
   router.post("/", requirePermission(rbac, "inventory:write"), async (c) => {
     try {
       const body = await c.req.json();
       const reservation = await inventoryService.createReservation(body);
-      return c.json({ reservation }, 201);
+      return respond.created(c, { reservation });
     } catch (err) {
       if (err instanceof ZodError) {
-        return c.json({ error: "VALIDATION_ERROR", issues: err.issues }, 400);
+        return respond.error(c, err);
       }
       if (err instanceof InsufficientInventoryError) {
-        return c.json(
-          {
-            error: "INSUFFICIENT_INVENTORY",
-            message: err.message,
+        return respond.error(c, {
+          status: 409,
+          code: "INSUFFICIENT_INVENTORY",
+          message: err.message,
+          details: {
             available: err.available,
             requested: err.requested,
           },
-          409,
-        );
+        });
       }
       throw err;
     }
@@ -174,9 +187,13 @@ export function createReservationAdminRouter(
   router.delete("/:id", requirePermission(rbac, "inventory:write"), async (c) => {
     const deleted = await inventoryService.deleteReservation(c.req.param("id"));
     if (!deleted) {
-      return c.json({ error: "NOT_FOUND", message: "Reservation not found" }, 404);
+      return respond.error(c, {
+        status: 404,
+        code: "NOT_FOUND",
+        message: "Reservation not found",
+      });
     }
-    return c.json({ id: c.req.param("id"), deleted: true });
+    return respond.ok(c, { id: c.req.param("id"), deleted: true });
   });
 
   return router;

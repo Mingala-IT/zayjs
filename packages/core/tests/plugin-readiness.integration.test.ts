@@ -141,8 +141,8 @@ describe("Zero-touch plugin readiness primitives", () => {
     // 1. Public plugin config in GET /store/store
     const storeRes = await kernel.app.request("/store/store");
     expect(storeRes.status).toBe(200);
-    const storeBody = (await storeRes.json()) as {
-      store: { pluginConfig: Record<string, Record<string, unknown>> };
+    const { data: storeBody } = (await storeRes.json()) as {
+      data: { store: { pluginConfig: Record<string, Record<string, unknown>> } };
     };
     expect(storeBody.store.pluginConfig.stripe?.publishableKey).toBe("pk_test_123");
     expect(storeBody.store.pluginConfig.analytics?.ga4MeasurementId).toBe("G-TEST999");

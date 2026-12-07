@@ -553,7 +553,7 @@ export function PluginsSettingsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Plugins & Kernel Inspector"
+        title="Kernel & Plugins"
         description="Inspect loaded plugins, providers, and links."
       />
 

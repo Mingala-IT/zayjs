@@ -82,7 +82,7 @@ export const SETTINGS_NAV_ITEMS: NavItemConfig[] = [
   },
   {
     to: "/settings/reasons",
-    label: "Return & Refund Reasons",
+    label: "Refund Reasons",
     icon: Package,
     permission: "settings:read",
   },

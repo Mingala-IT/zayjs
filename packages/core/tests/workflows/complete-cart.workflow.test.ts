@@ -176,7 +176,9 @@ describe("completeCart Saga workflow", () => {
       body: JSON.stringify({}),
     });
     expect(firstRes.status).toBe(201);
-    const firstBody = (await firstRes.json()) as { order: { id: string } };
+    const { data: firstBody } = (await firstRes.json()) as {
+      data: { order: { id: string } };
+    };
 
     const replayRes = await kernel.app.request(`/store/carts/${cart.id}/complete`, {
       method: "POST",
@@ -188,7 +190,9 @@ describe("completeCart Saga workflow", () => {
     });
     expect(replayRes.status).toBe(201);
     expect(replayRes.headers.get("X-Idempotency-Replayed")).toBe("true");
-    const replayBody = (await replayRes.json()) as { order: { id: string } };
+    const { data: replayBody } = (await replayRes.json()) as {
+      data: { order: { id: string } };
+    };
     expect(replayBody.order.id).toBe(firstBody.order.id);
 
     const item = await kernel.modules.inventory.retrieveItem(invItem.id);

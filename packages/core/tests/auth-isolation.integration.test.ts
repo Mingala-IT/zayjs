@@ -62,7 +62,9 @@ describe("Better Auth & Admin/Store isolation integration", () => {
       }),
     });
     expect(secondSetup.status).toBe(403);
-    await expect(secondSetup.json()).resolves.toMatchObject({ error: "ADMIN_EXISTS" });
+    await expect(secondSetup.json()).resolves.toMatchObject({
+      error: { code: "ADMIN_EXISTS" },
+    });
 
     // 4. Authenticated admin can access /auth/admin/me and /admin/products
     const adminMe = await kernel.app.request("/auth/admin/me", {

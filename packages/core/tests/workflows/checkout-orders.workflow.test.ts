@@ -93,7 +93,9 @@ describe("Checkout & Orders (Carts, Promotions, Fulfillment, Refunds)", () => {
       }),
     });
     expect(cartRes.status).toBe(201);
-    const { cart: createdCart } = (await cartRes.json()) as { cart: CartDTO };
+    const {
+      data: { cart: createdCart },
+    } = (await cartRes.json()) as { data: { cart: CartDTO } };
 
     await kernel.app.request(`/store/carts/${createdCart.id}/line-items`, {
       method: "POST",
@@ -115,7 +117,9 @@ describe("Checkout & Orders (Carts, Promotions, Fulfillment, Refunds)", () => {
         body: JSON.stringify({ providerId: "flat-rate", name: "Standard" }),
       },
     );
-    const { cart: pricedCart } = (await shipRes.json()) as { cart: CartDTO };
+    const {
+      data: { cart: pricedCart },
+    } = (await shipRes.json()) as { data: { cart: CartDTO } };
     expect(pricedCart.subtotal).toBe(10000);
     expect(pricedCart.discountTotal).toBe(1000);
     expect(pricedCart.shippingTotal).toBe(500);
@@ -134,7 +138,9 @@ describe("Checkout & Orders (Carts, Promotions, Fulfillment, Refunds)", () => {
       { method: "POST" },
     );
     expect(completeRes.status).toBe(201);
-    const { order } = (await completeRes.json()) as { order: OrderDTO };
+    const {
+      data: { order },
+    } = (await completeRes.json()) as { data: { order: OrderDTO } };
     expect(order.total).toBe(9975);
     expect(order.paymentStatus).toBe("authorized");
     expect(placedEvents).toEqual([order.id]);
@@ -150,7 +156,9 @@ describe("Checkout & Orders (Carts, Promotions, Fulfillment, Refunds)", () => {
       headers: { "x-zay-role": "store_manager" },
     });
     expect(capRes.status).toBe(200);
-    const { order: capturedOrder } = (await capRes.json()) as { order: OrderDTO };
+    const {
+      data: { order: capturedOrder },
+    } = (await capRes.json()) as { data: { order: OrderDTO } };
     expect(capturedOrder.paymentStatus).toBe("captured");
 
     // 5. Split fulfillment: ship 1 unit first -> partially_fulfilled, then ship 1 more -> fulfilled
@@ -164,9 +172,9 @@ describe("Checkout & Orders (Carts, Promotions, Fulfillment, Refunds)", () => {
       }),
     });
     expect(ful1Res.status).toBe(201);
-    expect(((await ful1Res.json()) as { order: OrderDTO }).order.fulfillmentStatus).toBe(
-      "partially_fulfilled",
-    );
+    expect(
+      ((await ful1Res.json()) as { data: { order: OrderDTO } }).data.order.fulfillmentStatus,
+    ).toBe("partially_fulfilled");
 
     const ful2Res = await kernel.app.request(`/admin/orders/${order.id}/fulfillments`, {
       method: "POST",
@@ -177,7 +185,7 @@ describe("Checkout & Orders (Carts, Promotions, Fulfillment, Refunds)", () => {
       }),
     });
     expect(ful2Res.status).toBe(201);
-    const ful2Body = (await ful2Res.json()) as { order: OrderDTO };
+    const { data: ful2Body } = (await ful2Res.json()) as { data: { order: OrderDTO } };
     expect(ful2Body.order.fulfillmentStatus).toBe("fulfilled");
     expect(ful2Body.order.fulfillments).toHaveLength(2);
 
@@ -188,9 +196,9 @@ describe("Checkout & Orders (Carts, Promotions, Fulfillment, Refunds)", () => {
       body: JSON.stringify({ amount: 2000, reason: "Shipping delay credit" }),
     });
     expect(refRes.status).toBe(200);
-    expect(((await refRes.json()) as { order: OrderDTO }).order.paymentStatus).toBe(
-      "partially_refunded",
-    );
+    expect(
+      ((await refRes.json()) as { data: { order: OrderDTO } }).data.order.paymentStatus,
+    ).toBe("partially_refunded");
 
     // 7. Return request on 1 item
     const retRes = await kernel.app.request(`/admin/orders/${order.id}/returns`, {
@@ -340,7 +348,9 @@ describe("Checkout & Orders (Carts, Promotions, Fulfillment, Refunds)", () => {
       body: JSON.stringify({ paymentProviderId: "gateway-test" }),
     });
     expect(c1Res.status).toBe(201);
-    const { order: order1 } = (await c1Res.json()) as { order: OrderDTO };
+    const {
+      data: { order: order1 },
+    } = (await c1Res.json()) as { data: { order: OrderDTO } };
 
     expect(authorizedReferenceId).toBe(order1.id);
     expect(existingOrderStatusAtAuth).toBe("pending");
@@ -373,7 +383,9 @@ describe("Checkout & Orders (Carts, Promotions, Fulfillment, Refunds)", () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ paymentProviderId: "gateway-test" }),
     });
-    const { order: order2 } = (await c2Res.json()) as { order: OrderDTO };
+    const {
+      data: { order: order2 },
+    } = (await c2Res.json()) as { data: { order: OrderDTO } };
 
     // Before webhook: 2 (order1) + 3 (order2) = 5 reserved
     expect((await kernel.modules.inventory.retrieveItem(inv.id))?.levels[0]?.reservedQuantity).toBe(5);

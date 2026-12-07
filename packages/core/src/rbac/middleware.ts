@@ -5,6 +5,7 @@ import type {
   RbacPrincipal,
   RbacServiceLike,
 } from "@zay/types";
+import { respond } from "../http/response/index.js";
 
 export interface ZayHonoVariables {
   requestId: string;
@@ -28,25 +29,21 @@ export function requirePermission(
   return async (c, next) => {
     const principal = c.get("principal");
     if (!principal) {
-      return c.json(
-        {
-          error: "UNAUTHORIZED",
-          message: "Authentication required for admin endpoint",
-          requiredPermission: permission,
-        },
-        401,
-      );
+      return respond.error(c, {
+        status: 401,
+        code: "UNAUTHORIZED",
+        message: "Authentication required for admin endpoint.",
+        details: { requiredPermission: permission },
+      });
     }
 
     if (!rbac.hasPermission(principal, permission)) {
-      return c.json(
-        {
-          error: "FORBIDDEN",
-          message: `Missing required permission "${permission}"`,
-          requiredPermission: permission,
-        },
-        403,
-      );
+      return respond.error(c, {
+        status: 403,
+        code: "FORBIDDEN",
+        message: `Missing required permission "${permission}".`,
+        details: { requiredPermission: permission },
+      });
     }
 
     await next();
