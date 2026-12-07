@@ -9,6 +9,7 @@ import type { WorkflowEngineLike } from "./workflow.js";
 
 export interface ProviderRegistryLike {
   register<K extends ProviderKind>(kind: K, provider: ProviderMap[K]): void;
+  unregister?<K extends ProviderKind>(kind: K, id: string): boolean;
   get<K extends ProviderKind>(kind: K, id?: string): ProviderMap[K];
   getNotificationByChannel(channel: string): ProviderMap["notification"];
   setDefault<K extends ProviderKind>(kind: K, id: string): void;
@@ -16,6 +17,8 @@ export interface ProviderRegistryLike {
   listWithDefaults<K extends ProviderKind>(
     kind: K,
   ): Array<{ id: string; isDefault: boolean }>;
+  healthCheckAll?(): Promise<void>;
+  shutdownAll?(): Promise<void>;
 }
 
 export interface ZayPluginContext<TRouter = unknown> {

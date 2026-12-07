@@ -47,7 +47,7 @@ describe("createProductsWorkflow Saga (Hooks + LIFO Compensation Rollback)", () 
       links: ["sales_channel"],
     });
     expect(graph).toHaveLength(1);
-    expect((graph[0]?.sales_channel as Array<{ id: string }>)[0]?.id).toBe(
+    expect((graph[0]?.sales_channel as Array<{ id: string }> | undefined)?.[0]?.id).toBe(
       defaultChannel.id,
     );
 

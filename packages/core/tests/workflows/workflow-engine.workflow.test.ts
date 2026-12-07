@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { PostgresWorkflowExecutionRepository } from "@zay/db";
-import { WorkflowExecutionError } from "@zay/types";
+import {
+  WorkflowExecutionError,
+  WorkflowPersistenceError,
+  WorkflowStepTimeoutError,
+} from "@zay/types";
 import { createTestDbClient, createTestZayKernel } from "../helpers/test-db.js";
 import {
   createStep,
@@ -314,5 +318,173 @@ describe("WorkflowEngine (Durable Checkpoints + Saga Compensations + Recovery)",
     const body = (await compRes.json()) as { execution: { status: string } };
     expect(body.execution.status).toBe("compensated");
     await kernel.shutdown();
+  });
+
+  it("propagates critical checkpoint persistence failures and compensates the affected step", async () => {
+    const dbClient = await createTestDbClient();
+    const baseRepo = new PostgresWorkflowExecutionRepository(dbClient.db);
+    const compensated: string[] = [];
+
+    const failingRepo = Object.assign(Object.create(Object.getPrototypeOf(baseRepo)), baseRepo, {
+      async recordStepComplete() {
+        throw new Error("DB disk full");
+      },
+    });
+
+    const engine = new WorkflowEngine(failingRepo);
+    const s1 = createStep(
+      "charge-card",
+      async () => stepResponse("tx_1", "tx_1"),
+      async (txId: string) => {
+        compensated.push(`refund:${txId}`);
+      },
+    );
+    const wf = createWorkflow("strictPersistFlow", async (_: null, h) => h.runStep(s1, null), [s1]);
+
+    let caught: unknown;
+    try {
+      await engine.execute(wf, null);
+    } catch (err) {
+      caught = err;
+    }
+
+    expect(caught).toBeInstanceOf(WorkflowExecutionError);
+    expect((caught as WorkflowExecutionError).causeError).toBeInstanceOf(WorkflowPersistenceError);
+    expect(compensated).toEqual(["refund:tx_1"]);
+  });
+
+  it("never reports durable success if final recordFinish fails", async () => {
+    const dbClient = await createTestDbClient();
+    const baseRepo = new PostgresWorkflowExecutionRepository(dbClient.db);
+    let failNextFinish = true;
+
+    const failingRepo = Object.assign(Object.create(Object.getPrototypeOf(baseRepo)), baseRepo, {
+      async recordFinish(id: string, input: Parameters<typeof baseRepo.recordFinish>[1]) {
+        if (failNextFinish && input.status === "completed") {
+          failNextFinish = false;
+          throw new Error("DB connection lost on finish");
+        }
+        return baseRepo.recordFinish(id, input);
+      },
+    });
+
+    const engine = new WorkflowEngine(failingRepo);
+    const s1 = createStep("ok-step", async () => stepResponse("done"));
+    const wf = createWorkflow("finishFailFlow", async (_: null, h) => h.runStep(s1, null), [s1]);
+
+    await expect(engine.execute(wf, null)).rejects.toThrow(/recordFinish:completed/);
+  });
+
+  it("fires AbortSignal on timeout, throws WorkflowStepTimeoutError, and does not retry timeouts by default", async () => {
+    const engine = new WorkflowEngine();
+    let attempts = 0;
+    let signalAborted = false;
+
+    const slowStep = createStep(
+      "slow-gateway",
+      async (_: null, ctx) => {
+        attempts += 1;
+        ctx.signal?.addEventListener("abort", () => {
+          signalAborted = true;
+        });
+        await new Promise((r) => setTimeout(r, 80));
+        return stepResponse("late");
+      },
+      undefined,
+      { timeoutMs: 20, maxRetries: 2, retryDelayMs: 5 },
+    );
+    const wf = createWorkflow("timeoutFlow", async (_: null, h) => h.runStep(slowStep, null), [
+      slowStep,
+    ]);
+
+    let caught: unknown;
+    try {
+      await engine.execute(wf, null);
+    } catch (err) {
+      caught = err;
+    }
+
+    expect(caught).toBeInstanceOf(WorkflowExecutionError);
+    const cause = (caught as WorkflowExecutionError).causeError;
+    expect(cause).toBeInstanceOf(WorkflowStepTimeoutError);
+    expect((cause as WorkflowStepTimeoutError).cancellationGuaranteed).toBe(false);
+    expect(signalAborted).toBe(true);
+    expect(attempts).toBe(1);
+  });
+
+  it("prevents double compensation under concurrent calls and retries comp_failed steps cleanly", async () => {
+    const dbClient = await createTestDbClient();
+    const repo = new PostgresWorkflowExecutionRepository(dbClient.db);
+    let compCalls = 0;
+    let shouldFailComp = true;
+
+    const s1 = createStep(
+      "reserve-stock",
+      async () => stepResponse("res_1", "res_1"),
+      async () => {
+        compCalls += 1;
+        await new Promise((r) => setTimeout(r, 25));
+        if (shouldFailComp) {
+          shouldFailComp = false;
+          throw new Error("Transient inventory lock error");
+        }
+      },
+    );
+    const wf = createWorkflow("compRecoveryFlow", async (_: null, h) => h.runStep(s1, null), [s1]);
+
+    await repo.recordStart({ id: "wfr_concurrent_1", workflowName: "compRecoveryFlow" });
+    await repo.recordStepStart({
+      id: "wfr_concurrent_1:0:reserve-stock",
+      executionId: "wfr_concurrent_1",
+      stepName: "reserve-stock",
+      stepIndex: 0,
+      inputSnapshot: null,
+      attempt: 1,
+    });
+    await repo.recordStepComplete("wfr_concurrent_1:0:reserve-stock", {
+      outputSnapshot: "res_1",
+      compensateInput: "res_1",
+    });
+
+    const engine = new WorkflowEngine(repo);
+    engine.registerWorkflow(wf);
+
+    // Concurrent calls must only run compensation once
+    await Promise.all([
+      engine.compensateExecution("wfr_concurrent_1"),
+      engine.compensateExecution("wfr_concurrent_1"),
+    ]);
+    expect(compCalls).toBe(1);
+
+    const afterFirstFail = await repo.findById("wfr_concurrent_1");
+    expect(afterFirstFail?.status).toBe("failed");
+    expect(afterFirstFail?.steps?.[0]?.status).toBe("comp_failed");
+
+    // Retrying compensation on a failed execution must recover the comp_failed step
+    const recovered = await engine.compensateExecution("wfr_concurrent_1");
+    expect(compCalls).toBe(2);
+    expect(recovered?.status).toBe("compensated");
+    expect(recovered?.steps?.[0]?.status).toBe("compensated");
+  });
+
+  it("rejects resuming a workflow when persisted version mismatches current version", async () => {
+    const dbClient = await createTestDbClient();
+    const repo = new PostgresWorkflowExecutionRepository(dbClient.db);
+    await repo.recordStart({
+      id: "wfr_ver_1",
+      workflowName: "versionedFlow",
+      metadata: { __workflowVersion: "1.0.0" },
+    });
+
+    const s1 = createStep("v-step", async () => stepResponse("ok"));
+    const wfV2 = {
+      ...createWorkflow("versionedFlow", async (_: null, h) => h.runStep(s1, null), [s1]),
+      version: "2.0.0",
+    };
+
+    const engine = new WorkflowEngine(repo);
+    await expect(
+      engine.execute(wfV2, null, {}, { resumeExecutionId: "wfr_ver_1" }),
+    ).rejects.toThrow(/version "1\.0\.0" does not match current version "2\.0\.0"/);
   });
 });

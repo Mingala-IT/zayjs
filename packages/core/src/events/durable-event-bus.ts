@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { OutboxRepository, WebhookRepository } from "@zay/db";
 import type {
+  OutboxEventDTO,
   OutboxQueueAdapter,
   OutboxWebhookJobData,
   ZayEventMap,
@@ -27,6 +28,13 @@ export interface DurableEventBusOptions {
   queueAdapter?: OutboxQueueAdapter;
   /** Whether this replica should run background workers (false in `WORKER_MODE=web`). */
   runWorker?: boolean;
+  /**
+   * When `true`, outbox persistence failures throw instead of being logged and swallowed.
+   * Ensures durable events are never silently lost.
+   */
+  strictOutbox?: boolean;
+  /** Optional callback invoked when outbox persistence or queue dispatch fails. */
+  onOutboxError?: (eventName: string, error: unknown) => void;
 }
 
 export function signWebhookPayload(
@@ -78,6 +86,8 @@ export class DurableEventBus extends InMemoryEventBus {
   private readonly deliveryTimeoutMs: number;
   private queueAdapter: OutboxQueueAdapter;
   private readonly runWorker: boolean;
+  private readonly strictOutbox: boolean;
+  private readonly onOutboxError?: (eventName: string, error: unknown) => void;
   private flushing = false;
 
   constructor(options: DurableEventBusOptions) {
@@ -93,6 +103,8 @@ export class DurableEventBus extends InMemoryEventBus {
     this.deliveryTimeoutMs = options.deliveryTimeoutMs ?? 10_000;
     this.queueAdapter = options.queueAdapter ?? new LocalOutboxQueue();
     this.runWorker = options.runWorker ?? true;
+    this.strictOutbox = options.strictOutbox ?? false;
+    this.onOutboxError = options.onOutboxError;
   }
 
   get queue(): OutboxQueueAdapter {
@@ -103,27 +115,78 @@ export class DurableEventBus extends InMemoryEventBus {
     this.queueAdapter = adapter;
   }
 
+  /**
+   * Persists an outbox event inside the caller's PostgreSQL transaction so business
+   * mutations and durable outbox records commit or roll back atomically.
+   */
+  async enqueueTransactional<K extends keyof ZayEventMap>(
+    tx: unknown,
+    event: K,
+    payload: ZayEventMap[K],
+  ): Promise<OutboxEventDTO> {
+    return await this.outboxRepo.enqueue(String(event), payload, tx);
+  }
+
+  /**
+   * Dispatches in-process subscribers and pushes an already-committed outbox record
+   * onto the queue adapter after a transaction commits.
+   */
+  async notifyAfterCommit<K extends keyof ZayEventMap>(
+    event: K,
+    payload: ZayEventMap[K],
+    record: OutboxEventDTO,
+  ): Promise<void> {
+    await super.emit(event, payload);
+    try {
+      await this.queueAdapter.enqueue({
+        eventId: record.id,
+        eventName: record.eventName,
+        payload: record.payload,
+        createdAt: record.createdAt,
+      });
+    } catch (err) {
+      // The outbox row is already durably committed in PostgreSQL; sweeper will retry.
+      this.onOutboxError?.(record.eventName, err);
+      console.error(
+        `[zay:outbox] Failed to push committed event "${record.eventName}" to queue adapter:`,
+        err,
+      );
+    }
+  }
+
   override async emit<K extends keyof ZayEventMap>(
     event: K,
     payload: ZayEventMap[K],
   ): Promise<void> {
+    const eventName = String(event);
+    let record: OutboxEventDTO | undefined;
+
+    if (eventName !== "kernel.booted") {
+      try {
+        record = await this.outboxRepo.enqueue(eventName, payload);
+      } catch (err) {
+        this.onOutboxError?.(eventName, err);
+        console.error(`[zay:outbox] Failed to persist "${eventName}":`, err);
+        if (this.strictOutbox) {
+          throw err;
+        }
+      }
+    }
+
     await super.emit(event, payload);
 
-    const eventName = String(event);
-    if (eventName === "kernel.booted") return;
-
-    try {
-      const record = await this.outboxRepo.enqueue(eventName, payload);
-      if (record) {
+    if (record) {
+      try {
         await this.queueAdapter.enqueue({
           eventId: record.id,
           eventName: record.eventName,
           payload: record.payload,
           createdAt: record.createdAt,
         });
+      } catch (err) {
+        this.onOutboxError?.(eventName, err);
+        console.error(`[zay:outbox] Failed to dispatch "${eventName}" to queue:`, err);
       }
-    } catch (err) {
-      console.error(`[zay:outbox] Failed to enqueue "${eventName}":`, err);
     }
   }
 

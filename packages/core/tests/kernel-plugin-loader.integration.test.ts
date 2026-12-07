@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { defineLink } from "@zay/db";
 import { definePlugin } from "@zay/types";
 import { requirePermission, type ZayHonoEnv } from "../src/rbac/middleware.js";
-import { createTestZayKernel } from "./helpers/test-db.js";
+import { createTestDbClient, createTestZayKernel } from "./helpers/test-db.js";
 
 describe("createZayKernel & PluginLoader Integration", () => {
   it("loads plugins, merges links/permissions, mounts store/admin routes, and runs cron/events", async () => {
@@ -95,6 +95,140 @@ describe("createZayKernel & PluginLoader Integration", () => {
 
     await kernel.cron.trigger("loyalty:sync");
     expect(cronTicks).toBe(1);
+
+    await kernel.shutdown();
+  });
+
+  it("rolls back all registered plugin resources and tears down earlier batch plugins when setup() fails", async () => {
+    let firstTornDown = false;
+    let leakedEventCalls = 0;
+
+    const goodPlugin = definePlugin({
+      name: "@acme/good-plugin",
+      version: "1.0.0",
+      permissions: [{ key: "good:read", description: "Good read" }],
+      setup(ctx) {
+        ctx.registerPublicConfig("good", { enabled: true });
+      },
+      teardown() {
+        firstTornDown = true;
+      },
+    });
+
+    const failingPlugin = definePlugin({
+      name: "@acme/failing-plugin",
+      version: "1.0.0",
+      dependencies: ["@acme/good-plugin"],
+      permissions: [{ key: "failing:write", description: "Should roll back" }],
+      setup(ctx) {
+        ctx.registerTables({ failing_tbl: { __table: true } });
+        ctx.registerPublicConfig("failing", { leaked: true });
+        ctx.events.subscribe("order.placed", () => {
+          leakedEventCalls += 1;
+        });
+        ctx.cron.schedule("failing:job", "* * * * *", () => {});
+        ctx.providers.register("search", {
+          id: "failing-search",
+          async indexDocuments() {},
+          async deleteDocuments() {},
+          async search() {
+            return { hits: [], count: 0, limit: 10, offset: 0 };
+          },
+        });
+        throw new Error("Simulated plugin setup crash");
+      },
+    });
+
+    await expect(
+      createTestZayKernel(
+        { plugins: [goodPlugin, failingPlugin] },
+        { silentNotifications: true },
+      ),
+    ).rejects.toThrow("Simulated plugin setup crash");
+
+    expect(firstTornDown).toBe(true);
+    expect(leakedEventCalls).toBe(0);
+  });
+
+  it("cleans up already-loaded plugins if a later kernel bootstrap stage fails", async () => {
+    let pluginTornDown = false;
+    const p1 = definePlugin({
+      name: "@acme/boot-cleanup-plugin",
+      version: "1.0.0",
+      setup() {},
+      teardown() {
+        pluginTornDown = true;
+      },
+    });
+
+    await expect(
+      createTestZayKernel(
+        {
+          plugins: [p1],
+          providers: { payment: "nonexistent-provider-id" },
+        },
+        { silentNotifications: true },
+      ),
+    ).rejects.toThrow(/nonexistent-provider-id/);
+
+    expect(pluginTornDown).toBe(true);
+  });
+
+  it("supports transactional outbox enqueue rollback and strictOutbox error propagation", async () => {
+    const kernel = await createTestZayKernel({}, { silentNotifications: true });
+    const dbClient = await createTestDbClient();
+
+    // 1. Rolled-back transaction must leave 0 outbox events
+    await expect(
+      dbClient.db.transaction(async (tx) => {
+        await kernel.outboxRepo.enqueue("order.placed", { orderId: "ord_rolled_back" }, tx);
+        throw new Error("Force tx rollback");
+      }),
+    ).rejects.toThrow("Force tx rollback");
+
+    const { PostgresOutboxRepository, PostgresWebhookRepository } = await import("@zay/db");
+    const txOutboxRepo = new PostgresOutboxRepository(dbClient.db);
+    const txWebhookRepo = new PostgresWebhookRepository(dbClient.db);
+    const { DurableEventBus } = await import("../src/events/durable-event-bus.js");
+
+    const strictBus = new DurableEventBus({
+      outboxRepo: txOutboxRepo,
+      webhookRepo: txWebhookRepo,
+      strictOutbox: true,
+    });
+
+    // Verify rolled-back tx persisted nothing
+    expect(await txOutboxRepo.list(10)).toHaveLength(0);
+
+    // 2. Committed transaction persists the outbox record atomically
+    const committed = await dbClient.db.transaction(async (tx) => {
+      return await strictBus.enqueueTransactional(tx, "order.placed", {
+        orderId: "ord_committed",
+      });
+    });
+    expect(committed.eventName).toBe("order.placed");
+    expect((await txOutboxRepo.list(10)).map((e) => e.id)).toContain(committed.id);
+
+    // 3. strictOutbox throws when outbox persistence fails
+    const failingBus = new DurableEventBus({
+      outboxRepo: {
+        ...txOutboxRepo,
+        enqueue: async () => {
+          throw new Error("outbox table unavailable");
+        },
+        claimDue: txOutboxRepo.claimDue.bind(txOutboxRepo),
+        markDelivered: txOutboxRepo.markDelivered.bind(txOutboxRepo),
+        markRetryOrFailed: txOutboxRepo.markRetryOrFailed.bind(txOutboxRepo),
+        list: txOutboxRepo.list.bind(txOutboxRepo),
+        listPaginated: txOutboxRepo.listPaginated.bind(txOutboxRepo),
+      },
+      webhookRepo: txWebhookRepo,
+      strictOutbox: true,
+    });
+
+    await expect(
+      failingBus.emit("order.placed", { orderId: "ord_fail" }),
+    ).rejects.toThrow("outbox table unavailable");
 
     await kernel.shutdown();
   });

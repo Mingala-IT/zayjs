@@ -6,6 +6,16 @@ export type ProviderKind =
   | "notification"
   | "search";
 
+/**
+ * Optional lifecycle and capability metadata shared across all provider contracts.
+ */
+export interface ZayProviderBase {
+  readonly id: string;
+  readonly capabilities?: string[];
+  healthCheck?(): Promise<void> | void;
+  shutdown?(): Promise<void> | void;
+}
+
 // --- Payment Provider ---
 
 export type PaymentStatus =
@@ -61,8 +71,7 @@ export interface PaymentWebhookResult {
   raw?: Record<string, unknown>;
 }
 
-export interface PaymentProvider {
-  readonly id: string;
+export interface PaymentProvider extends ZayProviderBase {
   readonly displayName?: string;
   initiateSession?(input: PaymentSessionInput): Promise<PaymentSessionResult>;
   authorize(input: PaymentAuthorizeInput): Promise<PaymentOperationResult>;
@@ -106,8 +115,7 @@ export interface ShipmentResult {
   raw?: Record<string, unknown>;
 }
 
-export interface FulfillmentProvider {
-  readonly id: string;
+export interface FulfillmentProvider extends ZayProviderBase {
   calculateRate(input: FulfillmentRateInput): Promise<FulfillmentRateResult>;
   createShipment(input: CreateShipmentInput): Promise<ShipmentResult>;
   cancelShipment(shipmentId: string): Promise<ShipmentResult>;
@@ -145,8 +153,7 @@ export interface TaxCalculationResult {
   totalTaxAmount: number;
 }
 
-export interface TaxProvider {
-  readonly id: string;
+export interface TaxProvider extends ZayProviderBase {
   calculateTaxLines(input: TaxCalculationInput): Promise<TaxCalculationResult>;
 }
 
@@ -166,8 +173,7 @@ export interface StorageUploadResult {
   mimeType: string;
 }
 
-export interface StorageProvider {
-  readonly id: string;
+export interface StorageProvider extends ZayProviderBase {
   upload(input: StorageUploadInput): Promise<StorageUploadResult>;
   delete(key: string): Promise<void>;
   getUrl(key: string): Promise<string>;
@@ -189,8 +195,7 @@ export interface NotificationResult {
   delivered: boolean;
 }
 
-export interface NotificationProvider {
-  readonly id: string;
+export interface NotificationProvider extends ZayProviderBase {
   /** Optional channel list handled by this provider (e.g. `["email"]`, `["sms"]`, `["push"]`). */
   readonly channels?: string[];
   send(input: NotificationInput): Promise<NotificationResult>;
@@ -217,8 +222,7 @@ export interface SearchResult {
   offset: number;
 }
 
-export interface SearchProvider {
-  readonly id: string;
+export interface SearchProvider extends ZayProviderBase {
   indexDocuments(indexName: string, documents: SearchDocument[]): Promise<void>;
   deleteDocuments(indexName: string, ids: string[]): Promise<void>;
   search(indexName: string, query: SearchQuery): Promise<SearchResult>;

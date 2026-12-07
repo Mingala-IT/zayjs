@@ -25,7 +25,11 @@ export interface OutboxListParams {
 }
 
 export interface OutboxRepository {
-  enqueue(eventName: string, payload: unknown): Promise<OutboxEventDTO>;
+  enqueue(
+    eventName: string,
+    payload: unknown,
+    tx?: unknown,
+  ): Promise<OutboxEventDTO>;
   claimDue(limit?: number): Promise<OutboxEventDTO[]>;
   markDelivered(id: string): Promise<void>;
   markRetryOrFailed(
@@ -57,8 +61,13 @@ export class PostgresOutboxRepository implements OutboxRepository {
     };
   }
 
-  async enqueue(eventName: string, payload: unknown): Promise<OutboxEventDTO> {
-    const [row] = await this.db
+  async enqueue(
+    eventName: string,
+    payload: unknown,
+    tx?: unknown,
+  ): Promise<OutboxEventDTO> {
+    const executor = (tx as NodePgDatabase<Record<string, unknown>> | undefined) ?? this.db;
+    const [row] = await executor
       .insert(eventOutbox)
       .values({
         id: generateEntityId("evt"),

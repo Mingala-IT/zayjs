@@ -1,4 +1,9 @@
-import type { ProviderKind, ProviderMap, ProviderRegistryLike } from "@zay/types";
+import type {
+  ProviderKind,
+  ProviderMap,
+  ProviderRegistryLike,
+  ZayProviderBase,
+} from "@zay/types";
 
 export class ProviderRegistry implements ProviderRegistryLike {
   private readonly registries: {
@@ -19,6 +24,28 @@ export class ProviderRegistry implements ProviderRegistryLike {
     if (!this.defaults[kind]) {
       this.defaults[kind] = provider.id;
     }
+  }
+
+  unregister<K extends ProviderKind>(kind: K, id: string): boolean {
+    const map = this.registries[kind];
+    const removed = map.delete(id);
+    if (removed && this.defaults[kind] === id) {
+      const next = map.keys().next();
+      if (!next.done) {
+        this.defaults[kind] = next.value;
+      } else {
+        delete this.defaults[kind];
+      }
+    }
+    return removed;
+  }
+
+  getDefaultId<K extends ProviderKind>(kind: K): string | undefined {
+    return this.defaults[kind];
+  }
+
+  has<K extends ProviderKind>(kind: K, id: string): boolean {
+    return this.registries[kind].has(id);
   }
 
   setDefault<K extends ProviderKind>(kind: K, id: string): void {
@@ -75,5 +102,49 @@ export class ProviderRegistry implements ProviderRegistryLike {
       id,
       isDefault: id === defaultId,
     }));
+  }
+
+  async healthCheckAll(): Promise<void> {
+    const failures: string[] = [];
+    for (const kind of Object.keys(this.registries) as ProviderKind[]) {
+      const map = this.registries[kind] as Map<string, ZayProviderBase>;
+      for (const [id, provider] of map.entries()) {
+        if (typeof provider.healthCheck === "function") {
+          try {
+            await provider.healthCheck();
+          } catch (err) {
+            failures.push(
+              `${kind}:${id}: ${err instanceof Error ? err.message : String(err)}`,
+            );
+          }
+        }
+      }
+    }
+    if (failures.length > 0) {
+      throw new Error(`Provider health check failed: ${failures.join("; ")}`);
+    }
+  }
+
+  async shutdownAll(): Promise<void> {
+    const failures: string[] = [];
+    const kinds = (Object.keys(this.registries) as ProviderKind[]).reverse();
+    for (const kind of kinds) {
+      const map = this.registries[kind] as Map<string, ZayProviderBase>;
+      const entries = Array.from(map.entries()).reverse();
+      for (const [id, provider] of entries) {
+        if (typeof provider.shutdown === "function") {
+          try {
+            await provider.shutdown();
+          } catch (err) {
+            failures.push(
+              `${kind}:${id}: ${err instanceof Error ? err.message : String(err)}`,
+            );
+          }
+        }
+      }
+    }
+    if (failures.length > 0) {
+      throw new Error(`Provider shutdown errors: ${failures.join("; ")}`);
+    }
   }
 }

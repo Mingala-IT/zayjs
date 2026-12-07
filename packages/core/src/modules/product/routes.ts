@@ -269,7 +269,7 @@ export function createProductAdminRouter(
         "price_set",
         [variantId],
       );
-      let priceSetId = map.get(variantId)?.[0];
+      const priceSetId = map.get(variantId)?.[0];
       if (!priceSetId) {
         const created = await deps.pricingService.createPriceSet(prices);
         await deps.linkRegistry.createLink(variantPriceSetLink, variantId, created.id);

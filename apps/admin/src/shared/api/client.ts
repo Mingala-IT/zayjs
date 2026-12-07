@@ -35,7 +35,7 @@ export async function adminFetch<T>(
     });
   }
 
-  let parsedBody: unknown = undefined;
+  let parsedBody: unknown ;
   if (typeof init.body === "string") {
     try {
       parsedBody = JSON.parse(init.body);

@@ -7,7 +7,7 @@ import {
   type RbacServiceLike,
   type WebhookEndpointDTO,
 } from "@zay/types";
-import { CronScheduler } from "../../cron/scheduler.js";
+import type { CronScheduler } from "../../cron/scheduler.js";
 import type { DurableEventBus } from "../../events/durable-event-bus.js";
 import { parseJsonBody, ZayHttpError } from "../../http/utils.js";
 import { requirePermission, type ZayHonoEnv } from "../../rbac/middleware.js";

@@ -19,8 +19,7 @@ export function extractResolvedSpecifiers(configFilePath: string): string[] {
 
   const specifiers = new Set<string>();
   const regex = /\bresolve\s*:\s*["'`]([^"'`]+)["'`]/g;
-  let match: RegExpExecArray | null;
-  while ((match = regex.exec(stripped)) !== null) {
+  for (const match of stripped.matchAll(regex)) {
     const spec = match[1]?.trim();
     if (spec) specifiers.add(spec);
   }

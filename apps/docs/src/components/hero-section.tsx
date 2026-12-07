@@ -1,4 +1,4 @@
-import { ArrowRight, Code2 } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { HeroShowcase } from "@/components/hero-showcase";
 

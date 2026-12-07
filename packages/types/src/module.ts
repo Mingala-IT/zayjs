@@ -214,8 +214,19 @@ export interface ZayModuleDeclaration {
   options?: Record<string, unknown>;
 }
 
+export interface AnyZayModule<TRouter = unknown> {
+  readonly manifest: ModuleManifest;
+  readonly configSchema?: z.ZodType<unknown>;
+  readonly database?: ModuleDatabaseDeclaration;
+  readonly admin?: ModuleAdminMetadata;
+  register(ctx: ModuleContext<TRouter, never>): Promise<void> | void;
+  onStart?(ctx: ModuleContext<TRouter, never>): Promise<void> | void;
+  onHealthCheck?(ctx: ModuleContext<TRouter, never>): Promise<void> | void;
+  onShutdown?(ctx: ModuleContext<TRouter, never>): Promise<void> | void;
+}
+
 export type ZayModuleEntry<TRouter = unknown> =
-  | ZayModule<TRouter, any>
+  | AnyZayModule<TRouter>
   | ZayModuleDeclaration;
 
 export interface LoadedModuleSummary {

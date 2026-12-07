@@ -48,6 +48,14 @@ export interface WorkflowExecutionRepository {
     status: WorkflowExecutionStatus,
     patch?: { activeStep?: string | null; heartbeatAt?: Date },
   ): Promise<void>;
+  /**
+   * Atomically transitions an execution to `"compensating"` only if it is eligible.
+   * Returns `true` if this caller claimed ownership, `false` if already claimed or terminal.
+   */
+  claimForCompensation?(
+    id: string,
+    options?: { allowStaleCompensatingBefore?: Date },
+  ): Promise<boolean>;
   recordStepStart(input: RecordStepStartInput): Promise<WorkflowStepExecutionDTO>;
   recordStepComplete(stepId: string, input: RecordStepCompleteInput): Promise<void>;
   recordStepFailed(stepId: string, errorMessage: string): Promise<void>;
@@ -145,6 +153,37 @@ export class PostgresWorkflowExecutionRepository implements WorkflowExecutionRep
         lastHeartbeatAt: patch?.heartbeatAt ?? new Date(),
       })
       .where(eq(workflowExecutions.id, id));
+  }
+
+  async claimForCompensation(
+    id: string,
+    options?: { allowStaleCompensatingBefore?: Date },
+  ): Promise<boolean> {
+    const now = new Date();
+    const staleCutoff = options?.allowStaleCompensatingBefore;
+    const statusPredicate = staleCutoff
+      ? or(
+          inArray(workflowExecutions.status, ["running", "failed"]),
+          and(
+            eq(workflowExecutions.status, "compensating"),
+            or(
+              lte(workflowExecutions.lastHeartbeatAt, staleCutoff),
+              sql`${workflowExecutions.lastHeartbeatAt} IS NULL`,
+            ),
+          ),
+        )
+      : inArray(workflowExecutions.status, ["running", "failed"]);
+
+    const rows = await this.db
+      .update(workflowExecutions)
+      .set({
+        status: "compensating",
+        lastHeartbeatAt: now,
+      })
+      .where(and(eq(workflowExecutions.id, id), statusPredicate))
+      .returning({ id: workflowExecutions.id });
+
+    return rows.length > 0;
   }
 
   async recordStepStart(input: RecordStepStartInput): Promise<WorkflowStepExecutionDTO> {

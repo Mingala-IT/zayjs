@@ -1,0 +1,101 @@
+# ZayJS Coding Standards
+
+Authoritative TypeScript coding, architecture, and tooling standards for the **`zayjs-framework`** monorepo (`packages/`, `plugins/`, `apps/`).
+
+---
+
+## 1. Naming Conventions
+
+| Element | Convention | Example |
+|---|---|---|
+| Variables | `camelCase` | `moduleRegistry`, `loadedPlugins` |
+| Functions | `camelCase`, verb-first | `resolveModule()`, `normalizeDependencies()` |
+| Classes | `PascalCase` | `ModuleLoader`, `WorkflowEngine` |
+| Interfaces & Types | `PascalCase` | `ModuleLoaderOptions`, `ProviderKind` |
+| Constants | `UPPER_SNAKE_CASE` | `DEFAULT_CORE_VERSION`, `ZAY_KERNEL_VERSION` |
+| Files & Directories | `kebab-case` | `module-loader.ts`, `workflow-engine/` |
+| React Components | `PascalCase` | `ModularArchitecture.tsx`, `HeroShowcase.tsx` |
+| Booleans | `is` / `has` / `can` / `should` | `isRegistered`, `hasPermission`, `shouldRetry` |
+| Collections | Plural nouns | `loadedModules`, `pendingEvents` |
+| Generic Type Params | Descriptive `PascalCase` (`T*`) | `TInput`, `TOutput`, `TCompensate` |
+
+Avoid unnecessary abbreviations (`mod`, `req`, `p`, `candi`) outside short callback scopes. Prefer descriptive domain names (`resolvedModule`, `requiredDependencies`, `plugin`, `exportedFactory`).
+
+### Standard Function Vocabulary
+
+| Prefix | Meaning | Example |
+|---|---|---|
+| `create` | Construct a new instance or resource | `createZayKernel()`, `createStep()` |
+| `define` | Declare a configuration or contract | `defineModule()`, `definePlugin()`, `defineLink()` |
+| `register` / `unregister` | Add or remove from a registry | `registerProvider()`, `unregister()` |
+| `resolve` | Resolve a dependency or specifier | `resolvePluginDeclaration()` |
+| `load` / `unload` | Load or release a module/plugin | `loadAll()`, `teardownAll()` |
+| `get` | Retrieve an expected value (or throw) | `getProvider()`, `getById()` |
+| `find` | Retrieve a value that may be absent (`T \| null`) | `findById()` |
+| `list` | Return a collection (`T[]`) | `listModules()`, `listSteps()` |
+| `validate` | Check contract/schema correctness | `validatePluginContract()` |
+| `normalize` | Convert to canonical form | `normalizeRoutePath()`, `normalizeDependencies()` |
+| `parse` | Convert raw input into structured data | `parseSemver()`, `parseJsonBody()` |
+| `build` | Assemble a composite result | `buildOpenApiSpec()`, `buildCompleteCartWorkflow()` |
+| `execute` | Run a workflow or multi-step operation | `executeWorkflow()` |
+
+### Repository Method Semantics
+
+- `findById(id)` → returns `Promise<T | null>`
+- `getById(id)` → returns `Promise<T>` or throws a documented not-found error
+- `list(...)` → returns `Promise<T[]>`
+- `create(input)` → creates and returns `Promise<T>`
+- `update(id, patch)` → returns `Promise<T | null>` or throws (documented in TSDoc)
+- `delete(id)` → returns `Promise<boolean>` or `Promise<void>`
+
+---
+
+## 2. Function Design
+
+- Keep each function focused on one clear responsibility.
+- Prefer early returns over deeply nested `if / else` pyramids.
+- Use options objects for functions with more than 3 parameters.
+- Extract genuinely identical logic shared across modules into cohesive internal helpers (e.g., `packages/core/src/kernel/loader-utils.ts`).
+- Avoid speculative abstractions or creating one file per helper.
+
+---
+
+## 3. TypeScript Standards
+
+- `strict: true` is required across all packages and apps.
+- Avoid explicit `any`; use generics, `unknown` with type narrowing, or explicit structural interfaces.
+- Avoid `as unknown as` double assertions; redesign the boundary or write a typed adapter helper.
+- Never add unexplained lint suppressions. Any unavoidable suppression must include an inline reason.
+- Declare explicit return types on public exported APIs; let clear internal helpers infer return types.
+- Use `import type` for type-only imports.
+
+---
+
+## 4. Error Handling
+
+- Never silently swallow persistence, transaction, or lifecycle failures.
+- Avoid empty `catch {}` blocks. If an error is intentionally non-fatal (such as best-effort cleanup during rollback or optional JSON body parsing), name the catch parameter or include a brief comment explaining why it is safe to ignore.
+- Use typed error classes (`WorkflowExecutionError`, `WorkflowPersistenceError`, `WorkflowStepTimeoutError`, `ZayHttpError`) and preserve original causes.
+
+---
+
+## 5. Testing Standards
+
+- **Unit tests**: `*.test.ts` colocated with source or under `packages/*/tests/unit/`.
+- **Integration tests**: `*.integration.test.ts` under `packages/*/tests/` running against isolated PGlite or real PostgreSQL.
+- **Workflow tests**: `*.workflow.test.ts` under `packages/core/tests/workflows/`.
+- Never weaken assertions or mock away database behavior in integration suites to make CI pass.
+
+---
+
+## 6. Automated Quality Gate
+
+Formatting and linting are enforced with **Biome** (`biome.json`) at the monorepo root alongside TypeScript and Vitest:
+
+```bash
+pnpm format:check
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+```

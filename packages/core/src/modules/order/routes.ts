@@ -461,7 +461,7 @@ export function createOrderAdminRouter(deps: OrderRouteDeps): Hono<ZayHonoEnv> {
     const body = await parseJsonBody(c, createOrderReturnSchema);
     const actor = c.get("principal")?.email ?? c.get("principal")?.id ?? null;
 
-    let orderReturn;
+    let orderReturn: Awaited<ReturnType<typeof deps.orderService.createReturn>>;
     try {
       orderReturn = await deps.orderService.createReturn(orderId, body, actor);
     } catch (err) {

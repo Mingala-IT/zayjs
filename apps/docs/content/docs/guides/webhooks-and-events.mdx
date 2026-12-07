@@ -55,3 +55,7 @@ export function verifyZayWebhook(
 ## Payment Provider Webhooks
 
 Send external gateway callbacks to `POST /store/webhooks/payments/:providerId`. Providers implementing `handleWebhook()` reconcile payment status, capture/cancel linked orders idempotently, and release reserved inventory on failures.
+
+## Transactional Outbox Atomicity
+
+To commit a business mutation and its durable outbox event atomically inside a single PostgreSQL transaction, call `events.enqueueTransactional(tx, eventName, payload)` inside `db.transaction(...)`, then call `events.notifyAfterCommit(eventName, payload, record)` after the transaction commits. Enable `strictOutbox: true` on `DurableEventBus` to propagate outbox persistence failures instead of logging them.

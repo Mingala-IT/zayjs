@@ -37,6 +37,10 @@ export function customStoragePlugin() {
 }
 ```
 
+## Provider Lifecycle & Cleanup
+
+All six provider contracts extend `ZayProviderBase`, supporting optional `capabilities`, `healthCheck()`, and `shutdown()` hooks. `ProviderRegistry` exposes `unregister(kind, id)` (restoring fallback defaults during plugin rollback), `healthCheckAll()`, and reverse-order `shutdownAll()`, which `createZayKernel()` wires into `kernel.healthCheck()` and `kernel.shutdown()`.
+
 ## Related Documentation
 
 - [Plugins Overview](/docs/plugins)

@@ -6,12 +6,17 @@ import type { Hono } from "hono";
 import {
   zayPluginMetadataSchema,
   type CronSchedulerLike,
+  type EventSubscriber,
   type ModuleLinkDefinition,
+  type PermissionString,
+  type ProviderKind,
+  type ProviderMap,
+  type ProviderRegistryLike,
   type RuntimeAdaptersRegistration,
+  type ZayEventMap,
   type ZayPlugin,
   type ZayPluginContext,
   type ZayPluginDeclaration,
-  type ZayPluginDependencies,
   type ZayPluginEntry,
 } from "@zay/types";
 import { satisfiesSemverRange } from "@zay/utils";
@@ -21,6 +26,7 @@ import type { ProviderRegistry } from "../providers/registry.js";
 import type { ZayHonoEnv } from "../rbac/middleware.js";
 import type { RbacService } from "../rbac/rbac-service.js";
 import type { WorkflowEngine } from "../workflow/engine.js";
+import { normalizeDependencies, normalizeRoutePath } from "./loader-utils.js";
 
 const DEFAULT_CORE_VERSION = "0.4.0";
 
@@ -52,25 +58,6 @@ export interface PluginLoaderDeps {
   registerRuntimeAdapters?: (adapters: RuntimeAdaptersRegistration) => void;
 }
 
-function normalizeRoutePath(basePath: string): string {
-  const trimmed = basePath.trim().replace(/^\/+|\/+$/g, "");
-  return trimmed.length > 0 ? `/${trimmed}` : "/";
-}
-
-function normalizeDependencies(
-  dependencies?: ZayPluginDependencies,
-): Record<string, string> {
-  if (!dependencies) return {};
-  if (Array.isArray(dependencies)) {
-    const out: Record<string, string> = {};
-    for (const dep of dependencies) {
-      out[dep] = "*";
-    }
-    return out;
-  }
-  return { ...dependencies };
-}
-
 function isPluginDeclaration(entry: ZayPluginEntry): entry is ZayPluginDeclaration {
   return (
     typeof entry === "object" &&
@@ -99,11 +86,11 @@ async function importFromWorkspace(specifier: string): Promise<Record<string, un
   for (const pkgPath of candidates) {
     if (!existsSync(pkgPath)) continue;
     try {
-      const req = createRequire(pkgPath);
-      const resolvedPath = req.resolve(specifier);
+      const workspaceRequire = createRequire(pkgPath);
+      const resolvedPath = workspaceRequire.resolve(specifier);
       return (await import(pathToFileURL(resolvedPath).href)) as Record<string, unknown>;
     } catch {
-      // Try next candidate or fall back to direct ESM import
+      // Try next workspace candidate before falling back to direct ESM import
     }
   }
 
@@ -118,9 +105,9 @@ async function resolvePluginDeclaration(
     throw new Error("Plugin declaration `resolve` specifier cannot be empty");
   }
 
-  let mod: Record<string, unknown>;
+  let loadedModule: Record<string, unknown>;
   try {
-    mod = await importFromWorkspace(specifier);
+    loadedModule = await importFromWorkspace(specifier);
   } catch (err) {
     throw new Error(
       `Failed to resolve Zay plugin "${specifier}": ${
@@ -129,14 +116,14 @@ async function resolvePluginDeclaration(
     );
   }
 
-  const candidate = mod.default ?? mod.plugin ?? mod.createPlugin;
-  if (typeof candidate === "function") {
+  const exportedPlugin = loadedModule.default ?? loadedModule.plugin ?? loadedModule.createPlugin;
+  if (typeof exportedPlugin === "function") {
     const resolved = await (
-      candidate as (opts?: Record<string, unknown>) => unknown
+      exportedPlugin as (opts?: Record<string, unknown>) => unknown
     )(declaration.options ?? {});
     if (isZayPluginObject(resolved)) return resolved;
-  } else if (isZayPluginObject(candidate)) {
-    return candidate;
+  } else if (isZayPluginObject(exportedPlugin)) {
+    return exportedPlugin;
   }
 
   throw new Error(
@@ -221,9 +208,30 @@ function orderPluginsByDependencies(
   return ordered;
 }
 
+interface PluginRollbackRecord {
+  tables: Array<{ key: string; existed: boolean; previous: unknown }>;
+  links: string[];
+  permissions: PermissionString[];
+  providers: Array<{
+    kind: ProviderKind;
+    id: string;
+    existed: boolean;
+    previous?: ProviderMap[ProviderKind];
+    previousDefault?: string;
+  }>;
+  eventUnsubscribers: Array<() => void>;
+  cronJobs: string[];
+  publicConfig: Array<{
+    namespace: string;
+    existed: boolean;
+    previous?: Record<string, unknown>;
+  }>;
+}
+
 export class PluginLoader {
   private readonly loaded = new Map<string, ZayPlugin<Hono<ZayHonoEnv>>>();
   private readonly summaries: LoadedPluginSummary[] = [];
+  private readonly rollbackRecords = new Map<string, PluginRollbackRecord>();
 
   constructor(private readonly deps: PluginLoaderDeps) {}
 
@@ -260,10 +268,84 @@ export class PluginLoader {
     }
 
     const ordered = orderPluginsByDependencies(resolvedPlugins, this.loaded);
-    for (const plugin of ordered) {
-      await this.loadOne(plugin);
+    const batchLoaded: string[] = [];
+    try {
+      for (const plugin of ordered) {
+        await this.loadOne(plugin);
+        batchLoaded.push(plugin.name);
+      }
+    } catch (err) {
+      // Roll back any plugins loaded earlier in this batch in reverse order
+      for (let i = batchLoaded.length - 1; i >= 0; i--) {
+        const name = batchLoaded[i]!;
+        const loadedPlugin = this.loaded.get(name);
+        if (loadedPlugin?.teardown) {
+          await Promise.resolve(loadedPlugin.teardown()).catch(() => {});
+        }
+        this.rollbackPluginResources(name);
+        this.loaded.delete(name);
+        const idx = this.summaries.findIndex((s) => s.name === name);
+        if (idx >= 0) this.summaries.splice(idx, 1);
+      }
+      throw err;
     }
     return this.list();
+  }
+
+  private rollbackPluginResources(pluginName: string): void {
+    const record = this.rollbackRecords.get(pluginName);
+    if (!record) return;
+    this.rollbackRecords.delete(pluginName);
+
+    for (let i = record.cronJobs.length - 1; i >= 0; i--) {
+      this.deps.cron.unschedule?.(record.cronJobs[i]!);
+    }
+
+    for (let i = record.eventUnsubscribers.length - 1; i >= 0; i--) {
+      try {
+        record.eventUnsubscribers[i]!();
+      } catch {
+        // Best-effort unsubscribe
+      }
+    }
+
+    for (let i = record.publicConfig.length - 1; i >= 0; i--) {
+      const cfg = record.publicConfig[i]!;
+      if (cfg.existed && cfg.previous !== undefined) {
+        this.deps.publicPluginConfig[cfg.namespace] = cfg.previous;
+      } else {
+        delete this.deps.publicPluginConfig[cfg.namespace];
+      }
+    }
+
+    for (let i = record.providers.length - 1; i >= 0; i--) {
+      const prov = record.providers[i]!;
+      if (prov.existed && prov.previous) {
+        this.deps.providers.register(prov.kind, prov.previous as never);
+      } else {
+        this.deps.providers.unregister(prov.kind, prov.id);
+      }
+      if (prov.previousDefault && this.deps.providers.has(prov.kind, prov.previousDefault)) {
+        this.deps.providers.setDefault(prov.kind, prov.previousDefault);
+      }
+    }
+
+    for (let i = record.permissions.length - 1; i >= 0; i--) {
+      this.deps.rbac.unregisterPermission(record.permissions[i]!);
+    }
+
+    for (let i = record.links.length - 1; i >= 0; i--) {
+      this.deps.linkRegistry.unregister(record.links[i]!);
+    }
+
+    for (let i = record.tables.length - 1; i >= 0; i--) {
+      const tbl = record.tables[i]!;
+      if (tbl.existed) {
+        this.deps.mergedTables[tbl.key] = tbl.previous;
+      } else {
+        delete this.deps.mergedTables[tbl.key];
+      }
+    }
   }
 
   async loadOne(plugin: ZayPlugin<Hono<ZayHonoEnv>>): Promise<LoadedPluginSummary> {
@@ -300,8 +382,24 @@ export class PluginLoader {
       linkNames: [],
     };
 
+    const rollback: PluginRollbackRecord = {
+      tables: [],
+      links: [],
+      permissions: [],
+      providers: [],
+      eventUnsubscribers: [],
+      cronJobs: [],
+      publicConfig: [],
+    };
+    this.rollbackRecords.set(plugin.name, rollback);
+
     const registerTables = (tables: Record<string, unknown>): void => {
       for (const [key, table] of Object.entries(tables)) {
+        rollback.tables.push({
+          key,
+          existed: Object.hasOwn(this.deps.mergedTables, key),
+          previous: this.deps.mergedTables[key],
+        });
         this.deps.mergedTables[key] = table;
         summary.tableNames.push(key);
       }
@@ -310,57 +408,138 @@ export class PluginLoader {
     const registerLinks = (links: ModuleLinkDefinition[]): void => {
       for (const link of links) {
         this.deps.linkRegistry.register(link);
+        rollback.links.push(link.name);
+        rollback.tables.push({
+          key: link.tableName,
+          existed: Object.hasOwn(
+            this.deps.mergedTables,
+            link.tableName,
+          ),
+          previous: this.deps.mergedTables[link.tableName],
+        });
         this.deps.mergedTables[link.tableName] = link.table;
         summary.linkNames.push(link.tableName);
       }
     };
 
-    if (plugin.tables) registerTables(plugin.tables);
-    if (plugin.links) registerLinks(plugin.links);
-    if (plugin.permissions) this.deps.rbac.registerPermissions(plugin.permissions);
-    if (plugin.roles) {
-      for (const role of plugin.roles) {
-        this.deps.rbac.registerRole(role);
-      }
-    }
+    const trackedProviders: ProviderRegistryLike = {
+      register: <K extends ProviderKind>(kind: K, provider: ProviderMap[K]) => {
+        const existed = this.deps.providers.has(kind, provider.id);
+        const previous = existed ? this.deps.providers.get(kind, provider.id) : undefined;
+        const previousDefault = this.deps.providers.getDefaultId(kind);
+        rollback.providers.push({
+          kind,
+          id: provider.id,
+          existed,
+          previous,
+          previousDefault,
+        });
+        this.deps.providers.register(kind, provider);
+      },
+      unregister: <K extends ProviderKind>(kind: K, id: string) =>
+        this.deps.providers.unregister(kind, id),
+      get: <K extends ProviderKind>(kind: K, id?: string) =>
+        this.deps.providers.get(kind, id),
+      getNotificationByChannel: (channel: string) =>
+        this.deps.providers.getNotificationByChannel(channel),
+      setDefault: <K extends ProviderKind>(kind: K, id: string) =>
+        this.deps.providers.setDefault(kind, id),
+      list: () => this.deps.providers.list(),
+      listWithDefaults: <K extends ProviderKind>(kind: K) =>
+        this.deps.providers.listWithDefaults(kind),
+      healthCheckAll: () => this.deps.providers.healthCheckAll(),
+      shutdownAll: () => this.deps.providers.shutdownAll(),
+    };
 
-    const ctx: ZayPluginContext<Hono<ZayHonoEnv>> = {
-      pluginName: plugin.name,
-      providers: this.deps.providers,
-      workflows: this.deps.workflows,
-      events: this.deps.events,
-      cron: this.deps.cron,
-      rbac: this.deps.rbac,
-      remoteQuery: this.deps.remoteQuery,
-      mountStoreRouter: (basePath, router) => {
-        const normalized = normalizeRoutePath(basePath);
-        this.deps.storeApp.route(normalized, router);
-        summary.mountedStorePaths.push(`/store${normalized}`);
-      },
-      mountAdminRouter: (basePath, router) => {
-        const normalized = normalizeRoutePath(basePath);
-        this.deps.adminApp.route(normalized, router);
-        summary.mountedAdminPaths.push(`/admin${normalized}`);
-      },
-      registerTables,
-      registerLinks,
-      registerPublicConfig: (namespace, data) => {
-        const key = namespace.trim();
-        if (!key) return;
-        this.deps.publicPluginConfig[key] = {
-          ...(this.deps.publicPluginConfig[key] ?? {}),
-          ...data,
-        };
-      },
-      registerRuntimeAdapters: (adapters) => {
-        this.deps.registerRuntimeAdapters?.(adapters);
+    const trackedEvents = {
+      emit: this.deps.events.emit.bind(this.deps.events),
+      subscribe: <K extends keyof ZayEventMap>(
+        event: K,
+        subscriber: EventSubscriber<ZayEventMap[K]>,
+      ) => {
+        const unsub = this.deps.events.subscribe(event, subscriber);
+        rollback.eventUnsubscribers.push(unsub);
+        return unsub;
       },
     };
 
-    await plugin.setup(ctx);
-    this.loaded.set(plugin.name, plugin);
-    this.summaries.push(summary);
-    return summary;
+    const trackedCron: CronSchedulerLike = {
+      schedule: (name, pattern, handler) => {
+        this.deps.cron.schedule(name, pattern, handler);
+        rollback.cronJobs.push(name);
+      },
+      unschedule: (name) => this.deps.cron.unschedule?.(name) ?? false,
+      trigger: (name) => this.deps.cron.trigger(name),
+      list: () => this.deps.cron.list(),
+      start: () => this.deps.cron.start(),
+      stopAll: () => this.deps.cron.stopAll(),
+    };
+
+    try {
+      if (plugin.tables) registerTables(plugin.tables);
+      if (plugin.links) registerLinks(plugin.links);
+      if (plugin.permissions) {
+        this.deps.rbac.registerPermissions(plugin.permissions);
+        for (const perm of plugin.permissions) {
+          rollback.permissions.push(perm.key);
+        }
+      }
+      if (plugin.roles) {
+        for (const role of plugin.roles) {
+          this.deps.rbac.registerRole(role);
+        }
+      }
+
+      const ctx: ZayPluginContext<Hono<ZayHonoEnv>> = {
+        pluginName: plugin.name,
+        providers: trackedProviders,
+        workflows: this.deps.workflows,
+        events: trackedEvents,
+        cron: trackedCron,
+        rbac: this.deps.rbac,
+        remoteQuery: this.deps.remoteQuery,
+        mountStoreRouter: (basePath, router) => {
+          const normalized = normalizeRoutePath(basePath);
+          this.deps.storeApp.route(normalized, router);
+          summary.mountedStorePaths.push(`/store${normalized}`);
+        },
+        mountAdminRouter: (basePath, router) => {
+          const normalized = normalizeRoutePath(basePath);
+          this.deps.adminApp.route(normalized, router);
+          summary.mountedAdminPaths.push(`/admin${normalized}`);
+        },
+        registerTables,
+        registerLinks,
+        registerPublicConfig: (namespace, data) => {
+          const key = namespace.trim();
+          if (!key) return;
+          const existed = Object.hasOwn(
+            this.deps.publicPluginConfig,
+            key,
+          );
+          rollback.publicConfig.push({
+            namespace: key,
+            existed,
+            previous: existed ? { ...this.deps.publicPluginConfig[key] } : undefined,
+          });
+          this.deps.publicPluginConfig[key] = {
+            ...(this.deps.publicPluginConfig[key] ?? {}),
+            ...data,
+          };
+        },
+        registerRuntimeAdapters: (adapters) => {
+          this.deps.registerRuntimeAdapters?.(adapters);
+        },
+      };
+
+      await plugin.setup(ctx);
+      this.loaded.set(plugin.name, plugin);
+      this.summaries.push(summary);
+      return summary;
+    } catch (err) {
+      this.rollbackPluginResources(plugin.name);
+      throw err;
+    }
   }
 
   list(): LoadedPluginSummary[] {
@@ -369,10 +548,23 @@ export class PluginLoader {
 
   async teardownAll(): Promise<void> {
     const plugins = Array.from(this.loaded.values()).reverse();
+    const errors: string[] = [];
     for (const plugin of plugins) {
       if (plugin.teardown) {
-        await plugin.teardown();
+        try {
+          await plugin.teardown();
+        } catch (err) {
+          errors.push(
+            `${plugin.name}: ${err instanceof Error ? err.message : String(err)}`,
+          );
+        }
       }
+      this.rollbackPluginResources(plugin.name);
+      this.loaded.delete(plugin.name);
+    }
+    this.summaries.length = 0;
+    if (errors.length > 0) {
+      throw new Error(`Plugin teardown errors: ${errors.join("; ")}`);
     }
   }
 }

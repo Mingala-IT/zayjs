@@ -85,4 +85,59 @@ describe("ProviderRegistry & 5 Built-In Default Providers", () => {
       await rm(tempDir, { recursive: true, force: true });
     }
   });
+
+  it("supports provider unregister, default fallback, healthCheckAll, and reverse shutdownAll", async () => {
+    const registry = new ProviderRegistry();
+    const shutdownOrder: string[] = [];
+
+    const base = new ManualPaymentProvider();
+    class CustomPaymentProvider {
+      readonly id: string;
+      readonly capabilities = ["card", "refund"];
+      private readonly failHealth: boolean;
+
+      constructor(id: string, failHealth = false) {
+        this.id = id;
+        this.failHealth = failHealth;
+      }
+
+      authorize = base.authorize.bind(base);
+      capture = base.capture.bind(base);
+      refund = base.refund.bind(base);
+      cancel = base.cancel.bind(base);
+      getStatus = base.getStatus.bind(base);
+
+      async healthCheck() {
+        if (this.failHealth) {
+          throw new Error("gateway unreachable");
+        }
+      }
+
+      async shutdown() {
+        shutdownOrder.push(this.id);
+      }
+    }
+
+    const p1 = new ManualPaymentProvider();
+    const p2 = new CustomPaymentProvider("custom-pay");
+    const p3 = new CustomPaymentProvider("unhealthy-pay", true);
+
+    registry.register("payment", p1);
+    registry.register("payment", p2);
+    registry.setDefault("payment", "custom-pay");
+    expect(registry.get("payment").id).toBe("custom-pay");
+
+    // Unregistering the active default falls back to remaining provider
+    expect(registry.unregister("payment", "custom-pay")).toBe(true);
+    expect(registry.get("payment").id).toBe("manual");
+
+    // Health check aggregates failures
+    registry.register("payment", p2);
+    registry.register("payment", p3);
+    await expect(registry.healthCheckAll()).rejects.toThrow(/payment:unhealthy-pay: gateway unreachable/);
+
+    // Shutdown runs in reverse registration order
+    await registry.shutdownAll();
+    expect(shutdownOrder).toEqual(["unhealthy-pay", "custom-pay"]);
+  });
 });

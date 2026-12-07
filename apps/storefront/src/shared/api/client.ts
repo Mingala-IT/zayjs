@@ -48,7 +48,7 @@ export async function storeFetch<T>(
     });
   }
 
-  let parsedBody: unknown = undefined;
+  let parsedBody: unknown ;
   if (typeof init.body === "string") {
     try {
       parsedBody = JSON.parse(init.body);

@@ -1,7 +1,21 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { describe, expect, it, vi } from "vitest";
 import type { IdempotencyRepository } from "@zay/db";
+import type { IdempotencyRecordDTO } from "@zay/types";
 import { createIdempotencyMiddleware } from "./idempotency.js";
+
+const STUB_IDEMPOTENCY_RECORD: IdempotencyRecordDTO = {
+  key: "idem_stub",
+  method: "POST",
+  path: "/orders",
+  requestHash: "hash_stub",
+  status: "in_progress",
+  responseStatus: null,
+  responseBody: null,
+  createdAt: new Date(0).toISOString(),
+  updatedAt: new Date(0).toISOString(),
+  expiresAt: new Date(60_000).toISOString(),
+};
 
 function makeRepo(overrides: Partial<IdempotencyRepository> = {}): IdempotencyRepository {
   return {
@@ -12,7 +26,10 @@ function makeRepo(overrides: Partial<IdempotencyRepository> = {}): IdempotencyRe
   };
 }
 
-function buildApp(repo: IdempotencyRepository, handler?: (c: any) => Promise<Response> | Response) {
+function buildApp(
+  repo: IdempotencyRepository,
+  handler?: (c: Context) => Promise<Response> | Response,
+) {
   const app = new Hono();
   app.use("*", createIdempotencyMiddleware(repo));
   app.get("/items", (c) => c.json({ ok: true }));
@@ -50,7 +67,7 @@ describe("createIdempotencyMiddleware", () => {
 
   it("returns 409 on payload mismatch or concurrent in-progress request", async () => {
     const repoMismatch = makeRepo({
-      acquire: vi.fn().mockResolvedValue({ state: "mismatch", record: {} as any }),
+      acquire: vi.fn().mockResolvedValue({ state: "mismatch", record: STUB_IDEMPOTENCY_RECORD }),
     });
     const resMismatch = await buildApp(repoMismatch).request("/orders", {
       method: "POST",
@@ -61,7 +78,7 @@ describe("createIdempotencyMiddleware", () => {
     await expect(resMismatch.json()).resolves.toMatchObject({ error: "IDEMPOTENCY_KEY_MISMATCH" });
 
     const repoInFlight = makeRepo({
-      acquire: vi.fn().mockResolvedValue({ state: "in_progress", record: {} as any }),
+      acquire: vi.fn().mockResolvedValue({ state: "in_progress", record: STUB_IDEMPOTENCY_RECORD }),
     });
     const resInFlight = await buildApp(repoInFlight).request("/orders", {
       method: "POST",

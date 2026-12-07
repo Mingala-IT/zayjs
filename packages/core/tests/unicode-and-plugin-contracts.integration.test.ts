@@ -1,4 +1,4 @@
-import { Hono } from "hono";
+import type { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { definePlugin } from "@zay/types";
 import type { ZayHonoEnv } from "../src/rbac/middleware.js";

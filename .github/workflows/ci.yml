@@ -30,6 +30,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Lint workspace
+        run: pnpm lint
+
       - name: Build packages
         run: pnpm build
 
@@ -86,6 +89,9 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Lint workspace
+        run: pnpm lint
 
       - name: Build packages
         run: pnpm build

@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 import { Hono } from "hono";
 import {
   deriveModuleTablePrefix,
-  ModuleRegistry,
+  type ModuleRegistry,
   validateModuleConfig,
   validateModuleManifest,
   ZAY_MODULE_SDK_VERSION,
@@ -17,7 +17,6 @@ import {
   type ModuleContext,
   type ModuleDatabaseAccess,
   type ModuleDatabaseTransaction,
-  type ModuleDependencies,
   type ModuleLinkDefinition,
   type ModuleMigrationEntry,
   type ModuleMigrationPlan,
@@ -36,6 +35,7 @@ import type { ProviderRegistry } from "../providers/registry.js";
 import type { ZayHonoEnv } from "../rbac/middleware.js";
 import type { RbacService } from "../rbac/rbac-service.js";
 import type { WorkflowEngine } from "../workflow/engine.js";
+import { normalizeDependencies, normalizeRoutePath } from "./loader-utils.js";
 
 const DEFAULT_CORE_VERSION = "0.4.0";
 const MIGRATION_ADVISORY_LOCK_ID = 74291834;
@@ -123,25 +123,6 @@ interface ActiveModuleRecord {
   registeredAdminCount: number;
   eventUnsubscribers: Array<() => void>;
   scheduledCronJobs: string[];
-}
-
-function normalizeRoutePath(basePath: string): string {
-  const trimmed = basePath.trim().replace(/^\/+|\/+$/g, "");
-  return trimmed.length > 0 ? `/${trimmed}` : "/";
-}
-
-function normalizeDependencies(
-  dependencies?: ModuleDependencies,
-): Record<string, string> {
-  if (!dependencies) return {};
-  if (Array.isArray(dependencies)) {
-    const out: Record<string, string> = {};
-    for (const dep of dependencies) {
-      out[dep] = "*";
-    }
-    return out;
-  }
-  return { ...dependencies };
 }
 
 function isModuleDeclaration(
@@ -403,7 +384,7 @@ export function validateModuleTableOwnership(
 }
 
 export function prepareModuleMigrationPlan(
-  mod: ZayModule<unknown, any>,
+  mod: Pick<ZayModule, "manifest" | "database">,
 ): ModuleMigrationPlan {
   const tablePrefix =
     mod.database?.tablePrefix ??

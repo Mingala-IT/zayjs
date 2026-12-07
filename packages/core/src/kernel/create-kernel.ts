@@ -247,7 +247,17 @@ export async function createZayKernel(
     }
   });
 
-  const loadedPlugins = await loader.loadAll(config.plugins ?? []);
+  let loadedPlugins: LoadedPluginSummary[] = [];
+  let loadedModules: LoadedModuleSummary[] = [];
+
+  const cleanupPartialBoot = async (): Promise<void> => {
+    await moduleLoader.teardownAll().catch(() => {});
+    for (const hook of [...container.runtimeShutdownHooks].reverse()) {
+      await hook().catch(() => {});
+    }
+    await loader.teardownAll().catch(() => {});
+    await container.providers.shutdownAll().catch(() => {});
+  };
 
   const moduleLoader = new ModuleLoader({
     coreVersion: ZAY_KERNEL_VERSION,
@@ -262,7 +272,7 @@ export async function createZayKernel(
     rbac: container.rbac,
     linkRegistry: container.linkRegistry,
     remoteQuery: container.remoteQuery,
-    coreServices: container.modules as unknown as Record<string, unknown>,
+    coreServices: { ...container.modules },
     mergedTables: container.tables,
     publicPluginConfig: container.publicPluginConfig,
     moduleRegistry: container.moduleRegistry,
@@ -270,17 +280,23 @@ export async function createZayKernel(
     adminExtensions: container.adminExtensions,
   });
 
-  const loadedModules = await moduleLoader.loadAll(config.modules ?? []);
+  try {
+    loadedPlugins = await loader.loadAll(config.plugins ?? []);
+    loadedModules = await moduleLoader.loadAll(config.modules ?? []);
 
-  // Hydrate persistent RBAC roles & permissions AFTER plugins and modules have registered custom permissions
-  await container.rbac.hydrateFromStore();
+    // Hydrate persistent RBAC roles & permissions AFTER plugins and modules have registered custom permissions
+    await container.rbac.hydrateFromStore();
 
-  if (config.providers) {
-    for (const [kind, providerId] of Object.entries(config.providers)) {
-      if (providerId) {
-        container.providers.setDefault(kind as ProviderKind, providerId);
+    if (config.providers) {
+      for (const [kind, providerId] of Object.entries(config.providers)) {
+        if (providerId) {
+          container.providers.setDefault(kind as ProviderKind, providerId);
+        }
       }
     }
+  } catch (err) {
+    await cleanupPartialBoot();
+    throw err;
   }
 
   adminApp.get(
@@ -349,6 +365,7 @@ export async function createZayKernel(
     outboxRepo: container.outboxRepo,
     webhookRepo: container.webhookRepo,
     async healthCheck() {
+      await container.providers.healthCheckAll();
       for (const check of container.runtimeHealthChecks) {
         await check();
       }
@@ -364,13 +381,27 @@ export async function createZayKernel(
       });
     },
     async shutdown() {
-      await moduleLoader.teardownAll();
-      await container.events.stopWorker();
-      await container.cron.stopAll();
-      for (const hook of container.runtimeShutdownHooks) {
-        await hook().catch(() => {});
+      const errors: string[] = [];
+      const runStep = async (label: string, fn: () => Promise<void> | void) => {
+        try {
+          await fn();
+        } catch (err) {
+          errors.push(`${label}: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      };
+
+      await runStep("modules", () => moduleLoader.teardownAll());
+      await runStep("events", () => container.events.stopWorker());
+      await runStep("cron", () => container.cron.stopAll());
+      for (const hook of [...container.runtimeShutdownHooks].reverse()) {
+        await runStep("runtimeHook", () => hook());
       }
-      await loader.teardownAll();
+      await runStep("plugins", () => loader.teardownAll());
+      await runStep("providers", () => container.providers.shutdownAll());
+
+      if (errors.length > 0) {
+        throw new Error(`Kernel shutdown encountered errors: ${errors.join("; ")}`);
+      }
     },
   };
 }

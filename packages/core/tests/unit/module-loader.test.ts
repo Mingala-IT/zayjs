@@ -10,7 +10,7 @@ import { z } from "zod";
 import { LinkRegistry } from "@zay/db";
 import { defineModule, ModuleRegistry } from "@zay/module-sdk";
 import { CronScheduler } from "../../src/cron/scheduler.js";
-import { DurableEventBus } from "../../src/events/durable-event-bus.js";
+import type { DurableEventBus } from "../../src/events/durable-event-bus.js";
 import {
   applyModuleMigrations,
   ModuleLoader,
