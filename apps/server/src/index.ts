@@ -87,7 +87,7 @@ async function bootstrap(): Promise<void> {
   rootApp.get("/uploads/*", async (c) => {
     const rel = c.req.path.replace(/^\/uploads\/+/, "");
     const abs = resolve(uploadsRoot, rel);
-    if (!abs.startsWith(uploadsRoot + "/")) {
+    if (!abs.startsWith(`${uploadsRoot}/`)) {
       return c.text("Forbidden", 403);
     }
     try {

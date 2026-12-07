@@ -408,7 +408,7 @@ export function prepareModuleMigrationPlan(
       );
     }
     seenIds.add(migration.id);
-    if (!migration.upSql || !migration.upSql.trim()) {
+    if (!migration.upSql?.trim()) {
       throw new Error(
         `Module "${moduleDefinition.manifest.name}" migration "${migration.id}" has empty upSql`,
       );
@@ -495,7 +495,7 @@ export async function applyModuleMigrations(
         );
       }
       seen.add(migration.id);
-      if (!migration.upSql || !migration.upSql.trim()) {
+      if (!migration.upSql?.trim()) {
         throw new Error(
           `Module "${moduleEntry.moduleName}" migration "${migration.id}" has empty upSql`,
         );

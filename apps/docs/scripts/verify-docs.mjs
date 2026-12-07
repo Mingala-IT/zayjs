@@ -110,7 +110,7 @@ for (const file of checkFiles) {
 }
 
 if (errors.length > 0) {
-  console.error("Docs verification failed:\n" + errors.map((e) => `  - ${e}`).join("\n"));
+  console.error(`Docs verification failed:\n${errors.map((e) => `  - ${e}`).join("\n")}`);
   process.exit(1);
 }
 

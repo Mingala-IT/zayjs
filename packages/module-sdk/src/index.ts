@@ -136,7 +136,7 @@ export function requireModulePermission(
       json(data: unknown, status?: number): Response;
     },
     next: () => Promise<void>,
-  ): Promise<Response | void> => {
+  ): Promise<Response | undefined> => {
     const principal = c.get("principal");
     if (!principal) {
       return c.json(

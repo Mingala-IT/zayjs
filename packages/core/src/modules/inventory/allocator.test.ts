@@ -1,4 +1,6 @@
+import type { LinkRegistry } from "@zay/db";
 import { describe, expect, it, vi } from "vitest";
+import type { StockLocationService } from "../stock-location/service.js";
 import { buildAtomicAllocationRequests, resolvePrioritizedLocationIds } from "./allocator.js";
 
 describe("inventory allocator", () => {
@@ -17,7 +19,7 @@ describe("inventory allocator", () => {
             ],
           ]),
         }),
-      } as any;
+      } as unknown as LinkRegistry;
 
       const stockLocationService = {
         list: vi.fn().mockResolvedValue([
@@ -26,7 +28,7 @@ describe("inventory allocator", () => {
           { id: "loc_c" },
           { id: "loc_d" },
         ]),
-      } as any;
+      } as unknown as StockLocationService;
 
       const ids = await resolvePrioritizedLocationIds({
         salesChannelId: "sc_1",
@@ -41,10 +43,10 @@ describe("inventory allocator", () => {
     it("falls back to all stock locations when salesChannelId is absent", async () => {
       const linkRegistry = {
         findLinkedRecords: vi.fn(),
-      } as any;
+      } as unknown as LinkRegistry;
       const stockLocationService = {
         list: vi.fn().mockResolvedValue([{ id: "loc_1" }, { id: "loc_2" }]),
-      } as any;
+      } as unknown as StockLocationService;
 
       const ids = await resolvePrioritizedLocationIds({
         linkRegistry,
@@ -65,7 +67,7 @@ describe("inventory allocator", () => {
             ["var_2", []],
           ]),
         }),
-      } as any;
+      } as unknown as LinkRegistry;
 
       const requests = await buildAtomicAllocationRequests({
         items: [

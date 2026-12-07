@@ -6,6 +6,8 @@ import {
   defineAdminExtension,
 } from "../src/registry.js";
 
+const DummyWidget = () => null;
+
 describe("@zay/admin-sdk", () => {
   it("matches exact and wildcard RBAC permissions cleanly", () => {
     expect(hasPermissionMatch(["*"], "orders:write")).toBe(true);
@@ -14,18 +16,17 @@ describe("@zay/admin-sdk", () => {
   });
 
   it("collects, sorts, and permission-filters zone widgets and routes", () => {
-    const Dummy = () => null;
     const ext = defineAdminExtension({
       pluginName: "@acme/zay-sample",
       widgets: [
-        { id: "second", zone: "order.details.after", order: 20, component: Dummy },
-        { id: "first", zone: "order.details.after", order: 10, component: Dummy },
+        { id: "second", zone: "order.details.after", order: 20, component: DummyWidget },
+        { id: "first", zone: "order.details.after", order: 10, component: DummyWidget },
         {
           id: "restricted",
           zone: "order.details.after",
           order: 5,
           requiredPermission: "settings:manage",
-          component: Dummy,
+          component: DummyWidget,
         },
       ],
       routes: [
@@ -34,7 +35,7 @@ describe("@zay/admin-sdk", () => {
           path: "/loyalty",
           label: "Loyalty",
           requiredPermission: "orders:read",
-          component: Dummy,
+          component: DummyWidget,
         },
       ],
     });

@@ -56,6 +56,40 @@ Standardization must respect API stability and backward compatibility. Classify 
 - `update(id, patch)` → returns `Promise<T | null>` or throws (documented in TSDoc)
 - `delete(id)` → returns `Promise<boolean>` or `Promise<void>`
 
+### Form Input Naming & Accessibility
+
+Use standard, framework-independent naming for form inputs. Do **not** include `Zay` in component names, labels, placeholders, or props (for example, use `Input`, not `ZayInput`; `Email address`, not `Zay Email`; `Enter your email`, not `Zay email placeholder`).
+
+| Element | Convention | Example |
+|---|---|---|
+| Component | `PascalCase` | `Input`, `Textarea`, `Select` |
+| Variable | `camelCase` | `emailInput` |
+| Label | Human-readable text | `Email address` |
+| Placeholder | Short input hint | `Enter your email` |
+| ID | `kebab-case` | `email-address` |
+| HTML `name` | `camelCase` or `snake_case`, consistently | `emailAddress` |
+
+```tsx
+<label htmlFor="email-address">
+  Email address
+</label>
+
+<input
+  id="email-address"
+  name="emailAddress"
+  type="email"
+  placeholder="Enter your email"
+  autoComplete="email"
+/>
+```
+
+- **Label**: Describe what information is required.
+- **Placeholder**: Give a brief example or instruction.
+- **Name**: Use a stable field identifier.
+- **ID**: Use a unique, readable `kebab-case` identifier.
+- **Accessibility**: Always associate labels with inputs using `htmlFor` and `id`.
+- **Consistency**: Apply the same conventions across Admin, Storefront, and standalone applications.
+
 ---
 
 ## 2. Function Design

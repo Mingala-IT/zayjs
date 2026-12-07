@@ -1,6 +1,6 @@
 import { Radio } from "@base-ui/react/radio";
 import { RadioGroup as BaseRadioGroup } from "@base-ui/react/radio-group";
-import { forwardRef, type ReactNode } from "react";
+import { forwardRef, type ReactNode, useId } from "react";
 import { cn } from "../../utils.js";
 
 export interface RadioGroupProps {
@@ -67,8 +67,12 @@ export interface RadioGroupItemProps {
 
 export const RadioGroupItem = forwardRef<HTMLButtonElement, RadioGroupItemProps>(
   function RadioGroupItem({ value, id, label, description, disabled, className }, ref) {
+    const generatedId = useId();
+    const controlId = id ?? generatedId;
+
     return (
       <label
+        htmlFor={controlId}
         className={cn(
           "inline-flex cursor-pointer items-start gap-2.5 select-none",
           disabled && "cursor-not-allowed opacity-50",
@@ -77,7 +81,7 @@ export const RadioGroupItem = forwardRef<HTMLButtonElement, RadioGroupItemProps>
       >
         <Radio.Root
           ref={ref}
-          id={id}
+          id={controlId}
           value={value}
           disabled={disabled}
           className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-white ring-1 ring-slate-300 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 data-[checked]:ring-slate-900"

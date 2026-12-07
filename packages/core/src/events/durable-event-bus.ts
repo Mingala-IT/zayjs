@@ -59,8 +59,8 @@ export function verifyWebhookSignature(
       .map((pair) => pair.trim().split("="))
       .filter((entry): entry is [string, string] => entry.length === 2),
   );
-  const timestamp = parts["t"];
-  const provided = parts["v1"];
+  const timestamp = parts.t;
+  const provided = parts.v1;
   if (!timestamp || !provided) return false;
 
   const expected = createHmac("sha256", secret)

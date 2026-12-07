@@ -1,5 +1,5 @@
 import { Switch as BaseSwitch } from "@base-ui/react/switch";
-import { forwardRef, type ReactNode } from "react";
+import { forwardRef, type ReactNode, useId } from "react";
 import { cn } from "../../utils.js";
 
 export type SwitchSize = "sm" | "md";
@@ -36,8 +36,12 @@ export const Switch = forwardRef<HTMLButtonElement, SwitchProps>(function Switch
   },
   ref,
 ) {
+  const generatedId = useId();
+  const controlId = id ?? generatedId;
+
   return (
     <label
+      htmlFor={controlId}
       className={cn(
         "inline-flex cursor-pointer items-center gap-2.5 select-none",
         disabled && "cursor-not-allowed opacity-50",
@@ -46,7 +50,7 @@ export const Switch = forwardRef<HTMLButtonElement, SwitchProps>(function Switch
     >
       <BaseSwitch.Root
         ref={ref}
-        id={id}
+        id={controlId}
         name={name}
         checked={checked}
         defaultChecked={defaultChecked}

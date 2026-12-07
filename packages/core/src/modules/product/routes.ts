@@ -462,7 +462,7 @@ export function createProductStoreRouter(
     );
 
     const product = await deps.productService.retrieve(c.req.param("id"));
-    if (!product || product.status !== "published") {
+    if (product?.status !== "published") {
       throw new ZayHttpError(404, "NOT_FOUND", "Product not found");
     }
 

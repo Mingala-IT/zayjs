@@ -112,7 +112,6 @@ function satisfiesComparator(version: ParsedSemver, comp: string): boolean {
       return cmp > 0;
     case "<":
       return cmp < 0;
-    case "=":
     default:
       return cmp === 0;
   }

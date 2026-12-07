@@ -200,7 +200,7 @@ export function CreateProductDrawer({
         {step === 1 && (
           <>
             <Field label="Title" required error={errors.title?.message}>
-              <Input {...register("title")} placeholder="e.g. Zay Linen Overshirt" />
+              <Input {...register("title")} placeholder="e.g. Linen Overshirt" />
             </Field>
             <Field label="Subtitle">
               <Input
@@ -306,7 +306,7 @@ export function CreateProductDrawer({
               <Input {...register("variantTitle")} />
             </Field>
             <Field label="SKU">
-              <Input {...register("sku")} placeholder="e.g. ZAY-SHIRT-M" />
+              <Input {...register("sku")} placeholder="e.g. SHIRT-M" />
             </Field>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field

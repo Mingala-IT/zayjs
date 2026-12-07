@@ -26,7 +26,7 @@ const RbacContext = createContext<RbacContextValue>({
 export interface RbacProviderProps {
   permissions: PermissionString[];
   roleLabel?: string;
-  children: ReactNode;
+  children?: ReactNode;
 }
 
 export function RbacProvider({ permissions, roleLabel, children }: RbacProviderProps) {

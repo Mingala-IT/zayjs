@@ -81,7 +81,7 @@ const PluginRegistryContext = createContext<PluginRegistryContextValue>({
 
 export interface PluginRegistryProviderProps {
   extensions: ReactAdminExtension[];
-  children: ReactNode;
+  children?: ReactNode;
 }
 
 export function PluginRegistryProvider({

@@ -112,8 +112,12 @@ describe.skipIf(!DATABASE_URL)(
         ).rejects.toThrow(/Migration checksum mismatch/);
 
         // 4. Multi-connection pool transaction commits on success and rolls back on SQL error
-        const dbAccess = kernel.moduleServices.get<any>("pgTest.db");
-        await dbAccess.transaction(async (tx: any) => {
+        type PgTestTx = { query: (sql: string, params?: unknown[]) => Promise<unknown> };
+        const dbAccess = kernel.moduleServices.get<{
+          transaction: (fn: (tx: PgTestTx) => Promise<void>) => Promise<void>;
+        }>("pgTest.db");
+        if (!dbAccess) throw new Error("Expected pgTest.db service to be registered");
+        await dbAccess.transaction(async (tx: PgTestTx) => {
           await tx.query(
             `INSERT INTO mod_pg_test_items (id, label) VALUES ($1, $2)`,
             ["ok_1", "Persisted"],
@@ -121,7 +125,7 @@ describe.skipIf(!DATABASE_URL)(
         });
 
         await expect(
-          dbAccess.transaction(async (tx: any) => {
+          dbAccess.transaction(async (tx: PgTestTx) => {
             await tx.query(
               `INSERT INTO mod_pg_test_items (id, label) VALUES ($1, $2)`,
               ["fail_1", "ShouldRollback"],

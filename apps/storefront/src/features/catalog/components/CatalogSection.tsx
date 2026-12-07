@@ -61,7 +61,12 @@ export function CatalogSection({
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative w-full sm:w-64">
             <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-neutral-400" />
+            <label htmlFor="catalog-search" className="sr-only">
+              Search products
+            </label>
             <input
+              id="catalog-search"
+              name="search"
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}

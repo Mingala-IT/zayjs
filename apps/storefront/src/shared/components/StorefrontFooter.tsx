@@ -67,10 +67,15 @@ export function StorefrontFooter({
           </p>
 
           {regions.length > 1 && (
-            <label className="inline-flex items-center gap-2 text-xs text-neutral-600">
+            <label
+              htmlFor="storefront-region"
+              className="inline-flex items-center gap-2 text-xs text-neutral-600"
+            >
               <Globe className="h-3.5 w-3.5 text-neutral-400" />
               <span>Shipping to</span>
               <select
+                id="storefront-region"
+                name="regionId"
                 aria-label="Shipping region"
                 value={activeRegionId ?? regions[0]?.id ?? ""}
                 onChange={(e) => handleRegionChange(e.target.value)}

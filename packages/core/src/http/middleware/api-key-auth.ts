@@ -38,7 +38,7 @@ export function createPublishableKeyMiddleware(
     }
 
     const apiKey = await platformService.findApiKeyByToken(token);
-    if (!apiKey || apiKey.type !== "publishable" || apiKey.revokedAt) {
+    if (apiKey?.type !== "publishable" || apiKey.revokedAt) {
       return c.json(
         {
           error: "INVALID_API_KEY",
@@ -78,7 +78,7 @@ export function createSecretKeyAuthMiddleware(
         const token = authHeader.slice(7).trim();
         if (token.startsWith("sk_zay_")) {
           const apiKey = await platformService.findApiKeyByToken(token);
-          if (!apiKey || apiKey.type !== "secret" || apiKey.revokedAt) {
+          if (apiKey?.type !== "secret" || apiKey.revokedAt) {
             return c.json(
               {
                 error: "INVALID_API_KEY",

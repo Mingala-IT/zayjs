@@ -580,7 +580,9 @@ export function PluginsSettingsPage() {
             <dl className="space-y-2 text-xs">
               <div className="flex justify-between">
                 <dt className="text-slate-500">Framework</dt>
-                <dd className="font-medium text-slate-900">{data.framework}</dd>
+                <dd className="font-medium text-slate-900">
+                  {data.framework === "zay" ? "ZayJS" : data.framework}
+                </dd>
               </div>
               <div className="flex justify-between">
                 <dt className="text-slate-500">Persistence</dt>

@@ -1,6 +1,6 @@
 import { Checkbox as BaseCheckbox } from "@base-ui/react/checkbox";
 import { Check, Minus } from "lucide-react";
-import { forwardRef, type ReactNode } from "react";
+import { forwardRef, type ReactNode, useId } from "react";
 import { cn } from "../../utils.js";
 
 export interface CheckboxProps {
@@ -39,8 +39,12 @@ export const Checkbox = forwardRef<HTMLButtonElement, CheckboxProps>(function Ch
   },
   ref,
 ) {
+  const generatedId = useId();
+  const controlId = id ?? generatedId;
+
   return (
     <label
+      htmlFor={controlId}
       className={cn(
         "inline-flex cursor-pointer items-start gap-2.5 select-none",
         disabled && "cursor-not-allowed opacity-50",
@@ -49,7 +53,7 @@ export const Checkbox = forwardRef<HTMLButtonElement, CheckboxProps>(function Ch
     >
       <BaseCheckbox.Root
         ref={ref}
-        id={id}
+        id={controlId}
         name={name}
         value={value}
         checked={checked}

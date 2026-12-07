@@ -508,8 +508,8 @@ describe("Enterprise Server (Idempotency, Rate Limiting, Webhooks, Outbox, OpenA
     const listHooksBody = (await listHooksRes.json()) as {
       webhooks: Array<Record<string, unknown>>;
     };
-    expect(listHooksBody.webhooks[0]?.["secret"]).toBeUndefined();
-    expect(listHooksBody.webhooks[0]?.["redactedSecret"]).toBe(webhook.redactedSecret);
+    expect(listHooksBody.webhooks[0]?.secret).toBeUndefined();
+    expect(listHooksBody.webhooks[0]?.redactedSecret).toBe(webhook.redactedSecret);
 
     // Emit event -> enqueued in outbox -> flush delivers signed payload
     await kernel.events.emit("order.placed", {

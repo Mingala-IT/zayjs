@@ -293,13 +293,17 @@ describe("Custom Module System Real PostgreSQL (PGlite) Integration", () => {
       ]);
 
       // 6. Real database transaction rollback test (insert inside tx, then abort)
-      let capturedDb: any;
+      type TestTxClient = { query: (sql: string, params?: unknown[]) => Promise<unknown> };
       const origSvc = kernel.moduleServices.get<PersistentRestaurantService>("restaurant.service");
       expect(origSvc).toBeDefined();
-      capturedDb = (origSvc as unknown as { db: { transaction: (fn: (tx: any) => Promise<void>) => Promise<void> } }).db;
+      const capturedDb = (
+        origSvc as unknown as {
+          db: { transaction: (fn: (tx: TestTxClient) => Promise<void>) => Promise<void> };
+        }
+      ).db;
 
       await expect(
-        capturedDb.transaction(async (tx: any) => {
+        capturedDb.transaction(async (tx: TestTxClient) => {
           await tx.query(
             `INSERT INTO mod_restaurant_reservations (id, table_id, guest_name, party_size) VALUES ($1, $2, $3, $4)`,
             ["r_abort", "t1", "AbortedGuest", 2],

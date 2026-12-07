@@ -37,6 +37,7 @@ export function AppShell() {
   const isSettingsMode = location.pathname.startsWith("/settings");
 
   useEffect(() => {
+    void location.pathname;
     setMobileNavOpen(false);
   }, [location.pathname]);
 
@@ -72,7 +73,7 @@ export function AppShell() {
         .filter(Boolean)
         .map((segment, idx, arr) => ({
           label: segment.replace(/-/g, " "),
-          path: "/" + arr.slice(0, idx + 1).join("/"),
+          path: `/${arr.slice(0, idx + 1).join("/")}`,
         })),
     [location.pathname],
   );

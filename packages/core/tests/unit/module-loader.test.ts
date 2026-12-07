@@ -25,16 +25,20 @@ import { WorkflowEngine } from "../../src/workflow/engine.js";
 function createTestLoaderDeps(baseDir?: string) {
   const storeApp = new Hono<ZayHonoEnv>();
   const adminApp = new Hono<ZayHonoEnv>();
-  const rbac = new RbacService({} as any);
+  const rbac = new RbacService({} as unknown as ConstructorParameters<typeof RbacService>[0]);
   const events = {} as DurableEventBus;
   const cron = {} as CronScheduler;
-  const linkRegistry = new LinkRegistry([] as any);
-  const remoteQuery = { graph: async () => [] } as any;
+  const linkRegistry = new LinkRegistry(
+    [] as unknown as ConstructorParameters<typeof LinkRegistry>[0],
+  );
+  const remoteQuery = { graph: async () => [] } as unknown as ConstructorParameters<
+    typeof ModuleLoader
+  >[0]["remoteQuery"];
   const mergedTables: Record<string, unknown> = {};
   const publicPluginConfig: Record<string, Record<string, unknown>> = {};
   const moduleRegistry = new ModuleRegistry();
   const moduleServices = new ModuleServiceRegistry();
-  const adminExtensions: any[] = [];
+  const adminExtensions: ConstructorParameters<typeof ModuleLoader>[0]["adminExtensions"] = [];
 
   const loader = new ModuleLoader({
     coreVersion: "0.4.0",
@@ -210,17 +214,21 @@ describe("ModuleLoader & Module Lifecycle", () => {
   it("rolls back all registered resources (routes, RBAC, links, events, cron, config, tables, services) on failure", async () => {
     const storeApp = new Hono<ZayHonoEnv>();
     const adminApp = new Hono<ZayHonoEnv>();
-    const rbac = new RbacService({} as any);
+    const rbac = new RbacService({} as unknown as ConstructorParameters<typeof RbacService>[0]);
     const { InMemoryEventBus } = await import("../../src/events/event-bus.js");
     const events = new InMemoryEventBus() as unknown as DurableEventBus;
     const cron = new CronScheduler({ runWorker: false });
-    const linkRegistry = new LinkRegistry([] as any);
-    const remoteQuery = { graph: async () => [] } as any;
+    const linkRegistry = new LinkRegistry(
+      [] as unknown as ConstructorParameters<typeof LinkRegistry>[0],
+    );
+    const remoteQuery = { graph: async () => [] } as unknown as ConstructorParameters<
+      typeof ModuleLoader
+    >[0]["remoteQuery"];
     const mergedTables: Record<string, unknown> = {};
     const publicPluginConfig: Record<string, Record<string, unknown>> = {};
     const moduleRegistry = new ModuleRegistry();
     const moduleServices = new ModuleServiceRegistry();
-    const adminExtensions: any[] = [];
+    const adminExtensions: ConstructorParameters<typeof ModuleLoader>[0]["adminExtensions"] = [];
 
     const loader = new ModuleLoader({
       coreVersion: "0.4.0",
@@ -257,7 +265,7 @@ describe("ModuleLoader & Module Lifecycle", () => {
           table: {},
           left: { module: "good", entity: "item" },
           right: { module: "product", entity: "product" },
-        } as any,
+        } as unknown as Parameters<typeof linkRegistry.register>[0],
       ],
       admin: { navigation: [{ id: "g", label: "Good", path: "/good" }] },
       register(ctx) {
@@ -404,7 +412,7 @@ describe("ModuleLoader & Module Lifecycle", () => {
           return fakeConn;
         },
       },
-      db: {} as any,
+      db: {} as unknown as Parameters<typeof applyModuleMigrations>[0]["db"],
       async close() {},
     };
 
@@ -440,7 +448,7 @@ describe("ModuleLoader & Module Lifecycle", () => {
           };
         },
       },
-      db: {} as any,
+      db: {} as unknown as Parameters<typeof applyModuleMigrations>[0]["db"],
       async close() {},
     };
     await expect(
@@ -470,17 +478,19 @@ describe("ModuleLoader & Module Lifecycle", () => {
           };
         },
       },
-      db: {} as any,
+      db: {} as unknown as Parameters<typeof applyModuleMigrations>[0]["db"],
       async close() {},
     };
 
     const storeApp = new Hono<ZayHonoEnv>();
     const adminApp = new Hono<ZayHonoEnv>();
-    const rbac = new RbacService({} as any);
+    const rbac = new RbacService({} as unknown as ConstructorParameters<typeof RbacService>[0]);
     const { InMemoryEventBus } = await import("../../src/events/event-bus.js");
     const events = new InMemoryEventBus() as unknown as DurableEventBus;
     const cron = new CronScheduler({ runWorker: false });
-    const linkRegistry = new LinkRegistry([] as any);
+    const linkRegistry = new LinkRegistry(
+      [] as unknown as ConstructorParameters<typeof LinkRegistry>[0],
+    );
 
     const loader = new ModuleLoader({
       coreVersion: "0.4.0",
@@ -494,7 +504,9 @@ describe("ModuleLoader & Module Lifecycle", () => {
       cron,
       rbac,
       linkRegistry,
-      remoteQuery: { graph: async () => [] } as any,
+      remoteQuery: { graph: async () => [] } as unknown as ConstructorParameters<
+        typeof ModuleLoader
+      >[0]["remoteQuery"],
       coreServices: {},
       mergedTables: {},
       publicPluginConfig: {},

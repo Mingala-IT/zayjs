@@ -71,7 +71,9 @@ export async function createRealPostgresDbClient(
   databaseUrl: string,
 ): Promise<ZayDbClient<Record<string, unknown>>> {
   const client = createDbClient(databaseUrl);
-  await pgMigrate(client.db as any, { migrationsFolder: MIGRATIONS_DIR });
+  await pgMigrate(client.db as unknown as Parameters<typeof pgMigrate>[0], {
+    migrationsFolder: MIGRATIONS_DIR,
+  });
   return client as unknown as ZayDbClient<Record<string, unknown>>;
 }
 

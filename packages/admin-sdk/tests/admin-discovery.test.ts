@@ -13,6 +13,14 @@ import {
   RbacProvider,
 } from "../src/index.js";
 
+function RestaurantWidget() {
+  return createElement("div", { "data-testid": "restaurant-widget" }, "Tables Active");
+}
+
+function RestaurantPage() {
+  return createElement("div", null, "Restaurant Reservations Page");
+}
+
 describe("Admin Extension Discovery & Module RBAC Rendering", () => {
   it("discovers local module src/admin.tsx and package ./admin exports from zay.config.ts", async () => {
     const tempRoot = await mkdtemp(join(tmpdir(), "zay-admin-disc-"));
@@ -89,13 +97,6 @@ describe("Admin Extension Discovery & Module RBAC Rendering", () => {
   });
 
   it("enforces requiredPermission on module routes & widgets and renders permitted slots", () => {
-    function RestaurantWidget() {
-      return createElement("div", { "data-testid": "restaurant-widget" }, "Tables Active");
-    }
-    function RestaurantPage() {
-      return createElement("div", null, "Restaurant Reservations Page");
-    }
-
     const ext = defineModuleAdminExtension({
       moduleName: "restaurant",
       widgets: [
@@ -123,13 +124,15 @@ describe("Admin Extension Discovery & Module RBAC Rendering", () => {
     expect(collectZoneWidgets([ext], "dashboard.after", ["restaurant:read"])).toHaveLength(1);
     expect(collectAdminRoutes([ext], ["restaurant:read"])).toHaveLength(1);
 
-    const slotEl = createElement(RbacProvider, {
-      permissions: ["restaurant:read"],
-      children: createElement(ModuleRegistryProvider, {
-        extensions: [ext],
-        children: createElement(ModuleSlot, { name: "dashboard.after" }),
-      }),
-    });
+    const slotEl = createElement(
+      RbacProvider,
+      { permissions: ["restaurant:read"] },
+      createElement(
+        ModuleRegistryProvider,
+        { extensions: [ext] },
+        createElement(ModuleSlot, { name: "dashboard.after" }),
+      ),
+    );
     expect(slotEl).toBeTruthy();
   });
 });
