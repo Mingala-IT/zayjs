@@ -29,11 +29,11 @@ export function useCreateCustomer() {
   return useMutation({
     mutationFn: customersApi.create,
     onSuccess: () => {
-      toast({ type: "success", title: "Customer created" });
+      toast.success("Customer created successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.customers.all() });
     },
     onError: (err) =>
-      toast({ type: "error", title: "Create failed", description: getErrorMessage(err) }),
+      toast.error("Unable to create customer.", { description: getErrorMessage(err) }),
   });
 }
 
@@ -45,36 +45,32 @@ export function useCustomerDetailActions(id: string) {
     mutationFn: (payload: Parameters<typeof customersApi.update>[1]) =>
       customersApi.update(id, payload),
     onSuccess: () => {
-      toast({ type: "success", title: "Customer saved" });
+      toast.success("Customer updated successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.customers.all() });
     },
     onError: (err) =>
-      toast({ type: "error", title: "Save failed", description: getErrorMessage(err) }),
+      toast.error("Unable to update customer.", { description: getErrorMessage(err) }),
   });
 
   const addAddressMutation = useMutation({
     mutationFn: (payload: Parameters<typeof customersApi.addAddress>[1]) =>
       customersApi.addAddress(id, payload),
     onSuccess: () => {
-      toast({ type: "success", title: "Address added" });
+      toast.success("Address added successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.customers.detail(id) });
     },
     onError: (err) =>
-      toast({
-        type: "error",
-        title: "Add address failed",
-        description: getErrorMessage(err),
-      }),
+      toast.error("Unable to add address.", { description: getErrorMessage(err) }),
   });
 
   const deleteMutation = useMutation({
     mutationFn: () => customersApi.delete(id),
     onSuccess: () => {
-      toast({ type: "success", title: "Customer deleted" });
+      toast.success("Customer deleted successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.customers.all() });
     },
     onError: (err) =>
-      toast({ type: "error", title: "Delete failed", description: getErrorMessage(err) }),
+      toast.error("Unable to delete customer.", { description: getErrorMessage(err) }),
   });
 
   return { updateMutation, addAddressMutation, deleteMutation };
@@ -94,24 +90,22 @@ export function useCustomerGroupMutations() {
   const createGroupMutation = useMutation({
     mutationFn: customersApi.createGroup,
     onSuccess: () => {
-      toast({ type: "success", title: "Group created" });
+      toast.success("Customer group created successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.customers.groups() });
     },
     onError: (err) =>
-      toast({ type: "error", title: "Create failed", description: getErrorMessage(err) }),
+      toast.error("Unable to create customer group.", { description: getErrorMessage(err) }),
   });
 
   const assignMutation = useMutation({
     mutationFn: (vars: { groupId: string; customerId: string }) =>
       customersApi.assignToGroup(vars.groupId, [vars.customerId]),
     onSuccess: () => {
-      toast({ type: "success", title: "Customer added to group" });
+      toast.success("Customer added to group successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.customers.all() });
     },
     onError: (err) =>
-      toast({
-        type: "error",
-        title: "Assign failed",
+      toast.error("Unable to assign customer to group.", {
         description: getErrorMessage(err),
       }),
   });

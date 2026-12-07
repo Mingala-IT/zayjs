@@ -25,14 +25,15 @@ export function usePromotionMutations() {
         ? promotionsApi.update(vars.id, vars.payload)
         : promotionsApi.create(vars.payload),
     onSuccess: (_, vars) => {
-      toast({
-        type: "success",
-        title: vars.id ? "Promotion saved" : "Promotion created",
-      });
+      toast.success(
+        vars.id
+          ? "Promotion updated successfully."
+          : "Promotion created successfully.",
+      );
       void queryClient.invalidateQueries({ queryKey: queryKeys.promotions.all() });
     },
     onError: (err) =>
-      toast({ type: "error", title: "Save failed", description: getErrorMessage(err) }),
+      toast.error("Unable to save promotion.", { description: getErrorMessage(err) }),
   });
 
   const toggleMutation = useMutation({
@@ -41,21 +42,23 @@ export function usePromotionMutations() {
         status: promo.status === "active" ? "inactive" : "active",
       }),
     onSuccess: () => {
-      toast({ type: "success", title: "Status updated" });
+      toast.success("Promotion status updated successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.promotions.all() });
     },
     onError: (err) =>
-      toast({ type: "error", title: "Update failed", description: getErrorMessage(err) }),
+      toast.error("Unable to update promotion status.", {
+        description: getErrorMessage(err),
+      }),
   });
 
   const deleteMutation = useMutation({
     mutationFn: promotionsApi.delete,
     onSuccess: () => {
-      toast({ type: "success", title: "Promotion deleted" });
+      toast.success("Promotion deleted successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.promotions.all() });
     },
     onError: (err) =>
-      toast({ type: "error", title: "Delete failed", description: getErrorMessage(err) }),
+      toast.error("Unable to delete promotion.", { description: getErrorMessage(err) }),
   });
 
   return { saveMutation, toggleMutation, deleteMutation };

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { PermissionGate } from "@zay/admin-sdk";
 import type { RegionDTO } from "@zay/types";
+import { DEFAULT_CURRENCY_CODE, getCountryPreset } from "@zay/utils";
 import {
   Badge,
   Button,
@@ -26,8 +27,9 @@ function parseCountriesCsv(csv: string) {
     .map((entry) => {
       const [iso2Raw, nameRaw] = entry.split(":");
       const iso2 = (iso2Raw ?? "").trim().toLowerCase().slice(0, 2);
-      const name = (nameRaw ?? iso2.toUpperCase()).trim();
-      return { iso2, name, displayName: name };
+      const preset = getCountryPreset(iso2);
+      const name = (nameRaw ?? preset?.name ?? iso2.toUpperCase()).trim();
+      return { iso2, iso3: preset?.iso3, name, displayName: name };
     })
     .filter((c) => c.iso2.length === 2);
 }
@@ -43,8 +45,8 @@ export function RegionsSettingsPage() {
     resolver: zodResolver(regionFormSchema),
     defaultValues: {
       name: "",
-      currencyCode: "usd",
-      countriesCsv: "sg:Singapore, th:Thailand",
+      currencyCode: DEFAULT_CURRENCY_CODE,
+      countriesCsv: "mm:Myanmar, th:Thailand",
       taxInclusive: false,
       automaticTaxes: true,
     },
@@ -54,10 +56,10 @@ export function RegionsSettingsPage() {
     if (!drawerOpen) return;
     form.reset({
       name: editing?.name ?? "",
-      currencyCode: editing?.currencyCode ?? "usd",
+      currencyCode: editing?.currencyCode ?? DEFAULT_CURRENCY_CODE,
       countriesCsv: editing
         ? editing.countries.map((c) => `${c.iso2}:${c.name}`).join(", ")
-        : "sg:Singapore, th:Thailand",
+        : "mm:Myanmar, th:Thailand",
       taxInclusive: editing?.taxInclusive ?? false,
       automaticTaxes: editing?.automaticTaxes ?? true,
     });

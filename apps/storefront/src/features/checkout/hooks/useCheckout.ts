@@ -66,9 +66,7 @@ export function useSelectShippingOption() {
       syncCart(nextCart);
     },
     onError: (err) => {
-      toast({
-        type: "error",
-        title: "Could not update shipping option",
+      toast.error("Unable to update shipping option.", {
         description: getErrorMessage(err),
       });
     },
@@ -108,16 +106,13 @@ export function usePlaceOrder() {
     },
     onSuccess: (completed) => {
       clearCart();
-      toast({
-        type: "success",
-        title: `Order ${formatOrderNumber(completed.order.displayId)} placed`,
-      });
+      toast.success(
+        `Order ${formatOrderNumber(completed.order.displayId)} placed successfully.`,
+      );
       router.push(`/orders/${completed.order.id}`);
     },
     onError: (err) => {
-      toast({
-        type: "error",
-        title: "Checkout failed",
+      toast.error("Unable to complete checkout.", {
         description: getErrorMessage(err),
       });
     },

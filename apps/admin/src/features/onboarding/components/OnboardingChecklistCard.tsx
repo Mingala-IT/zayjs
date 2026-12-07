@@ -2,12 +2,12 @@ import { ArrowRight, CheckCircle2, Circle, Sparkles, X } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Button, Card } from "@zay/ui";
-import { ONBOARDING_COMPLETED_KEY } from "../constants/onboarding.constants";
 
 const CHECKLIST_DISMISSED_KEY = "zay_admin_checklist_dismissed";
 
 export interface OnboardingChecklistCardProps {
   storeConfigured: boolean;
+  onboardingCompleted?: boolean;
   regionsCount: number;
   productsCount: number;
   ordersCount: number;
@@ -15,6 +15,7 @@ export interface OnboardingChecklistCardProps {
 
 export function OnboardingChecklistCard({
   storeConfigured,
+  onboardingCompleted = false,
   regionsCount,
   productsCount,
   ordersCount,
@@ -26,14 +27,6 @@ export function OnboardingChecklistCard({
       return false;
     }
   });
-
-  const onboardingCompleted = (() => {
-    try {
-      return window.localStorage.getItem(ONBOARDING_COMPLETED_KEY) === "true";
-    } catch {
-      return false;
-    }
-  })();
 
   const steps = [
     {

@@ -99,12 +99,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
       setCartId(nextCart.id);
       setCartCache(nextCart);
       setDrawerOpen(true);
-      toast({ type: "success", title: "Added to cart" });
+      toast.success("Item added to cart successfully.");
     },
     onError: (err) => {
-      toast({
-        type: "error",
-        title: "Could not add to cart",
+      toast.error("Unable to add item to cart.", {
         description: getErrorMessage(err),
       });
     },
@@ -121,9 +119,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     },
     onSuccess: (nextCart) => setCartCache(nextCart),
     onError: (err) =>
-      toast({
-        type: "error",
-        title: "Could not update quantity",
+      toast.error("Unable to update cart quantity.", {
         description: getErrorMessage(err),
       }),
   });
@@ -136,12 +132,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
     },
     onSuccess: (nextCart) => {
       setCartCache(nextCart);
-      toast({ type: "success", title: "Promo code applied" });
+      toast.success("Promo code applied successfully.");
     },
     onError: (err) =>
-      toast({
-        type: "error",
-        title: "Invalid promo code",
+      toast.error("Unable to apply promo code.", {
         description: getErrorMessage(err),
       }),
   });

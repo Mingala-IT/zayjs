@@ -28,6 +28,34 @@ Consuming Tailwind v4 apps must declare `@source` so ZayUI utility classes are i
 @source "../../../packages/ui/src";
 ```
 
+## Toast Notifications
+
+Wrap your app with `<ToastProvider />` and use `useToast()` for consistent, accessible, deduplicated notifications:
+
+```tsx
+import { useToast } from "@zay/ui";
+import { getUserErrorMessage } from "@zay/utils";
+
+function SaveButton() {
+  const { toast } = useToast();
+
+  async function handleSave() {
+    await toast.promise(saveProduct(), {
+      loading: "Saving product...",
+      success: "Product updated successfully.",
+      error: (err) => ({
+        title: "Unable to update product.",
+        description: getUserErrorMessage(err),
+      }),
+    });
+  }
+
+  return <button onClick={handleSave}>Save</button>;
+}
+```
+
+Available methods: `toast.success()`, `toast.error()`, `toast.warning()`, `toast.info()`, `toast.loading()`, `toast.promise()`, and `toast.dismiss()`.
+
 ## Development
 
 ```bash

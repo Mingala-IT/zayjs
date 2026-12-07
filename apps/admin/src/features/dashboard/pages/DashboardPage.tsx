@@ -4,6 +4,8 @@ import { PluginSlot, useCanPermission } from "@zay/admin-sdk";
 import { formatOrderNumber } from "@zay/utils";
 import { Card, PageHeader, Skeleton, StatusBadge } from "@zay/ui";
 import { OnboardingChecklistCard } from "@/features/onboarding/components/OnboardingChecklistCard";
+import { isStoreOnboardingCompleted } from "@/features/onboarding/constants/onboarding.constants";
+import { useStoreSettings } from "@/features/settings/hooks/useSettings";
 import { QueryErrorCard } from "@/shared/components/QueryState";
 import { formatDateTime, formatMinorAmount } from "@/shared/lib/format";
 import { useDashboardData } from "../hooks/useDashboard";
@@ -15,6 +17,7 @@ export function DashboardPage() {
 
   const { metaQuery, ordersQuery, productsQuery, regionsQuery, channelsQuery } =
     useDashboardData({ canOrders, canProducts, canSettings });
+  const storeQuery = useStoreSettings();
 
   const orders = ordersQuery.data?.orders ?? [];
   const grossUsd = orders
@@ -32,6 +35,7 @@ export function DashboardPage() {
 
       <OnboardingChecklistCard
         storeConfigured={Boolean(channelsQuery.data?.sales_channels.length)}
+        onboardingCompleted={isStoreOnboardingCompleted(storeQuery.data?.store)}
         regionsCount={regionsQuery.data?.regions.length ?? 0}
         productsCount={productsQuery.data?.count ?? 0}
         ordersCount={ordersQuery.data?.count ?? 0}

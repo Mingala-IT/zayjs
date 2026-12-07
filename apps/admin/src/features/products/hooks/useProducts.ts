@@ -43,10 +43,10 @@ export function useCreateProduct() {
     mutationFn: productsApi.create,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.products.all() });
-      toast({ type: "success", title: "Product created" });
+      toast.success("Product created successfully.");
     },
     onError: (err) =>
-      toast({ type: "error", title: "Create failed", description: getErrorMessage(err) }),
+      toast.error("Unable to create product.", { description: getErrorMessage(err) }),
   });
 }
 
@@ -64,20 +64,20 @@ export function useProductDetailActions(id: string) {
       productsApi.update(id, payload),
     onSuccess: () => {
       invalidate();
-      toast({ type: "success", title: "Product saved" });
+      toast.success("Product updated successfully.");
     },
     onError: (err) =>
-      toast({ type: "error", title: "Save failed", description: getErrorMessage(err) }),
+      toast.error("Unable to update product.", { description: getErrorMessage(err) }),
   });
 
   const deleteMutation = useMutation({
     mutationFn: () => productsApi.delete(id),
     onSuccess: () => {
       invalidate();
-      toast({ type: "info", title: "Product deleted" });
+      toast.success("Product deleted successfully.");
     },
     onError: (err) =>
-      toast({ type: "error", title: "Delete failed", description: getErrorMessage(err) }),
+      toast.error("Unable to delete product.", { description: getErrorMessage(err) }),
   });
 
   const addVariantMutation = useMutation({
@@ -85,14 +85,10 @@ export function useProductDetailActions(id: string) {
       productsApi.addVariant(id, payload),
     onSuccess: () => {
       invalidate();
-      toast({ type: "success", title: "Variant added" });
+      toast.success("Variant added successfully.");
     },
     onError: (err) =>
-      toast({
-        type: "error",
-        title: "Add variant failed",
-        description: getErrorMessage(err),
-      }),
+      toast.error("Unable to add variant.", { description: getErrorMessage(err) }),
   });
 
   const replacePricesMutation = useMutation({
@@ -102,10 +98,12 @@ export function useProductDetailActions(id: string) {
     }) => productsApi.replaceVariantPrices(id, vars.variantId, vars.prices),
     onSuccess: () => {
       invalidate();
-      toast({ type: "success", title: "Prices saved" });
+      toast.success("Variant prices updated successfully.");
     },
     onError: (err) =>
-      toast({ type: "error", title: "Save failed", description: getErrorMessage(err) }),
+      toast.error("Unable to update variant prices.", {
+        description: getErrorMessage(err),
+      }),
   });
 
   return {
@@ -135,24 +133,25 @@ export function useCollectionMutations() {
         : productsApi.createCollection(payload);
     },
     onSuccess: (_, vars) => {
-      toast({
-        type: "success",
-        title: vars.id ? "Collection saved" : "Collection created",
-      });
+      toast.success(
+        vars.id
+          ? "Collection updated successfully."
+          : "Collection created successfully.",
+      );
       void queryClient.invalidateQueries({ queryKey: queryKeys.collections.all() });
     },
     onError: (err) =>
-      toast({ type: "error", title: "Save failed", description: getErrorMessage(err) }),
+      toast.error("Unable to save collection.", { description: getErrorMessage(err) }),
   });
 
   const deleteMutation = useMutation({
     mutationFn: productsApi.deleteCollection,
     onSuccess: () => {
-      toast({ type: "success", title: "Collection deleted" });
+      toast.success("Collection deleted successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.collections.all() });
     },
     onError: (err) =>
-      toast({ type: "error", title: "Delete failed", description: getErrorMessage(err) }),
+      toast.error("Unable to delete collection.", { description: getErrorMessage(err) }),
   });
 
   return { saveMutation, deleteMutation };
@@ -184,24 +183,23 @@ export function useCategoryMutations() {
         : productsApi.createCategory(payload);
     },
     onSuccess: (_, vars) => {
-      toast({
-        type: "success",
-        title: vars.id ? "Category saved" : "Category created",
-      });
+      toast.success(
+        vars.id ? "Category updated successfully." : "Category created successfully.",
+      );
       void queryClient.invalidateQueries({ queryKey: queryKeys.categories.all() });
     },
     onError: (err) =>
-      toast({ type: "error", title: "Save failed", description: getErrorMessage(err) }),
+      toast.error("Unable to save category.", { description: getErrorMessage(err) }),
   });
 
   const deleteMutation = useMutation({
     mutationFn: productsApi.deleteCategory,
     onSuccess: () => {
-      toast({ type: "success", title: "Category deleted" });
+      toast.success("Category deleted successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.categories.all() });
     },
     onError: (err) =>
-      toast({ type: "error", title: "Delete failed", description: getErrorMessage(err) }),
+      toast.error("Unable to delete category.", { description: getErrorMessage(err) }),
   });
 
   return { saveMutation, deleteMutation };

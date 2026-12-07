@@ -80,7 +80,7 @@ export function UsersSettingsPage() {
     const inviteUrl = `${window.location.origin}/invite?token=${encodeURIComponent(inv.token)}`;
     void navigator.clipboard.writeText(inviteUrl);
     setCopiedId(inv.id);
-    toast({ type: "info", title: "Invite link copied" });
+    toast.info("Invitation link copied to clipboard.");
     window.setTimeout(() => setCopiedId(null), 2000);
   }
 

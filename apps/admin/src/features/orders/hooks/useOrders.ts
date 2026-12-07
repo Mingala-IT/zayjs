@@ -50,10 +50,10 @@ export function useOrderActions(id: string) {
     mutationFn: () => ordersApi.capture(id),
     onSuccess: () => {
       invalidate();
-      toast({ type: "success", title: "Payment captured" });
+      toast.success("Payment captured successfully.");
     },
     onError: (err) =>
-      toast({ type: "error", title: "Capture failed", description: getErrorMessage(err) }),
+      toast.error("Unable to capture payment.", { description: getErrorMessage(err) }),
   });
 
   const refundMutation = useMutation({
@@ -61,10 +61,10 @@ export function useOrderActions(id: string) {
       ordersApi.refund(id, payload),
     onSuccess: () => {
       invalidate();
-      toast({ type: "success", title: "Refund issued" });
+      toast.success("Refund issued successfully.");
     },
     onError: (err) =>
-      toast({ type: "error", title: "Refund failed", description: getErrorMessage(err) }),
+      toast.error("Unable to issue refund.", { description: getErrorMessage(err) }),
   });
 
   const fulfillMutation = useMutation({
@@ -79,14 +79,10 @@ export function useOrderActions(id: string) {
       }),
     onSuccess: () => {
       invalidate();
-      toast({ type: "success", title: "Shipment created" });
+      toast.success("Shipment created successfully.");
     },
     onError: (err) =>
-      toast({
-        type: "error",
-        title: "Shipment failed",
-        description: getErrorMessage(err),
-      }),
+      toast.error("Unable to create shipment.", { description: getErrorMessage(err) }),
   });
 
   const shipFulfillmentMutation = useMutation({
@@ -96,12 +92,10 @@ export function useOrderActions(id: string) {
       }),
     onSuccess: () => {
       invalidate();
-      toast({ type: "success", title: "Shipment marked shipped" });
+      toast.success("Shipment marked as shipped.");
     },
     onError: (err) =>
-      toast({
-        type: "error",
-        title: "Ship update failed",
+      toast.error("Unable to mark shipment as shipped.", {
         description: getErrorMessage(err),
       }),
   });
@@ -110,12 +104,10 @@ export function useOrderActions(id: string) {
     mutationFn: (fulfillmentId: string) => ordersApi.deliverFulfillment(id, fulfillmentId),
     onSuccess: () => {
       invalidate();
-      toast({ type: "success", title: "Shipment marked delivered" });
+      toast.success("Shipment marked as delivered.");
     },
     onError: (err) =>
-      toast({
-        type: "error",
-        title: "Delivery update failed",
+      toast.error("Unable to mark shipment as delivered.", {
         description: getErrorMessage(err),
       }),
   });
@@ -124,38 +116,30 @@ export function useOrderActions(id: string) {
     mutationFn: (fulfillmentId: string) => ordersApi.cancelFulfillment(id, fulfillmentId),
     onSuccess: () => {
       invalidate();
-      toast({ type: "info", title: "Shipment canceled" });
+      toast.info("Shipment canceled.");
     },
     onError: (err) =>
-      toast({
-        type: "error",
-        title: "Cancel shipment failed",
-        description: getErrorMessage(err),
-      }),
+      toast.error("Unable to cancel shipment.", { description: getErrorMessage(err) }),
   });
 
   const addNoteMutation = useMutation({
     mutationFn: (message: string) => ordersApi.addNote(id, message),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.orders.events(id) });
-      toast({ type: "success", title: "Note added" });
+      toast.success("Order note added successfully.");
     },
     onError: (err) =>
-      toast({
-        type: "error",
-        title: "Could not add note",
-        description: getErrorMessage(err),
-      }),
+      toast.error("Unable to add order note.", { description: getErrorMessage(err) }),
   });
 
   const cancelMutation = useMutation({
     mutationFn: () => ordersApi.cancel(id),
     onSuccess: () => {
       invalidate();
-      toast({ type: "info", title: "Order canceled" });
+      toast.info("Order canceled.");
     },
     onError: (err) =>
-      toast({ type: "error", title: "Cancel failed", description: getErrorMessage(err) }),
+      toast.error("Unable to cancel order.", { description: getErrorMessage(err) }),
   });
 
   return {

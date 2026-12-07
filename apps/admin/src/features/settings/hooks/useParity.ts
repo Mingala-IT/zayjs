@@ -29,37 +29,41 @@ export function useCatalogTaxonomyMutations() {
   const createType = useMutation({
     mutationFn: catalogExtApi.createProductType,
     onSuccess: () => {
-      toast({ type: "success", title: "Product type added" });
+      toast.success("Product type added successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings.productTypes() });
     },
     onError: (err) =>
-      toast({ type: "error", title: "Create failed", description: getErrorMessage(err) }),
+      toast.error("Unable to add product type.", { description: getErrorMessage(err) }),
   });
 
   const deleteType = useMutation({
     mutationFn: catalogExtApi.deleteProductType,
     onSuccess: () => {
-      toast({ type: "success", title: "Product type removed" });
+      toast.success("Product type removed successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings.productTypes() });
     },
+    onError: (err) =>
+      toast.error("Unable to remove product type.", { description: getErrorMessage(err) }),
   });
 
   const createTag = useMutation({
     mutationFn: catalogExtApi.createProductTag,
     onSuccess: () => {
-      toast({ type: "success", title: "Tag added" });
+      toast.success("Product tag added successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings.productTags() });
     },
     onError: (err) =>
-      toast({ type: "error", title: "Create failed", description: getErrorMessage(err) }),
+      toast.error("Unable to add product tag.", { description: getErrorMessage(err) }),
   });
 
   const deleteTag = useMutation({
     mutationFn: catalogExtApi.deleteProductTag,
     onSuccess: () => {
-      toast({ type: "success", title: "Tag removed" });
+      toast.success("Product tag removed successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings.productTags() });
     },
+    onError: (err) =>
+      toast.error("Unable to remove product tag.", { description: getErrorMessage(err) }),
   });
 
   return { createType, deleteType, createTag, deleteTag };
@@ -79,19 +83,21 @@ export function useCampaignMutations() {
   const createMutation = useMutation({
     mutationFn: (payload: CreateCampaignInput) => catalogExtApi.createCampaign(payload),
     onSuccess: () => {
-      toast({ type: "success", title: "Campaign created" });
+      toast.success("Campaign created successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings.campaigns() });
     },
     onError: (err) =>
-      toast({ type: "error", title: "Create failed", description: getErrorMessage(err) }),
+      toast.error("Unable to create campaign.", { description: getErrorMessage(err) }),
   });
 
   const deleteMutation = useMutation({
     mutationFn: catalogExtApi.deleteCampaign,
     onSuccess: () => {
-      toast({ type: "success", title: "Campaign deleted" });
+      toast.success("Campaign deleted successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings.campaigns() });
     },
+    onError: (err) =>
+      toast.error("Unable to delete campaign.", { description: getErrorMessage(err) }),
   });
 
   return { createMutation, deleteMutation };
@@ -118,32 +124,30 @@ export function useDraftOrderMutations() {
       catalogExtApi.createDraftOrder(payload),
     onSuccess: () => {
       invalidate();
-      toast({ type: "success", title: "Draft order created" });
+      toast.success("Draft order created successfully.");
     },
     onError: (err) =>
-      toast({ type: "error", title: "Create failed", description: getErrorMessage(err) }),
+      toast.error("Unable to create draft order.", { description: getErrorMessage(err) }),
   });
 
   const convertMutation = useMutation({
     mutationFn: catalogExtApi.convertDraftOrder,
     onSuccess: () => {
       invalidate();
-      toast({ type: "success", title: "Converted to live order" });
+      toast.success("Draft order converted successfully.");
     },
     onError: (err) =>
-      toast({
-        type: "error",
-        title: "Conversion failed",
-        description: getErrorMessage(err),
-      }),
+      toast.error("Unable to convert draft order.", { description: getErrorMessage(err) }),
   });
 
   const cancelMutation = useMutation({
     mutationFn: catalogExtApi.cancelDraftOrder,
     onSuccess: () => {
       invalidate();
-      toast({ type: "info", title: "Draft canceled" });
+      toast.info("Draft order canceled.");
     },
+    onError: (err) =>
+      toast.error("Unable to cancel draft order.", { description: getErrorMessage(err) }),
   });
 
   return { createMutation, convertMutation, cancelMutation };
@@ -169,46 +173,50 @@ export function useReasonMutations() {
     mutationFn: (payload: CreateReturnReasonInput) =>
       catalogExtApi.createReturnReason(payload),
     onSuccess: () => {
-      toast({ type: "success", title: "Return reason added" });
+      toast.success("Return reason added successfully.");
       void queryClient.invalidateQueries({
         queryKey: queryKeys.settings.returnReasons(),
       });
     },
     onError: (err) =>
-      toast({ type: "error", title: "Create failed", description: getErrorMessage(err) }),
+      toast.error("Unable to add return reason.", { description: getErrorMessage(err) }),
   });
 
   const deleteReturnReason = useMutation({
     mutationFn: catalogExtApi.deleteReturnReason,
     onSuccess: () => {
-      toast({ type: "success", title: "Return reason removed" });
+      toast.success("Return reason removed successfully.");
       void queryClient.invalidateQueries({
         queryKey: queryKeys.settings.returnReasons(),
       });
     },
+    onError: (err) =>
+      toast.error("Unable to remove return reason.", { description: getErrorMessage(err) }),
   });
 
   const createRefundReason = useMutation({
     mutationFn: (payload: CreateRefundReasonInput) =>
       catalogExtApi.createRefundReason(payload),
     onSuccess: () => {
-      toast({ type: "success", title: "Refund reason added" });
+      toast.success("Refund reason added successfully.");
       void queryClient.invalidateQueries({
         queryKey: queryKeys.settings.refundReasons(),
       });
     },
     onError: (err) =>
-      toast({ type: "error", title: "Create failed", description: getErrorMessage(err) }),
+      toast.error("Unable to add refund reason.", { description: getErrorMessage(err) }),
   });
 
   const deleteRefundReason = useMutation({
     mutationFn: catalogExtApi.deleteRefundReason,
     onSuccess: () => {
-      toast({ type: "success", title: "Refund reason removed" });
+      toast.success("Refund reason removed successfully.");
       void queryClient.invalidateQueries({
         queryKey: queryKeys.settings.refundReasons(),
       });
     },
+    onError: (err) =>
+      toast.error("Unable to remove refund reason.", { description: getErrorMessage(err) }),
   });
 
   return {

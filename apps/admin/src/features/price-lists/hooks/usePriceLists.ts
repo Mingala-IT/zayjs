@@ -26,11 +26,11 @@ export function useCreatePriceList() {
   return useMutation({
     mutationFn: priceListsApi.create,
     onSuccess: () => {
-      toast({ type: "success", title: "Price list created" });
+      toast.success("Price list created successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.priceLists.all() });
     },
     onError: (err) =>
-      toast({ type: "error", title: "Create failed", description: getErrorMessage(err) }),
+      toast.error("Unable to create price list.", { description: getErrorMessage(err) }),
   });
 }
 
@@ -43,32 +43,34 @@ export function usePriceListDetailActions(id: string) {
       prices: Array<{ priceSetId: string; currencyCode: string; amount: number }>,
     ) => priceListsApi.addPrices(id, prices),
     onSuccess: () => {
-      toast({ type: "success", title: "Price added" });
+      toast.success("Price added successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.priceLists.detail(id) });
     },
     onError: (err) =>
-      toast({ type: "error", title: "Add price failed", description: getErrorMessage(err) }),
+      toast.error("Unable to add price.", { description: getErrorMessage(err) }),
   });
 
   const updateStatusMutation = useMutation({
     mutationFn: (status: PriceListStatus) => priceListsApi.updateStatus(id, status),
     onSuccess: () => {
-      toast({ type: "success", title: "Status updated" });
+      toast.success("Price list status updated successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.priceLists.all() });
       void queryClient.invalidateQueries({ queryKey: queryKeys.priceLists.detail(id) });
     },
     onError: (err) =>
-      toast({ type: "error", title: "Update failed", description: getErrorMessage(err) }),
+      toast.error("Unable to update price list status.", {
+        description: getErrorMessage(err),
+      }),
   });
 
   const deleteMutation = useMutation({
     mutationFn: () => priceListsApi.delete(id),
     onSuccess: () => {
-      toast({ type: "success", title: "Price list deleted" });
+      toast.success("Price list deleted successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.priceLists.all() });
     },
     onError: (err) =>
-      toast({ type: "error", title: "Delete failed", description: getErrorMessage(err) }),
+      toast.error("Unable to delete price list.", { description: getErrorMessage(err) }),
   });
 
   return { addPriceMutation, updateStatusMutation, deleteMutation };

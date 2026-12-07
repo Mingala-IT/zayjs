@@ -7,6 +7,7 @@ import type {
   SalesChannelDTO,
   StockLocationDTO,
   StoreSettingsDTO,
+  UpdateStoreInput,
   WebhookEndpointDTO,
   WorkflowExecutionDTO,
 } from "@zay/types";
@@ -24,14 +25,7 @@ export const settingsApi = {
     return adminFetch<{ store: StoreSettingsDTO }>("/admin/store");
   },
 
-  updateStore(payload: {
-    name: string;
-    defaultCurrencyCode: string;
-    supportedCurrencyCodes: string[];
-    defaultRegionId: string | null;
-    defaultSalesChannelId: string | null;
-    defaultLocationId: string | null;
-  }) {
+  updateStore(payload: UpdateStoreInput) {
     return adminFetch<{ store: StoreSettingsDTO }>("/admin/store", {
       method: "PATCH",
       body: JSON.stringify(payload),

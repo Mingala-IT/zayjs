@@ -36,41 +36,41 @@ export function useTeamMutations() {
     mutationFn: (vars: { id: string; roleIds: string[] }) =>
       operationsApi.updateUserRoles(vars.id, vars.roleIds),
     onSuccess: () => {
-      toast({ type: "success", title: "Roles updated" });
+      toast.success("User roles updated successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings.users() });
     },
     onError: (err) =>
-      toast({ type: "error", title: "Update failed", description: getErrorMessage(err) }),
+      toast.error("Unable to update user roles.", { description: getErrorMessage(err) }),
   });
 
   const deleteUserMutation = useMutation({
     mutationFn: operationsApi.deleteUser,
     onSuccess: () => {
-      toast({ type: "success", title: "User removed" });
+      toast.success("User removed successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings.users() });
     },
     onError: (err) =>
-      toast({ type: "error", title: "Remove failed", description: getErrorMessage(err) }),
+      toast.error("Unable to remove user.", { description: getErrorMessage(err) }),
   });
 
   const createInviteMutation = useMutation({
     mutationFn: (payload: CreateInviteInput) => operationsApi.createInvite(payload),
     onSuccess: () => {
-      toast({ type: "success", title: "Invite created" });
+      toast.success("Invitation created successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings.invites() });
     },
     onError: (err) =>
-      toast({ type: "error", title: "Invite failed", description: getErrorMessage(err) }),
+      toast.error("Unable to create invitation.", { description: getErrorMessage(err) }),
   });
 
   const deleteInviteMutation = useMutation({
     mutationFn: operationsApi.deleteInvite,
     onSuccess: () => {
-      toast({ type: "info", title: "Invite revoked" });
+      toast.info("Invitation revoked.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings.invites() });
     },
     onError: (err) =>
-      toast({ type: "error", title: "Revoke failed", description: getErrorMessage(err) }),
+      toast.error("Unable to revoke invitation.", { description: getErrorMessage(err) }),
   });
 
   return {
@@ -100,10 +100,10 @@ export function useTaxMutations() {
     mutationFn: (payload: CreateTaxRegionInput) => operationsApi.createTaxRegion(payload),
     onSuccess: () => {
       invalidate();
-      toast({ type: "success", title: "Tax region created" });
+      toast.success("Tax region created successfully.");
     },
     onError: (err) =>
-      toast({ type: "error", title: "Create failed", description: getErrorMessage(err) }),
+      toast.error("Unable to create tax region.", { description: getErrorMessage(err) }),
   });
 
   const updateRegionMutation = useMutation({
@@ -111,20 +111,20 @@ export function useTaxMutations() {
       operationsApi.updateTaxRegion(vars.id, vars.payload),
     onSuccess: () => {
       invalidate();
-      toast({ type: "success", title: "Tax region updated" });
+      toast.success("Tax region updated successfully.");
     },
     onError: (err) =>
-      toast({ type: "error", title: "Update failed", description: getErrorMessage(err) }),
+      toast.error("Unable to update tax region.", { description: getErrorMessage(err) }),
   });
 
   const deleteRegionMutation = useMutation({
     mutationFn: operationsApi.deleteTaxRegion,
     onSuccess: () => {
       invalidate();
-      toast({ type: "success", title: "Tax region deleted" });
+      toast.success("Tax region deleted successfully.");
     },
     onError: (err) =>
-      toast({ type: "error", title: "Delete failed", description: getErrorMessage(err) }),
+      toast.error("Unable to delete tax region.", { description: getErrorMessage(err) }),
   });
 
   const createRateMutation = useMutation({
@@ -132,10 +132,10 @@ export function useTaxMutations() {
       operationsApi.createTaxRate(vars.regionId, vars.payload),
     onSuccess: () => {
       invalidate();
-      toast({ type: "success", title: "Tax rate added" });
+      toast.success("Tax rate added successfully.");
     },
     onError: (err) =>
-      toast({ type: "error", title: "Add rate failed", description: getErrorMessage(err) }),
+      toast.error("Unable to add tax rate.", { description: getErrorMessage(err) }),
   });
 
   const deleteRateMutation = useMutation({
@@ -143,10 +143,10 @@ export function useTaxMutations() {
       operationsApi.deleteTaxRate(vars.regionId, vars.rateId),
     onSuccess: () => {
       invalidate();
-      toast({ type: "success", title: "Tax rate removed" });
+      toast.success("Tax rate removed successfully.");
     },
     onError: (err) =>
-      toast({ type: "error", title: "Delete failed", description: getErrorMessage(err) }),
+      toast.error("Unable to remove tax rate.", { description: getErrorMessage(err) }),
   });
 
   return {
@@ -190,20 +190,24 @@ export function useShippingMutations() {
       operationsApi.createShippingProfile(payload),
     onSuccess: () => {
       invalidateAll();
-      toast({ type: "success", title: "Profile created" });
+      toast.success("Shipping profile created successfully.");
     },
     onError: (err) =>
-      toast({ type: "error", title: "Create failed", description: getErrorMessage(err) }),
+      toast.error("Unable to create shipping profile.", {
+        description: getErrorMessage(err),
+      }),
   });
 
   const deleteProfileMutation = useMutation({
     mutationFn: operationsApi.deleteShippingProfile,
     onSuccess: () => {
       invalidateAll();
-      toast({ type: "success", title: "Profile deleted" });
+      toast.success("Shipping profile deleted successfully.");
     },
     onError: (err) =>
-      toast({ type: "error", title: "Delete failed", description: getErrorMessage(err) }),
+      toast.error("Unable to delete shipping profile.", {
+        description: getErrorMessage(err),
+      }),
   });
 
   const createSetMutation = useMutation({
@@ -212,20 +216,24 @@ export function useShippingMutations() {
     ) => operationsApi.createFulfillmentSet(payload),
     onSuccess: () => {
       invalidateAll();
-      toast({ type: "success", title: "Fulfillment set created" });
+      toast.success("Fulfillment set created successfully.");
     },
     onError: (err) =>
-      toast({ type: "error", title: "Create failed", description: getErrorMessage(err) }),
+      toast.error("Unable to create fulfillment set.", {
+        description: getErrorMessage(err),
+      }),
   });
 
   const deleteSetMutation = useMutation({
     mutationFn: operationsApi.deleteFulfillmentSet,
     onSuccess: () => {
       invalidateAll();
-      toast({ type: "success", title: "Fulfillment set deleted" });
+      toast.success("Fulfillment set deleted successfully.");
     },
     onError: (err) =>
-      toast({ type: "error", title: "Delete failed", description: getErrorMessage(err) }),
+      toast.error("Unable to delete fulfillment set.", {
+        description: getErrorMessage(err),
+      }),
   });
 
   const createZoneMutation = useMutation({
@@ -235,10 +243,10 @@ export function useShippingMutations() {
     }) => operationsApi.createServiceZone(vars.fulfillmentSetId, vars.payload),
     onSuccess: () => {
       invalidateAll();
-      toast({ type: "success", title: "Service zone added" });
+      toast.success("Service zone added successfully.");
     },
     onError: (err) =>
-      toast({ type: "error", title: "Add zone failed", description: getErrorMessage(err) }),
+      toast.error("Unable to add service zone.", { description: getErrorMessage(err) }),
   });
 
   const deleteZoneMutation = useMutation({
@@ -246,10 +254,10 @@ export function useShippingMutations() {
       operationsApi.deleteServiceZone(vars.fulfillmentSetId, vars.zoneId),
     onSuccess: () => {
       invalidateAll();
-      toast({ type: "success", title: "Service zone removed" });
+      toast.success("Service zone removed successfully.");
     },
     onError: (err) =>
-      toast({ type: "error", title: "Delete failed", description: getErrorMessage(err) }),
+      toast.error("Unable to remove service zone.", { description: getErrorMessage(err) }),
   });
 
   const createOptionMutation = useMutation({
@@ -257,12 +265,10 @@ export function useShippingMutations() {
       operationsApi.createShippingOption(payload),
     onSuccess: () => {
       invalidateAll();
-      toast({ type: "success", title: "Shipping option created" });
+      toast.success("Shipping option created successfully.");
     },
     onError: (err) =>
-      toast({
-        type: "error",
-        title: "Create option failed",
+      toast.error("Unable to create shipping option.", {
         description: getErrorMessage(err),
       }),
   });
@@ -271,10 +277,12 @@ export function useShippingMutations() {
     mutationFn: operationsApi.deleteShippingOption,
     onSuccess: () => {
       invalidateAll();
-      toast({ type: "success", title: "Shipping option deleted" });
+      toast.success("Shipping option deleted successfully.");
     },
     onError: (err) =>
-      toast({ type: "error", title: "Delete failed", description: getErrorMessage(err) }),
+      toast.error("Unable to delete shipping option.", {
+        description: getErrorMessage(err),
+      }),
   });
 
   return {

@@ -387,6 +387,7 @@ export function createKernelApps(opts: RouterBootstrapOptions): {
     }
 
     const input = await parseJsonBody(c, adminSetupSchema);
+    await rbac.hydrateFromStore();
     const reqUrl = new URL(c.req.url);
     const forwardHeaders = new Headers({
       "Content-Type": "application/json",

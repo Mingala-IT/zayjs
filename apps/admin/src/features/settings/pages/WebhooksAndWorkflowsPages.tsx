@@ -101,7 +101,7 @@ export function WebhooksSettingsPage() {
   function copySigningSecret(secret: string) {
     void navigator.clipboard.writeText(secret);
     setCopiedSecret(true);
-    toast({ type: "info", title: "Signing secret copied" });
+    toast.info("Signing secret copied to clipboard.");
   }
 
   const webhookColumns: DataTableColumn<PublicWebhookDTO>[] = [

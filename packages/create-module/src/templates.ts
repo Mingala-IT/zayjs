@@ -246,6 +246,12 @@ export function create${pascalName}AdminRouter(
 `,
     "src/admin.tsx": `import { defineModuleAdminExtension } from "@zay/admin-sdk";
 
+/**
+ * Tip: Use \`useToast()\` from \`@zay/ui\` and \`getUserErrorMessage()\` from \`@zay/utils\`
+ * for standardized notifications inside custom module actions:
+ *   toast.success("${pascalName} saved successfully.");
+ *   toast.error("Unable to save ${slug}.", { description: getUserErrorMessage(err) });
+ */
 function ${pascalName}OverviewWidget() {
   return (
     <div style={{ padding: "0.75rem 1rem", borderRadius: "0.5rem" }}>

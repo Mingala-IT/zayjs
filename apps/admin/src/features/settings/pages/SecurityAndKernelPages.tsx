@@ -313,7 +313,7 @@ export function ApiKeysSettingsPage() {
   function copyToken(key: ApiKeyWithChannelsDTO) {
     void navigator.clipboard.writeText(key.token);
     setCopiedId(key.id);
-    toast({ type: "info", title: "Token copied" });
+    toast.info("API token copied to clipboard.");
     window.setTimeout(() => setCopiedId(null), 2000);
   }
 

@@ -43,13 +43,11 @@ export function useUpdateProfile() {
         companyName: vals.companyName || null,
       }),
     onSuccess: () => {
-      toast({ type: "success", title: "Profile updated" });
+      toast.success("Profile updated successfully.");
       void queryClient.invalidateQueries({ queryKey: ["storefront", "customer"] });
     },
     onError: (err) =>
-      toast({
-        type: "error",
-        title: "Update failed",
+      toast.error("Unable to update profile.", {
         description: getErrorMessage(err),
       }),
   });

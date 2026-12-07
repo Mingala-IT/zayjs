@@ -82,11 +82,9 @@ export function CreateProductDrawer({
     try {
       const uploaded = await uploadAdminFile(file, "products");
       setValue("thumbnail", uploaded.url, { shouldDirty: true });
-      toast({ type: "success", title: "Image uploaded" });
+      toast.success("Image uploaded successfully.");
     } catch (err) {
-      toast({
-        type: "error",
-        title: "Upload failed",
+      toast.error("Unable to upload image.", {
         description: getErrorMessage(err),
       });
     } finally {

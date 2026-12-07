@@ -48,12 +48,10 @@ export function useAcceptInvite(token: string) {
     try {
       await authApi.acceptInvite(token, values.name, values.password);
       await refreshSession();
-      toast({ type: "success", title: "Welcome to Zay Admin" });
+      toast.success("Invitation accepted successfully.");
       navigate("/", { replace: true });
     } catch (err) {
-      toast({
-        type: "error",
-        title: "Could not accept invite",
+      toast.error("Unable to accept invitation.", {
         description: getErrorMessage(err),
       });
     }

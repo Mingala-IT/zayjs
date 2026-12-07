@@ -1,3 +1,5 @@
+import { getUserErrorMessage } from "./errors.js";
+
 export function formatDateTime(
   iso: string | null | undefined,
   locale?: string,
@@ -16,8 +18,7 @@ export function formatDateTime(
 
 export function getErrorMessage(
   error: unknown,
-  fallback = "Unexpected error",
+  fallback = "Something went wrong. Please try again.",
 ): string {
-  if (error instanceof Error && error.message) return error.message;
-  return fallback;
+  return getUserErrorMessage(error, fallback);
 }

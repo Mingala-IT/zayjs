@@ -17,12 +17,15 @@ export function useUpdateStoreSettings() {
   const { toast } = useToast();
   return useMutation({
     mutationFn: settingsApi.updateStore,
-    onSuccess: () => {
-      toast({ type: "success", title: "Store saved" });
+    onSuccess: (data) => {
+      queryClient.setQueryData(queryKeys.settings.store(), data);
+      toast.success("Store settings updated successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings.store() });
     },
     onError: (err) =>
-      toast({ type: "error", title: "Save failed", description: getErrorMessage(err) }),
+      toast.error("Unable to update store settings.", {
+        description: getErrorMessage(err),
+      }),
   });
 }
 
@@ -46,21 +49,23 @@ export function useRegionMutations() {
         ? settingsApi.updateRegion(vars.id, vars.payload)
         : settingsApi.createRegion(vars.payload),
     onSuccess: (_, vars) => {
-      toast({ type: "success", title: vars.id ? "Region saved" : "Region created" });
+      toast.success(
+        vars.id ? "Region updated successfully." : "Region created successfully.",
+      );
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings.regions() });
     },
     onError: (err) =>
-      toast({ type: "error", title: "Save failed", description: getErrorMessage(err) }),
+      toast.error("Unable to save region.", { description: getErrorMessage(err) }),
   });
 
   const deleteMutation = useMutation({
     mutationFn: settingsApi.deleteRegion,
     onSuccess: () => {
-      toast({ type: "success", title: "Region deleted" });
+      toast.success("Region deleted successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings.regions() });
     },
     onError: (err) =>
-      toast({ type: "error", title: "Delete failed", description: getErrorMessage(err) }),
+      toast.error("Unable to delete region.", { description: getErrorMessage(err) }),
   });
 
   return { saveMutation, deleteMutation };
@@ -81,36 +86,42 @@ export function useSalesChannelMutations() {
   const createMutation = useMutation({
     mutationFn: settingsApi.createSalesChannel,
     onSuccess: () => {
-      toast({ type: "success", title: "Channel created" });
+      toast.success("Sales channel created successfully.");
       void queryClient.invalidateQueries({
         queryKey: queryKeys.settings.salesChannels(),
       });
     },
     onError: (err) =>
-      toast({ type: "error", title: "Create failed", description: getErrorMessage(err) }),
+      toast.error("Unable to create sales channel.", {
+        description: getErrorMessage(err),
+      }),
   });
 
   const linkProductMutation = useMutation({
     mutationFn: (vars: { channelId: string; productId: string }) =>
       settingsApi.linkProductToChannel(vars.channelId, vars.productId),
     onSuccess: () => {
-      toast({ type: "success", title: "Product linked" });
+      toast.success("Product linked to sales channel successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.products.all() });
     },
     onError: (err) =>
-      toast({ type: "error", title: "Link failed", description: getErrorMessage(err) }),
+      toast.error("Unable to link product to sales channel.", {
+        description: getErrorMessage(err),
+      }),
   });
 
   const deleteMutation = useMutation({
     mutationFn: settingsApi.deleteSalesChannel,
     onSuccess: () => {
-      toast({ type: "success", title: "Channel deleted" });
+      toast.success("Sales channel deleted successfully.");
       void queryClient.invalidateQueries({
         queryKey: queryKeys.settings.salesChannels(),
       });
     },
     onError: (err) =>
-      toast({ type: "error", title: "Delete failed", description: getErrorMessage(err) }),
+      toast.error("Unable to delete sales channel.", {
+        description: getErrorMessage(err),
+      }),
   });
 
   return { createMutation, linkProductMutation, deleteMutation };
@@ -130,35 +141,41 @@ export function useStockLocationMutations() {
   const createMutation = useMutation({
     mutationFn: settingsApi.createLocation,
     onSuccess: () => {
-      toast({ type: "success", title: "Location created" });
+      toast.success("Stock location created successfully.");
       void queryClient.invalidateQueries({
         queryKey: queryKeys.settings.stockLocations(),
       });
     },
     onError: (err) =>
-      toast({ type: "error", title: "Create failed", description: getErrorMessage(err) }),
+      toast.error("Unable to create stock location.", {
+        description: getErrorMessage(err),
+      }),
   });
 
   const linkChannelMutation = useMutation({
     mutationFn: (vars: { locationId: string; channelId: string }) =>
       settingsApi.linkChannelToLocation(vars.locationId, vars.channelId),
     onSuccess: () => {
-      toast({ type: "success", title: "Channel linked" });
+      toast.success("Sales channel linked to stock location successfully.");
     },
     onError: (err) =>
-      toast({ type: "error", title: "Link failed", description: getErrorMessage(err) }),
+      toast.error("Unable to link sales channel.", {
+        description: getErrorMessage(err),
+      }),
   });
 
   const deleteMutation = useMutation({
     mutationFn: settingsApi.deleteLocation,
     onSuccess: () => {
-      toast({ type: "success", title: "Location deleted" });
+      toast.success("Stock location deleted successfully.");
       void queryClient.invalidateQueries({
         queryKey: queryKeys.settings.stockLocations(),
       });
     },
     onError: (err) =>
-      toast({ type: "error", title: "Delete failed", description: getErrorMessage(err) }),
+      toast.error("Unable to delete stock location.", {
+        description: getErrorMessage(err),
+      }),
   });
 
   return { createMutation, linkChannelMutation, deleteMutation };
@@ -194,21 +211,21 @@ export function useRbacRoleMutations() {
       return id ? settingsApi.updateRole(id, payload) : settingsApi.createRole(payload);
     },
     onSuccess: (_, vars) => {
-      toast({ type: "success", title: vars.id ? "Role saved" : "Role created" });
+      toast.success(vars.id ? "Role updated successfully." : "Role created successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings.roles() });
     },
     onError: (err) =>
-      toast({ type: "error", title: "Save failed", description: getErrorMessage(err) }),
+      toast.error("Unable to save role.", { description: getErrorMessage(err) }),
   });
 
   const deleteMutation = useMutation({
     mutationFn: settingsApi.deleteRole,
     onSuccess: () => {
-      toast({ type: "success", title: "Role deleted" });
+      toast.success("Role deleted successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings.roles() });
     },
     onError: (err) =>
-      toast({ type: "error", title: "Delete failed", description: getErrorMessage(err) }),
+      toast.error("Unable to delete role.", { description: getErrorMessage(err) }),
   });
 
   return { saveMutation, deleteMutation };
@@ -228,34 +245,32 @@ export function useApiKeyMutations() {
   const createMutation = useMutation({
     mutationFn: settingsApi.createApiKey,
     onSuccess: () => {
-      toast({ type: "success", title: "API key created" });
+      toast.success("API key created successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings.apiKeys() });
     },
     onError: (err) =>
-      toast({ type: "error", title: "Create failed", description: getErrorMessage(err) }),
+      toast.error("Unable to create API key.", { description: getErrorMessage(err) }),
   });
 
   const revokeMutation = useMutation({
     mutationFn: settingsApi.revokeApiKey,
     onSuccess: () => {
-      toast({ type: "success", title: "API key revoked" });
+      toast.success("API key revoked successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings.apiKeys() });
     },
     onError: (err) =>
-      toast({ type: "error", title: "Revoke failed", description: getErrorMessage(err) }),
+      toast.error("Unable to revoke API key.", { description: getErrorMessage(err) }),
   });
 
   const syncChannelsMutation = useMutation({
     mutationFn: (vars: { id: string; add: string[]; remove: string[] }) =>
       settingsApi.syncApiKeyChannels(vars.id, { add: vars.add, remove: vars.remove }),
     onSuccess: () => {
-      toast({ type: "success", title: "Key channels updated" });
+      toast.success("API key channels updated successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings.apiKeys() });
     },
     onError: (err) =>
-      toast({
-        type: "error",
-        title: "Channel update failed",
+      toast.error("Unable to update API key channels.", {
         description: getErrorMessage(err),
       }),
   });
@@ -277,35 +292,34 @@ export function useWebhookMutations() {
   const createMutation = useMutation({
     mutationFn: settingsApi.createWebhook,
     onSuccess: () => {
-      toast({ type: "success", title: "Webhook created" });
+      toast.success("Webhook created successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings.webhooks() });
     },
     onError: (err) =>
-      toast({ type: "error", title: "Create failed", description: getErrorMessage(err) }),
+      toast.error("Unable to create webhook.", { description: getErrorMessage(err) }),
   });
 
   const toggleMutation = useMutation({
     mutationFn: (vars: { id: string; isActive: boolean }) =>
       settingsApi.updateWebhook(vars.id, { isActive: vars.isActive }),
     onSuccess: (_, vars) => {
-      toast({
-        type: "success",
-        title: vars.isActive ? "Webhook enabled" : "Webhook paused",
-      });
+      toast.success(
+        vars.isActive ? "Webhook enabled successfully." : "Webhook paused successfully.",
+      );
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings.webhooks() });
     },
     onError: (err) =>
-      toast({ type: "error", title: "Update failed", description: getErrorMessage(err) }),
+      toast.error("Unable to update webhook.", { description: getErrorMessage(err) }),
   });
 
   const deleteMutation = useMutation({
     mutationFn: settingsApi.deleteWebhook,
     onSuccess: () => {
-      toast({ type: "success", title: "Webhook deleted" });
+      toast.success("Webhook deleted successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings.webhooks() });
     },
     onError: (err) =>
-      toast({ type: "error", title: "Delete failed", description: getErrorMessage(err) }),
+      toast.error("Unable to delete webhook.", { description: getErrorMessage(err) }),
   });
 
   return { createMutation, toggleMutation, deleteMutation };
@@ -327,14 +341,13 @@ export function useFlushOutbox() {
   return useMutation({
     mutationFn: settingsApi.flushOutbox,
     onSuccess: (res) => {
-      toast({
-        type: "success",
-        title: `Delivered ${res.delivered}, failed ${res.failed}`,
-      });
+      toast.success(
+        `Outbox flushed: ${res.delivered} delivered, ${res.failed} failed.`,
+      );
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings.outbox() });
     },
     onError: (err) =>
-      toast({ type: "error", title: "Flush failed", description: getErrorMessage(err) }),
+      toast.error("Unable to flush outbox.", { description: getErrorMessage(err) }),
   });
 }
 

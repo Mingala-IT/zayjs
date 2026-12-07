@@ -21,21 +21,20 @@ export function useLoginSubmit(isInitialSetup: boolean) {
     try {
       if (isInitialSetup) {
         await setupFirstAdmin(values.name, values.email, values.password);
-        toast({ type: "success", title: "Super Admin account created" });
+        toast.success("Admin account created successfully.");
         navigate("/onboarding", { replace: true });
       } else {
         await signInEmail(values.email, values.password);
-        toast({ type: "success", title: "Signed in" });
+        toast.success("Signed in successfully.");
         const from =
           (location.state as { from?: string } | null)?.from ?? "/";
         navigate(from === "/login" ? "/" : from, { replace: true });
       }
     } catch (err) {
-      toast({
-        type: "error",
-        title: isInitialSetup ? "Setup failed" : "Sign in failed",
-        description: getErrorMessage(err, "Check your credentials"),
-      });
+      toast.error(
+        isInitialSetup ? "Unable to create admin account." : "Unable to sign in.",
+        { description: getErrorMessage(err, "Check your credentials and try again.") },
+      );
     }
   };
 }
@@ -51,9 +50,7 @@ export function useForgotPassword() {
       await authApi.requestPasswordReset(values.email, redirectTo);
       setSubmittedEmail(values.email);
     } catch (err) {
-      toast({
-        type: "error",
-        title: "Request failed",
+      toast.error("Unable to send password reset email.", {
         description: getErrorMessage(err),
       });
     }
@@ -70,12 +67,12 @@ export function useResetPassword(token: string) {
   return async function onSubmit(values: ResetPasswordFormValues) {
     try {
       await authApi.resetPassword(token, values.password);
-      toast({ type: "success", title: "Password updated. Sign in with your new password." });
+      toast.success("Password updated successfully.", {
+        description: "Sign in with your new password.",
+      });
       navigate("/login", { replace: true });
     } catch (err) {
-      toast({
-        type: "error",
-        title: "Reset failed",
+      toast.error("Unable to reset password.", {
         description: getErrorMessage(err),
       });
     }

@@ -307,8 +307,8 @@ async function seed(): Promise<void> {
       await db.insert(stores).values({
         id: generateEntityId("store"),
         name: "Zay Commerce",
-        defaultCurrencyCode: "usd",
-        supportedCurrencyCodes: ["usd", "mmk", "thb"],
+        defaultCurrencyCode: "mmk",
+        supportedCurrencyCodes: ["mmk", "thb", "usd"],
         defaultRegionId: regList[0]?.id ?? null,
         defaultSalesChannelId: defaultChannelId,
         defaultLocationId: mainWarehouseId,

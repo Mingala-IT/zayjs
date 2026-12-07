@@ -56,6 +56,55 @@ function ToastHarness() {
   );
 }
 
+function StandardizedToastHarness() {
+  const { toast } = useToast();
+  return (
+    <div>
+      <Button
+        onClick={() => {
+          toast.success("Product created successfully.");
+          toast.success("Product created successfully.");
+        }}
+      >
+        Trigger Duplicate Success
+      </Button>
+      <Button
+        onClick={() =>
+          toast.error("Unable to delete product.", {
+            description: "Please try again.",
+          })
+        }
+      >
+        Trigger Error
+      </Button>
+      <Button
+        onClick={() => {
+          void toast.promise(Promise.resolve("ok"), {
+            loading: "Saving changes...",
+            success: "Changes saved successfully.",
+            error: "Unable to save changes.",
+          });
+        }}
+      >
+        Trigger Promise Success
+      </Button>
+      <Button
+        onClick={() => {
+          void toast
+            .promise(Promise.reject(new Error("boom")), {
+              loading: "Publishing product...",
+              success: "Product published successfully.",
+              error: "Unable to publish product.",
+            })
+            .catch(() => {});
+        }}
+      >
+        Trigger Promise Error
+      </Button>
+    </div>
+  );
+}
+
 describe("ZayUI Phase 2 Overlays, Navigation & Feedback", () => {
   it("opens and closes composable Dialog via trigger and Escape key, and preserves DialogModal", async () => {
     const user = userEvent.setup();
@@ -209,5 +258,29 @@ describe("ZayUI Phase 2 Overlays, Navigation & Feedback", () => {
 
     await user.click(screen.getByRole("button", { name: "Notify" }));
     expect(await screen.findByText("Saved")).toBeInTheDocument();
+  });
+
+  it("supports toast.success, toast.error, deduplication, and toast.promise lifecycle", async () => {
+    const user = userEvent.setup();
+
+    render(
+      <ToastProvider>
+        <StandardizedToastHarness />
+      </ToastProvider>,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Trigger Duplicate Success" }));
+    const successItems = await screen.findAllByText("Product created successfully.");
+    expect(successItems).toHaveLength(1);
+
+    await user.click(screen.getByRole("button", { name: "Trigger Error" }));
+    const errorTitle = await screen.findByText("Unable to delete product.");
+    expect(errorTitle.closest('[role="alert"]')).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "Trigger Promise Success" }));
+    expect(await screen.findByText("Changes saved successfully.")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Trigger Promise Error" }));
+    expect(await screen.findByText("Unable to publish product.")).toBeInTheDocument();
   });
 });

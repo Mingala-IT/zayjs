@@ -25,11 +25,11 @@ export function useInventoryMutations() {
   const createItemMutation = useMutation({
     mutationFn: inventoryApi.createItem,
     onSuccess: () => {
-      toast({ type: "success", title: "Item created" });
+      toast.success("Inventory item created successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.inventory.items() });
     },
     onError: (err) =>
-      toast({ type: "error", title: "Create failed", description: getErrorMessage(err) }),
+      toast.error("Unable to create inventory item.", { description: getErrorMessage(err) }),
   });
 
   const upsertLevelMutation = useMutation({
@@ -45,11 +45,11 @@ export function useInventoryMutations() {
         incomingQuantity: vars.incomingQuantity,
       }),
     onSuccess: () => {
-      toast({ type: "success", title: "Stock updated" });
+      toast.success("Stock level updated successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.inventory.items() });
     },
     onError: (err) =>
-      toast({ type: "error", title: "Update failed", description: getErrorMessage(err) }),
+      toast.error("Unable to update stock level.", { description: getErrorMessage(err) }),
   });
 
   const adjustMutation = useMutation({
@@ -59,21 +59,17 @@ export function useInventoryMutations() {
       void queryClient.invalidateQueries({ queryKey: queryKeys.inventory.items() });
     },
     onError: (err) =>
-      toast({
-        type: "error",
-        title: "Adjustment failed",
-        description: getErrorMessage(err),
-      }),
+      toast.error("Unable to adjust stock level.", { description: getErrorMessage(err) }),
   });
 
   const deleteMutation = useMutation({
     mutationFn: inventoryApi.deleteItem,
     onSuccess: () => {
-      toast({ type: "success", title: "Item deleted" });
+      toast.success("Inventory item deleted successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.inventory.items() });
     },
     onError: (err) =>
-      toast({ type: "error", title: "Delete failed", description: getErrorMessage(err) }),
+      toast.error("Unable to delete inventory item.", { description: getErrorMessage(err) }),
   });
 
   return {
@@ -98,25 +94,21 @@ export function useReservationMutations() {
   const createMutation = useMutation({
     mutationFn: inventoryApi.createReservation,
     onSuccess: () => {
-      toast({ type: "success", title: "Reservation created" });
+      toast.success("Reservation created successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.inventory.all() });
     },
     onError: (err) =>
-      toast({
-        type: "error",
-        title: "Reservation failed",
-        description: getErrorMessage(err),
-      }),
+      toast.error("Unable to create reservation.", { description: getErrorMessage(err) }),
   });
 
   const releaseMutation = useMutation({
     mutationFn: inventoryApi.releaseReservation,
     onSuccess: () => {
-      toast({ type: "success", title: "Reservation released" });
+      toast.success("Reservation released successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.inventory.all() });
     },
     onError: (err) =>
-      toast({ type: "error", title: "Release failed", description: getErrorMessage(err) }),
+      toast.error("Unable to release reservation.", { description: getErrorMessage(err) }),
   });
 
   return { createMutation, releaseMutation };

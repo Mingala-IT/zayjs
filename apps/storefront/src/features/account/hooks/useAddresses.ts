@@ -40,16 +40,15 @@ export function useSaveAddress(options: {
     },
     onSuccess: () => {
       onSaved?.();
-      toast({
-        type: "success",
-        title: editingAddress ? "Address updated" : "Address saved",
-      });
+      toast.success(
+        editingAddress
+          ? "Address updated successfully."
+          : "Address saved successfully.",
+      );
       void queryClient.invalidateQueries({ queryKey: ["storefront", "customer"] });
     },
     onError: (err) =>
-      toast({
-        type: "error",
-        title: "Could not save address",
+      toast.error("Unable to save address.", {
         description: getErrorMessage(err),
       }),
   });
@@ -62,13 +61,11 @@ export function useDeleteAddress() {
   return useMutation({
     mutationFn: (addressId: string) => accountApi.deleteAddress(addressId),
     onSuccess: () => {
-      toast({ type: "info", title: "Address removed" });
+      toast.success("Address removed successfully.");
       void queryClient.invalidateQueries({ queryKey: ["storefront", "customer"] });
     },
     onError: (err) =>
-      toast({
-        type: "error",
-        title: "Delete failed",
+      toast.error("Unable to remove address.", {
         description: getErrorMessage(err),
       }),
   });

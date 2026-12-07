@@ -35,20 +35,20 @@ export function useCustomerAuth(mode: AuthMode) {
       await accountApi.signIn({ email: vals.email, password: vals.password });
     },
     onSuccess: () => {
-      toast({
-        type: "success",
-        title: mode === "signup" ? "Account created" : "Signed in",
-      });
+      toast.success(
+        mode === "signup"
+          ? "Account created successfully."
+          : "Signed in successfully.",
+      );
       void queryClient.invalidateQueries({ queryKey: ["storefront", "session"] });
       void queryClient.invalidateQueries({ queryKey: ["storefront", "orders"] });
       void queryClient.invalidateQueries({ queryKey: ["storefront", "customer"] });
     },
     onError: (err) =>
-      toast({
-        type: "error",
-        title: mode === "signup" ? "Sign up failed" : "Sign in failed",
-        description: getErrorMessage(err),
-      }),
+      toast.error(
+        mode === "signup" ? "Unable to create account." : "Unable to sign in.",
+        { description: getErrorMessage(err) },
+      ),
   });
 }
 
@@ -68,9 +68,7 @@ export function useForgotPassword(options: { onSent?: (email: string) => void } 
       onSent?.(email);
     },
     onError: (err) =>
-      toast({
-        type: "error",
-        title: "Request failed",
+      toast.error("Unable to send password reset email.", {
         description: getErrorMessage(err),
       }),
   });
@@ -120,7 +118,7 @@ export function useSignOut(options: { onSuccess?: () => void } = {}) {
     mutationFn: accountApi.signOut,
     onSuccess: () => {
       onSuccess?.();
-      toast({ type: "info", title: "Signed out" });
+      toast.info("You have been signed out.");
       void queryClient.invalidateQueries({ queryKey: ["storefront", "session"] });
       void queryClient.removeQueries({ queryKey: ["storefront", "orders"] });
       void queryClient.removeQueries({ queryKey: ["storefront", "customer"] });
@@ -136,13 +134,13 @@ export function useResetPassword() {
     mutationFn: (payload: { token: string; newPassword: string }) =>
       accountApi.resetPassword(payload),
     onSuccess: () => {
-      toast({ type: "success", title: "Password updated. You can now sign in." });
+      toast.success("Password updated successfully.", {
+        description: "You can now sign in with your new password.",
+      });
       router.replace("/account");
     },
     onError: (err) =>
-      toast({
-        type: "error",
-        title: "Reset failed",
+      toast.error("Unable to reset password.", {
         description: getErrorMessage(err),
       }),
   });

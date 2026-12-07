@@ -12,11 +12,8 @@ import { Badge, Button, Card, Field, Input, Select, ZayLogo } from "@zay/ui";
 import {
   COUNTRY_OPTIONS,
   CURRENCY_OPTIONS,
-  ONBOARDING_COMPLETED_KEY,
 } from "../constants/onboarding.constants";
 import { useOnboarding } from "../hooks/useOnboarding";
-
-export { ONBOARDING_COMPLETED_KEY };
 
 const STEPS = [
   { key: "store", title: "Store", icon: Store },
@@ -43,7 +40,7 @@ export function OnboardingPage() {
     regionCurrency,
     setRegionCurrency,
     regionCountry,
-    setRegionCountry,
+    handleRegionCountryChange,
     productTitle,
     setProductTitle,
     productPrice,
@@ -72,8 +69,9 @@ export function OnboardingPage() {
 
           <button
             type="button"
-            onClick={finishOnboarding}
-            className="cursor-pointer text-xs font-medium text-slate-500 transition hover:text-slate-900"
+            disabled={updateStoreMutation.isPending}
+            onClick={() => void finishOnboarding()}
+            className="cursor-pointer text-xs font-medium text-slate-500 transition hover:text-slate-900 disabled:opacity-50"
           >
             Skip setup →
           </button>
@@ -229,7 +227,7 @@ export function OnboardingPage() {
                     <Select
                       ariaLabel="Primary Country"
                       value={regionCountry}
-                      onValueChange={setRegionCountry}
+                      onValueChange={handleRegionCountryChange}
                       options={COUNTRY_OPTIONS}
                       className="bg-white"
                     />

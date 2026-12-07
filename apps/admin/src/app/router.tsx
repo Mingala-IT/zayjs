@@ -16,7 +16,9 @@ import {
   InventoryPage,
   ReservationsPage,
 } from "@/features/inventory/pages/InventoryPages";
+import { isStoreOnboardingCompleted } from "@/features/onboarding/constants/onboarding.constants";
 import { OnboardingPage } from "@/features/onboarding/pages/OnboardingPage";
+import { useStoreSettings } from "@/features/settings/hooks/useSettings";
 import { DraftOrdersPage } from "@/features/orders/pages/DraftOrdersPage";
 import { OrderDetailPage } from "@/features/orders/pages/OrderDetailPage";
 import { OrdersPage } from "@/features/orders/pages/OrdersPage";
@@ -76,6 +78,19 @@ function RequireAuth() {
   return <Outlet />;
 }
 
+function RequireOnboarding() {
+  const storeQuery = useStoreSettings();
+
+  if (storeQuery.isLoading) return <AuthSplash />;
+  if (storeQuery.error) {
+    return <Outlet />;
+  }
+  if (!isStoreOnboardingCompleted(storeQuery.data?.store)) {
+    return <Navigate to="/onboarding" replace />;
+  }
+  return <Outlet />;
+}
+
 function PublicOnly() {
   const { isAuthenticated, isLoading } = useAuth();
   if (isLoading) return <AuthSplash />;
@@ -100,7 +115,8 @@ export function AdminRouter() {
       <Route element={<RequireAuth />}>
         <Route path="/onboarding" element={<OnboardingPage />} />
 
-        <Route element={<AppShell />}>
+        <Route element={<RequireOnboarding />}>
+          <Route element={<AppShell />}>
           <Route path="/" element={<DashboardPage />} />
 
           <Route path="/orders" element={<OrdersPage />} />
@@ -149,10 +165,11 @@ export function AdminRouter() {
           <Route path="/settings/workflows" element={<WorkflowExecutionsPage />} />
           <Route path="/settings/plugins" element={<PluginsSettingsPage />} />
 
-          {pluginRoutes.map((route) => {
-            const Component = route.component;
-            return <Route key={route.id} path={route.path} element={<Component />} />;
-          })}
+            {pluginRoutes.map((route) => {
+              const Component = route.component;
+              return <Route key={route.id} path={route.path} element={<Component />} />;
+            })}
+          </Route>
         </Route>
       </Route>
 

@@ -113,11 +113,28 @@ Use standard, framework-independent naming for form inputs. Do **not** include `
 
 ---
 
-## 4. Error Handling
+## 4. Error Handling & Notifications
 
 - Never silently swallow persistence, transaction, or lifecycle failures.
 - Avoid empty `catch {}` blocks. If an error is intentionally non-fatal (such as best-effort cleanup during rollback or optional JSON body parsing), name the catch parameter or include a brief comment explaining why it is safe to ignore.
 - Use typed error classes (`WorkflowExecutionError`, `WorkflowPersistenceError`, `WorkflowStepTimeoutError`, `ZayHttpError`) and preserve original causes.
+
+### Toast Notification API & Message Standards
+
+Use `useToast()` from `@zay/ui` across Admin, Storefront, and custom module extensions:
+
+- `toast.success(message, options?)` — `[Resource] [past-tense action] successfully.` (4s default)
+- `toast.error(message, options?)` — `Unable to [action] [resource].` with `description: getUserErrorMessage(err)` (6s default, `role="alert"`)
+- `toast.warning(message, options?)` — Explain the condition and its consequence (5s default)
+- `toast.info(message, options?)` — Explain what happened or what is happening (4s default)
+- `toast.loading(message, options?)` — Short present-progressive wording (`Saving changes...`)
+- `toast.promise(promise, { loading, success, error })` — In-place loading → success/error lifecycle
+
+Rules:
+- Use sentence case and avoid unnecessary exclamation marks.
+- Always pass unknown errors through `getUserErrorMessage(err)` (or `getErrorMessage(err)`) from `@zay/utils` so SQL errors, stack traces, and internal paths never leak to end users.
+- Keep field-level validation inline next to form inputs (`<Field error={...}>`) rather than stacking toasts.
+- Active identical toasts are deduplicated automatically by `@zay/ui`.
 
 ---
 

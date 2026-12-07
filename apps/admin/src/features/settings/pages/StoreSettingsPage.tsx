@@ -3,6 +3,7 @@ import { Store } from "lucide-react";
 import { useEffect } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { PermissionGate, PluginSlot } from "@zay/admin-sdk";
+import { DEFAULT_CURRENCY_CODE, DEFAULT_SUPPORTED_CURRENCY_CODES } from "@zay/utils";
 import {
   Button,
   Card,
@@ -33,8 +34,8 @@ export function StoreSettingsPage() {
     resolver: zodResolver(storeFormSchema),
     defaultValues: {
       name: "",
-      defaultCurrencyCode: "usd",
-      supportedCurrencies: "usd, mmk",
+      defaultCurrencyCode: DEFAULT_CURRENCY_CODE,
+      supportedCurrencies: DEFAULT_SUPPORTED_CURRENCY_CODES.join(", "),
       defaultRegionId: "",
       defaultSalesChannelId: "",
       defaultLocationId: "",
