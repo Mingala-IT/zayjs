@@ -1,4 +1,4 @@
-import type { PromotionRepository } from "@zay/db";
+import type { PromotionRepository } from "@zay/db/internal";
 import type { PromotionDTO } from "@zay/types";
 import { describe, expect, it, vi } from "vitest";
 import { PromotionService } from "./service.js";

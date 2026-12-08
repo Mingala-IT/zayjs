@@ -12,6 +12,11 @@ description: "Explore the core headless commerce engine (@zay/core), including S
 - **Isolated Auth & RBAC** — Separates `/auth/admin/*` and `/auth/store/*` Better Auth instances and protects every Admin endpoint with `requirePermission(...)` role-based scope checks.
 - **Single-Node Defaults** — Provides zero-Redis implementations (`LocalOutboxQueue`, `LocalCronAdapter`, `InMemoryRateLimitStore`, `InMemoryCacheStore`) backed by PostgreSQL or memory so local and small deployments run without Redis.
 
+## Public vs. Internal Entry Points
+
+- **`@zay/core` (Public API)**: Exports `createZayKernel`, `ZayKernel`, `ZayKernelOptions`, `KernelState`, `KernelLifecycleError`, built-in default providers (`ManualPaymentProvider`, `FlatRateFulfillmentProvider`, `FlatRateTaxProvider`, `LocalDiskStorageProvider`, `ConsoleNotificationProvider`), `respond`, `requirePermission`, `verifyWebhookSignature`, `createStep`, `createWorkflow`, and `stepResponse`.
+- **`@zay/core/internal` (Internal API)**: Contains framework internals (`createKernelContainer`, `getKernelInternals`, `ModuleLoader`, `PluginLoader`, `ExtensionLifecycleTracker`, `ModuleDbGuard`, `RbacService`, Better Auth factories, core route factories, and raw domain services). External applications, plugins, and custom modules must never import `@zay/core/internal`.
+
 ## Usage
 
 ```ts

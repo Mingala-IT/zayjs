@@ -1,4 +1,4 @@
-import type { UserInviteRepository } from "@zay/db";
+import type { UserInviteRepository } from "@zay/db/internal";
 import {
   type AcceptInviteInput,
   acceptInviteSchema,

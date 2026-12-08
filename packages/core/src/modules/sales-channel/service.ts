@@ -1,4 +1,4 @@
-import type { SalesChannelRepository } from "@zay/db";
+import type { SalesChannelRepository } from "@zay/db/internal";
 import {
   type CreateSalesChannelInput,
   createSalesChannelSchema,

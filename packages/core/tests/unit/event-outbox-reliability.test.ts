@@ -1,4 +1,4 @@
-import { PostgresOutboxRepository, PostgresWebhookRepository } from "@zay/db";
+import { PostgresOutboxRepository, PostgresWebhookRepository } from "@zay/db/internal";
 import { describe, expect, it, vi } from "vitest";
 import { DurableEventBus } from "#events/durable-event-bus";
 import { createTestDbClient } from "../helpers/test-db.js";

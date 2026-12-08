@@ -1,4 +1,4 @@
-import type { RegionRepository } from "@zay/db";
+import type { RegionRepository } from "@zay/db/internal";
 import {
   type CreateRegionInput,
   type CurrencyDTO,

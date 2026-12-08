@@ -1,4 +1,4 @@
-import type { CampaignRepository } from "@zay/db";
+import type { CampaignRepository } from "@zay/db/internal";
 import { respond } from "@zay/module-sdk";
 import { createCampaignSchema, createPromotionRuleSchema, type RbacServiceLike } from "@zay/types";
 import { Hono } from "hono";

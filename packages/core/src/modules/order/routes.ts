@@ -1,4 +1,4 @@
-import type { LinkRegistry } from "@zay/db";
+import type { LinkRegistry } from "@zay/db/internal";
 import { respond } from "@zay/module-sdk";
 import {
   createOrderFulfillmentSchema,

@@ -1,4 +1,4 @@
-import { type LinkRegistry, orderFulfillmentLink } from "@zay/db";
+import { type LinkRegistry, orderFulfillmentLink } from "@zay/db/internal";
 import type {
   EventBusLike,
   FulfillmentDTO,

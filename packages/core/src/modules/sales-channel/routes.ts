@@ -1,4 +1,4 @@
-import { type LinkRegistry, productSalesChannelLink } from "@zay/db";
+import { type LinkRegistry, productSalesChannelLink } from "@zay/db/internal";
 import { respond } from "@zay/module-sdk";
 import type { RbacServiceLike } from "@zay/types";
 import { Hono } from "hono";

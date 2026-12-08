@@ -2,6 +2,7 @@ import { defineLink } from "@zay/db";
 import { definePlugin } from "@zay/types";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
+import { getKernelInternals } from "../src/kernel/create-kernel.js";
 import { requirePermission, type ZayHonoEnv } from "../src/rbac/middleware.js";
 import { createTestDbClient, createTestZayKernel } from "./helpers/test-db.js";
 
@@ -176,12 +177,18 @@ describe("createZayKernel & PluginLoader Integration", () => {
     // 1. Rolled-back transaction must leave 0 outbox events
     await expect(
       dbClient.db.transaction(async (tx) => {
-        await kernel.outboxRepo.enqueue("order.placed", { orderId: "ord_rolled_back" }, tx);
+        await getKernelInternals(kernel).outboxRepo.enqueue(
+          "order.placed",
+          { orderId: "ord_rolled_back" },
+          tx,
+        );
         throw new Error("Force tx rollback");
       }),
     ).rejects.toThrow("Force tx rollback");
 
-    const { PostgresOutboxRepository, PostgresWebhookRepository } = await import("@zay/db");
+    const { PostgresOutboxRepository, PostgresWebhookRepository } = await import(
+      "@zay/db/internal"
+    );
     const txOutboxRepo = new PostgresOutboxRepository(dbClient.db);
     const txWebhookRepo = new PostgresWebhookRepository(dbClient.db);
     const { DurableEventBus } = await import("../src/events/durable-event-bus.js");

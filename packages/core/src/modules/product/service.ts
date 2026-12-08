@@ -1,4 +1,8 @@
-import type { AddVariantRecordInput, ProductListFilters, ProductRepository } from "@zay/db";
+import type {
+  AddVariantRecordInput,
+  ProductListFilters,
+  ProductRepository,
+} from "@zay/db/internal";
 import {
   type CreateProductCategoryInput,
   type CreateProductCollectionInput,

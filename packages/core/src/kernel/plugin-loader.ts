@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import type { LinkRegistry, RemoteQueryEngine } from "@zay/db";
+import type { LinkRegistry, RemoteQueryEngine } from "@zay/db/internal";
 import {
   type CronSchedulerLike,
   type EventSubscriber,

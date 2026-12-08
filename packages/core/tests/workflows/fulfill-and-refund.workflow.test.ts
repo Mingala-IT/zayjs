@@ -1,4 +1,4 @@
-import { salesChannelStockLocationLink, variantInventoryItemLink } from "@zay/db";
+import { salesChannelStockLocationLink, variantInventoryItemLink } from "@zay/db/internal";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ZayKernel } from "#kernel/create-kernel";
 import { createTestZayKernel } from "../helpers/test-db.js";

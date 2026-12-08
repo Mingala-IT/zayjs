@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import type { OutboxRepository, WebhookRepository } from "@zay/db";
+import type { OutboxRepository, WebhookRepository } from "@zay/db/internal";
 import type {
   OutboxEventDTO,
   OutboxQueueAdapter,

@@ -1,4 +1,4 @@
-import { type LinkRegistry, productSalesChannelLink, variantPriceSetLink } from "@zay/db";
+import { type LinkRegistry, productSalesChannelLink, variantPriceSetLink } from "@zay/db/internal";
 import type { CreateProductInput, EventBusLike, PriceSetDTO, ProductDTO } from "@zay/types";
 import type { PricingService } from "../modules/pricing/service.js";
 import type { ProductService } from "../modules/product/service.js";

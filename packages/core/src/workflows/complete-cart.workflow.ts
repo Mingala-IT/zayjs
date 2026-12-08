@@ -1,4 +1,8 @@
-import { cartPaymentCollectionLink, type LinkRegistry, orderPaymentCollectionLink } from "@zay/db";
+import {
+  cartPaymentCollectionLink,
+  type LinkRegistry,
+  orderPaymentCollectionLink,
+} from "@zay/db/internal";
 import type {
   CartDTO,
   EventBusLike,

@@ -1,4 +1,4 @@
-import { PostgresWorkflowExecutionRepository } from "@zay/db";
+import { PostgresWorkflowExecutionRepository } from "@zay/db/internal";
 import { WorkflowExecutionError, WorkflowStepTimeoutError } from "@zay/types";
 import { describe, expect, it } from "vitest";
 import { createStep, createWorkflow, stepResponse, WorkflowEngine } from "#workflow/engine";

@@ -1,4 +1,4 @@
-import type { CartRepository, LinkRegistry, RawCartRecord } from "@zay/db";
+import type { CartRepository, LinkRegistry, RawCartRecord } from "@zay/db/internal";
 import {
   addCartLineItemSchema,
   addCartShippingMethodSchema,

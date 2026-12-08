@@ -1,5 +1,6 @@
 import { createTrustedOriginsResolver, loadEnv } from "@zay/config";
-import { authTables, customerAuthTables, type ZayDbClient } from "@zay/db";
+import type { ZayDbClient } from "@zay/db";
+import { authTables, customerAuthTables } from "@zay/db/internal";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { bearer } from "better-auth/plugins";

@@ -1,4 +1,8 @@
-import { type CatalogExtRepository, type LinkRegistry, variantInventoryItemLink } from "@zay/db";
+import {
+  type CatalogExtRepository,
+  type LinkRegistry,
+  variantInventoryItemLink,
+} from "@zay/db/internal";
 import { respond } from "@zay/module-sdk";
 import {
   addProductImageSchema,

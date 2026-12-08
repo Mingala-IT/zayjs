@@ -2,7 +2,7 @@ import {
   PostgresOrderExtRepository,
   salesChannelStockLocationLink,
   variantInventoryItemLink,
-} from "@zay/db";
+} from "@zay/db/internal";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ZayKernel } from "#kernel/create-kernel";
 import { createTestDbClient, createTestZayKernel } from "../helpers/test-db.js";

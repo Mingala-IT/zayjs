@@ -12,11 +12,12 @@ import { describe, expect, it, vi } from "vitest";
 import {
   CronScheduler,
   createRateLimitMiddleware,
+  getKernelInternals,
   InMemoryRateLimitStore,
   normalizeCronPattern,
   verifyWebhookSignature,
   type ZayHonoEnv,
-} from "../src/index.js";
+} from "../src/internal.js";
 import { createTestZayKernel } from "./helpers/test-db.js";
 
 function createFakeOutboxQueue() {
@@ -256,7 +257,7 @@ describe("Pluggable queues, cron, and rate limiting", () => {
     expect(fakeQueue.isWorkerStarted()).toBe(true);
     expect(fakeCron.schedulers.has("zay:outbox-sweep")).toBe(true);
 
-    const hook = await kernel.webhookRepo.create({
+    const hook = await getKernelInternals(kernel).webhookRepo.create({
       url: "https://hooks.example.com/orders",
       events: ["order.placed"],
     });

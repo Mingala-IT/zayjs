@@ -1,4 +1,4 @@
-import type { TaxRepository } from "@zay/db";
+import type { TaxRepository } from "@zay/db/internal";
 import {
   type CreateTaxRateInput,
   type CreateTaxRegionInput,

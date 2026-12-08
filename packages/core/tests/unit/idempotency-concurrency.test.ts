@@ -1,4 +1,4 @@
-import { PostgresIdempotencyRepository } from "@zay/db";
+import { PostgresIdempotencyRepository } from "@zay/db/internal";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { createIdempotencyMiddleware } from "#http/middleware/idempotency";

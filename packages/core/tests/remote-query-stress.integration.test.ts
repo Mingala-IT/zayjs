@@ -1,10 +1,5 @@
-import {
-  createRemoteQuery,
-  defineLink,
-  LinkRegistry,
-  PostgresLinkStore,
-  RemoteQueryLimitError,
-} from "@zay/db";
+import { defineLink, RemoteQueryLimitError } from "@zay/db";
+import { createRemoteQuery, LinkRegistry, PostgresLinkStore } from "@zay/db/internal";
 import { describe, expect, it, vi } from "vitest";
 import { createTestDbClient } from "./helpers/test-db.js";
 

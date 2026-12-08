@@ -1,4 +1,8 @@
-import type { CreateFulfillmentRecordInput, FulfillmentRepository, LinkRegistry } from "@zay/db";
+import type {
+  CreateFulfillmentRecordInput,
+  FulfillmentRepository,
+  LinkRegistry,
+} from "@zay/db/internal";
 import type { EventBusLike, FulfillmentDTO, ProviderRegistryLike } from "@zay/types";
 import type { InventoryService } from "../inventory/service.js";
 

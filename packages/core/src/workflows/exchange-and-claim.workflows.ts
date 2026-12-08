@@ -3,7 +3,7 @@ import {
   type OrderExtRepository,
   orderFulfillmentLink,
   orderPaymentCollectionLink,
-} from "@zay/db";
+} from "@zay/db/internal";
 import type {
   CreateOrderClaimInput,
   CreateOrderExchangeInput,

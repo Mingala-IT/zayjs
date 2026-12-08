@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { IdempotencyRepository } from "@zay/db";
+import type { IdempotencyRepository } from "@zay/db/internal";
 import { respond } from "@zay/module-sdk";
 import type { MiddlewareHandler } from "hono";
 import type { ContentfulStatusCode, StatusCode } from "hono/utils/http-status";

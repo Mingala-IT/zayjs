@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
-import { LinkRegistry } from "@zay/db";
+import { LinkRegistry } from "@zay/db/internal";
 import { defineModule, ModuleRegistry } from "@zay/module-sdk";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
@@ -571,9 +571,9 @@ describe("ModuleLoader & Module Lifecycle", () => {
         }\n`,
       );
 
-      // 2. Plain Node subprocess (no tsx, no vitest) importing built @zay/core
-      const coreDistUrl = pathToFileURL(resolve(process.cwd(), "dist/index.js")).href;
-      const dbDistUrl = pathToFileURL(resolve(process.cwd(), "../db/dist/index.js")).href;
+      // 2. Plain Node subprocess (no tsx, no vitest) importing built @zay/core/internal & @zay/db/internal
+      const coreDistUrl = pathToFileURL(resolve(process.cwd(), "dist/internal.js")).href;
+      const dbDistUrl = pathToFileURL(resolve(process.cwd(), "../db/dist/internal.js")).href;
       const sdkDistUrl = pathToFileURL(resolve(process.cwd(), "../module-sdk/dist/index.js")).href;
       const honoUrl = pathToFileURL(resolve(process.cwd(), "node_modules/hono/dist/index.js")).href;
 

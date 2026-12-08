@@ -1,4 +1,4 @@
-import type { PromotionRepository } from "@zay/db";
+import type { PromotionRepository } from "@zay/db/internal";
 import {
   type CreatePromotionInput,
   createPromotionSchema,

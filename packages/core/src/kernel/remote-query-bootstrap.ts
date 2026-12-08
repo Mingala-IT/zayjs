@@ -1,4 +1,4 @@
-import type { RemoteQueryEngine } from "@zay/db";
+import type { RemoteQueryEngine } from "@zay/db/internal";
 import type { ZayCoreModules } from "./container.js";
 
 /**

@@ -2,7 +2,7 @@ import {
   apiKeySalesChannelLink,
   type LinkRegistry,
   type WorkflowExecutionRepository,
-} from "@zay/db";
+} from "@zay/db/internal";
 import { respond } from "@zay/module-sdk";
 import {
   createRoleSchema,

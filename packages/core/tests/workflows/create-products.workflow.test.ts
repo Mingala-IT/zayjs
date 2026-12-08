@@ -1,4 +1,5 @@
-import { type LinkStore, PostgresLinkStore } from "@zay/db";
+import type { LinkStore } from "@zay/db";
+import { PostgresLinkStore } from "@zay/db/internal";
 import { WorkflowExecutionError } from "@zay/types";
 import { describe, expect, it } from "vitest";
 import { createTestDbClient, createTestZayKernel } from "../helpers/test-db.js";

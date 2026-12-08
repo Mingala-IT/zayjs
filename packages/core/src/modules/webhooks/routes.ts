@@ -1,4 +1,4 @@
-import type { OutboxRepository, WebhookRepository } from "@zay/db";
+import type { OutboxRepository, WebhookRepository } from "@zay/db/internal";
 import { respond } from "@zay/module-sdk";
 import {
   createWebhookSchema,

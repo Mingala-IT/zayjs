@@ -123,12 +123,16 @@ Never bypass the `WorkflowEngine` for multi-step business mutations without a do
 
 Do not move responsibilities between packages without understanding the architectural consequences.
 
-## 3.2 Dependency Boundaries
+## 3.2 Dependency & API Boundaries (Enforced by `pnpm check:imports`)
 
-- Avoid circular dependencies.
+- Avoid circular dependencies across `packages/`, `plugins/`, and `apps/`.
 - Do not import application-specific code into foundation packages.
 - Keep vendor SDKs out of `@zay/core`.
-- Third-party integrations must be independent plugins.
+- Third-party integrations must be independent plugins depending only on `@zay/types`, `@zay/module-sdk`, and `@zay/admin-sdk` (never `@zay/core` or `@zay/db/internal`).
+- Leaf packages (`@zay/types`, `@zay/config`, `@zay/utils`, `@zay/ui`) must have zero `@zay/*` dependencies.
+- Respect Public vs. Internal entry points:
+  - `@zay/db` (Public/Developer) vs. `@zay/db/internal` (framework-internal for `@zay/core` ONLY).
+  - `@zay/core` (Public API: `createZayKernel`, `ZayKernel`, default providers, `respond`, workflow helpers) vs. `@zay/core/internal` (framework-internal ONLY — forbidden in `apps/*`, `plugins/*`, and external modules).
 - Keep browser-only dependencies out of server-only packages.
 - Keep server-only dependencies out of browser-facing packages.
 

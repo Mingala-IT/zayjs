@@ -1,12 +1,11 @@
+import { defineLink, RemoteQueryLimitError } from "@zay/db";
 import {
   createDrizzleRemoteQueryAdapter,
   createRemoteQuery,
-  defineLink,
   LinkRegistry,
   PostgresLinkStore,
   products,
-  RemoteQueryLimitError,
-} from "@zay/db";
+} from "@zay/db/internal";
 import { describe, expect, it, vi } from "vitest";
 import { createTestDbClient } from "../helpers/test-db.js";
 

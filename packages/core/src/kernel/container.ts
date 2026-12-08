@@ -1,4 +1,5 @@
 import type { WorkerMode } from "@zay/config";
+import type { LinkStore, ZayDbClient } from "@zay/db";
 import {
   allCoreTables,
   type CampaignRepository,
@@ -7,7 +8,6 @@ import {
   createRemoteQuery,
   type IdempotencyRepository,
   LinkRegistry,
-  type LinkStore,
   type OrderExtRepository,
   type OutboxRepository,
   PostgresCampaignRepository,
@@ -39,8 +39,7 @@ import {
   type RemoteQueryEngine,
   type WebhookRepository,
   type WorkflowExecutionRepository,
-  type ZayDbClient,
-} from "@zay/db";
+} from "@zay/db/internal";
 import { type ModuleAdminMetadata, ModuleRegistry } from "@zay/module-sdk";
 import type {
   CacheStore,

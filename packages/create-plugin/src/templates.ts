@@ -8,12 +8,13 @@ export function renderPluginFiles(opts: PluginTemplateOptions): Record<string, s
   return {
     "AGENTS.md": `# ${opts.packageName} Plugin Guide
 
-This plugin targets the **Zay** headless commerce framework (\`@zay/core\`, \`@zay/types\`, \`@zay/db\`, \`@zay/admin-sdk\`).
+This plugin targets the **Zay** headless commerce framework using stable developer contracts (\`@zay/types\`, \`@zay/module-sdk\`, \`@zay/admin-sdk\`).
 
 ## Architectural Rules
 - **Domain Isolation**: Never import internal Drizzle tables from another module; declare cross-module links with \`defineLink(...)\` and read via \`ctx.remoteQuery.graph(...)\`.
-- **RBAC Required**: Every \`/admin/*\` route mounted by this plugin must declare a permission and guard it with \`requirePermission(ctx.rbac, "<resource>:<action>")\`.
-- **Import Conventions**: Import framework APIs from package exports (\`@zay/core\`, \`@zay/module-sdk\`, \`@zay/types\`, \`@zay/admin-sdk\`), use \`import type\` for type-only imports, and avoid deep \`../../\` relative paths.
+- **No Core/DB Internal Imports**: Never import from \`@zay/core\`, \`@zay/core/internal\`, or \`@zay/db/internal\`. Interact with the runtime through \`ZayPluginContext\` (\`ctx\`).
+- **RBAC Required**: Every \`/admin/*\` route mounted by this plugin must declare a permission and guard it with \`requireModulePermission(ctx.rbac, "<resource>:<action>")\`.
+- **Import Conventions**: Import framework contracts from package exports (\`@zay/types\`, \`@zay/module-sdk\`, \`@zay/admin-sdk\`), use \`import type\` for type-only imports, and avoid deep \`../../\` relative paths.
 - **Clean-Room TypeScript**: Keep all code original, typed, and self-contained so merchants can install it via \`zay.config.ts\`.
 
 ## Verification
@@ -46,8 +47,7 @@ pnpm typecheck
         },
         peerDependencies: {
           "@zay/admin-sdk": "^0.1.0",
-          "@zay/core": "^0.1.0",
-          "@zay/db": "^0.1.0",
+          "@zay/module-sdk": "^0.1.0",
           "@zay/types": "^0.1.0",
           hono: "^4.6.0",
           react: ">=19.0.0",
@@ -83,19 +83,25 @@ export default defineConfig({
   format: ["esm"],
   dts: true,
   clean: true,
-  external: ["@zay/core", "@zay/db", "@zay/types", "@zay/admin-sdk", "hono", "react"],
+  external: ["@zay/module-sdk", "@zay/types", "@zay/admin-sdk", "hono", "react"],
 });
 `,
     "src/index.ts": `import { Hono } from "hono";
-import { requirePermission, type ZayHonoEnv } from "@zay/core";
+import { requireModulePermission, respond, type RbacPrincipal } from "@zay/module-sdk";
 import { definePlugin } from "@zay/types";
+
+type PluginHonoEnv = {
+  Variables: {
+    principal: RbacPrincipal | null;
+  };
+};
 
 export interface ${opts.camelName}Options {
   enabled?: boolean;
 }
 
 export function ${opts.camelName}Plugin(options: ${opts.camelName}Options = {}) {
-  return definePlugin<Hono<ZayHonoEnv>>({
+  return definePlugin<Hono<PluginHonoEnv>>({
     name: "${opts.packageName}",
     version: "0.1.0",
     description: "Custom Zay commerce plugin",
@@ -109,15 +115,15 @@ export function ${opts.camelName}Plugin(options: ${opts.camelName}Options = {}) 
     setup(ctx) {
       if (options.enabled === false) return;
 
-      const storeRouter = new Hono<ZayHonoEnv>();
-      storeRouter.get("/ping", (c) => c.json({ plugin: "${opts.packageName}", ok: true }));
+      const storeRouter = new Hono<PluginHonoEnv>();
+      storeRouter.get("/ping", (c) => respond.ok(c, { plugin: "${opts.packageName}", ok: true }));
       ctx.mountStoreRouter("/${opts.slug}", storeRouter);
 
-      const adminRouter = new Hono<ZayHonoEnv>();
+      const adminRouter = new Hono<PluginHonoEnv>();
       adminRouter.get(
         "/status",
-        requirePermission(ctx.rbac, "${opts.slug}:read"),
-        (c) => c.json({ plugin: "${opts.packageName}", status: "active" }),
+        requireModulePermission(ctx.rbac, "${opts.slug}:read"),
+        (c) => respond.ok(c, { plugin: "${opts.packageName}", status: "active" }),
       );
       ctx.mountAdminRouter("/${opts.slug}", adminRouter);
 

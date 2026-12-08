@@ -22,7 +22,10 @@ describe("create-zay-plugin templates", () => {
     expect(pkg.name).toBe("@acme/zay-plugin-loyalty");
     expect(pkg.exports["."].import).toBe("./dist/index.js");
     expect(pkg.exports["./admin"].import).toBe("./dist/admin.js");
-    expect(pkg.peerDependencies["@zay/core"]).toBeDefined();
+    expect(pkg.peerDependencies["@zay/types"]).toBeDefined();
+    expect(pkg.peerDependencies["@zay/module-sdk"]).toBeDefined();
+    expect(pkg.peerDependencies["@zay/core"]).toBeUndefined();
+    expect(pkg.peerDependencies["@zay/db"]).toBeUndefined();
 
     const tsconfig = JSON.parse(files["tsconfig.json"]);
     expect(tsconfig.compilerOptions.strict).toBe(true);
@@ -39,7 +42,7 @@ describe("create-zay-plugin templates", () => {
     expect(files["src/index.ts"]).toContain("export function giftCardPlugin");
     expect(files["src/index.ts"]).toContain('key: "gift-card:read"');
     expect(files["src/index.ts"]).toContain('ctx.mountStoreRouter("/gift-card", storeRouter)');
-    expect(files["src/index.ts"]).toContain('requirePermission(ctx.rbac, "gift-card:read")');
+    expect(files["src/index.ts"]).toContain('requireModulePermission(ctx.rbac, "gift-card:read")');
     expect(files["src/admin.tsx"]).toContain('id: "gift-card-order-widget"');
     expect(files["src/admin.tsx"]).toContain('requiredPermission: "gift-card:read"');
     expect(files["AGENTS.md"]).toContain("zay-plugin-gift-card Plugin Guide");

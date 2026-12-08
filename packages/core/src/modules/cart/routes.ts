@@ -1,4 +1,5 @@
-import { cartPaymentCollectionLink, InsufficientInventoryError, type LinkRegistry } from "@zay/db";
+import { InsufficientInventoryError } from "@zay/db";
+import { cartPaymentCollectionLink, type LinkRegistry } from "@zay/db/internal";
 import { respond } from "@zay/module-sdk";
 import {
   createPaymentSessionSchema,

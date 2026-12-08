@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { InMemoryCacheStore, projectFields } from "../src/index.js";
+import { InMemoryCacheStore, projectFields } from "../src/internal.js";
 import { createTestZayKernel } from "./helpers/test-db.js";
 
 describe("Response Caching & Field Projection", () => {

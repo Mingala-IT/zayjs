@@ -1,4 +1,4 @@
-import type { PaymentRepository } from "@zay/db";
+import type { PaymentRepository } from "@zay/db/internal";
 import type {
   EventBusLike,
   PaymentCollectionDTO,

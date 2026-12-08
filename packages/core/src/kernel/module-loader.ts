@@ -3,7 +3,8 @@ import { existsSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { isAbsolute, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import type { LinkRegistry, RemoteQueryEngine, ZayDbClient, ZayQueryExecutor } from "@zay/db";
+import type { ZayDbClient, ZayQueryExecutor } from "@zay/db";
+import type { LinkRegistry, RemoteQueryEngine } from "@zay/db/internal";
 import {
   type CronSchedulerLike,
   deriveModuleTablePrefix,

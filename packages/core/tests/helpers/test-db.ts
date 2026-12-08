@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
-import { allCoreTables, createDbClient, type ZayDbClient } from "@zay/db";
+import { createDbClient, type ZayDbClient } from "@zay/db";
+import { allCoreTables } from "@zay/db/internal";
 import type { ZayConfig } from "@zay/types";
 import { migrate as pgMigrate } from "drizzle-orm/node-postgres/migrator";
 import { drizzle } from "drizzle-orm/pglite";
@@ -92,14 +93,13 @@ export async function createTestZayKernel(
   }
 
   const originalShutdown = kernel.shutdown.bind(kernel);
-  return {
-    ...kernel,
-    get queueMode() {
-      return kernel.queueMode;
+  return Object.create(kernel, {
+    shutdown: {
+      value: async () => {
+        await originalShutdown();
+        await ownedDb.close();
+      },
+      enumerable: true,
     },
-    async shutdown() {
-      await originalShutdown();
-      await ownedDb.close();
-    },
-  };
+  }) as ZayKernel;
 }

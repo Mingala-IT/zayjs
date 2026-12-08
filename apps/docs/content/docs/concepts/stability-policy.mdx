@@ -5,14 +5,26 @@ description: "Review SemVer compatibility guarantees, public versus internal API
 
 This policy defines compatibility guarantees for ZayJS framework packages and custom business modules.
 
-## Public vs. Internal APIs
+## API Classification & Stability Tiers
 
-| Surface | Stability | Guarantee |
-|---|---|---|
-| `@zay/module-sdk` (`defineModule`, `ModuleContext`, `ModuleManifest`, `requireModulePermission`) | **Public / Stable** | Follows SemVer; breaking changes only on major versions |
-| `@zay/types` (`ZayConfig`, `ZayModule`, `ZayPlugin`, DTOs) | **Public / Stable** | Follows SemVer; additive changes on minor versions |
-| `@zay/admin-sdk` (`defineModuleAdminExtension`, `ModuleRegistryProvider`, `ModuleSlot`, `RbacProvider`) | **Public / Stable** | Follows SemVer |
-| `@zay/core` internal classes (`KernelContainer`, `router-bootstrap`, core domain internals) | **Internal** | May change in minor/patch releases; modules must use `ModuleContext` |
+ZayJS separates all package exports into four intentional tiers, enforced automatically across `packages/`, `plugins/`, and `apps/` by `pnpm check:imports`:
+
+| Tier | Target Audience | Entry Points | Stability Guarantee |
+|---|---|---|---|
+| **Public API** | Application developers | `@zay/core` (`createZayKernel`, `ZayKernel`, `KernelLifecycleError`, default providers, `respond`), `@zay/db` (`createDbClient`, `ZayDbClient`, `generateEntityId`), `@zay/js-sdk`, `@zay/config` (`./client`), `@zay/utils`, `@zay/ui`, `@zay/types` | **Stable** — Follows SemVer; breaking changes only on major versions |
+| **Developer API** | Custom business module & plugin authors | `@zay/module-sdk` (`defineModule`, `ModuleContext`, `ModuleManifest`, `requireModulePermission`, `respond`), `@zay/admin-sdk` (`defineModuleAdminExtension`, `defineAdminExtension`, `PluginSlot`, `PermissionGate`), `@zay/db` (`defineLink`) | **Stable** — Follows SemVer; additive changes on minor versions |
+| **Extension API** | Infrastructure & provider adapters | `@zay/types` (`ZayPlugin`, `ZayPluginContext`, `definePlugin`, `PaymentProvider`, `FulfillmentProvider`, `TaxProvider`, `StorageProvider`, `NotificationProvider`, `OutboxQueueAdapter`, `CronQueueAdapter`, `CacheStore`, `RateLimitStore`) | **Stable** — Follows SemVer |
+| **Internal API** | ZayJS framework internals & core tests only | `@zay/core/internal` (`createKernelContainer`, `getKernelInternals`, `ModuleLoader`, `PluginLoader`, `ExtensionLifecycleTracker`, raw domain services & route factories), `@zay/db/internal` (Drizzle `pgTable` schemas, `Postgres*Repository` classes, `PostgresLinkStore`, `DrizzleRemoteQueryAdapter`), `ModuleRegistry` | **Internal** — May change in any minor/patch release; forbidden in `apps/*` and `plugins/*` |
+
+## Enforced Dependency Direction
+
+`pnpm check:imports` uses the TypeScript Compiler API AST to enforce:
+
+1. **Leaf purity**: `@zay/types`, `@zay/config`, `@zay/utils`, and `@zay/ui` cannot depend on any other `@zay/*` package.
+2. **SDK purity**: `@zay/module-sdk`, `@zay/admin-sdk`, and `@zay/js-sdk` depend only on leaf packages.
+3. **Plugin isolation**: `plugins/*` depend on `@zay/types`, `@zay/module-sdk`, and `@zay/admin-sdk` — never `@zay/core`, `@zay/core/internal`, or `@zay/db/internal`.
+4. **Internal subpath access control**: `@zay/db/internal` is importable only by `@zay/core`; `@zay/core/internal` is never importable by apps, plugins, or other packages.
+5. **No deep bypasses**: Imports targeting `@zay/*/src/*` or `@zay/*/dist/*` and wildcard package exports (`"./*"`) are rejected.
 
 ## Supported Runtimes
 

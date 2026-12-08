@@ -80,7 +80,10 @@ export function defineModule<TRouter = unknown, TConfig = Record<string, unknown
 }
 
 /**
- * Read/write registry tracking loaded custom business modules and their migration plans.
+ * @internal Framework runtime registry tracking loaded custom business modules and their migration plans.
+ *
+ * Used internally by `@zay/core`'s `ModuleLoader`. Custom module authors should not
+ * instantiate `ModuleRegistry` directly; use `defineModule()` and `ModuleContext` instead.
  */
 export class ModuleRegistry {
   private readonly summaries = new Map<string, LoadedModuleSummary>();

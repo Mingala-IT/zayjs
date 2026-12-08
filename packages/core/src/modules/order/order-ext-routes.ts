@@ -1,4 +1,8 @@
-import { type LinkRegistry, type OrderExtRepository, orderPaymentCollectionLink } from "@zay/db";
+import {
+  type LinkRegistry,
+  type OrderExtRepository,
+  orderPaymentCollectionLink,
+} from "@zay/db/internal";
 import { respond } from "@zay/module-sdk";
 import {
   createDraftOrderSchema,

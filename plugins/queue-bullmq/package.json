@@ -28,7 +28,6 @@
   },
   "devDependencies": {
     "@types/node": "^22.10.5",
-    "@zay/core": "workspace:*",
     "vitest": "^3.0.5"
   }
 }

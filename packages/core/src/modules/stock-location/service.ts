@@ -1,4 +1,4 @@
-import type { StockLocationRepository } from "@zay/db";
+import type { StockLocationRepository } from "@zay/db/internal";
 import {
   type CreateStockLocationInput,
   createStockLocationSchema,

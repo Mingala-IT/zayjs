@@ -1,4 +1,4 @@
-import type { PlatformRepository } from "@zay/db";
+import type { PlatformRepository } from "@zay/db/internal";
 import {
   type ApiKeyDTO,
   type CreateApiKeyInput,

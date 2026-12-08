@@ -1,4 +1,4 @@
-import { productSalesChannelLink, variantPriceSetLink } from "@zay/db";
+import { productSalesChannelLink, variantPriceSetLink } from "@zay/db/internal";
 import { describe, expect, it } from "vitest";
 import { createTestZayKernel } from "./helpers/test-db.js";
 

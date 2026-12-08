@@ -3,7 +3,7 @@ import {
   productSalesChannelLink,
   variantInventoryItemLink,
   variantPriceSetLink,
-} from "@zay/db";
+} from "@zay/db/internal";
 import { respond } from "@zay/module-sdk";
 import {
   type ProductDTO,

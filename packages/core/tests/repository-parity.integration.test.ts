@@ -10,7 +10,7 @@ import {
   PostgresSalesChannelRepository,
   PostgresStockLocationRepository,
   productSalesChannelLink,
-} from "@zay/db";
+} from "@zay/db/internal";
 import { describe, expect, it } from "vitest";
 import { createTestDbClient } from "./helpers/test-db.js";
 

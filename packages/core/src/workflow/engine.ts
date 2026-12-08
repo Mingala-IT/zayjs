@@ -1,4 +1,5 @@
-import { generateEntityId, type WorkflowExecutionRepository } from "@zay/db";
+import { generateEntityId } from "@zay/db";
+import type { WorkflowExecutionRepository } from "@zay/db/internal";
 import {
   type AnyWorkflowStep,
   type CompensationOutcome,

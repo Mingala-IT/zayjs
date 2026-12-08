@@ -1,4 +1,4 @@
-import type { RbacRepository } from "@zay/db";
+import type { RbacRepository } from "@zay/db/internal";
 import type {
   PermissionDefinition,
   PermissionString,

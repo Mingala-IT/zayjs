@@ -1,4 +1,5 @@
-import { InsufficientInventoryError, type LinkRegistry, variantInventoryItemLink } from "@zay/db";
+import { InsufficientInventoryError } from "@zay/db";
+import { type LinkRegistry, variantInventoryItemLink } from "@zay/db/internal";
 import { respond } from "@zay/module-sdk";
 import type { RbacServiceLike } from "@zay/types";
 import { Hono } from "hono";

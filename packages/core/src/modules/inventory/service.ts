@@ -3,7 +3,7 @@ import type {
   CommitShipmentStockInput,
   InventoryRepository,
   RestoreShipmentStockInput,
-} from "@zay/db";
+} from "@zay/db/internal";
 import {
   adjustInventoryLevelSchema,
   type CreateInventoryItemInput,

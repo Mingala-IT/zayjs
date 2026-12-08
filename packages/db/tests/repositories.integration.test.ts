@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { ZayDbClient } from "../src/index.js";
 import {
   allCoreTables,
   orderEvents,
@@ -15,8 +16,7 @@ import {
   PostgresRegionRepository,
   PostgresStockLocationRepository,
   stockLocations,
-  type ZayDbClient,
-} from "../src/index.js";
+} from "../src/internal.js";
 
 const MIGRATIONS_DIR = fileURLToPath(new URL("../drizzle", import.meta.url));
 

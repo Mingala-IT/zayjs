@@ -1,4 +1,4 @@
-import type { AllocateReservationItemInput, LinkRegistry } from "@zay/db";
+import type { AllocateReservationItemInput, LinkRegistry } from "@zay/db/internal";
 import type { StockLocationService } from "../stock-location/service.js";
 
 export interface PrioritizedLocationsInput {

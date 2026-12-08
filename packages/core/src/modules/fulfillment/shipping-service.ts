@@ -3,7 +3,7 @@ import {
   type ShippingOptionQuery,
   type ShippingRepository,
   stockLocationFulfillmentSetLink,
-} from "@zay/db";
+} from "@zay/db/internal";
 import {
   type CreateFulfillmentSetInput,
   type CreateServiceZoneInput,

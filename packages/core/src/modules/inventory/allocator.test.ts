@@ -1,4 +1,4 @@
-import type { LinkRegistry } from "@zay/db";
+import type { LinkRegistry } from "@zay/db/internal";
 import { describe, expect, it, vi } from "vitest";
 import type { StockLocationService } from "../stock-location/service.js";
 import { buildAtomicAllocationRequests, resolvePrioritizedLocationIds } from "./allocator.js";

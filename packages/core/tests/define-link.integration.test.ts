@@ -1,13 +1,15 @@
 import {
   AmbiguousLinkError,
-  createRemoteQuery,
   defineLink,
   DuplicateLinkRegistrationError,
   getLinkTableName,
+} from "@zay/db";
+import {
+  createRemoteQuery,
   LinkRegistry,
   PostgresLinkStore,
   variantInventoryItemLink,
-} from "@zay/db";
+} from "@zay/db/internal";
 import { describe, expect, it } from "vitest";
 import { createTestDbClient } from "./helpers/test-db.js";
 

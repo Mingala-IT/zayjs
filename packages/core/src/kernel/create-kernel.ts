@@ -1,15 +1,14 @@
 import type { WorkerMode } from "@zay/config";
+import type { LinkStore, ZayDbClient } from "@zay/db";
 import type {
   IdempotencyRepository,
   LinkRegistry,
-  LinkStore,
   OutboxRepository,
   RbacRepository,
   RemoteQueryEngine,
   WebhookRepository,
   WorkflowExecutionRepository,
-  ZayDbClient,
-} from "@zay/db";
+} from "@zay/db/internal";
 import type {
   CacheStore,
   CronQueueAdapter,
@@ -69,14 +68,25 @@ export class KernelLifecycleError extends Error {
   }
 }
 
+export interface ZayKernelInternals {
+  readonly adminAuth: ZayAuthInstance;
+  readonly customerAuth: ZayAuthInstance;
+  readonly moduleRegistry: ModuleRegistry;
+  readonly tables: Record<string, unknown>;
+  readonly idempotencyRepo: IdempotencyRepository;
+  readonly workflowExecutionRepo: WorkflowExecutionRepository;
+  readonly outboxRepo: OutboxRepository;
+  readonly webhookRepo: WebhookRepository;
+}
+
+const KERNEL_INTERNALS = Symbol.for("zay.kernel.internals");
+
 export interface ZayKernel {
   readonly state: KernelState;
   readonly config: ZayConfig;
   readonly app: Hono<ZayHonoEnv>;
   readonly storeApp: Hono<ZayHonoEnv>;
   readonly adminApp: Hono<ZayHonoEnv>;
-  readonly adminAuth: ZayAuthInstance;
-  readonly customerAuth: ZayAuthInstance;
   readonly providers: ProviderRegistry;
   readonly workflows: WorkflowEngine;
   readonly coreWorkflows: ZayCoreWorkflows;
@@ -90,19 +100,27 @@ export interface ZayKernel {
   readonly remoteQuery: RemoteQueryEngine;
   readonly modules: ZayCoreModules;
   readonly customModules: LoadedModuleSummary[];
-  readonly moduleRegistry: ModuleRegistry;
   readonly moduleServices: ModuleServiceRegistry;
   readonly moduleMigrationPlans: ModuleMigrationPlan[];
   readonly adminExtensions: ModuleAdminMetadata[];
-  readonly tables: Record<string, unknown>;
   readonly plugins: LoadedPluginSummary[];
-  readonly idempotencyRepo: IdempotencyRepository;
-  readonly workflowExecutionRepo: WorkflowExecutionRepository;
-  readonly outboxRepo: OutboxRepository;
-  readonly webhookRepo: WebhookRepository;
   healthCheck(): Promise<void>;
   start(): Promise<void>;
   shutdown(): Promise<void>;
+}
+
+/**
+ * @internal Access framework-internal kernel handles (repositories, Better Auth instances,
+ * module registry, table map). Exported only from `@zay/core/internal` for framework tests.
+ */
+export function getKernelInternals(kernel: ZayKernel): ZayKernelInternals {
+  const internals = (kernel as unknown as Record<symbol, ZayKernelInternals | undefined>)[
+    KERNEL_INTERNALS
+  ];
+  if (!internals) {
+    throw new Error("[zay:kernel] Internal handles are not attached to this kernel instance.");
+  }
+  return internals;
 }
 
 export async function createZayKernel(
@@ -332,7 +350,18 @@ export async function createZayKernel(
   let state: KernelState = "created";
   let shutdownPromise: Promise<void> | null = null;
 
-  return {
+  const internals: ZayKernelInternals = {
+    adminAuth,
+    customerAuth,
+    moduleRegistry: container.moduleRegistry,
+    tables: container.tables,
+    idempotencyRepo: container.idempotencyRepo,
+    workflowExecutionRepo: container.workflowExecutionRepo,
+    outboxRepo: container.outboxRepo,
+    webhookRepo: container.webhookRepo,
+  };
+
+  const kernel: ZayKernel = {
     get state() {
       return state;
     },
@@ -340,8 +369,6 @@ export async function createZayKernel(
     app,
     storeApp,
     adminApp,
-    adminAuth,
-    customerAuth,
     providers: container.providers,
     workflows: container.workflows,
     coreWorkflows: container.coreWorkflows,
@@ -357,16 +384,10 @@ export async function createZayKernel(
     remoteQuery: container.remoteQuery,
     modules: container.modules,
     customModules: loadedModules,
-    moduleRegistry: container.moduleRegistry,
     moduleServices: container.moduleServices,
     moduleMigrationPlans: container.moduleRegistry.getMigrationPlans(),
     adminExtensions: container.adminExtensions,
-    tables: container.tables,
     plugins: loadedPlugins,
-    idempotencyRepo: container.idempotencyRepo,
-    workflowExecutionRepo: container.workflowExecutionRepo,
-    outboxRepo: container.outboxRepo,
-    webhookRepo: container.webhookRepo,
     async healthCheck() {
       await container.providers.healthCheckAll();
       for (const check of container.runtimeHealthChecks) {
@@ -471,4 +492,13 @@ export async function createZayKernel(
       return shutdownPromise;
     },
   };
+
+  Object.defineProperty(kernel, KERNEL_INTERNALS, {
+    value: internals,
+    enumerable: false,
+    writable: false,
+    configurable: false,
+  });
+
+  return kernel;
 }

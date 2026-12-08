@@ -1,4 +1,4 @@
-import type { PricingRepository } from "@zay/db";
+import type { PricingRepository } from "@zay/db/internal";
 import {
   type CalculatedPriceDTO,
   type CreatePriceListInput,

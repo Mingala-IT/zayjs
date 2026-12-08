@@ -1,4 +1,4 @@
-import { salesChannelStockLocationLink, variantInventoryItemLink } from "@zay/db";
+import { salesChannelStockLocationLink, variantInventoryItemLink } from "@zay/db/internal";
 import type { PaymentProvider } from "@zay/types";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ZayKernel } from "#kernel/create-kernel";

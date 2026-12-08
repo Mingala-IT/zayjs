@@ -11,13 +11,22 @@ description: "Manage isolated PostgreSQL domain schemas, Drizzle ORM SQL migrati
 - **Transactional Repositories** — Implements `Postgres*Repository` classes with explicit transaction boundaries and row-level `FOR UPDATE` locking to keep concurrent inventory, reservation, and cart mutations safe.
 - **Module Links & Remote Queries** — Manages decoupled cross-domain pivot tables through `LinkRegistry` and `PostgresLinkStore`, and resolves nested entity graphs in batches via `RemoteQueryEngine`.
 
+## Public vs. Internal Entry Points
+
+- **`@zay/db` (Public & Developer API)**: Exports `createDbClient`, `ZayDbClient`, `generateEntityId`, `defineLink`, `getLinkTableName`, `LinkStore`, and persistence error classes (`AmbiguousLinkError`, `DuplicateLinkRegistrationError`, `RemoteQueryLimitError`, `InsufficientInventoryError`).
+- **`@zay/db/internal` (Internal API)**: Contains Drizzle `pgTable` schemas, concrete `Postgres*Repository` implementations, `PostgresLinkStore`, `DrizzleRemoteQueryAdapter`, `LinkRegistry`, and `RemoteQueryEngine`. Reserved strictly for `@zay/core` and database tests (enforced by `pnpm check:imports`).
+
 ## Usage
 
 ```ts
-import { createDbClient, PostgresOrderRepository } from "@zay/db";
+import { createDbClient, defineLink } from "@zay/db";
 
 const client = createDbClient(process.env.DATABASE_URL!);
-const orderRepo = new PostgresOrderRepository(client.db);
+
+export const customerLoyaltyLink = defineLink(
+  { module: "customer", entity: "customer" },
+  { module: "loyalty", entity: "account" },
+);
 ```
 
 ## Development

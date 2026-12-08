@@ -1,4 +1,4 @@
-import type { CustomerRepository } from "@zay/db";
+import type { CustomerRepository } from "@zay/db/internal";
 import {
   type CreateCustomerAddressInput,
   type CreateCustomerGroupInput,

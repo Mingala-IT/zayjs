@@ -3,7 +3,7 @@ import type {
   CreateOrderSnapshotInput,
   OrderListFilters,
   OrderRepository,
-} from "@zay/db";
+} from "@zay/db/internal";
 import type {
   EventBusLike,
   OrderDTO,

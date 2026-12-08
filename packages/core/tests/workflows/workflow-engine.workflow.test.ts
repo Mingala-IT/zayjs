@@ -1,10 +1,11 @@
-import { PostgresWorkflowExecutionRepository } from "@zay/db";
+import { PostgresWorkflowExecutionRepository } from "@zay/db/internal";
 import {
   WorkflowExecutionError,
   WorkflowPersistenceError,
   WorkflowStepTimeoutError,
 } from "@zay/types";
 import { describe, expect, it } from "vitest";
+import { getKernelInternals } from "#kernel/create-kernel";
 import { createStep, createWorkflow, stepResponse, WorkflowEngine } from "#workflow/engine";
 import { createTestDbClient, createTestZayKernel } from "../helpers/test-db.js";
 
@@ -295,7 +296,7 @@ describe("WorkflowEngine (Durable Checkpoints + Saga Compensations + Recovery)",
         },
       },
     );
-    await kernel.workflowExecutionRepo.recordStart({
+    await getKernelInternals(kernel).workflowExecutionRepo.recordStart({
       id: "wfr_admin_1",
       workflowName: "completeCart",
     });
