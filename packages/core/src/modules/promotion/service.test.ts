@@ -27,6 +27,7 @@ function makeRepo(overrides: Partial<PromotionRepository> = {}): PromotionReposi
   return {
     list: vi.fn().mockResolvedValue([]),
     findById: vi.fn().mockResolvedValue(null),
+    findByIds: vi.fn().mockResolvedValue([]),
     findByCode: vi.fn().mockResolvedValue(null),
     create: vi.fn(),
     update: vi.fn(),

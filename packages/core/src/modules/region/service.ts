@@ -31,6 +31,10 @@ export class RegionService {
     return this.repo.findById(id);
   }
 
+  findByIds(ids: string[]): Promise<RegionDTO[]> {
+    return this.repo.findByIds(ids);
+  }
+
   async create(rawInput: CreateRegionInput): Promise<RegionDTO> {
     const parsed = createRegionSchema.parse(rawInput);
     const region = await this.repo.create(parsed);

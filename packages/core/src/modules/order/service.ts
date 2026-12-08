@@ -35,6 +35,10 @@ export class OrderService {
     return this.repo.findById(id);
   }
 
+  findByIds(ids: string[]): Promise<OrderDTO[]> {
+    return this.repo.findByIds(ids);
+  }
+
   async create(input: CreateOrderSnapshotInput): Promise<OrderDTO> {
     const order = await this.repo.create(input);
     await this.repo

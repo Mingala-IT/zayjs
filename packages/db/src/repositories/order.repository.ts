@@ -68,6 +68,7 @@ export interface OrderRepository {
     filters?: OrderListFilters,
   ): Promise<{ orders: OrderDTO[]; count: number; limit: number; offset: number }>;
   findById(id: string): Promise<OrderDTO | null>;
+  findByIds(ids: string[]): Promise<OrderDTO[]>;
   create(input: CreateOrderSnapshotInput): Promise<OrderDTO>;
   updateStatuses(
     id: string,
@@ -240,6 +241,15 @@ export class PostgresOrderRepository implements OrderRepository {
       .limit(1);
     const hydrated = await this.hydrate(rows);
     return hydrated[0] ?? null;
+  }
+
+  async findByIds(ids: string[]): Promise<OrderDTO[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.db
+      .select()
+      .from(orders)
+      .where(and(inArray(orders.id, ids), isNull(orders.deletedAt)));
+    return this.hydrate(rows);
   }
 
   async create(input: CreateOrderSnapshotInput): Promise<OrderDTO> {

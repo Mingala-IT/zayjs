@@ -51,8 +51,10 @@ describe("Staff invite lifecycle, customer address updates, and dynamic shipping
 
       const previewRes = await kernel.app.request(`/auth/admin/invite/${invite.token}`);
       expect(previewRes.status).toBe(200);
-      const preview = (await previewRes.json()) as {
-        invite: { email: string; roleId: string; roleName: string };
+      const { data: preview } = (await previewRes.json()) as {
+        data: {
+          invite: { email: string; roleId: string; roleName: string };
+        };
       };
       expect(preview.invite.email).toBe("ops@zay.local");
       expect(preview.invite.roleName).toBe("Store Manager");

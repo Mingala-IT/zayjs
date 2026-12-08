@@ -23,10 +23,17 @@ import type {
   ZayConfig,
 } from "@zay/module-sdk";
 import type { Hono, MiddlewareHandler } from "hono";
-import { createAdminAuth, createCustomerAuth, type ZayAuthInstance } from "../auth/better-auth.js";
+import {
+  createAdminAuth,
+  createCustomerAuth,
+  createPasswordResetNotifier,
+  type ZayAuthInstance,
+} from "../auth/better-auth.js";
 import type { DurableEventBus, WebhookFetchFn } from "../events/durable-event-bus.js";
+import { createKernelMetaAdminRouter } from "../modules/platform/routes.js";
+import { registerProductSearchSubscribers } from "../modules/product/search-sync.js";
 import type { ProviderRegistry } from "../providers/registry.js";
-import { requirePermission, type ZayHonoEnv } from "../rbac/middleware.js";
+import type { ZayHonoEnv } from "../rbac/middleware.js";
 import type { RbacService } from "../rbac/rbac-service.js";
 import type { WorkflowEngine } from "../workflow/engine.js";
 import type { buildCreateProductsWorkflow } from "../workflows/create-products.workflow.js";
@@ -148,41 +155,18 @@ export async function createZayKernel(
 
   registerRemoteQueryAdapters(container.remoteQuery, container.modules);
 
-  const sendResetNotification = async (
-    audience: "admin" | "storefront",
-    payload: { user: { id: string; email: string; name?: string }; url: string; token: string },
-  ) => {
-    try {
-      const notifier = container.providers.getNotificationByChannel("email");
-      await notifier.send({
-        to: payload.user.email,
-        channel: "email",
-        template: audience === "admin" ? "admin.password_reset" : "customer.password_reset",
-        subject:
-          audience === "admin" ? "Reset your Zay Admin password" : "Reset your account password",
-        data: {
-          name: payload.user.name ?? payload.user.email,
-          url: payload.url,
-          token: payload.token,
-        },
-      });
-    } catch {
-      // Never block password reset token generation on notification transport errors
-    }
-  };
-
   const adminAuth = createAdminAuth({
     dbClient: options.dbClient,
     baseUrl: options.authBaseUrl,
     trustedOrigins: config.server?.corsOrigins,
-    onSendResetPassword: (payload) => sendResetNotification("admin", payload),
+    onSendResetPassword: createPasswordResetNotifier(container.providers, "admin"),
   });
 
   const customerAuth = createCustomerAuth({
     dbClient: options.dbClient,
     baseUrl: options.authBaseUrl,
     trustedOrigins: config.server?.corsOrigins,
-    onSendResetPassword: (payload) => sendResetNotification("storefront", payload),
+    onSendResetPassword: createPasswordResetNotifier(container.providers, "storefront"),
   });
 
   const { app, storeApp, adminApp } = createKernelApps({
@@ -232,38 +216,11 @@ export async function createZayKernel(
     },
   });
 
-  // Auto-sync product mutations to the active SearchProvider
-  const syncProductToSearch = async (productId: string) => {
-    try {
-      const product = await container.modules.product.retrieve(productId);
-      if (!product) return;
-      const searchProvider = container.providers.get("search");
-      await searchProvider.indexDocuments("products", [
-        {
-          id: product.id,
-          title: product.title,
-          subtitle: product.subtitle ?? "",
-          handle: product.handle,
-          description: product.description ?? "",
-          status: product.status,
-          collectionId: product.collectionId ?? null,
-          thumbnail: product.thumbnail ?? null,
-        },
-      ]);
-    } catch {
-      // Never block product mutations on search indexing errors
-    }
-  };
-
-  container.events.subscribe("product.created", ({ productId }) => syncProductToSearch(productId));
-  container.events.subscribe("product.updated", ({ productId }) => syncProductToSearch(productId));
-  container.events.subscribe("product.deleted", async ({ productId }) => {
-    try {
-      await container.providers.get("search").deleteDocuments("products", [productId]);
-    } catch {
-      // Non-fatal
-    }
-  });
+  registerProductSearchSubscribers(
+    container.events,
+    container.modules.product,
+    container.providers,
+  );
 
   let loadedPlugins: LoadedPluginSummary[] = [];
   let loadedModules: LoadedModuleSummary[] = [];
@@ -317,30 +274,20 @@ export async function createZayKernel(
     throw err;
   }
 
-  adminApp.get("/kernel/meta", requirePermission(container.rbac, "settings:read"), (c) =>
-    c.json({
-      framework: "zay",
+  adminApp.route(
+    "/kernel",
+    createKernelMetaAdminRouter({
       version: ZAY_KERNEL_VERSION,
-      persistence: "postgres",
-      authEnabled: true,
-      distributed: {
-        queueMode: container.queueMode,
-        workerMode: container.workerMode,
-      },
-      plugins: loadedPlugins,
-      customModules: loadedModules,
-      moduleMigrationPlans: container.moduleRegistry.getMigrationPlans(),
+      getQueueMode: () => container.queueMode,
+      workerMode: container.workerMode,
+      getPlugins: () => loadedPlugins,
+      getCustomModules: () => loadedModules,
+      getMigrationPlans: () => container.moduleRegistry.getMigrationPlans(),
       adminExtensions: container.adminExtensions,
-      providers: container.providers.list(),
-      permissions: container.rbac.listPermissions(),
-      roles: container.rbac.listRoles(),
-      links: container.linkRegistry.list().map((l) => ({
-        name: l.name,
-        tableName: l.tableName,
-        left: l.left,
-        right: l.right,
-      })),
-      cronJobs: container.cron.list(),
+      providers: container.providers,
+      rbac: container.rbac,
+      linkRegistry: container.linkRegistry,
+      cron: container.cron,
     }),
   );
 

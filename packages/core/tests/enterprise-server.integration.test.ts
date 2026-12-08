@@ -54,9 +54,11 @@ describe("Enterprise Server (Idempotency, Rate Limiting, Webhooks, Outbox, OpenA
 
     const readyRes = await kernel.app.request("/health/ready");
     expect(readyRes.status).toBe(200);
-    const readyBody = (await readyRes.json()) as {
-      status: string;
-      db: { ok: boolean };
+    const { data: readyBody } = (await readyRes.json()) as {
+      data: {
+        status: string;
+        db: { ok: boolean };
+      };
     };
     expect(readyBody.status).toBe("ready");
     expect(readyBody.db.ok).toBe(true);

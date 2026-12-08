@@ -6,8 +6,13 @@ import {
 import { respond } from "@zay/module-sdk";
 import {
   createRoleSchema,
+  type CronSchedulerLike,
+  type LoadedModuleSummary,
+  type ModuleAdminMetadata,
+  type ModuleMigrationPlan,
   type PermissionString,
   type ProviderRegistryLike,
+  type RbacPrincipal,
   type RbacServiceLike,
   updateRoleSchema,
 } from "@zay/types";
@@ -238,6 +243,69 @@ export function createRbacAdminRouter(rbac: RbacService): Hono<ZayHonoEnv> {
     await rbac.removeRole(id);
     return respond.ok(c, { id, deleted: true });
   });
+
+  router.get("/me", (c) => {
+    const principal: RbacPrincipal | null = c.get("principal");
+    if (!principal) {
+      return respond.error(c, {
+        status: 401,
+        code: "UNAUTHORIZED",
+        message: "Authentication required",
+      });
+    }
+    return respond.ok(c, {
+      principal,
+      permissions: rbac.resolvePermissions(principal),
+      roles: rbac.listRoles(),
+    });
+  });
+
+  return router;
+}
+
+export interface KernelMetaRouterDeps {
+  version: string;
+  getQueueMode: () => string;
+  workerMode: string;
+  getPlugins: () => unknown[];
+  getCustomModules: () => LoadedModuleSummary[];
+  getMigrationPlans: () => ModuleMigrationPlan[];
+  adminExtensions: ModuleAdminMetadata[];
+  providers: ProviderRegistryLike;
+  rbac: RbacService;
+  linkRegistry: LinkRegistry;
+  cron: CronSchedulerLike;
+}
+
+export function createKernelMetaAdminRouter(deps: KernelMetaRouterDeps): Hono<ZayHonoEnv> {
+  const router = new Hono<ZayHonoEnv>();
+
+  router.get("/meta", requirePermission(deps.rbac, "settings:read"), (c) =>
+    respond.ok(c, {
+      framework: "zay",
+      version: deps.version,
+      persistence: "postgres",
+      authEnabled: true,
+      distributed: {
+        queueMode: deps.getQueueMode(),
+        workerMode: deps.workerMode,
+      },
+      plugins: deps.getPlugins(),
+      customModules: deps.getCustomModules(),
+      moduleMigrationPlans: deps.getMigrationPlans(),
+      adminExtensions: deps.adminExtensions,
+      providers: deps.providers.list(),
+      permissions: deps.rbac.listPermissions(),
+      roles: deps.rbac.listRoles(),
+      links: deps.linkRegistry.list().map((l) => ({
+        name: l.name,
+        tableName: l.tableName,
+        left: l.left,
+        right: l.right,
+      })),
+      cronJobs: deps.cron.list(),
+    }),
+  );
 
   return router;
 }

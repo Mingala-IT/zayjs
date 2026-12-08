@@ -94,8 +94,10 @@ describe("Unicode Handles & Standardized Plugin Contracts", () => {
 
     const metaRes = await kernel.app.request("/admin/kernel/meta");
     expect(metaRes.status).toBe(200);
-    const meta = (await metaRes.json()) as {
-      plugins: Array<{ name: string; capabilities: string[]; dependencies: string[] }>;
+    const { data: meta } = (await metaRes.json()) as {
+      data: {
+        plugins: Array<{ name: string; capabilities: string[]; dependencies: string[] }>;
+      };
     };
     const bMeta = meta.plugins.find((p) => p.name === "@acme/b-analytics");
     expect(bMeta?.capabilities).toEqual(["analytics"]);

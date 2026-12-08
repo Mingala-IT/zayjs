@@ -9,6 +9,7 @@ import {
   type ProductDTO,
   type ProductStatus,
   priceInputSchema,
+  type ProviderRegistryLike,
   type RbacServiceLike,
   replaceVariantPricesSchema,
   type WorkflowDefinition,
@@ -517,6 +518,38 @@ export function createCategoriesStoreRouter(productService: ProductService): Hon
     );
     if (!category) throw new ZayHttpError(404, "NOT_FOUND", "Category not found");
     return respond.ok(c, { product_category: category });
+  });
+
+  return router;
+}
+
+export function createSearchStoreRouter(providers: ProviderRegistryLike): Hono<ZayHonoEnv> {
+  const router = new Hono<ZayHonoEnv>();
+
+  router.get("/", async (c) => {
+    const q = c.req.query("q")?.trim() ?? "";
+    const categoryId = c.req.query("category_id")?.trim() || undefined;
+    const collectionId = c.req.query("collection_id")?.trim() || undefined;
+    const rawLimit = Number(c.req.query("limit") ?? "20");
+    const rawOffset = Number(c.req.query("offset") ?? "0");
+    const limit = Number.isFinite(rawLimit) ? Math.min(100, Math.max(1, rawLimit)) : 20;
+    const offset = Number.isFinite(rawOffset) ? Math.max(0, rawOffset) : 0;
+
+    const searchProvider = providers.get("search");
+    const filters: Record<string, unknown> = {};
+    if (collectionId) filters.collectionId = collectionId;
+    if (categoryId) filters.categoryIds = categoryId;
+
+    const result = await searchProvider.search("products", {
+      q,
+      filters,
+      limit,
+      offset,
+    });
+    return respond.ok(c, {
+      provider: searchProvider.id,
+      ...result,
+    });
   });
 
   return router;

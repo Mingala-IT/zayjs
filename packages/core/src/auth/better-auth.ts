@@ -1,6 +1,7 @@
 import { createTrustedOriginsResolver, loadEnv } from "@zay/config";
 import type { ZayDbClient } from "@zay/db";
 import { authTables, customerAuthTables } from "@zay/db/internal";
+import type { ProviderRegistryLike } from "@zay/types";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { bearer } from "better-auth/plugins";
@@ -117,6 +118,38 @@ export function createZayAuth(options: ZayAuthOptions): ZayAuthInstance {
         return null;
       }
     },
+  };
+}
+
+/**
+ * Builds the password-reset email dispatch callback for Better Auth.
+ * Logs transport errors instead of blocking token generation.
+ */
+export function createPasswordResetNotifier(
+  providers: ProviderRegistryLike,
+  audience: "admin" | "storefront",
+): (payload: ResetPasswordCallbackPayload) => Promise<void> {
+  return async (payload) => {
+    try {
+      const notifier = providers.getNotificationByChannel("email");
+      await notifier.send({
+        to: payload.user.email,
+        channel: "email",
+        template: audience === "admin" ? "admin.password_reset" : "customer.password_reset",
+        subject:
+          audience === "admin" ? "Reset your Zay Admin password" : "Reset your account password",
+        data: {
+          name: payload.user.name ?? payload.user.email,
+          url: payload.url,
+          token: payload.token,
+        },
+      });
+    } catch (err) {
+      console.error(
+        `[zay:auth] Failed to dispatch ${audience} password reset email:`,
+        err instanceof Error ? err.message : String(err),
+      );
+    }
   };
 }
 

@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type {
   CreatePromotionInput,
@@ -14,6 +14,7 @@ import { promotions } from "../schemas/promotion.js";
 export interface PromotionRepository {
   list(): Promise<PromotionDTO[]>;
   findById(id: string): Promise<PromotionDTO | null>;
+  findByIds(ids: string[]): Promise<PromotionDTO[]>;
   findByCode(code: string): Promise<PromotionDTO | null>;
   create(input: CreatePromotionInput): Promise<PromotionDTO>;
   update(id: string, input: UpdatePromotionInput): Promise<PromotionDTO | null>;
@@ -55,6 +56,15 @@ export class PostgresPromotionRepository implements PromotionRepository {
       .where(and(eq(promotions.id, id), isNull(promotions.deletedAt)))
       .limit(1);
     return rows[0] ? toDTO(rows[0]) : null;
+  }
+
+  async findByIds(ids: string[]): Promise<PromotionDTO[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.db
+      .select()
+      .from(promotions)
+      .where(and(inArray(promotions.id, ids), isNull(promotions.deletedAt)));
+    return rows.map(toDTO);
   }
 
   async findByCode(code: string): Promise<PromotionDTO | null> {

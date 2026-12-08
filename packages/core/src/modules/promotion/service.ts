@@ -18,6 +18,10 @@ export class PromotionService {
     return this.repo.findById(id);
   }
 
+  findByIds(ids: string[]): Promise<PromotionDTO[]> {
+    return this.repo.findByIds(ids);
+  }
+
   findByCode(code: string): Promise<PromotionDTO | null> {
     return this.repo.findByCode(code);
   }

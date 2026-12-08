@@ -6,6 +6,7 @@
  * business modules), or `@zay/types` (for plugins and DTO contracts) instead.
  */
 export * from "./auth/better-auth.js";
+export * from "./auth/routes.js";
 export * from "./cron/scheduler.js";
 export * from "./events/durable-event-bus.js";
 export * from "./events/event-bus.js";
@@ -33,6 +34,7 @@ export * from "./modules/inventory/service.js";
 export * from "./modules/order/order-ext-routes.js";
 export * from "./modules/order/routes.js";
 export * from "./modules/order/service.js";
+export * from "./modules/payment/routes.js";
 export * from "./modules/payment/service.js";
 export * from "./modules/platform/routes.js";
 export * from "./modules/platform/service.js";
@@ -40,6 +42,7 @@ export * from "./modules/pricing/routes.js";
 export * from "./modules/pricing/service.js";
 export * from "./modules/product/catalog-ext-routes.js";
 export * from "./modules/product/routes.js";
+export * from "./modules/product/search-sync.js";
 export * from "./modules/product/service.js";
 export * from "./modules/promotion/campaign-routes.js";
 export * from "./modules/promotion/routes.js";

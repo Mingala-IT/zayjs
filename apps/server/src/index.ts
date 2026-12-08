@@ -1,6 +1,5 @@
-import { readFile } from "node:fs/promises";
 import { networkInterfaces } from "node:os";
-import { dirname, extname, resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { serve } from "@hono/node-server";
 import { buildOriginUrl, loadEnv, resolveCorsOrigin } from "@zay/config";
@@ -9,17 +8,7 @@ import { cors } from "hono/cors";
 import { createZayKernel } from "@zay/core";
 import { createDbClient, type ZayDbClient } from "@zay/db";
 import zayConfig from "../../../zay.config.js";
-
-const MIME_BY_EXT: Record<string, string> = {
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".webp": "image/webp",
-  ".gif": "image/gif",
-  ".svg": "image/svg+xml",
-  ".txt": "text/plain; charset=utf-8",
-  ".json": "application/json",
-};
+import { createLocalUploadsRouter } from "./uploads.js";
 
 function getLanIpv4Addresses(): string[] {
   const nets = networkInterfaces();
@@ -83,22 +72,10 @@ async function bootstrap(): Promise<void> {
       allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     }),
   );
-  const uploadsRoot = resolve(zayConfig.providerOptions?.localStorageDir ?? env.storageDir);
-  rootApp.get("/uploads/*", async (c) => {
-    const rel = c.req.path.replace(/^\/uploads\/+/, "");
-    const abs = resolve(uploadsRoot, rel);
-    if (!abs.startsWith(`${uploadsRoot}/`)) {
-      return c.text("Forbidden", 403);
-    }
-    try {
-      const data = await readFile(abs);
-      const mime = MIME_BY_EXT[extname(abs).toLowerCase()] ?? "application/octet-stream";
-      return new Response(data, { headers: { "Content-Type": mime } });
-    } catch {
-      return c.text("Not Found", 404);
-    }
-  });
-
+  rootApp.route(
+    "/uploads",
+    createLocalUploadsRouter(zayConfig.providerOptions?.localStorageDir ?? env.storageDir),
+  );
   rootApp.route("/", kernel.app);
 
   // Run runtime health checks registered by active plugins (e.g. Redis ping for @zay/queue-bullmq)

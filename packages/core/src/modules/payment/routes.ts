@@ -1,0 +1,163 @@
+import type { LinkRegistry } from "@zay/db/internal";
+import { respond } from "@zay/module-sdk";
+import type { EventBusLike, ProviderRegistryLike } from "@zay/types";
+import { Hono } from "hono";
+import { ZayHttpError } from "#http/utils";
+import type { CartService } from "#modules/cart/service";
+import type { InventoryService } from "#modules/inventory/service";
+import type { OrderService } from "#modules/order/service";
+import type { ZayHonoEnv } from "#rbac/middleware";
+import type { PaymentService } from "./service.js";
+
+export interface PaymentStoreRouterDeps {
+  providers: ProviderRegistryLike;
+  cartService: CartService;
+  paymentService: PaymentService;
+  orderService: OrderService;
+  inventoryService: InventoryService;
+  linkRegistry: LinkRegistry;
+  events: EventBusLike;
+}
+
+/**
+ * Mounts storefront payment endpoints:
+ * - `GET /payment-providers`
+ * - `POST /carts/:id/payment-sessions`
+ * - `POST /webhooks/payments/:providerId`
+ */
+export function createPaymentStoreRouter(deps: PaymentStoreRouterDeps): Hono<ZayHonoEnv> {
+  const {
+    providers,
+    cartService,
+    paymentService,
+    orderService,
+    inventoryService,
+    linkRegistry,
+    events,
+  } = deps;
+  const router = new Hono<ZayHonoEnv>();
+
+  router.get("/payment-providers", (c) => {
+    const items = providers.listWithDefaults("payment").map(({ id, isDefault }) => {
+      const provider = providers.get("payment", id);
+      return {
+        id,
+        displayName:
+          provider.displayName ?? (id === "manual" ? "Manual Payment (Pay on Delivery)" : id),
+        isDefault,
+      };
+    });
+    return respond.ok(c, { payment_providers: items, count: items.length });
+  });
+
+  router.post("/carts/:id/payment-sessions", async (c) => {
+    const cartId = c.req.param("id");
+    const cart = await cartService.retrieve(cartId);
+    if (!cart) {
+      throw new ZayHttpError(404, "CART_NOT_FOUND", `Cart "${cartId}" not found`);
+    }
+    const body = (await c.req.json().catch(() => ({}))) as {
+      providerId?: string;
+      metadata?: Record<string, unknown>;
+    };
+    const provider = providers.get("payment", body.providerId);
+    if (provider.initiateSession) {
+      const session = await provider.initiateSession({
+        cartId: cart.id,
+        amount: cart.total,
+        currencyCode: cart.currencyCode,
+        email: cart.email,
+        metadata: body.metadata,
+      });
+      return respond.created(c, { payment_session: session });
+    }
+    return respond.created(c, {
+      payment_session: {
+        sessionId: `ps_${cart.id}`,
+        providerId: provider.id,
+        status: "pending",
+        data: {},
+      },
+    });
+  });
+
+  router.post("/webhooks/payments/:providerId", async (c) => {
+    const providerId = c.req.param("providerId");
+    const rawBody = await c.req.text();
+    const headers: Record<string, string | undefined> = {};
+    c.req.raw.headers.forEach((value, key) => {
+      headers[key.toLowerCase()] = value;
+    });
+
+    const result = await paymentService.reconcileWebhookEvent(providerId, rawBody, headers);
+
+    if (result.handled && result.paymentCollectionId && result.collection) {
+      const { map } = await linkRegistry.findLinkedIds("payment_collection", "order", [
+        result.paymentCollectionId,
+      ]);
+      const orderIds = map.get(result.paymentCollectionId) ?? [];
+
+      for (const orderId of orderIds) {
+        const order = await orderService.retrieve(orderId);
+        if (!order) continue;
+
+        if (result.event === "failed" || result.event === "canceled") {
+          if (order.status !== "canceled") {
+            await orderService.updateStatuses(orderId, {
+              status: "canceled",
+              paymentStatus: result.collection.status,
+            });
+            await orderService
+              .addEvent(orderId, {
+                type: "order.payment_failed",
+                message: `Payment ${result.event} via ${providerId} webhook`,
+                metadata: { paymentId: result.paymentId },
+              })
+              .catch(() => {});
+
+            const resIds = Array.isArray(order.metadata?.reservationIds)
+              ? (order.metadata.reservationIds as string[])
+              : [];
+            for (const resId of resIds) {
+              await inventoryService.deleteReservation(resId).catch((err) => {
+                console.error(
+                  `[zay:payment] Failed to release reservation "${resId}" after webhook ${result.event}:`,
+                  err instanceof Error ? err.message : String(err),
+                );
+              });
+            }
+
+            await events.emit("order.payment_failed", {
+              orderId,
+              paymentId: result.paymentId,
+              reason: `webhook:${result.event}`,
+            });
+          }
+        } else {
+          await orderService.updateStatuses(orderId, {
+            paymentStatus: result.collection.status,
+          });
+          if (result.event === "captured") {
+            await orderService
+              .addEvent(orderId, {
+                type: "payment.captured",
+                message: `Payment captured via ${providerId} webhook`,
+                metadata: { paymentId: result.paymentId },
+              })
+              .catch(() => {});
+          }
+        }
+      }
+    }
+
+    return respond.ok(c, {
+      received: true,
+      handled: result.handled,
+      event: result.event ?? null,
+      paymentId: result.paymentId ?? null,
+      reason: result.reason ?? null,
+    });
+  });
+
+  return router;
+}

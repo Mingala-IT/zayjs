@@ -1,8 +1,9 @@
 import type { ZayDbClient } from "@zay/db";
-import type { RbacPrincipal, ZayConfig } from "@zay/types";
+import { respond } from "@zay/module-sdk";
+import type { ZayConfig } from "@zay/types";
 import { Hono, type MiddlewareHandler } from "hono";
-import { z } from "zod";
 import type { ZayAuthInstance } from "../auth/better-auth.js";
+import { createAuthRouter, resolveAdminRoles } from "../auth/routes.js";
 import {
   bodyLimitMiddleware,
   createIdempotencyMiddleware,
@@ -13,7 +14,7 @@ import {
   securityHeadersMiddleware,
 } from "../http/middleware/index.js";
 import { buildOpenApiSpec } from "../http/openapi.js";
-import { handleKernelError, parseJsonBody, ZayHttpError } from "../http/utils.js";
+import { handleKernelError } from "../http/utils.js";
 import { createCartStoreRouter, createShippingOptionsStoreRouter } from "../modules/cart/routes.js";
 import {
   createCustomerAdminRouter,
@@ -35,6 +36,7 @@ import {
   createReturnReasonsAdminRouter,
 } from "../modules/order/order-ext-routes.js";
 import { createOrderAdminRouter, createOrderStoreRouter } from "../modules/order/routes.js";
+import { createPaymentStoreRouter } from "../modules/payment/routes.js";
 import {
   createApiKeysAdminRouter,
   createRbacAdminRouter,
@@ -56,6 +58,7 @@ import {
   createCollectionsStoreRouter,
   createProductAdminRouter,
   createProductStoreRouter,
+  createSearchStoreRouter,
 } from "../modules/product/routes.js";
 import {
   createCampaignsAdminRouter,
@@ -125,27 +128,6 @@ export function createKernelApps(opts: RouterBootstrapOptions): {
   app.use("/auth/*", authRateLimiter);
   storeApp.use("/carts/:id/complete", checkoutRateLimiter);
 
-  async function resolveAdminRoles(
-    userId: string,
-    fallbackRole?: string | null,
-  ): Promise<string[]> {
-    const assigned = await container.rbacRepo.getUserRoleIds(userId).catch(() => []);
-    if (assigned.length > 0) return assigned;
-    if (fallbackRole && fallbackRole !== "customer") return [fallbackRole];
-    return [];
-  }
-
-  function resolveRoleLabel(roles: string[]): string {
-    const primaryId = roles[0];
-    if (!primaryId) return "Operator";
-    const found = rbac.listRoles().find((r) => r.id === primaryId);
-    if (found) return found.name;
-    return primaryId
-      .split("_")
-      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-      .join(" ");
-  }
-
   // Isolated session resolution per actor surface:
   // - /admin/* resolves ONLY adminAuth (zay_admin cookie -> principal)
   // - /store/* resolves ONLY customerAuth (zay_store cookie -> authUser)
@@ -159,7 +141,7 @@ export function createKernelApps(opts: RouterBootstrapOptions): {
     const sessionUser = await adminAuth.resolveUser(c.req.raw.headers);
     if (sessionUser) {
       c.set("authUser", sessionUser);
-      const roles = await resolveAdminRoles(sessionUser.id, sessionUser.role);
+      const roles = await resolveAdminRoles(container.rbacRepo, sessionUser.id, sessionUser.role);
       if (roles.length > 0) {
         c.set("principal", {
           id: sessionUser.id,
@@ -198,257 +180,21 @@ export function createKernelApps(opts: RouterBootstrapOptions): {
   storeApp.use("*", idempotencyMiddleware);
   adminApp.use("*", idempotencyMiddleware);
 
-  // Staff invite inspection & acceptance (creates real Better Auth credentials when auth is active)
-  const acceptInviteBodySchema = z.object({
-    token: z.string().trim().min(1, "Invite token is required"),
-    name: z.string().trim().min(1, "Full name is required"),
-    password: z.string().min(8, "Password must be at least 8 characters"),
-  });
-
-  app.get("/auth/admin/invite/:token", async (c) => {
-    const token = c.req.param("token").trim();
-    const invite = await modules.users.findInviteByToken(token);
-    if (!invite) {
-      throw new ZayHttpError(404, "NOT_FOUND", "Invite link is invalid.");
-    }
-    if (invite.acceptedAt) {
-      throw new ZayHttpError(410, "INVITE_USED", "This invite has already been accepted.");
-    }
-    if (new Date(invite.expiresAt).getTime() < Date.now()) {
-      throw new ZayHttpError(410, "INVITE_EXPIRED", "This invite link has expired.");
-    }
-    return c.json({
-      invite: {
-        email: invite.email,
-        roleId: invite.roleId,
-        roleName: resolveRoleLabel([invite.roleId]),
-        expiresAt: invite.expiresAt,
-      },
-    });
-  });
-
-  const handleAcceptInvite = async (c: Parameters<MiddlewareHandler<ZayHonoEnv>>[0]) => {
-    const input = await parseJsonBody(c, acceptInviteBodySchema);
-    const invite = await modules.users.findInviteByToken(input.token);
-    if (!invite) {
-      throw new ZayHttpError(400, "INVALID_INVITE", "Invalid invite token.");
-    }
-    if (invite.acceptedAt) {
-      throw new ZayHttpError(400, "INVITE_USED", "Invite has already been accepted.");
-    }
-    if (new Date(invite.expiresAt).getTime() < Date.now()) {
-      throw new ZayHttpError(400, "INVITE_EXPIRED", "Invite token has expired.");
-    }
-
-    const reqUrl = new URL(c.req.url);
-    const forwardHeaders = new Headers({ "Content-Type": "application/json" });
-    const incomingOrigin = c.req.header("origin");
-    if (incomingOrigin) forwardHeaders.set("origin", incomingOrigin);
-    const incomingUa = c.req.header("user-agent");
-    if (incomingUa) forwardHeaders.set("user-agent", incomingUa);
-
-    const signUpReq = new Request(`${reqUrl.origin}/auth/admin/sign-up/email`, {
-      method: "POST",
-      headers: forwardHeaders,
-      body: JSON.stringify({
-        name: input.name,
-        email: invite.email,
-        password: input.password,
-      }),
-    });
-
-    const signUpRes = await adminAuth.handler(signUpReq);
-    const signUpBody = (await signUpRes.json().catch(() => ({}))) as {
-      user?: { id: string; email: string; name?: string };
-      message?: string;
-    };
-
-    if (!signUpRes.ok || !signUpBody.user?.id) {
-      const errStatus =
-        signUpRes.status === 409
-          ? 409
-          : signUpRes.status === 422
-            ? 422
-            : signUpRes.status >= 500
-              ? 500
-              : 400;
-      throw new ZayHttpError(
-        errStatus,
-        "INVITE_ACCEPT_FAILED",
-        signUpBody.message ?? "Could not create account for invited user.",
-      );
-    }
-
-    const updatedUser = await modules.users.updateUserRoles(signUpBody.user.id, {
-      roleIds: [invite.roleId],
-    });
-    const acceptedInvite = (await modules.users.markInviteAccepted(invite.id)) ?? invite;
-
-    const roles = updatedUser?.roles ?? [invite.roleId];
-    const permissions = rbac.resolvePermissions({
-      id: signUpBody.user.id,
-      email: signUpBody.user.email,
-      roles,
-    });
-
-    const outHeaders = new Headers({ "Content-Type": "application/json" });
-    const setCookies =
-      typeof signUpRes.headers.getSetCookie === "function"
-        ? signUpRes.headers.getSetCookie()
-        : signUpRes.headers.get("set-cookie")
-          ? [signUpRes.headers.get("set-cookie")!]
-          : [];
-    for (const cookie of setCookies) {
-      outHeaders.append("set-cookie", cookie);
-    }
-
-    return new Response(
-      JSON.stringify({
-        user: { ...signUpBody.user, role: roles[0], roles },
-        invite: acceptedInvite,
-        roles,
-        roleLabel: resolveRoleLabel(roles),
-        permissions,
-      }),
-      { status: 201, headers: outHeaders },
-    );
-  };
-
-  app.post("/auth/admin/accept-invite", handleAcceptInvite);
-  app.post("/auth/accept-invite", handleAcceptInvite);
-
-  // Admin auth status, first-admin setup bootstrap, and live RBAC session inspection
-  const adminSetupSchema = z.object({
-    name: z.string().trim().min(1, "Name is required"),
-    email: z.string().trim().email("Enter a valid email"),
-    password: z.string().min(8, "Password must be at least 8 characters"),
-  });
-
-  app.get("/auth/admin/status", async (c) => {
-    const staff = await modules.users.listUsers();
-    return c.json({
-      hasAdmin: staff.length > 0,
-      authEnabled: Boolean(adminAuth),
-    });
-  });
-
-  app.get("/auth/admin/me", async (c) => {
-    const sessionUser = await adminAuth.resolveUser(c.req.raw.headers);
-    if (!sessionUser) {
-      return c.json({ error: "UNAUTHORIZED", message: "Authentication required." }, 401);
-    }
-    const roles = await resolveAdminRoles(sessionUser.id, sessionUser.role);
-    if (roles.length === 0) {
-      return c.json(
-        { error: "FORBIDDEN", message: "This account does not have admin access." },
-        403,
-      );
-    }
-    const permissions = rbac.resolvePermissions({
-      id: sessionUser.id,
-      email: sessionUser.email,
-      roles,
-    });
-    return c.json({
-      user: { ...sessionUser, role: roles[0], roles },
-      roles,
-      roleLabel: resolveRoleLabel(roles),
-      permissions,
-    });
-  });
-
-  app.post("/auth/admin/setup", async (c) => {
-    const existingStaff = await modules.users.listUsers();
-    if (existingStaff.length > 0) {
-      throw new ZayHttpError(
-        403,
-        "ADMIN_EXISTS",
-        "An admin account already exists. Please sign in.",
-      );
-    }
-
-    const input = await parseJsonBody(c, adminSetupSchema);
-    await rbac.hydrateFromStore();
-    const reqUrl = new URL(c.req.url);
-    const forwardHeaders = new Headers({
-      "Content-Type": "application/json",
-    });
-    const incomingOrigin = c.req.header("origin");
-    if (incomingOrigin) forwardHeaders.set("origin", incomingOrigin);
-    const incomingUa = c.req.header("user-agent");
-    if (incomingUa) forwardHeaders.set("user-agent", incomingUa);
-
-    const signUpReq = new Request(`${reqUrl.origin}/auth/admin/sign-up/email`, {
-      method: "POST",
-      headers: forwardHeaders,
-      body: JSON.stringify({
-        name: input.name,
-        email: input.email,
-        password: input.password,
-      }),
-    });
-
-    const signUpRes = await adminAuth.handler(signUpReq);
-    const signUpBody = (await signUpRes.json().catch(() => ({}))) as {
-      user?: { id: string; email: string; name?: string };
-      message?: string;
-    };
-
-    if (!signUpRes.ok || !signUpBody.user?.id) {
-      const errStatus =
-        signUpRes.status === 409
-          ? 409
-          : signUpRes.status === 422
-            ? 422
-            : signUpRes.status >= 500
-              ? 500
-              : 400;
-      throw new ZayHttpError(
-        errStatus,
-        "SETUP_FAILED",
-        signUpBody.message ?? "Could not create initial admin account.",
-      );
-    }
-
-    await modules.users.updateUserRoles(signUpBody.user.id, {
-      roleIds: ["super_admin"],
-    });
-
-    const roles = ["super_admin"];
-    const permissions = rbac.resolvePermissions({
-      id: signUpBody.user.id,
-      email: signUpBody.user.email,
-      roles,
-    });
-
-    const outHeaders = new Headers({ "Content-Type": "application/json" });
-    const setCookies =
-      typeof signUpRes.headers.getSetCookie === "function"
-        ? signUpRes.headers.getSetCookie()
-        : signUpRes.headers.get("set-cookie")
-          ? [signUpRes.headers.get("set-cookie")!]
-          : [];
-    for (const cookie of setCookies) {
-      outHeaders.append("set-cookie", cookie);
-    }
-
-    return new Response(
-      JSON.stringify({
-        user: { ...signUpBody.user, role: "super_admin", roles },
-        roles,
-        roleLabel: resolveRoleLabel(roles),
-        permissions,
-      }),
-      { status: 201, headers: outHeaders },
-    );
-  });
-
-  app.on(["GET", "POST"], "/auth/admin/*", (c) => adminAuth.handler(c.req.raw));
-  app.on(["GET", "POST"], "/auth/store/*", (c) => customerAuth.handler(c.req.raw));
+  // Mount isolated Auth, Invite, and First-Admin Setup router
+  app.route(
+    "/auth",
+    createAuthRouter({
+      adminAuth,
+      customerAuth,
+      usersService: modules.users,
+      rbac,
+      rbacRepo: container.rbacRepo,
+    }),
+  );
 
   // Liveness, readiness, and OpenAPI 3.1 contract
   app.get("/health", (c) =>
-    c.json({
+    respond.ok(c, {
       status: "ok",
       framework: "zay",
       version: ZAY_KERNEL_VERSION,
@@ -462,7 +208,7 @@ export function createKernelApps(opts: RouterBootstrapOptions): {
     const started = Date.now();
     try {
       await dbClient.pool.query("SELECT 1");
-      return c.json({
+      return respond.ok(c, {
         status: "ready",
         framework: "zay",
         version: ZAY_KERNEL_VERSION,
@@ -470,22 +216,16 @@ export function createKernelApps(opts: RouterBootstrapOptions): {
         db: { ok: true, latencyMs: Date.now() - started },
         timestamp: new Date().toISOString(),
       });
-    } catch (err) {
-      return c.json(
-        {
+    } catch {
+      return respond.error(c, {
+        status: 503,
+        code: "SERVICE_UNAVAILABLE",
+        message: "Database readiness check failed",
+        details: {
           status: "not_ready",
-          framework: "zay",
-          version: ZAY_KERNEL_VERSION,
-          persistence: "postgres",
-          db: {
-            ok: false,
-            latencyMs: Date.now() - started,
-            error: err instanceof Error ? err.message : String(err),
-          },
-          timestamp: new Date().toISOString(),
+          db: { ok: false, latencyMs: Date.now() - started },
         },
-        503,
-      );
+      });
     }
   });
 
@@ -498,7 +238,7 @@ export function createKernelApps(opts: RouterBootstrapOptions): {
   );
 
   storeApp.get("/health", (c) =>
-    c.json({
+    respond.ok(c, {
       status: "ok",
       scope: "store",
       providers: providers.list(),
@@ -534,148 +274,19 @@ export function createKernelApps(opts: RouterBootstrapOptions): {
     "/store",
     createStoreConfigStoreRouter(modules.platform, container.publicPluginConfig),
   );
-  storeApp.get("/payment-providers", (c) => {
-    const items = providers.listWithDefaults("payment").map(({ id, isDefault }) => {
-      const provider = providers.get("payment", id);
-      return {
-        id,
-        displayName:
-          provider.displayName ?? (id === "manual" ? "Manual Payment (Pay on Delivery)" : id),
-        isDefault,
-      };
-    });
-    return c.json({ payment_providers: items, count: items.length });
-  });
-  storeApp.post("/carts/:id/payment-sessions", async (c) => {
-    const cartId = c.req.param("id");
-    const cart = await modules.cart.retrieve(cartId);
-    if (!cart) {
-      throw new ZayHttpError(404, "CART_NOT_FOUND", `Cart "${cartId}" not found`);
-    }
-    const body = (await c.req.json().catch(() => ({}))) as {
-      providerId?: string;
-      metadata?: Record<string, unknown>;
-    };
-    const provider = providers.get("payment", body.providerId);
-    if (provider.initiateSession) {
-      const session = await provider.initiateSession({
-        cartId: cart.id,
-        amount: cart.total,
-        currencyCode: cart.currencyCode,
-        email: cart.email,
-        metadata: body.metadata,
-      });
-      return c.json({ payment_session: session }, 201);
-    }
-    return c.json(
-      {
-        payment_session: {
-          sessionId: `ps_${cart.id}`,
-          providerId: provider.id,
-          status: "pending",
-          data: {},
-        },
-      },
-      201,
-    );
-  });
-  storeApp.post("/webhooks/payments/:providerId", async (c) => {
-    const providerId = c.req.param("providerId");
-    const rawBody = await c.req.text();
-    const headers: Record<string, string | undefined> = {};
-    c.req.raw.headers.forEach((value, key) => {
-      headers[key.toLowerCase()] = value;
-    });
-
-    const result = await modules.payment.reconcileWebhookEvent(providerId, rawBody, headers);
-
-    if (result.handled && result.paymentCollectionId && result.collection) {
-      const { map } = await linkRegistry.findLinkedIds("payment_collection", "order", [
-        result.paymentCollectionId,
-      ]);
-      const orderIds = map.get(result.paymentCollectionId) ?? [];
-
-      for (const orderId of orderIds) {
-        const order = await modules.order.retrieve(orderId);
-        if (!order) continue;
-
-        if (result.event === "failed" || result.event === "canceled") {
-          if (order.status !== "canceled") {
-            await modules.order.updateStatuses(orderId, {
-              status: "canceled",
-              paymentStatus: result.collection.status,
-            });
-            await modules.order
-              .addEvent(orderId, {
-                type: "order.payment_failed",
-                message: `Payment ${result.event} via ${providerId} webhook`,
-                metadata: { paymentId: result.paymentId },
-              })
-              .catch(() => {});
-
-            const resIds = Array.isArray(order.metadata?.reservationIds)
-              ? (order.metadata.reservationIds as string[])
-              : [];
-            for (const resId of resIds) {
-              await modules.inventory.deleteReservation(resId).catch(() => {});
-            }
-
-            await container.events.emit("order.payment_failed", {
-              orderId,
-              paymentId: result.paymentId,
-              reason: `webhook:${result.event}`,
-            });
-          }
-        } else {
-          await modules.order.updateStatuses(orderId, {
-            paymentStatus: result.collection.status,
-          });
-          if (result.event === "captured") {
-            await modules.order
-              .addEvent(orderId, {
-                type: "payment.captured",
-                message: `Payment captured via ${providerId} webhook`,
-                metadata: { paymentId: result.paymentId },
-              })
-              .catch(() => {});
-          }
-        }
-      }
-    }
-
-    return c.json({
-      received: true,
-      handled: result.handled,
-      event: result.event ?? null,
-      paymentId: result.paymentId ?? null,
-      reason: result.reason ?? null,
-    });
-  });
-  storeApp.get("/search", async (c) => {
-    const q = c.req.query("q")?.trim() ?? "";
-    const categoryId = c.req.query("category_id")?.trim() || undefined;
-    const collectionId = c.req.query("collection_id")?.trim() || undefined;
-    const rawLimit = Number(c.req.query("limit") ?? "20");
-    const rawOffset = Number(c.req.query("offset") ?? "0");
-    const limit = Number.isFinite(rawLimit) ? Math.min(100, Math.max(1, rawLimit)) : 20;
-    const offset = Number.isFinite(rawOffset) ? Math.max(0, rawOffset) : 0;
-
-    const searchProvider = providers.get("search");
-    const filters: Record<string, unknown> = {};
-    if (collectionId) filters.collectionId = collectionId;
-    if (categoryId) filters.categoryIds = categoryId;
-
-    const result = await searchProvider.search("products", {
-      q,
-      filters,
-      limit,
-      offset,
-    });
-    return c.json({
-      provider: searchProvider.id,
-      ...result,
-    });
-  });
+  storeApp.route(
+    "/",
+    createPaymentStoreRouter({
+      providers,
+      cartService: modules.cart,
+      paymentService: modules.payment,
+      orderService: modules.order,
+      inventoryService: modules.inventory,
+      linkRegistry,
+      events: container.events,
+    }),
+  );
+  storeApp.route("/search", createSearchStoreRouter(providers));
   storeApp.route("/regions", createRegionStoreRouter(modules.region));
   storeApp.route("/products", createProductStoreRouter(productRouteDeps));
   storeApp.route("/collections", createCollectionsStoreRouter(modules.product));
@@ -785,18 +396,6 @@ export function createKernelApps(opts: RouterBootstrapOptions): {
   adminApp.route("/webhooks", createWebhooksAdminRouter(container.webhookRepo, rbac));
   adminApp.route("/outbox", createOutboxAdminRouter(container.outboxRepo, container.events, rbac));
   adminApp.route("/queues", createQueuesAdminRouter(container.events, container.cron, rbac));
-
-  adminApp.get("/rbac/me", (c) => {
-    const principal: RbacPrincipal | null = c.get("principal");
-    if (!principal) {
-      return c.json({ error: "UNAUTHORIZED", message: "Authentication required" }, 401);
-    }
-    return c.json({
-      principal,
-      permissions: rbac.resolvePermissions(principal),
-      roles: rbac.listRoles(),
-    });
-  });
 
   return { app, storeApp, adminApp };
 }

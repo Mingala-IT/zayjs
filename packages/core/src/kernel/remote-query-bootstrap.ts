@@ -99,22 +99,14 @@ export function registerRemoteQueryAdapters(
   remoteQuery.registerAdapter({
     module: "region",
     entity: "region",
-    findByIds: async (ids) => {
-      const allRegions = await modules.region.list();
-      const idSet = new Set(ids);
-      return toRemoteRecords(allRegions.filter((region) => idSet.has(region.id)));
-    },
+    findByIds: async (ids) => toRemoteRecords(await modules.region.findByIds(ids)),
     findAll: async () => toRemoteRecords(await modules.region.list()),
   });
 
   remoteQuery.registerAdapter({
     module: "promotion",
     entity: "promotion",
-    findByIds: async (ids) => {
-      const allPromotions = await modules.promotion.list();
-      const idSet = new Set(ids);
-      return toRemoteRecords(allPromotions.filter((promotion) => idSet.has(promotion.id)));
-    },
+    findByIds: async (ids) => toRemoteRecords(await modules.promotion.findByIds(ids)),
     findAll: async () => toRemoteRecords(await modules.promotion.list()),
   });
 
@@ -124,12 +116,7 @@ export function registerRemoteQueryAdapters(
     embeddedRelations: {
       items: "order_item",
     },
-    findByIds: async (ids) => {
-      const results = await Promise.all(ids.map((id) => modules.order.retrieve(id)));
-      return toRemoteRecords(
-        results.filter((order): order is NonNullable<typeof order> => Boolean(order)),
-      );
-    },
+    findByIds: async (ids) => toRemoteRecords(await modules.order.findByIds(ids)),
     findAll: async () => toRemoteRecords(await modules.order.list()),
   });
 }

@@ -79,10 +79,12 @@ describe("createZayKernel & PluginLoader Integration", () => {
       headers: { "x-zay-role": "super_admin" },
     });
     expect(metaRes.status).toBe(200);
-    const meta = (await metaRes.json()) as {
-      plugins: Array<{ name: string }>;
-      links: Array<{ tableName: string }>;
-      cronJobs: Array<{ name: string }>;
+    const { data: meta } = (await metaRes.json()) as {
+      data: {
+        plugins: Array<{ name: string }>;
+        links: Array<{ tableName: string }>;
+        cronJobs: Array<{ name: string }>;
+      };
     };
     expect(meta.plugins.map((p) => p.name)).toContain("@acme/zay-loyalty");
     expect(meta.links.map((l) => l.tableName)).toContain("link_customer_loyalty_account");

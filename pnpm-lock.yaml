@@ -451,9 +451,6 @@ importers:
       '@types/node':
         specifier: ^22.10.5
         version: 22.20.7
-      '@zay/core':
-        specifier: workspace:*
-        version: link:../../packages/core
       vitest:
         specifier: ^3.0.5
         version: 3.2.7(@types/node@22.20.7)(tsx@4.23.15)

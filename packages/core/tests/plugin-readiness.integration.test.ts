@@ -77,10 +77,12 @@ describe("Zero-touch plugin readiness primitives", () => {
 
     const searchRes = await kernel.app.request("/store/search?q=arabica");
     expect(searchRes.status).toBe(200);
-    const body = (await searchRes.json()) as {
-      provider: string;
-      count: number;
-      hits: Array<{ title: string }>;
+    const { data: body } = (await searchRes.json()) as {
+      data: {
+        provider: string;
+        count: number;
+        hits: Array<{ title: string }>;
+      };
     };
     expect(body.provider).toBe("basic-search");
     expect(body.count).toBe(1);
@@ -152,8 +154,10 @@ describe("Zero-touch plugin readiness primitives", () => {
     // 2. Payment providers list in GET /store/payment-providers
     const providersRes = await kernel.app.request("/store/payment-providers");
     expect(providersRes.status).toBe(200);
-    const providersBody = (await providersRes.json()) as {
-      payment_providers: Array<{ id: string; displayName: string; isDefault: boolean }>;
+    const { data: providersBody } = (await providersRes.json()) as {
+      data: {
+        payment_providers: Array<{ id: string; displayName: string; isDefault: boolean }>;
+      };
     };
     expect(providersBody.payment_providers.map((p) => p.id)).toContain("stripe");
     expect(providersBody.payment_providers.map((p) => p.id)).toContain("manual");
@@ -172,10 +176,12 @@ describe("Zero-touch plugin readiness primitives", () => {
       body: JSON.stringify({ providerId: "stripe" }),
     });
     expect(sessionRes.status).toBe(201);
-    const sessionBody = (await sessionRes.json()) as {
-      payment_session: {
-        providerId: string;
-        data: { clientSecret: string };
+    const { data: sessionBody } = (await sessionRes.json()) as {
+      data: {
+        payment_session: {
+          providerId: string;
+          data: { clientSecret: string };
+        };
       };
     };
     expect(sessionBody.payment_session.providerId).toBe("stripe");

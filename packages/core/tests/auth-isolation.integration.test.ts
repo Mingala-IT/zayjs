@@ -72,7 +72,7 @@ describe("Better Auth & Admin/Store isolation integration", () => {
     });
     expect(adminMe.status).toBe(200);
     await expect(adminMe.json()).resolves.toMatchObject({
-      user: { email: "owner@example.com" },
+      data: { user: { email: "owner@example.com" } },
     });
 
     const adminProducts = await kernel.app.request("/admin/products", {
