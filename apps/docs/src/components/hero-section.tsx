@@ -16,23 +16,23 @@ export function HeroSection() {
             for web and mobile.
           </p>
 
-          <div className="mt-7 flex w-full flex-wrap items-center gap-3">
+          <div className="mt-7 grid w-full grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
             <Link
               href="/docs/getting-started/installation"
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-fd-primary px-5 py-2.5 text-sm font-medium text-fd-primary-foreground shadow-sm transition hover:opacity-90"
+              className="col-span-2 inline-flex items-center justify-center gap-2 rounded-xl bg-fd-primary px-5 py-2.5 text-sm font-medium text-fd-primary-foreground shadow-sm transition hover:opacity-90 sm:col-span-1"
             >
               Get Started
               <ArrowRight className="h-4 w-4" />
             </Link>
             <Link
               href="/docs/why-zayjs"
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-fd-border bg-fd-card px-5 py-2.5 text-sm font-medium text-fd-foreground transition hover:bg-fd-accent"
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-fd-border bg-fd-card px-4 py-2.5 text-sm font-medium text-fd-foreground transition hover:bg-fd-accent sm:px-5"
             >
               Why ZayJS
             </Link>
             <Link
               href="/docs/plugins"
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-medium text-fd-muted-foreground transition hover:bg-fd-accent/60 hover:text-fd-foreground"
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-fd-border bg-fd-card px-4 py-2.5 text-sm font-medium text-fd-muted-foreground transition hover:bg-fd-accent/60 hover:text-fd-foreground sm:border-transparent sm:bg-transparent"
             >
               Explore Plugins
             </Link>

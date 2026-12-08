@@ -161,7 +161,7 @@ export function ModularArchitecture() {
 
       {/* 1. Application Layer */}
       <div className="rounded-xl border border-fd-border bg-fd-background p-4 sm:p-5">
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-3 flex flex-col items-start gap-1 sm:flex-row sm:items-center sm:justify-between">
           <span className="text-[11px] font-semibold tracking-wider text-fd-muted-foreground uppercase">
             1 · Application Layer
           </span>
@@ -192,7 +192,7 @@ export function ModularArchitecture() {
 
       {/* 2. ZayJS Core & Extensibility */}
       <div className="rounded-xl border border-fd-foreground/20 bg-fd-background p-4 sm:p-5">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="mb-3 flex flex-col items-start gap-1 sm:flex-row sm:items-center sm:justify-between">
           <span className="text-[11px] font-semibold tracking-wider text-fd-foreground uppercase">
             2 · ZayJS Core Runtime
           </span>
@@ -214,15 +214,15 @@ export function ModularArchitecture() {
         <div className="mt-3 grid gap-2.5 border-t border-fd-border/70 pt-3 sm:grid-cols-2">
           <Link
             href="/docs/guides/custom-modules"
-            className="flex items-center justify-between gap-3 rounded-lg border border-dashed border-fd-border bg-fd-card/60 px-3.5 py-2.5 transition hover:border-fd-foreground/30"
+            className="flex min-w-0 flex-col items-start gap-2 rounded-lg border border-dashed border-fd-border bg-fd-card/60 px-3.5 py-2.5 transition hover:border-fd-foreground/30 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
           >
-            <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex min-w-0 items-center gap-2.5">
               <Package className="h-4 w-4 shrink-0 text-fd-muted-foreground" />
               <div className="min-w-0">
-                <div className="truncate text-xs font-semibold text-fd-foreground">
+                <div className="text-xs font-semibold text-fd-foreground sm:truncate">
                   Custom Business Modules (ZayModule)
                 </div>
-                <div className="truncate text-[11px] text-fd-muted-foreground">
+                <div className="text-[11px] text-fd-muted-foreground sm:truncate">
                   Private &amp; public modules via @zay/module-sdk
                 </div>
               </div>
@@ -234,15 +234,15 @@ export function ModularArchitecture() {
 
           <Link
             href="/docs/plugins"
-            className="flex items-center justify-between gap-3 rounded-lg border border-dashed border-fd-border bg-fd-card/60 px-3.5 py-2.5 transition hover:border-fd-foreground/30"
+            className="flex min-w-0 flex-col items-start gap-2 rounded-lg border border-dashed border-fd-border bg-fd-card/60 px-3.5 py-2.5 transition hover:border-fd-foreground/30 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
           >
-            <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex min-w-0 items-center gap-2.5">
               <Plug className="h-4 w-4 shrink-0 text-fd-muted-foreground" />
               <div className="min-w-0">
-                <div className="truncate text-xs font-semibold text-fd-foreground">
+                <div className="text-xs font-semibold text-fd-foreground sm:truncate">
                   Official Plugins (ZayPlugin)
                 </div>
-                <div className="truncate text-[11px] text-fd-muted-foreground">
+                <div className="text-[11px] text-fd-muted-foreground sm:truncate">
                   Infrastructure adapters (@zay/queue-bullmq)
                 </div>
               </div>
@@ -258,7 +258,7 @@ export function ModularArchitecture() {
 
       {/* 3. Domain Modules */}
       <div className="rounded-xl border border-fd-border bg-fd-background p-4 sm:p-5">
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-3 flex flex-col items-start gap-1 sm:flex-row sm:items-center sm:justify-between">
           <span className="text-[11px] font-semibold tracking-wider text-fd-muted-foreground uppercase">
             3 · Core Domain Modules
           </span>
@@ -296,7 +296,7 @@ export function ModularArchitecture() {
 
       {/* 4. Shared Infrastructure */}
       <div className="rounded-xl border border-fd-border bg-fd-muted/40 p-4 sm:p-5">
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-3 flex flex-col items-start gap-1 sm:flex-row sm:items-center sm:justify-between">
           <span className="text-[11px] font-semibold tracking-wider text-fd-muted-foreground uppercase">
             4 · Shared Infrastructure
           </span>
