@@ -143,7 +143,7 @@ Do not move responsibilities between packages without understanding the architec
 - Every new public API route must have a corresponding typed SDK method in the same change.
 - Keep API request and response types consistent.
 - **Standardized HTTP Responses (`respond`)**: All core module routes, middleware errors, official plugins, and custom business modules must use `respond` (`respond.ok`, `respond.created`, `respond.accepted`, `respond.noContent`, `respond.list`, `respond.error`) from `@zay/module-sdk` (re-exported by `@zay/core`) instead of raw `c.json(...)`. `@zay/js-sdk` transparently unwraps `{ data }` envelopes and parses `{ error: { code, message, details, request_id? } }`.
-- **Import Path Conventions** (enforced by `pnpm check:imports`, documented in `CODING_STANDARDS.md`):
+- **Import Path Conventions** (enforced by `pnpm check:imports`, documented in `docs/CODING_STANDARDS.md`):
   - Cross-package imports must use workspace package exports (`@zay/module-sdk`, `@zay/utils`, etc.), never relative paths or re-export indirection.
   - Same-package cross-directory imports in `@zay/core` and `@zay/ui` use Node.js subpath imports (`#rbac/middleware`, `#http/utils`, `#utils`, etc.) declared in `package.json` `"imports"`; apps use `@/*`.
   - Keep short `./` and `../` relative imports for nearby sibling files; never use `../../+` in `src/` and never self-import a package's own root entry point.
@@ -531,7 +531,7 @@ Do not modify or remove existing tests merely to hide implementation failures.
 
 Applies to **every code change**, including one-line fixes.
 
-1. **Read before editing:** Review relevant sections of root `CODING_STANDARDS.md` and `.agents/skills/zayjs-framework/SKILL.md`.
+1. **Read before editing:** Review relevant sections of `docs/CODING_STANDARDS.md` and `.agents/skills/zayjs-framework/SKILL.md`.
 2. **API responses:** Never copy legacy `c.json(...)` during refactors. Use `respond.*` from `@zay/module-sdk`. Exceptions: `/openapi.json` and `idempotency.ts` replay.
 3. **Architecture:** Keep `create-kernel.ts` and `router-bootstrap.ts` limited to composition and lifecycle. Domain routes, subscribers, and notification copy belong in their owning modules.
 4. **Lockfile sync:** After any `package.json` dependency change, run `pnpm install --no-frozen-lockfile`, then verify with `pnpm install --frozen-lockfile`.
