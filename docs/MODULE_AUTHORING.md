@@ -1,0 +1,70 @@
+# Module Authoring Guide
+
+Build private project modules or shareable public modules using `@zay/module-sdk`.
+
+## Module Modes
+
+- **Private module** (`modules/<name>/`) — Lives inside your store project.
+- **Public module** (`packages/<name>/` or separate repo) — Shared across projects via GitHub or workspace.
+
+Both use the exact same `defineModule` contract and never edit `packages/core` or `apps/*`.
+
+## Quick Scaffolding
+
+```bash
+# Scaffold and register a module
+zay module create loyalty --private
+zay module create loyalty --public
+
+# Inspect and validate module contracts
+zay module inspect loyalty
+zay module validate
+```
+
+Add components to an existing module:
+
+```bash
+zay generate service loyalty
+zay generate workflow create-order
+zay generate subscriber order-created
+zay generate api loyalty
+zay generate admin-page loyalty
+```
+
+## Module Contract
+
+Modules import only `@zay/module-sdk`, `@zay/types`, and `@zay/admin-sdk`:
+
+```typescript
+import { defineModule, respond } from "@zay/module-sdk";
+
+export default defineModule({
+  manifest: {
+    name: "loyalty",
+    version: "0.1.0",
+    zayVersion: ">=0.1.0 <1.0.0",
+    permissions: ["loyalty.read", "loyalty.write"],
+  },
+  register(ctx) {
+    ctx.routes.admin.get("/loyalty", (c) => respond.ok(c, { items: [] }));
+  },
+});
+```
+
+## Supported Capabilities
+
+- **Database** — SQL or Drizzle migrations inside the module `migrations/` folder (run explicitly via `zay db migrate`).
+- **Services** — Pure TypeScript classes registered on the module container.
+- **API Routes** — Admin and Store Hono routes returning `respond.ok`, `respond.created`, or `respond.error`.
+- **Workflows & Events** — Multi-step Saga workflows (`ctx.workflows`) and async subscribers (`ctx.events`).
+- **Admin UI** — Navigation items, pages, and widgets via `@zay/admin-sdk`.
+
+## Project Registration
+
+Register modules in `zay.config.ts`:
+
+```typescript
+export default {
+  modules: [{ resolve: "./modules/loyalty" }],
+};
+```

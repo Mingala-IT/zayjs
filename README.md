@@ -84,7 +84,7 @@ flowchart LR
 | `@zay/core` | Commerce modules, workflows, RBAC, queues, and webhooks | Hono, Better Auth |
 | `@zay/ui` | Shared accessible UI primitives | Base UI, Tailwind CSS v4 |
 | `@zay/admin-sdk` | Admin slots, module/plugin extensions, and permission gates | React 19, TypeScript |
-| `@zay/module-sdk` | Official SDK (`defineModule`, `ModuleRegistry`) for custom business modules | TypeScript, Zod |
+| `@zay/module-sdk` | Official SDK (`defineModule`, `respond`) for custom business modules | TypeScript, Zod |
 | `create-zay-module` | Developer CLI for scaffolding private or public custom business modules | Node.js ESM |
 | `create-zay-plugin` | ZayCore CLI for scaffolding official infrastructure plugins | Node.js ESM |
 | `@zay/queue-bullmq` | Optional distributed queue and rate-limiting integration | BullMQ, ioredis |
@@ -185,6 +185,15 @@ pnpm test       # Run the configured Vitest test suites
 ```
 
 A bug fix should include a regression test where practical. Changes to workflows should cover both successful execution and relevant failure/compensation paths.
+
+## Documentation
+
+- [Coding Standards](./docs/CODING_STANDARDS.md) — Formatting, TypeScript rules, imports, and API response envelopes
+- [Architecture](./docs/ARCHITECTURE.md) — Package boundaries, public vs. internal exports, and kernel lifecycle
+- [Module Authoring](./docs/MODULE_AUTHORING.md) — Private and public modules, manifests, and project registration
+- [CLI and Distribution](./docs/CLI_AND_DISTRIBUTION.md) — Official [zayjs-cli](https://github.com/Mingala-IT/zayjs-cli) GitHub installation and project scaffolding
+- [Testing](./docs/TESTING.md) — Unit, workflow, and PostgreSQL integration test suites
+- [Releasing](./docs/RELEASING.md) — Release checklist for tagging the framework and verifying the CLI
 
 ## Project Status
 
