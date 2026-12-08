@@ -3,14 +3,25 @@ title: Introduction
 description: "Overview of the ZayJS open-source TypeScript commerce framework, covering the core Hono HTTP API, PostgreSQL and Drizzle ORM persistence layer, Vite Admin Console, Next.js Storefront, official BullMQ plugin, typed client SDK, and custom business module SDK."
 ---
 
-**ZayJS** is an open-source headless commerce framework written in **TypeScript**.
+**ZayJS** is an open-source headless commerce framework written in **TypeScript** — powered by Hono, PostgreSQL + Drizzle ORM, React 19, and Next.js 15.
 
-It ships with a Hono API backed by PostgreSQL + Drizzle ORM, a Vite + React 19 Admin Console, a Next.js 15 Storefront, a Base UI component library (`@zay/ui`), an end-to-end typed `@zay/js-sdk`, and `@zay/module-sdk` for building custom business modules. ZayCore maintains the core commerce engine and official infrastructure plugins, while developers build business capabilities in private or public custom modules without modifying core code.
+## Quick Start
+
+Create and run a standalone store in under a minute using the GitHub-installable **ZayJS CLI** (no npm publish required):
+
+```bash
+npx github:Mingala-IT/zayjs-cli new my-store
+cd my-store && cp .env.example .env
+createdb zay_dev
+zay db migrate && zay db seed && zay dev
+```
+
+See [Installation](/docs/getting-started/installation) for full setup details or the [ZayJS CLI Reference](/docs/reference/cli) for `zay module` and `zay generate` commands.
 
 ## What You Get
 
 - **Modular Database** — Core commerce schemas stay isolated inside `@zay/db` without cross-domain foreign keys, while custom business modules own their own `mod_<slug>_*` tables and auditable SQL migrations.
-- **Custom Business Modules** — Build domain features such as Restaurant, Booking, Loyalty, or Subscriptions using `@zay/module-sdk` and `create-zay-module` without altering core framework files.
+- **Custom Business Modules** — Build domain features such as Restaurant, Booking, Loyalty, or Subscriptions using `@zay/module-sdk` and `zay module create` without altering core framework files.
 - **Official Infrastructure Plugins** — Swap distributed Redis queues (`@zay/queue-bullmq`) or custom storage, payment, and notification providers (`ZayPlugin`) directly from `zay.config.ts`.
 - **Safe Checkouts** — Multi-step Saga workflows in `@zay/core` persist step checkpoints and automatically run compensating rollbacks in reverse order if payment, inventory, or fulfillment fails.
 - **Web & Mobile Ready** — Separate Better Auth instances isolate Admin and Customer sessions while supporting HTTP-only web cookies, mobile Bearer tokens, and server API keys.
@@ -19,23 +30,23 @@ It ships with a Hono API backed by PostgreSQL + Drizzle ORM, a Vite + React 19 A
 
 <Cards>
   <Card
-    title="Getting Started"
-    description="Provision PostgreSQL, configure zay.config.ts, seed an admin user, and launch your first local store."
+    title="Installation"
+    description="Scaffold a store with ZayJS CLI or clone the monorepo, configure PostgreSQL, migrate, seed, and start local apps."
     href="/docs/getting-started/installation"
   />
   <Card
-    title="Applications"
-    description="Run and deploy @zay/server, the Vite Admin Console, the Next.js Storefront, and the Fumadocs portal."
-    href="/docs/applications"
+    title="ZayJS CLI"
+    description="Install zay directly from GitHub to scaffold stores, manage private or public modules, run migrations, and generate code."
+    href="/docs/reference/cli"
   />
   <Card
-    title="Packages"
-    description="Explore @zay/core, @zay/db, @zay/ui, @zay/js-sdk, @zay/admin-sdk, @zay/types, @zay/config, and @zay/utils."
-    href="/docs/packages"
+    title="Custom Business Modules"
+    description="Build domain features like Loyalty, Booking, or Restaurant with @zay/module-sdk without modifying core framework packages."
+    href="/docs/guides/custom-modules"
   />
   <Card
-    title="Plugins"
-    description="Enable @zay/queue-bullmq for Redis queues and build custom infrastructure plugins for storage, payments, or notifications without modifying core."
-    href="/docs/plugins"
+    title="API Reference"
+    description="Explore Storefront (/store/*), Admin (/admin/*), Auth, OpenAPI 3.1, response envelopes, and idempotency headers."
+    href="/docs/reference/api-reference"
   />
 </Cards>

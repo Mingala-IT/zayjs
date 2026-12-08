@@ -3,8 +3,9 @@ title: Official Plugins
 description: "Understand how ZayCore structures official ZayPlugin infrastructure extensions—including provider registration, Hono routes, event subscribers, cron jobs, and topological boot ordering—and when developers should use @zay/module-sdk and ZayModule instead for business domains."
 ---
 
-> **Building a business feature (Restaurant, Booking, Loyalty, Subscription)?**
-> Use `@zay/module-sdk` and `create-zay-module` to build a **Custom Business Module** instead. `ZayPlugin` is ZayCore's infrastructure integration contract.
+<Callout type="info" title="Building a business feature (Restaurant, Booking, Loyalty, Subscription)?">
+  Use `@zay/module-sdk` and `zay module create` to build a [Custom Business Module](/docs/guides/custom-modules) instead. `ZayPlugin` is ZayCore's infrastructure integration contract.
+</Callout>
 
 Build `@acme/order-sms` to send an SMS on `order.placed` and show status in Admin—with zero edits to core.
 
@@ -91,11 +92,12 @@ export default function orderSmsPlugin(options: OrderSmsOptions) {
 import { defineAdminExtension } from "@zay/admin-sdk";
 
 export default defineAdminExtension({
-  name: "@acme/order-sms",
+  pluginName: "@acme/order-sms",
   widgets: [
     {
+      id: "order-sms.status",
       zone: "order.details.after",
-      permission: "orders:read",
+      requiredPermission: "orders:read",
       component: ({ context }) => (
         <div className="rounded-xl bg-slate-50 p-4 text-xs text-slate-700">
           SMS alert sent for order <strong>{String(context?.orderId)}</strong>

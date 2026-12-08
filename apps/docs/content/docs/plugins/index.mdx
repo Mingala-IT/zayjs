@@ -31,7 +31,7 @@ export default defineConfig({
 | `storage` | `StorageProvider` | `local-disk` | Custom S3, Cloudflare R2, or MinIO adapter |
 | `payment` | `PaymentProvider` | `manual` | Custom Stripe, KBZPay, WavePay, 2C2P adapter |
 | `notification` | `NotificationProvider` | `console` | Custom Resend, SendGrid, or SMTP adapter |
-| `search` | `SearchProvider` | `basic` | Custom Meilisearch, Algolia, Typesense adapter |
+| `search` | `SearchProvider` | `basic-search` | Custom Meilisearch, Algolia, Typesense adapter |
 | `fulfillment` | `FulfillmentProvider` | `flat-rate` | Custom Shippo, EasyPost, DHL, local courier adapter |
 | `tax` | `TaxProvider` | `flat-rate-tax` | Custom Avalara, TaxJar, Stripe Tax adapter |
 
@@ -87,9 +87,14 @@ Plugins can extend core infrastructure, run multiple notification channels side 
     import { defineAdminExtension } from "@zay/admin-sdk";
 
     export default defineAdminExtension({
-      name: "@acme/reviews",
+      pluginName: "@acme/order-sms",
       widgets: [
-        { zone: "product.details.after", permission: "products:read", component: ReviewsCard },
+        {
+          id: "order-sms.status",
+          zone: "order.details.after",
+          requiredPermission: "orders:read",
+          component: SmsStatusCard,
+        },
       ],
     });
     ```
@@ -102,11 +107,11 @@ Plugins declare `@zay/core` SemVer compatibility, peer dependencies, and capabil
 
 ```ts
 export default definePlugin({
-  name: "@acme/loyalty",
+  name: "@acme/storage-s3",
   version: "1.0.0",
   compatibility: { core: ">=0.1.0 <1.0.0" },
   dependencies: { "@zay/queue-bullmq": "^0.1.0" },
-  capabilities: ["loyalty", "points"],
+  capabilities: ["storage", "s3"],
   setup(ctx) {},
 });
 ```

@@ -16,7 +16,9 @@ AUTH_SECRET=<32-byte-random-hex>
 CORS_ORIGINS=https://yourstore.com,https://admin.yourstore.com
 ```
 
-> `ALLOW_LAN_ORIGINS` defaults to `false` automatically when `NODE_ENV=production`, so you do not need to set it in production unless you explicitly want to allow local-network origins.
+<Callout type="info" title="LAN origins in production">
+  `ALLOW_LAN_ORIGINS` defaults to `false` automatically when `NODE_ENV=production`, so you do not need to set it unless you explicitly want to allow local-network origins.
+</Callout>
 
 ## Optional Redis Scale
 
@@ -38,5 +40,5 @@ Ensure Redis uses `maxmemory-policy noeviction` so queued webhooks and cron jobs
 ## Health Checks
 
 - **Readiness & Liveness Probes (`GET /health`)** — Point load balancer and Kubernetes health checks to `GET /health` (and `GET /health/ready` for database readiness) before routing traffic.
-- **Zero-Downtime Migrations (`pnpm db:migrate`)** — Apply Drizzle schema migrations before rolling new application containers so running code never queries missing columns.
+- **Zero-Downtime Migrations (`zay db migrate` / `pnpm db:migrate`)** — Apply Drizzle schema migrations before rolling new application containers so running code never queries missing columns.
 - **Queue Observability (`GET /admin/queues/stats`)** — Monitor active, delayed, and dead-letter webhook job counts so delivery failures are caught and replayed quickly.

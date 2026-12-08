@@ -7,33 +7,7 @@ ZayJS is a strict pnpm monorepo split into **`packages/*`**, **`plugins/*`**, an
 
 ## Monorepo Layout
 
-<Files>
-  <Folder name="zayjs-framework" defaultOpen>
-    <Folder name="apps" defaultOpen>
-      <Folder name="server" />
-      <Folder name="admin" />
-      <Folder name="storefront" />
-      <Folder name="docs" />
-    </Folder>
-    <Folder name="packages">
-      <Folder name="config" />
-      <Folder name="utils" />
-      <Folder name="types" />
-      <Folder name="module-sdk" />
-      <Folder name="db" />
-      <Folder name="core" />
-      <Folder name="js-sdk" />
-      <Folder name="admin-sdk" />
-      <Folder name="ui" />
-      <Folder name="create-module" />
-      <Folder name="create-plugin" />
-    </Folder>
-    <Folder name="plugins">
-      <Folder name="queue-bullmq" />
-    </Folder>
-    <File name="zay.config.ts" />
-  </Folder>
-</Files>
+See [Project Structure](/docs/getting-started/project-structure) for the full workspace directory tree across `apps/`, `packages/`, and `plugins/`.
 
 ## Package Boundaries
 
@@ -49,6 +23,7 @@ ZayJS is a strict pnpm monorepo split into **`packages/*`**, **`plugins/*`**, an
 | `@zay/module-sdk` | Official SDK (`defineModule`, `ModuleContext`, `respond`) for business modules | Kernel internals |
 | `@zay/ui` | Shared Base UI + Tailwind components | Feature API calls |
 | `create-zay-module` | CLI scaffolder for private and public business modules | Runtime coupling |
+| `create-zay-plugin` | CLI scaffolder for official infrastructure plugins | Runtime coupling |
 | `plugins/*` | Official ZayCore infrastructure plugins (`@zay/queue-bullmq`) | Business domains |
 
 ## Feature Layers

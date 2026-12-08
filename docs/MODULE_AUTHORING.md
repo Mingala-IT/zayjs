@@ -4,8 +4,8 @@ Build private project modules or shareable public modules using `@zay/module-sdk
 
 ## Module Modes
 
-- **Private module** (`modules/<name>/`) — Lives inside your store project.
-- **Public module** (`packages/<name>/` or separate repo) — Shared across projects via GitHub or workspace.
+- **Private module** (`src/modules/<slug>/`) — Lives inside your store project and auto-registers in `zay.config.ts`.
+- **Public module** (`modules/<slug>/` or separate repo) — Shareable package with `package.json` exports and `tsup` build.
 
 Both use the exact same `defineModule` contract and never edit `packages/core` or `apps/*`.
 
@@ -14,7 +14,7 @@ Both use the exact same `defineModule` contract and never edit `packages/core` o
 ```bash
 # Scaffold and register a module
 zay module create loyalty --private
-zay module create loyalty --public
+zay module create @acme/zay-module-loyalty --public
 
 # Inspect and validate module contracts
 zay module inspect loyalty
@@ -65,6 +65,6 @@ Register modules in `zay.config.ts`:
 
 ```typescript
 export default {
-  modules: [{ resolve: "./modules/loyalty" }],
+  modules: [{ resolve: "./src/modules/loyalty" }],
 };
 ```

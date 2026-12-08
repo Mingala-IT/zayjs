@@ -13,11 +13,23 @@ Private and public modules share the **exact same runtime contract** (`defineMod
 
 ## Scaffold a Module
 
-```bash
-# Private local module inside your project
-npx create-zay-module restaurant ./src/modules/restaurant
+Use the official [ZayJS CLI](/docs/reference/cli) (`zay`) to scaffold, register, and validate modules:
 
-# Public npm package module
+```bash
+# Private project module → ./src/modules/loyalty (auto-registered in zay.config.ts)
+zay module create loyalty --private
+
+# Public shareable module → ./modules/loyalty
+zay module create @acme/zay-module-loyalty --public
+
+# Validate module manifest, contract, and SDK boundaries
+zay module validate
+```
+
+Or use the standalone `create-zay-module` scaffolder directly:
+
+```bash
+npx create-zay-module loyalty
 npx create-zay-module @acme/zay-module-loyalty --public
 ```
 
@@ -29,10 +41,37 @@ import { defineConfig } from "@zay/types";
 export default defineConfig({
   modules: [
     {
-      resolve: "./src/modules/restaurant",
-      options: { defaultTurnMinutes: 90, maxPartySize: 12 },
+      resolve: "./src/modules/loyalty",
+      options: { pointsPerUnit: 10 },
     },
   ],
+});
+```
+
+## Define a Module
+
+```ts
+import { Hono } from "hono";
+import { defineModule, requireModulePermission, respond } from "@zay/module-sdk";
+
+export default defineModule({
+  manifest: {
+    name: "loyalty",
+    version: "0.1.0",
+    distribution: "private",
+    compatibility: { core: ">=0.1.0 <1.0.0", sdk: "^0.1.0" },
+    tablePrefix: "mod_loyalty_",
+  },
+  permissions: [
+    { key: "loyalty:read", description: "Read loyalty records", module: "loyalty" },
+  ],
+  register(ctx) {
+    const admin = new Hono();
+    admin.get("/", requireModulePermission(ctx.rbac, "loyalty:read"), (c) =>
+      respond.list(c, []),
+    );
+    ctx.mountAdminRouter("loyalty", admin);
+  },
 });
 ```
 

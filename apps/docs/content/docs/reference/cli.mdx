@@ -1,0 +1,103 @@
+---
+title: ZayJS CLI
+description: "Install and run the official ZayJS CLI directly from GitHub without npm publishing, scaffold standalone stores from pinned releases, manage private and public custom modules, execute Drizzle PostgreSQL migrations, and generate services, workflows, subscribers, and routes."
+---
+
+The official **ZayJS CLI** (`zay`) lives in the lightweight [Mingala-IT/zayjs-cli](https://github.com/Mingala-IT/zayjs-cli) repository and runs directly from GitHub with zero runtime npm dependencies.
+
+## Install from GitHub
+
+Requires **Node.js `22+`**. No npm registry publish or account is required.
+
+<Tabs items={["npx (temporary)", "npm (global)"]}>
+  <Tab value="npx (temporary)">
+    ```bash
+    # Run directly without installing globally
+    npx github:Mingala-IT/zayjs-cli --help
+    npx github:Mingala-IT/zayjs-cli new my-store
+    ```
+  </Tab>
+  <Tab value="npm (global)">
+    ```bash
+    # Install persistently so the `zay` command is available everywhere
+    npm install -g github:Mingala-IT/zayjs-cli
+    zay --version
+    ```
+  </Tab>
+</Tabs>
+
+## Create a New Store
+
+```bash
+# Default: pnpm workspace pinned to v0.1.0-beta.1
+zay new my-store
+
+# Use npm workspaces or pin a specific release tag / commit SHA
+zay new my-store --package-manager npm --ref v0.1.0-beta.1
+```
+
+When you run `zay new <name>`, the CLI:
+
+1. Downloads a versioned GitHub archive from `Mingala-IT/zayjs` (defaults to `--ref v0.1.0-beta.1`, never tracks unpinned `main`).
+2. Extracts the project into `<name>` and generates `zay.config.ts` and `.env.example`.
+3. Configures `pnpm` (default) or `npm` workspaces without generating duplicate lockfiles.
+4. Installs dependencies and prints your next steps (`zay db migrate`, `zay dev`).
+
+## Command Reference
+
+### Project Commands
+
+| Command | Purpose |
+| --- | --- |
+| `zay new <name>` | Create a new standalone ZayJS store from a pinned GitHub release |
+| `zay dev` | Start the local ZayJS development server |
+| `zay build` | Build workspace packages and applications |
+| `zay start` | Start the compiled production server |
+| `zay doctor` | Verify Node.js, package manager, `zay.config.ts`, and `DATABASE_URL` |
+| `zay info` | Print CLI version, runtime environment, and project diagnostics |
+
+### Module Commands
+
+| Command | Purpose |
+| --- | --- |
+| `zay module create <name> --private` | Scaffold a project-local module in `src/modules/<slug>` and register it in `zay.config.ts` |
+| `zay module create <name> --public` | Scaffold a shareable package module in `modules/<slug>` with `package.json` exports and `tsup` config |
+| `zay module list` | List registered and local modules in the current project |
+| `zay module inspect <name>` | Inspect a module's manifest, version compatibility, and generated files |
+| `zay module validate [name]` | Validate module contracts, manifest fields, and `@zay/module-sdk` boundaries |
+
+### Database Commands
+
+| Command | Purpose |
+| --- | --- |
+| `zay db migrate` | Run pending Drizzle PostgreSQL migrations explicitly |
+| `zay db status` | Show `DATABASE_URL` configuration and migration files |
+| `zay db seed` | Run the project database seed script |
+
+<Callout type="info" title="Explicit migrations only">
+  ZayJS never auto-executes database migrations during server startup. Always run `zay db migrate` before starting the server after schema changes.
+</Callout>
+
+### Code Generators
+
+Generate functional boilerplate inside an existing module:
+
+```bash
+zay generate service loyalty
+zay generate workflow create-order
+zay generate subscriber order-created
+zay generate api loyalty
+zay generate admin-page loyalty
+```
+
+## End-to-End Workflow
+
+```bash
+npm install -g github:Mingala-IT/zayjs-cli
+zay new my-store
+cd my-store
+zay module create loyalty --private
+zay module validate
+zay db migrate
+zay dev
+```

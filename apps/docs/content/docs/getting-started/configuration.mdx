@@ -13,7 +13,7 @@ Configuration loads through `@zay/config` (`loadEnv()`) and merges with root `za
 | `PORT` | `9000` | No | HTTP port for `@zay/server` |
 | `ADMIN_PORT` | `5173` | No | Dev port for `@zay/admin` |
 | `STOREFRONT_PORT` | `3000` | No | Dev port for `@zay/storefront` |
-| `DATABASE_URL` | `localhost:5432/zay_dev` | Yes | PostgreSQL 18 connection string |
+| `DATABASE_URL` | `localhost:5432/zay_dev` | Yes | PostgreSQL 15+ connection string |
 | `REDIS_URL` | *(optional)* | No | Redis URL when using `@zay/queue-bullmq` |
 | `WORKER_MODE` | `all` | No | Replica mode (`all`, `web`, or `worker`) |
 | `STORAGE_DIR` | `./uploads` | No | Directory for built-in disk storage |
@@ -66,6 +66,10 @@ export default defineConfig({
           },
         ]
       : []),
+  ],
+  modules: [
+    // Register private or public custom business modules:
+    // { resolve: "./src/modules/loyalty", options: { pointsPerUnit: 10 } },
   ],
 });
 ```

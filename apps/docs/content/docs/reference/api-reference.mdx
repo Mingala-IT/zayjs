@@ -20,9 +20,11 @@ All errors return a consistent JSON shape with a request ID:
 
 ```json
 {
-  "error": "INVALID_ARGUMENT",
-  "message": "Cart is empty",
-  "requestId": "req_01J..."
+  "error": {
+    "code": "INVALID_ARGUMENT",
+    "message": "Cart is empty",
+    "request_id": "req_01J..."
+  }
 }
 ```
 
@@ -143,6 +145,11 @@ All resources below support standard `GET`, `POST`, `PATCH`, and `DELETE` operat
 | `GET` | `/admin/queues/webhooks/failed` | Inspect failed webhook jobs (DLQ) |
 | `POST` | `/admin/queues/webhooks/failed/:jobId/retry` | Retry a failed webhook job |
 | `DELETE` | `/admin/queues/webhooks/failed/:jobId` | Remove a failed webhook job |
+
+### Workflows, Exchanges & Claims
+
+| Method | Endpoint | Purpose |
+|---|---|---|
 | `GET` | `/admin/workflows/executions` | List workflow runs and statuses |
 | `GET` | `/admin/workflows/executions/:id` | Get workflow run and per-step checkpoints |
 | `POST` | `/admin/workflows/executions/:id/compensate` | Roll back a stuck workflow execution |

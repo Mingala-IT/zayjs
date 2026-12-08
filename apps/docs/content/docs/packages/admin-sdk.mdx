@@ -9,14 +9,14 @@ description: "Register custom Admin Console routes, sidebar navigation entries, 
 import { defineAdminExtension } from "@zay/admin-sdk";
 
 export const adminExtension = defineAdminExtension({
-  pluginName: "loyalty-plugin",
+  pluginName: "@acme/order-sms",
   widgets: [
     {
-      id: "loyalty-widget",
+      id: "order-sms.status",
       zone: "order.details.after",
       order: 50,
       requiredPermission: "orders:read",
-      component: () => <div>Loyalty Points</div>,
+      component: () => <div>SMS Delivery Status</div>,
     },
   ],
 });

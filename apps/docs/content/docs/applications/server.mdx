@@ -26,18 +26,14 @@ description: "Run and configure the Hono HTTP server entrypoint (@zay/server) th
 ## Local Development
 
 ```bash
-pnpm db:migrate
-pnpm db:seed
-pnpm --filter @zay/server dev
+# With ZayJS CLI (or: pnpm db:migrate && pnpm db:seed && pnpm dev:server)
+zay db migrate
+zay db seed
+zay dev
 ```
 
 ### Environment Variables
 
-- `DATABASE_URL` *(required)* — PostgreSQL connection string used by `@zay/db` for all commerce schemas, outbox tables, and module migrations.
-- `AUTH_SECRET` *(required in production)* — Cryptographic signing secret (`>= 16` characters in production) used by Better Auth for session cookies and tokens.
-- `AUTH_URL` *(default `http://localhost:9000`)* — Public base URL of `@zay/server` used to construct auth callback and password-reset links.
-- `PORT` *(default `9000`)* — HTTP port where `@hono/node-server` listens for Storefront, Admin, and Auth traffic.
-- `REDIS_URL` *(optional)* — Redis connection string that enables `@zay/queue-bullmq` for distributed webhook queues, cron jobs, and rate limiting.
-- `WORKER_MODE` *(`all | web | worker`, default `all`)* — Controls whether this process serves HTTP routes, runs background BullMQ workers, or both.
-- `STORAGE_DIR` *(default `./uploads`)* — Local filesystem directory used by `LocalDiskStorageProvider` when serving and saving uploaded media.
-- `CORS_ORIGINS` / `ALLOW_LAN_ORIGINS` — Comma-separated allowed browser origins and non-production LAN IP toggle evaluated by `@zay/config`.
+Required in production: `DATABASE_URL`, `AUTH_SECRET` (`>= 16` chars), `AUTH_URL`, and `CORS_ORIGINS`. Optional: `PORT` (`9000`), `REDIS_URL`, `WORKER_MODE` (`all | web | worker`), `STORAGE_DIR` (`./uploads`), and `ALLOW_LAN_ORIGINS`.
+
+See [Configuration](/docs/getting-started/configuration) for the full environment variable reference and `zay.config.ts` schema.

@@ -31,19 +31,3 @@ description: "Resolve common ZayJS setup and runtime issues involving Redis Bull
     Vite caches workspace dependencies in `apps/admin/node_modules/.vite`. After rebuilding `@zay/ui` or `@zay/js-sdk`, restart `pnpm dev:admin`.
   </Accordion>
 </Accordions>
-
-## Redis Errors
-
-If `@zay/queue-bullmq` fails on boot, confirm `REDIS_URL` is running and set `maxmemory-policy noeviction`.
-
-## Weak Secrets
-
-In production, `@zay/config` requires `AUTH_SECRET` to be at least 16 characters long.
-
-## Mobile CORS
-
-For Wi-Fi testing, enable `ALLOW_LAN_ORIGINS=true` and use Bearer auth in React Native.
-
-## Stale Bundles
-
-Restart `pnpm dev:admin` after rebuilding `@zay/ui`, `@zay/admin-sdk`, or `@zay/js-sdk`.

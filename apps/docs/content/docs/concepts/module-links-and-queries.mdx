@@ -11,12 +11,10 @@ In ZayJS, commerce modules never import each other's Drizzle tables or execute c
 
 ```ts
 import { defineLink } from "@zay/db";
-import { products } from "../schemas/product.js";
-import { salesChannels } from "../schemas/sales-channel.js";
 
 export const productSalesChannelLink = defineLink(
-  { module: "product", table: products, field: "id" },
-  { module: "sales_channel", table: salesChannels, field: "id" },
+  { module: "product", entity: "product" },
+  { module: "sales_channel", entity: "sales_channel" },
 );
 ```
 

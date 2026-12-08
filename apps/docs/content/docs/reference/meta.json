@@ -1,5 +1,5 @@
 {
   "title": "Reference",
-  "description": "Consult the HTTP API reference for Storefront (/store/*), Admin (/admin/*), Auth, and OpenAPI 3.1 (/openapi.json) routes and headers, along with practical troubleshooting steps for Redis BullMQ connections, secrets, CORS origins, and workspace builds.",
-  "pages": ["api-reference", "troubleshooting"]
+  "description": "Consult the official ZayJS CLI command reference, HTTP API reference for Storefront (/store/*), Admin (/admin/*), Auth, and OpenAPI 3.1 (/openapi.json) routes, along with practical troubleshooting steps for Redis BullMQ, secrets, CORS origins, and workspace builds.",
+  "pages": ["cli", "api-reference", "troubleshooting"]
 }

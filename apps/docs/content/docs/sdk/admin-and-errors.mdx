@@ -81,7 +81,7 @@ if (jobs[0]) {
 
 ## Custom Routes
 
-When you install a third-party plugin that mounts custom endpoints (for example `/store/reviews` or `/admin/printing/...`), use `zay.client` directly — it automatically inherits your auth strategy, `publishableKey`, `Idempotency-Key`, and `ZayApiError` parsing:
+When you add a custom business module or plugin that mounts custom endpoints (for example `/store/reviews` or `/admin/printing/...`), use `zay.client` directly — it automatically inherits your auth strategy, `publishableKey`, `Idempotency-Key`, and `ZayApiError` parsing:
 
 ```ts
 const reviews = await zay.client.get<{ items: ReviewDTO[] }>(

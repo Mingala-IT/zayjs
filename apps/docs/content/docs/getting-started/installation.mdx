@@ -1,47 +1,60 @@
 ---
 title: Installation
-description: "Clone the ZayJS pnpm monorepo, verify Node.js 22+ and PostgreSQL 18 prerequisites, configure environment variables, apply Drizzle schema migrations, seed initial sample store data, and start Zay Server, Admin Console, and Storefront locally for development."
+description: "Create a standalone ZayJS store with the GitHub-installable ZayJS CLI or clone the pnpm monorepo, verify Node.js 22+ and PostgreSQL 15+ prerequisites, configure environment variables, apply Drizzle migrations, seed sample data, and start local apps."
 ---
 
-Follow these steps to run the API server, Admin Console, and Storefront locally.
+Follow these steps to create a ZayJS project and run the API server, Admin Console, and Storefront locally.
 
 ## Prerequisites
 
-- **Node.js `22+` & pnpm `8+`** — Required to run the TypeScript toolchain, workspace scripts, and Hono server runtime across all monorepo packages.
-- **PostgreSQL `18`** — Stores all commerce tables, Drizzle migration state, transactional outbox events, and single-node cron jobs locally or inside Docker.
-- **Redis `7` *(Optional)*** — Only needed when enabling `@zay/queue-bullmq` for multi-replica webhook queues, dead-letter replay, repeatable cron coordination, and shared rate limiting.
+- **Node.js `22+` & pnpm `8+`** — Required for the TypeScript toolchain, workspace scripts, and Hono server.
+- **PostgreSQL `15+`** — Stores commerce tables, Drizzle migrations, outbox events, and single-node cron jobs (CI tests on PostgreSQL 16).
+- **Redis `7` *(Optional)*** — Only needed when enabling `@zay/queue-bullmq` for multi-replica queues and shared rate limiting.
 
 <Steps>
 
 <Step>
-### Create Database
+### Create Project
 
-Create an empty PostgreSQL database:
+Scaffold a standalone store directly from GitHub with the official **ZayJS CLI** (no npm publish required), or clone the monorepo:
 
-```bash
-createdb zay_dev
-```
-</Step>
-
-<Step>
-### Install & Configure
-
-<Tabs items={["pnpm", "npm"]}>
-  <Tab value="pnpm">
+<Tabs items={["ZayJS CLI (npx)", "ZayJS CLI (global)", "Clone Monorepo"]}>
+  <Tab value="ZayJS CLI (npx)">
     ```bash
-    pnpm install
-    cp .env.example .env
+    npx github:Mingala-IT/zayjs-cli new my-store
+    cd my-store
     ```
   </Tab>
-  <Tab value="npm">
+  <Tab value="ZayJS CLI (global)">
     ```bash
-    npm install
-    cp .env.example .env
+    npm install -g github:Mingala-IT/zayjs-cli
+    zay new my-store
+    cd my-store
+    ```
+  </Tab>
+  <Tab value="Clone Monorepo">
+    ```bash
+    git clone https://github.com/Mingala-IT/zayjs.git
+    cd zayjs
+    pnpm install && pnpm build
     ```
   </Tab>
 </Tabs>
 
-Set `DATABASE_URL` in `.env`:
+Pass `--package-manager npm` for npm workspaces or `--ref <tag>` to pin a release. See the [ZayJS CLI Reference](/docs/reference/cli) for all commands.
+</Step>
+
+<Step>
+### Create Database & Configure Environment
+
+Create an empty PostgreSQL database and copy the example environment file:
+
+```bash
+createdb zay_dev
+cp .env.example .env
+```
+
+Set `DATABASE_URL`, `AUTH_URL`, and `AUTH_SECRET` in `.env`:
 
 ```bash
 DATABASE_URL=postgres://postgres:password@localhost:5432/zay_dev
@@ -53,10 +66,20 @@ AUTH_SECRET=change-me-to-a-strong-secret-in-production
 <Step>
 ### Migrate & Seed
 
-```bash
-pnpm db:migrate
-pnpm db:seed
-```
+<Tabs items={["ZayJS CLI", "pnpm"]}>
+  <Tab value="ZayJS CLI">
+    ```bash
+    zay db migrate
+    zay db seed
+    ```
+  </Tab>
+  <Tab value="pnpm">
+    ```bash
+    pnpm db:migrate
+    pnpm db:seed
+    ```
+  </Tab>
+</Tabs>
 
 This creates all core commerce and auth tables and seeds sample regions, currencies, shipping options, and products.
 </Step>
@@ -64,8 +87,10 @@ This creates all core commerce and auth tables and seeds sample regions, currenc
 <Step>
 ### Start Apps
 
+Run each app in a separate terminal:
+
 ```bash
-pnpm dev:server      # Hono API at http://localhost:9000
+zay dev              # Hono API at http://localhost:9000 (or: pnpm dev:server)
 pnpm dev:admin       # Admin Console at http://localhost:5173
 pnpm dev:storefront  # Next.js Storefront at http://localhost:3000
 pnpm dev:docs        # Documentation at http://localhost:3001

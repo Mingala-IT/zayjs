@@ -69,10 +69,4 @@ description: "Configure the implemented @zay/queue-bullmq official plugin with R
 
 ## Worker Pod Modes
 
-Set `WORKER_MODE` per container to scale HTTP traffic and background workers separately. Ensure Redis uses `maxmemory-policy noeviction`.
-
-| `WORKER_MODE` | HTTP API | BullMQ Workers | Best For |
-|---|---|---|---|
-| `all` | Running | Running | Local dev and single-tier apps |
-| `web` | Running | Enqueue only | Auto-scaling HTTP replicas |
-| `worker` | Health only | Running | Dedicated background worker pods |
+Set `WORKER_MODE` (`all`, `web`, or `worker`) per container to scale HTTP traffic and BullMQ workers independently, and configure Redis with `maxmemory-policy noeviction`. See [Scale & Queues](/docs/concepts/scale-and-queues) for the full mode breakdown.
