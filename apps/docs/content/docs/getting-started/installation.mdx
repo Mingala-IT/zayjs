@@ -18,21 +18,21 @@ Follow these steps to create a ZayJS project and run the API server, Admin Conso
 
 Scaffold a standalone store directly from GitHub with the official **ZayJS CLI** (no npm publish required), or clone the monorepo:
 
-<Tabs items={["ZayJS CLI (npx)", "ZayJS CLI (global)", "Clone Monorepo"]}>
-  <Tab value="ZayJS CLI (npx)">
+<Tabs items={["CLI (npx)", "CLI (global)", "Clone"]}>
+  <Tab value="CLI (npx)">
     ```bash
     npx github:Mingala-IT/zayjs-cli new my-store
     cd my-store
     ```
   </Tab>
-  <Tab value="ZayJS CLI (global)">
+  <Tab value="CLI (global)">
     ```bash
     npm install -g github:Mingala-IT/zayjs-cli
     zay new my-store
     cd my-store
     ```
   </Tab>
-  <Tab value="Clone Monorepo">
+  <Tab value="Clone">
     ```bash
     git clone https://github.com/Mingala-IT/zayjs.git
     cd zayjs
@@ -45,7 +45,7 @@ Pass `--package-manager npm` for npm workspaces or `--ref <tag>` to pin a releas
 </Step>
 
 <Step>
-### Create Database & Configure Environment
+### Configure Database
 
 Create an empty PostgreSQL database and copy the example environment file:
 
@@ -64,10 +64,10 @@ AUTH_SECRET=change-me-to-a-strong-secret-in-production
 </Step>
 
 <Step>
-### Migrate & Seed
+### Migrate and Seed
 
-<Tabs items={["ZayJS CLI", "pnpm"]}>
-  <Tab value="ZayJS CLI">
+<Tabs items={["CLI", "pnpm"]}>
+  <Tab value="CLI">
     ```bash
     zay db migrate
     zay db seed

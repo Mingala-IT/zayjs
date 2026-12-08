@@ -39,8 +39,8 @@ export default defineConfig({
 
 Plugins can extend core infrastructure, run multiple notification channels side by side, pass public keys to storefronts, and inject UI into Admin without modifying app code:
 
-<Tabs items={["Runtime Adapters", "Multi-Channel Notify", "Public Store Config", "Admin UI Widgets"]}>
-  <Tab value="Runtime Adapters">
+<Tabs items={["Runtime", "Notify", "Store Config", "Admin UI"]}>
+  <Tab value="Runtime">
     **What it does**: Replaces core's built-in single-node queue, cron timer, cache, or rate limiter with distributed engines like Redis and BullMQ (`@zay/queue-bullmq`).
 
     ```ts
@@ -54,7 +54,7 @@ Plugins can extend core infrastructure, run multiple notification channels side 
     }
     ```
   </Tab>
-  <Tab value="Multi-Channel Notify">
+  <Tab value="Notify">
     **What it does**: Tag each provider with `channels` (`"email"`, `"sms"`, or `"push"`) so separate Resend, SMSPoh, and FCM plugins run together instead of overwriting each other.
 
     Async order alerts, staff invites, and password resets route through your registered email, SMS, or push notification plugins:
@@ -69,7 +69,7 @@ Plugins can extend core infrastructure, run multiple notification channels side 
     });
     ```
   </Tab>
-  <Tab value="Public Store Config">
+  <Tab value="Store Config">
     **What it does**: Exposes safe client keys (like analytics IDs or payment publishable keys) on `GET /store/store` (`store.pluginConfig`) so Next.js and React Native apps read them automatically.
 
     ```ts
@@ -80,7 +80,7 @@ Plugins can extend core infrastructure, run multiple notification channels side 
     }
     ```
   </Tab>
-  <Tab value="Admin UI Widgets">
+  <Tab value="Admin UI">
     **What it does**: Expose `"./admin"` in your plugin's `package.json`. Admin auto-discovers your extension at build time and mounts widgets into `<PluginSlot />` zones or sidebar pages.
 
     ```tsx

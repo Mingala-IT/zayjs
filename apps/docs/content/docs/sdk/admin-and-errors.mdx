@@ -49,22 +49,22 @@ if (jobs[0]) {
 
 ## Workflows & Orders
 
-<Tabs items={["Workflow Checkpoints", "Warehouse Priority", "Exchanges & Claims"]}>
-  <Tab value="Workflow Checkpoints">
+<Tabs items={["Workflows", "Warehouses", "Exchanges"]}>
+  <Tab value="Workflows">
     ```ts
     const { executions } = await zay.admin.workflows.listExecutions({ status: "failed" });
     const { execution } = await zay.admin.workflows.retrieveExecution(executions[0]!.id);
     await zay.admin.workflows.compensateExecution(execution.id);
     ```
   </Tab>
-  <Tab value="Warehouse Priority">
+  <Tab value="Warehouses">
     ```ts
     await zay.admin.inventory.updateLocationSalesChannels(locationId, {
       add: [{ salesChannelId: webChannelId, priority: 1 }],
     });
     ```
   </Tab>
-  <Tab value="Exchanges & Claims">
+  <Tab value="Exchanges">
     ```ts
     await zay.admin.orders.createExchange(orderId, {
       returnItems: [{ orderItemId, quantity: 1 }],

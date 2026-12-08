@@ -7,8 +7,8 @@ description: "Configure @zay/js-sdk across Next.js web browsers with HTTP-only c
 
 ## Auth Modes
 
-<Tabs items={["Web (Cookies)", "Mobile (Bearer)", "Server (API Key)"]}>
-  <Tab value="Web (Cookies)">
+<Tabs items={["Web", "Mobile", "Server"]}>
+  <Tab value="Web">
     ```ts
     import { createZaySDK } from "@zay/js-sdk";
 
@@ -19,7 +19,7 @@ description: "Configure @zay/js-sdk across Next.js web browsers with HTTP-only c
     });
     ```
   </Tab>
-  <Tab value="Mobile (Bearer)">
+  <Tab value="Mobile">
     ```ts
     import * as SecureStore from "expo-secure-store";
     import { createZaySDK } from "@zay/js-sdk";
@@ -40,7 +40,7 @@ description: "Configure @zay/js-sdk across Next.js web browsers with HTTP-only c
     });
     ```
   </Tab>
-  <Tab value="Server (API Key)">
+  <Tab value="Server">
     ```ts
     import { createZaySDK } from "@zay/js-sdk";
 
