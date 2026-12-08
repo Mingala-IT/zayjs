@@ -20,7 +20,7 @@ Configuration loads through `@zay/config` (`loadEnv()`) and merges with root `za
 | `AUTH_URL` | `http://localhost:9000` | Yes | Public server URL for auth callbacks |
 | `AUTH_SECRET` | dev fallback | Yes | Signing secret (`>= 16` chars in prod) |
 | `CORS_ORIGINS` | `localhost:5173,3000` | Yes | Allowed browser origins (comma-separated) |
-| `ALLOW_LAN_ORIGINS` | `true` (dev) | No | Allow local LAN IPs (`192.168.*`, `.local`) |
+| `ALLOW_LAN_ORIGINS` | `true` (dev) / `false` (prod) | No | Allow local LAN IPs (`192.168.*`, `.local`) |
 | `VITE_ZAY_SERVER_URL` | auto | No | API URL override for `@zay/admin` |
 | `NEXT_PUBLIC_ZAY_SERVER_URL` | auto | No | API URL override for `@zay/storefront` |
 

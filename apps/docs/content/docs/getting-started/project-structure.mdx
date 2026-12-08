@@ -7,31 +7,57 @@ ZayJS is organized as a **pnpm workspace** monorepo so core commerce logic, pers
 
 ## Workspace Layout
 
-```text
-zayjs-framework/
-├── apps/
-│   ├── server/         # @zay/server — Hono HTTP API runtime
-│   ├── admin/          # @zay/admin — Vite + React 19 merchant console
-│   ├── storefront/     # @zay/storefront — Next.js 15 customer storefront
-│   └── docs/           # @zay/docs — Fumadocs documentation site
-├── packages/
-│   ├── config/         # @zay/config — Env loading, ports, CORS, origin helpers
-│   ├── utils/          # @zay/utils — Currency, handle, order, and SemVer helpers
-│   ├── types/          # @zay/types — DTOs, provider contracts, plugin & module types
-│   ├── module-sdk/     # @zay/module-sdk — SDK for custom business modules (defineModule)
-│   ├── db/             # @zay/db — Drizzle schemas, migrations, repositories, RemoteQuery
-│   ├── core/           # @zay/core — Commerce kernel, services, Saga workflows, RBAC
-│   ├── js-sdk/         # @zay/js-sdk — Typed HTTP client for web, mobile, and server
-│   ├── admin-sdk/      # @zay/admin-sdk — Admin widget/route extension & RBAC helpers
-│   ├── ui/             # @zay/ui — Base UI + Tailwind v4 component system (ZayUI)
-│   ├── create-module/  # create-zay-module — Custom business module scaffolding CLI
-│   └── create-plugin/  # create-zay-plugin — Infrastructure plugin scaffolding CLI
-├── plugins/
-│   └── queue-bullmq/   # @zay/queue-bullmq — Redis + BullMQ horizontal scale plugin
-├── zay.config.ts       # Root plugin and runtime configuration
-├── AGENTS.md           # Engineering and testing constitution
-└── package.json        # Workspace scripts and packageManager (pnpm@8.15.9)
-```
+<Files>
+  <Folder name="zayjs-framework" defaultOpen>
+    <Folder name="apps" defaultOpen>
+      <Folder name="server" />
+      <Folder name="admin" />
+      <Folder name="storefront" />
+      <Folder name="docs" />
+    </Folder>
+    <Folder name="packages" defaultOpen>
+      <Folder name="config" />
+      <Folder name="utils" />
+      <Folder name="types" />
+      <Folder name="module-sdk" />
+      <Folder name="db" />
+      <Folder name="core" />
+      <Folder name="js-sdk" />
+      <Folder name="admin-sdk" />
+      <Folder name="ui" />
+      <Folder name="create-module" />
+      <Folder name="create-plugin" />
+    </Folder>
+    <Folder name="plugins" defaultOpen>
+      <Folder name="queue-bullmq" />
+    </Folder>
+    <File name="zay.config.ts" />
+    <File name="AGENTS.md" />
+    <File name="CODING_STANDARDS.md" />
+    <File name="package.json" />
+  </Folder>
+</Files>
+
+## Directory Reference
+
+| Path | Package | Responsibility |
+|---|---|---|
+| `apps/server` | `@zay/server` | Hono HTTP API runtime and static `/uploads` serving |
+| `apps/admin` | `@zay/admin` | Vite + React 19 merchant operations console |
+| `apps/storefront` | `@zay/storefront` | Next.js 15 customer storefront |
+| `apps/docs` | `@zay/docs` | Fumadocs developer documentation site |
+| `packages/config` | `@zay/config` | Environment loading, ports, CORS, and origin helpers |
+| `packages/utils` | `@zay/utils` | Currency, handle, order, locale, error, and SemVer helpers |
+| `packages/types` | `@zay/types` | DTOs, provider contracts, plugin & module types |
+| `packages/module-sdk` | `@zay/module-sdk` | Custom business module SDK (`defineModule`, `respond`) |
+| `packages/db` | `@zay/db` | Drizzle schemas, migrations, repositories, `RemoteQuery` |
+| `packages/core` | `@zay/core` | Commerce kernel, domain services, Saga workflows, RBAC |
+| `packages/js-sdk` | `@zay/js-sdk` | Typed HTTP client for web, mobile, and server |
+| `packages/admin-sdk` | `@zay/admin-sdk` | Admin widget/route extension & RBAC helpers |
+| `packages/ui` | `@zay/ui` | Base UI + Tailwind v4 component system (`ZayUI`) |
+| `packages/create-module` | `create-zay-module` | Custom business module scaffolding CLI |
+| `packages/create-plugin` | `create-zay-plugin` | Infrastructure plugin scaffolding CLI |
+| `plugins/queue-bullmq` | `@zay/queue-bullmq` | Redis + BullMQ horizontal scale plugin |
 
 ## Dependency Direction
 

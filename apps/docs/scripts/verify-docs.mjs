@@ -8,7 +8,7 @@ const repoRoot = path.resolve(docsRoot, "../..");
 const contentRoot = path.join(docsRoot, "content", "docs");
 const srcRoot = path.join(docsRoot, "src");
 
-const PLANNED_PACKAGES = new Set(["@zay/storage-s3", "@zay/notify-email"]);
+const PLANNED_PACKAGES = new Set();
 const errors = [];
 
 function walk(dir, extFilter) {

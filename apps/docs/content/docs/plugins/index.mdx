@@ -3,7 +3,7 @@ title: Plugin System
 description: "Extend ZayJS infrastructure—such as BullMQ Redis queues (@zay/queue-bullmq) and custom storage, payment, notification, search, tax, or fulfillment provider adapters—via ZayPlugin packages configured in zay.config.ts without modifying core framework code."
 ---
 
-Plugins hook into ZayJS purely through `zay.config.ts`—never edit `@zay/core`, `@zay/admin`, or `@zay/storefront`. Today, **`@zay/queue-bullmq`** is the implemented official plugin in `plugins/`, while `@zay/storage-s3` and `@zay/notify-email` are **planned**.
+Plugins hook into ZayJS purely through `zay.config.ts`—never edit `@zay/core`, `@zay/admin`, or `@zay/storefront`. Today, **`@zay/queue-bullmq`** is the implemented official plugin in `plugins/`, and you can register custom provider plugins using `definePlugin`.
 
 ## Config Setup
 
@@ -28,9 +28,9 @@ export default defineConfig({
 
 | Kind | Interface | Fallback | Examples |
 |---|---|---|---|
-| `storage` | `StorageProvider` | `local-disk` | `@zay/storage-s3` *(planned)*, custom S3/R2/MinIO adapter |
+| `storage` | `StorageProvider` | `local-disk` | Custom S3, Cloudflare R2, or MinIO adapter |
 | `payment` | `PaymentProvider` | `manual` | Custom Stripe, KBZPay, WavePay, 2C2P adapter |
-| `notification` | `NotificationProvider` | `console` | `@zay/notify-email` *(planned)*, custom Resend/SendGrid/SMTP adapter |
+| `notification` | `NotificationProvider` | `console` | Custom Resend, SendGrid, or SMTP adapter |
 | `search` | `SearchProvider` | `basic` | Custom Meilisearch, Algolia, Typesense adapter |
 | `fulfillment` | `FulfillmentProvider` | `flat-rate` | Custom Shippo, EasyPost, DHL, local courier adapter |
 | `tax` | `TaxProvider` | `flat-rate-tax` | Custom Avalara, TaxJar, Stripe Tax adapter |
@@ -57,7 +57,7 @@ Plugins can extend core infrastructure, run multiple notification channels side 
   <Tab value="Multi-Channel Notify">
     **What it does**: Tag each provider with `channels` (`"email"`, `"sms"`, or `"push"`) so separate Resend, SMSPoh, and FCM plugins run together instead of overwriting each other.
 
-    Async order alerts, staff invites, and password resets route through `@zay/notify-email` alongside custom SMS or push plugins:
+    Async order alerts, staff invites, and password resets route through your registered email, SMS, or push notification plugins:
 
     ```ts
     ctx.providers.register("notification", {
@@ -105,7 +105,7 @@ export default definePlugin({
   name: "@acme/loyalty",
   version: "1.0.0",
   compatibility: { core: ">=0.4.0 <1.0.0" },
-  dependencies: { "@zay/notify-email": "^0.1.0" },
+  dependencies: { "@zay/queue-bullmq": "^0.1.0" },
   capabilities: ["loyalty", "points"],
   setup(ctx) {},
 });
@@ -117,18 +117,13 @@ export default definePlugin({
 
 <Cards>
   <Card
-    title="BullMQ Plugin (Implemented)"
+    title="BullMQ Plugin"
     description="Replace single-node PostgreSQL queues with Redis 7 + BullMQ for distributed webhooks, DLQ replay, repeatable cron, and rate limits."
     href="/docs/plugins/queue-bullmq"
   />
   <Card
-    title="S3 Storage Plugin (Planned)"
-    description="Planned specification for uploading and serving product media on AWS S3, Cloudflare R2, MinIO, or DigitalOcean Spaces."
-    href="/docs/plugins/storage-s3"
-  />
-  <Card
-    title="Email Notifications (Planned)"
-    description="Planned specification for delivering transactional order, shipment, staff invite, and password reset emails via Resend, SendGrid, or SMTP."
-    href="/docs/plugins/notify-email"
+    title="Build a Plugin"
+    description="Create a custom infrastructure plugin using definePlugin and create-zay-plugin to swap storage, payment, email, or search providers."
+    href="/docs/plugins/build-a-plugin"
   />
 </Cards>

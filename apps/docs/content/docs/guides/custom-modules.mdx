@@ -6,7 +6,7 @@ description: "Build private project-specific or public reusable custom business 
 **ZayJS** separates platform infrastructure from business capabilities:
 
 - **Core Modules** (`Products`, `Orders`, `Customers`, `Inventory`) — Built-in commerce domains maintained by **ZayCore** inside `@zay/core` and `@zay/db` with strict schema isolation.
-- **Official Plugins** (`@zay/queue-bullmq`, plus planned `@zay/storage-s3` and `@zay/notify-email`) — Infrastructure integrations maintained by **ZayCore** using the `ZayPlugin` contract in `zay.config.ts`.
+- **Official Plugins** (`@zay/queue-bullmq`) — Infrastructure integrations maintained by **ZayCore** using the `ZayPlugin` contract in `zay.config.ts`.
 - **Custom Business Modules** (`Restaurant`, `Booking`, `Loyalty`, `Subscription`) — Domain-specific business features built by **ZayJS developers** using `@zay/module-sdk` and registered in `zay.config.ts`.
 
 Private and public modules share the **exact same runtime contract** (`defineModule`).

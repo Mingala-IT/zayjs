@@ -11,7 +11,7 @@ It ships with a Hono API backed by PostgreSQL + Drizzle ORM, a Vite + React 19 A
 
 - **Modular Database** — Core commerce schemas stay isolated inside `@zay/db` without cross-domain foreign keys, while custom business modules own their own `mod_<slug>_*` tables and auditable SQL migrations.
 - **Custom Business Modules** — Build domain features such as Restaurant, Booking, Loyalty, or Subscriptions using `@zay/module-sdk` and `create-zay-module` without altering core framework files.
-- **Official Infrastructure Plugins** — Swap distributed Redis queues (`@zay/queue-bullmq`) or custom storage/email providers (`ZayPlugin`) directly from `zay.config.ts` (`@zay/storage-s3` and `@zay/notify-email` are planned).
+- **Official Infrastructure Plugins** — Swap distributed Redis queues (`@zay/queue-bullmq`) or custom storage, payment, and notification providers (`ZayPlugin`) directly from `zay.config.ts`.
 - **Safe Checkouts** — Multi-step Saga workflows in `@zay/core` persist step checkpoints and automatically run compensating rollbacks in reverse order if payment, inventory, or fulfillment fails.
 - **Web & Mobile Ready** — Separate Better Auth instances isolate Admin and Customer sessions while supporting HTTP-only web cookies, mobile Bearer tokens, and server API keys.
 
@@ -35,7 +35,7 @@ It ships with a Hono API backed by PostgreSQL + Drizzle ORM, a Vite + React 19 A
   />
   <Card
     title="Plugins"
-    description="Enable official infrastructure plugins for S3 storage, BullMQ Redis queues, and email delivery without modifying core."
+    description="Enable @zay/queue-bullmq for Redis queues and build custom infrastructure plugins for storage, payments, or notifications without modifying core."
     href="/docs/plugins"
   />
 </Cards>
