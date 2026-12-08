@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { Link, useNavigate } from "react-router-dom";
 import { PermissionGate } from "@zay/admin-sdk";
+import { ADMIN_DEFAULTS } from "@zay/config/client";
 import type { DraftOrderDTO } from "@zay/types";
 import { formatOrderNumber } from "@zay/utils";
 import { Badge, Button, Drawer, Field, Input, PageHeader, Select, StatusBadge } from "@zay/ui";
@@ -33,7 +34,7 @@ export function DraftOrdersPage() {
       regionId: regions[0]?.id ?? "",
       email: "",
       itemTitle: "",
-      unitPrice: 2500,
+      unitPrice: 0,
       quantity: 1,
       shippingTotal: 0,
       note: "",
@@ -45,7 +46,7 @@ export function DraftOrdersPage() {
     await createMutation.mutateAsync({
       regionId: vals.regionId,
       email: vals.email,
-      currencyCode: region?.currencyCode ?? "usd",
+      currencyCode: region?.currencyCode ?? ADMIN_DEFAULTS.currencyCode,
       shippingTotal: vals.shippingTotal,
       note: vals.note || null,
       items: [

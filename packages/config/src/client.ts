@@ -8,6 +8,30 @@ export const PORTS = {
   storefront: 3000,
 } as const;
 
+/**
+ * Shared browser-safe framework fallback constants for Storefront applications.
+ * Runtime Admin Store Settings always take precedence when configured.
+ */
+export const STOREFRONT_DEFAULTS = {
+  storeName: "Zay Store",
+  storefrontTitle: "Zay Storefront",
+  currencyCode: "usd",
+  regionCookieName: "zay_region_id",
+  cartStorageKey: "zay_store_cart_id",
+  regionStorageKey: "zay_store_region_id",
+} as const;
+
+/**
+ * Shared browser-safe framework fallback constants for Admin Console applications.
+ * Runtime Admin Store Settings always take precedence when configured.
+ */
+export const ADMIN_DEFAULTS = {
+  brandName: "ZayJS",
+  storeName: STOREFRONT_DEFAULTS.storeName,
+  currencyCode: STOREFRONT_DEFAULTS.currencyCode,
+  checklistDismissedKey: "zay_admin_checklist_dismissed",
+} as const;
+
 interface BrowserLocationLike {
   protocol?: string;
   hostname?: string;

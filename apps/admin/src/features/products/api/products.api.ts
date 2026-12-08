@@ -1,3 +1,4 @@
+import { ADMIN_DEFAULTS } from "@zay/config/client";
 import type { PriceDTO, ProductStatus, ProductVariantDTO } from "@zay/types";
 import { adminSdk } from "@/shared/api/client";
 
@@ -22,7 +23,7 @@ export function extractVariantPrices(variant: ProductVariantDTO): PriceDTO[] {
 export const productsApi = {
   list(params: ProductsListParams = {}) {
     return adminSdk.admin.products.list({
-      currency_code: params.currencyCode ?? "usd",
+      currency_code: params.currencyCode ?? ADMIN_DEFAULTS.currencyCode,
       limit: params.limit ?? 15,
       offset: params.offset ?? 0,
       q: params.q,
@@ -32,7 +33,9 @@ export const productsApi = {
   },
 
   retrieve(id: string) {
-    return adminSdk.admin.products.retrieve(id, { query: { currency_code: "usd" } });
+    return adminSdk.admin.products.retrieve(id, {
+      query: { currency_code: ADMIN_DEFAULTS.currencyCode },
+    });
   },
 
   create(payload: {

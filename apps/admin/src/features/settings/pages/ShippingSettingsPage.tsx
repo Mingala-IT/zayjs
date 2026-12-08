@@ -3,6 +3,7 @@ import { Globe, MapPin, Plus, Trash2, Truck } from "lucide-react";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { PermissionGate } from "@zay/admin-sdk";
+import { ADMIN_DEFAULTS } from "@zay/config/client";
 import type { FulfillmentSetDTO, ServiceZoneDTO } from "@zay/types";
 import {
   Badge,
@@ -70,7 +71,11 @@ export function ShippingSettingsPage() {
 
   const optionForm = useForm<ShippingOptionFormValues>({
     resolver: zodResolver(shippingOptionFormSchema),
-    defaultValues: { name: "Standard Delivery", amount: 500, currencyCode: "usd" },
+    defaultValues: {
+      name: "Standard Delivery",
+      amount: 0,
+      currencyCode: ADMIN_DEFAULTS.currencyCode,
+    },
   });
 
   const profiles = profilesQuery.data?.shipping_profiles ?? [];
@@ -121,7 +126,11 @@ export function ShippingSettingsPage() {
       shippingProfileId: vals.shippingProfileId || null,
     });
     setOptionTarget(null);
-    optionForm.reset({ name: "Standard Delivery", amount: 500, currencyCode: "usd" });
+    optionForm.reset({
+      name: "Standard Delivery",
+      amount: 0,
+      currencyCode: ADMIN_DEFAULTS.currencyCode,
+    });
   }
 
   return (

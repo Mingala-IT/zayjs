@@ -116,7 +116,7 @@ export function InventoryPage() {
 
   const levelForm = useForm<StockLevelFormValues>({
     resolver: zodResolver(stockLevelFormSchema),
-    defaultValues: { locationId: "", stockedQuantity: 25, incomingQuantity: 0 },
+    defaultValues: { locationId: "", stockedQuantity: 0, incomingQuantity: 0 },
   });
 
   useEffect(() => {

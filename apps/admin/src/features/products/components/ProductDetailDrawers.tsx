@@ -146,11 +146,11 @@ export function AddVariantDrawer({
     formState: { errors },
   } = useForm<AddVariantFormValues>({
     resolver: zodResolver(addVariantFormSchema),
-    defaultValues: { title: "", sku: "", usdCents: 2900, mmkAmount: 45000 },
+    defaultValues: { title: "", sku: "", usdCents: 0, mmkAmount: 0 },
   });
 
   useEffect(() => {
-    if (open) reset({ title: "", sku: "", usdCents: 2900, mmkAmount: 45000 });
+    if (open) reset({ title: "", sku: "", usdCents: 0, mmkAmount: 0 });
   }, [open, reset]);
 
   async function onSubmit(values: AddVariantFormValues) {

@@ -3,6 +3,7 @@ import { Plus, Tag, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { PermissionGate } from "@zay/admin-sdk";
+import { ADMIN_DEFAULTS } from "@zay/config/client";
 import type { PromotionDTO } from "@zay/types";
 import { Badge, Button, Drawer, Field, Input, PageHeader, Select, StatusBadge } from "@zay/ui";
 import { DataTable, type DataTableColumn } from "@/shared/components/DataTable";
@@ -35,8 +36,8 @@ export function PromotionsPage() {
     defaultValues: {
       code: "",
       valueType: "percentage",
-      value: 15,
-      currencyCode: "usd",
+      value: 0,
+      currencyCode: ADMIN_DEFAULTS.currencyCode,
       status: "active",
       usageLimit: "",
     },
@@ -47,8 +48,8 @@ export function PromotionsPage() {
     form.reset({
       code: editing?.code ?? "",
       valueType: editing?.valueType ?? "percentage",
-      value: editing?.value ?? 15,
-      currencyCode: editing?.currencyCode ?? "usd",
+      value: editing?.value ?? 0,
+      currencyCode: editing?.currencyCode ?? ADMIN_DEFAULTS.currencyCode,
       status: editing?.status ?? "active",
       usageLimit: editing?.usageLimit ? String(editing.usageLimit) : "",
     });
@@ -74,7 +75,10 @@ export function PromotionsPage() {
         code: vals.code,
         valueType: vals.valueType,
         value: vals.value,
-        currencyCode: vals.valueType === "fixed" ? vals.currencyCode.toLowerCase() || "usd" : null,
+        currencyCode:
+          vals.valueType === "fixed"
+            ? vals.currencyCode.toLowerCase() || ADMIN_DEFAULTS.currencyCode
+            : null,
         status: vals.status,
         usageLimit: parsedLimit,
       },
@@ -105,7 +109,7 @@ export function PromotionsPage() {
         <Badge variant="accent">
           {p.valueType === "percentage"
             ? `${p.value}% OFF`
-            : `${formatMinorAmount(p.value, p.currencyCode ?? "usd")} OFF`}
+            : `${formatMinorAmount(p.value, p.currencyCode ?? ADMIN_DEFAULTS.currencyCode)} OFF`}
         </Badge>
       ),
     },

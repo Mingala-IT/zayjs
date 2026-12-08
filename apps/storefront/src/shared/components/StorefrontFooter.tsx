@@ -1,11 +1,10 @@
 "use client";
 
+import { STOREFRONT_DEFAULTS } from "@zay/config/client";
+import type { RegionDTO } from "@zay/types";
 import { Globe } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { RegionDTO } from "@zay/types";
-
-const REGION_COOKIE_NAME = "zay_region_id";
 
 export function StorefrontFooter({
   storeName,
@@ -19,7 +18,7 @@ export function StorefrontFooter({
   const router = useRouter();
 
   function handleRegionChange(nextRegionId: string) {
-    document.cookie = `${REGION_COOKIE_NAME}=${encodeURIComponent(nextRegionId)}; path=/; max-age=31536000; SameSite=Lax`;
+    document.cookie = `${STOREFRONT_DEFAULTS.regionCookieName}=${encodeURIComponent(nextRegionId)}; path=/; max-age=31536000; SameSite=Lax`;
     router.refresh();
   }
 

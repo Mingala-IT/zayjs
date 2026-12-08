@@ -1,7 +1,8 @@
+import { STOREFRONT_DEFAULTS } from "@zay/config/client";
 import { getStoreSdk } from "@/shared/api/client";
 
-export const CART_STORAGE_KEY = "zay_store_cart_id";
-export const REGION_STORAGE_KEY = "zay_store_region_id";
+export const CART_STORAGE_KEY = STOREFRONT_DEFAULTS.cartStorageKey;
+export const REGION_STORAGE_KEY = STOREFRONT_DEFAULTS.regionStorageKey;
 
 export const cartApi = {
   retrieve(cartId: string) {

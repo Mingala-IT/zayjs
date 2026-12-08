@@ -52,8 +52,8 @@ export function CreateProductDrawer({
       salesChannelIds: [],
       variantTitle: "Default / M",
       sku: "",
-      usdCents: 2900,
-      mmkAmount: 45000,
+      usdCents: 0,
+      mmkAmount: 0,
     },
   });
 

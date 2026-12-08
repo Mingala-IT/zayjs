@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { ADMIN_DEFAULTS } from "@zay/config/client";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -58,13 +59,13 @@ export function useOnboarding() {
   const channels = channelsQuery.data?.sales_channels ?? [];
 
   // Step 1 — Store Identity
-  const [storeName, setStoreName] = useState("Zay Store");
+  const [storeName, setStoreName] = useState<string>(ADMIN_DEFAULTS.storeName);
   const [defaultCurrency, setDefaultCurrency] = useState<string>(DEFAULT_CURRENCY_CODE);
   const [storeHydrated, setStoreHydrated] = useState(false);
 
   useEffect(() => {
     if (existingStore && !storeHydrated) {
-      setStoreName(existingStore.name || "Zay Store");
+      setStoreName(existingStore.name || ADMIN_DEFAULTS.storeName);
       setDefaultCurrency(existingStore.defaultCurrencyCode || DEFAULT_CURRENCY_CODE);
       setStoreHydrated(true);
     }

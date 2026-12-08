@@ -71,7 +71,7 @@ const PRODUCT_COLUMNS: DataTableColumn<ProductDTO>[] = [
     align: "right",
     render: (p) => (
       <span className="font-semibold text-slate-900">
-        {formatMinorAmount(p.variants[0]?.calculatedPrice?.calculatedAmount, "usd")}
+        {formatMinorAmount(p.variants[0]?.calculatedPrice?.calculatedAmount)}
       </span>
     ),
   },

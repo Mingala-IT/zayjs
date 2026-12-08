@@ -3,6 +3,7 @@ import { Blocks, Check, Copy, KeyRound, Link2, Plus, Shield, Trash2 } from "luci
 import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { PermissionGate } from "@zay/admin-sdk";
+import { ADMIN_DEFAULTS } from "@zay/config/client";
 import type { RoleDefinition } from "@zay/types";
 import {
   Badge,
@@ -541,7 +542,7 @@ export function PluginsSettingsPage() {
               <div className="flex justify-between">
                 <dt className="text-slate-500">Framework</dt>
                 <dd className="font-medium text-slate-900">
-                  {data.framework === "zay" ? "ZayJS" : data.framework}
+                  {data.framework === "zay" ? ADMIN_DEFAULTS.brandName : data.framework}
                 </dd>
               </div>
               <div className="flex justify-between">

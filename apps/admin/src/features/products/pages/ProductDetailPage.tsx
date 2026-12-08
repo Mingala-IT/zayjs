@@ -136,7 +136,7 @@ export function ProductDetailPage() {
                         ))
                       ) : (
                         <Badge variant="neutral">
-                          {formatMinorAmount(v.calculatedPrice?.calculatedAmount, "usd")}
+                          {formatMinorAmount(v.calculatedPrice?.calculatedAmount)}
                         </Badge>
                       )}
                       <Button

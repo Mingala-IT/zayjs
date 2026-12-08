@@ -1,10 +1,14 @@
+import { ADMIN_DEFAULTS } from "@zay/config/client";
 import {
   formatCurrencyAmount,
   formatDateTime as formatDateTimeUtil,
   getErrorMessage as getErrorMessageUtil,
 } from "@zay/utils";
 
-export function formatMinorAmount(amount: number | null | undefined, currencyCode = "usd"): string {
+export function formatMinorAmount(
+  amount: number | null | undefined,
+  currencyCode: string = ADMIN_DEFAULTS.currencyCode,
+): string {
   return formatCurrencyAmount(amount, currencyCode);
 }
 

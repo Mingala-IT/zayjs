@@ -1,3 +1,4 @@
+import { STOREFRONT_DEFAULTS } from "@zay/config/client";
 import type { PublicStoreConfigDTO, StoreShippingOptionDTO } from "@zay/js-sdk";
 import type { ProductCategoryDTO, ProductCollectionDTO, ProductDTO, RegionDTO } from "@zay/types";
 import { getStoreSdk, STORE_API_URL } from "@/shared/api/client";
@@ -62,7 +63,7 @@ export const catalogApi = {
   },
 
   async fetchProducts(
-    currencyCode = "usd",
+    currencyCode: string = STOREFRONT_DEFAULTS.currencyCode,
     baseUrl = STORE_API_URL,
   ): Promise<{ products: ProductDTO[]; offline: boolean }> {
     try {
@@ -78,7 +79,7 @@ export const catalogApi = {
 
   async fetchProduct(
     id: string,
-    currencyCode = "usd",
+    currencyCode: string = STOREFRONT_DEFAULTS.currencyCode,
     baseUrl = STORE_API_URL,
   ): Promise<ProductDTO | null> {
     try {

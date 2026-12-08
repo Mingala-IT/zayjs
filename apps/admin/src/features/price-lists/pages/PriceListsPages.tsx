@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { PermissionGate } from "@zay/admin-sdk";
+import { ADMIN_DEFAULTS } from "@zay/config/client";
 import type { PriceListDTO } from "@zay/types";
 import {
   Badge,
@@ -248,7 +249,7 @@ export function PriceListDetailPage() {
 
   const form = useForm<AddPriceOverrideFormValues>({
     resolver: zodResolver(addPriceOverrideFormSchema),
-    defaultValues: { priceSetId: "", currencyCode: "usd", amount: 1999 },
+    defaultValues: { priceSetId: "", currencyCode: ADMIN_DEFAULTS.currencyCode, amount: 0 },
   });
 
   useEffect(() => {
@@ -256,7 +257,7 @@ export function PriceListDetailPage() {
       setSelectedProductId("");
       setSelectedProductOption(null);
       setProductSearch("");
-      form.reset({ priceSetId: "", currencyCode: "usd", amount: 1999 });
+      form.reset({ priceSetId: "", currencyCode: ADMIN_DEFAULTS.currencyCode, amount: 0 });
     }
   }, [addPriceOpen, form]);
 

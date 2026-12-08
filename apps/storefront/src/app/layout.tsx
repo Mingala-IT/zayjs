@@ -1,3 +1,4 @@
+import { STOREFRONT_DEFAULTS } from "@zay/config/client";
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import type { ReactNode } from "react";
@@ -16,7 +17,7 @@ const plusJakarta = Plus_Jakarta_Sans({
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Zay Storefront",
+  title: STOREFRONT_DEFAULTS.storefrontTitle,
   description: "Minimalist online storefront",
 };
 

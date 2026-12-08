@@ -22,4 +22,4 @@ export {
   type EnvConfig,
 } from "./env.js";
 
-export { resolveClientApiUrl } from "./client.js";
+export { ADMIN_DEFAULTS, resolveClientApiUrl, STOREFRONT_DEFAULTS } from "./client.js";

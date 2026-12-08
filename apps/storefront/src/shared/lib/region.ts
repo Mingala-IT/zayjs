@@ -1,8 +1,9 @@
-import { cookies } from "next/headers";
+import { STOREFRONT_DEFAULTS } from "@zay/config/client";
 import type { RegionDTO } from "@zay/types";
+import { cookies } from "next/headers";
 import { catalogApi, type PublicStoreConfig } from "@/features/catalog/api/catalog.api";
 
-export const REGION_COOKIE_NAME = "zay_region_id";
+export const REGION_COOKIE_NAME = STOREFRONT_DEFAULTS.regionCookieName;
 
 export interface ResolvedStoreContext {
   storeName: string;
@@ -39,10 +40,13 @@ export async function resolveStoreContext(): Promise<ResolvedStoreContext> {
     regions[0] ??
     null;
 
-  const activeCurrency = activeRegion?.currencyCode?.toLowerCase() ?? adminDefaultCurrency ?? "usd";
+  const activeCurrency =
+    activeRegion?.currencyCode?.toLowerCase() ??
+    adminDefaultCurrency ??
+    STOREFRONT_DEFAULTS.currencyCode;
 
   return {
-    storeName: store?.name?.trim() || "Zay Store",
+    storeName: store?.name?.trim() || STOREFRONT_DEFAULTS.storeName,
     store,
     regions,
     activeRegion,
