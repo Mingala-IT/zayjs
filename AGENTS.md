@@ -497,9 +497,9 @@ After syncing docs, run `pnpm --filter @zay/docs typecheck` (which runs `verify-
 | [`docs/CODING_STANDARDS.md`](./docs/CODING_STANDARDS.md) | Code style, typing, imports, `respond.*`, and review checklist |
 | [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) | Package dependency boundaries, `/internal` exports, kernel lifecycle |
 | [`docs/MODULE_AUTHORING.md`](./docs/MODULE_AUTHORING.md) | Private/public module contracts, scaffolding, and `zay.config.ts` |
-| [`docs/CLI_AND_DISTRIBUTION.md`](./docs/CLI_AND_DISTRIBUTION.md) | `Mingala-IT/zayjs-cli` GitHub install and pinned-tag starter flow |
+| [`docs/CLI_AND_DISTRIBUTION.md`](./docs/CLI_AND_DISTRIBUTION.md) | `mingala-mm/zayjs-cli` GitHub install and pinned-tag starter flow |
 | [`docs/TESTING.md`](./docs/TESTING.md) | Verification gates, test suites, `createTestZayKernel`, isolation |
-| [`docs/RELEASING.md`](./docs/RELEASING.md) | SemVer alignment, tagging `Mingala-IT/zayjs`, CLI release checks |
+| [`docs/RELEASING.md`](./docs/RELEASING.md) | SemVer alignment, tagging `mingala-mm/zayjs`, CLI release checks |
 
 ---
 

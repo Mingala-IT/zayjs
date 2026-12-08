@@ -3,14 +3,14 @@ title: ZayJS CLI
 description: "Install and run the official ZayJS CLI directly from GitHub without npm publishing, scaffold standalone stores from pinned releases, manage private and public custom modules, execute Drizzle PostgreSQL migrations, and generate services, workflows, subscribers, and routes."
 ---
 
-The official **ZayJS CLI** (`zay`) lives in the lightweight [Mingala-IT/zayjs-cli](https://github.com/Mingala-IT/zayjs-cli) repository and runs directly from GitHub with zero runtime npm dependencies.
+The official **ZayJS CLI** (`zay`) lives in the lightweight [mingala-mm/zayjs-cli](https://github.com/mingala-mm/zayjs-cli) repository and runs directly from GitHub with zero runtime npm dependencies.
 
 ## Install from GitHub
 
 Requires **Node.js `22+`** and **pnpm `8+`**. No npm registry publish or account is required.
 
 ```bash
-pnpm add -g github:Mingala-IT/zayjs-cli
+pnpm add -g github:mingala-mm/zayjs-cli
 zay version
 ```
 
@@ -28,7 +28,7 @@ zay new my-store --ref v0.1.0-beta.1
 
 When you run `zay new <name>`, the CLI:
 
-1. Downloads a versioned GitHub archive from `Mingala-IT/zayjs` (defaults to `--ref v0.1.0-beta.1`, never tracks unpinned `main`).
+1. Downloads a versioned GitHub archive from `mingala-mm/zayjs` (defaults to `--ref v0.1.0-beta.1`, never tracks unpinned `main`).
 2. Extracts the project into `<name>` and generates `zay.config.ts` and `.env.example`.
 3. Configures `pnpm` (default) or `npm` workspaces without generating duplicate lockfiles.
 4. Installs dependencies and prints your next steps (`zay db migrate`, `zay dev`).
@@ -83,7 +83,7 @@ zay generate admin-page loyalty
 ## End-to-End Workflow
 
 ```bash
-pnpm add -g github:Mingala-IT/zayjs-cli
+pnpm add -g github:mingala-mm/zayjs-cli
 zay new my-store
 cd my-store
 zay module create loyalty --private

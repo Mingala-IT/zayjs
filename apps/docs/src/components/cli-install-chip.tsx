@@ -3,7 +3,7 @@
 import { Check, Copy, Terminal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-const INSTALL_COMMAND = "pnpm add -g github:Mingala-IT/zayjs-cli";
+const INSTALL_COMMAND = "pnpm add -g github:mingala-mm/zayjs-cli";
 
 export function CliInstallChip() {
   const [copied, setCopied] = useState(false);

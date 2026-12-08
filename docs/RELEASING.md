@@ -1,6 +1,6 @@
 # ZayJS Release Checklist
 
-Short checklist for releasing `Mingala-IT/zayjs` and `Mingala-IT/zayjs-cli`.
+Short checklist for releasing `mingala-mm/zayjs` and `mingala-mm/zayjs-cli`.
 
 ## Version Alignment
 
@@ -25,7 +25,7 @@ pnpm test:all
 
 ## Tagging Framework
 
-Push an annotated tag to `Mingala-IT/zayjs` so `zay new <name>` downloads a reproducible archive:
+Push an annotated tag to `mingala-mm/zayjs` so `zay new <name>` downloads a reproducible archive:
 
 ```bash
 git tag -a v0.1.0 -m "Release v0.1.0"
@@ -43,6 +43,6 @@ Never force-move an existing tag; bump the patch version (`v0.1.1`) for fixes.
 
 ```bash
 cd /tmp
-npx --yes github:Mingala-IT/zayjs-cli --version
-npx --yes github:Mingala-IT/zayjs-cli --help
+npx --yes github:mingala-mm/zayjs-cli --version
+npx --yes github:mingala-mm/zayjs-cli --help
 ```

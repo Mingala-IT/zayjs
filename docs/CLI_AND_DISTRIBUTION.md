@@ -1,11 +1,11 @@
 # ZayJS CLI Distribution
 
-How `Mingala-IT/zayjs-cli` runs from GitHub and scaffolds projects without publishing packages to npm.
+How `mingala-mm/zayjs-cli` runs from GitHub and scaffolds projects without publishing packages to npm.
 
 ## Repository Layout
 
-- `Mingala-IT/zayjs` — Framework monorepo (packages, plugins, apps, docs).
-- `Mingala-IT/zayjs-cli` — Lightweight CLI repo with zero runtime npm dependencies and prebuilt `dist/cli.js`.
+- `mingala-mm/zayjs` — Framework monorepo (packages, plugins, apps, docs).
+- `mingala-mm/zayjs-cli` — Lightweight CLI repo with zero runtime npm dependencies and prebuilt `dist/cli.js`.
 
 ## Installation
 
@@ -13,10 +13,10 @@ Requires Node.js `>=22.0.0`.
 
 ```bash
 # Run temporarily via npx
-npx github:Mingala-IT/zayjs-cli --help
+npx github:mingala-mm/zayjs-cli --help
 
 # Or install globally
-pnpm add -g github:Mingala-IT/zayjs-cli
+pnpm add -g github:mingala-mm/zayjs-cli
 zay --version
 ```
 
@@ -31,7 +31,7 @@ zay new my-store --package-manager npm --ref v0.1.0
 ```
 
 What `zay new` does:
-1. Downloads a versioned GitHub archive from `Mingala-IT/zayjs` (defaults to `--ref v0.1.0`, never tracks `main`).
+1. Downloads a versioned GitHub archive from `mingala-mm/zayjs` (defaults to `--ref v0.1.0`, never tracks `main`).
 2. Extracts the project and generates `zay.config.ts` and `.env.example`.
 3. Configures `pnpm` or `npm` workspaces cleanly without duplicate lockfiles.
 4. Installs dependencies and prints next steps.
