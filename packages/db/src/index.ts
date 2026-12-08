@@ -6,6 +6,7 @@ export * from "./links/core-links.js";
 export * from "./links/link-registry.js";
 export * from "./links/postgres-link-store.js";
 export * from "./links/remote-query.js";
+export * from "./links/drizzle-remote-query-adapter.js";
 export * from "./repositories/region.repository.js";
 export * from "./repositories/sales-channel.repository.js";
 export * from "./repositories/product.repository.js";

@@ -1,9 +1,12 @@
 import {
+  AmbiguousLinkError,
   createRemoteQuery,
   defineLink,
+  DuplicateLinkRegistrationError,
   getLinkTableName,
   LinkRegistry,
   PostgresLinkStore,
+  variantInventoryItemLink,
 } from "@zay/db";
 import { describe, expect, it } from "vitest";
 import { createTestDbClient } from "./helpers/test-db.js";
@@ -90,5 +93,51 @@ describe("defineLink + RemoteQueryEngine (Domain Isolation)", () => {
 
     const mobile = reverseGraph.find((c) => c.id === "sc_mobile");
     expect(mobile?.product).toEqual([]);
+  });
+
+  it("enforces module-aware table names, rejects duplicates, and disambiguates cross-module links", async () => {
+    const dbClient = await createTestDbClient();
+    const registry = new LinkRegistry(new PostgresLinkStore(dbClient.db));
+
+    const catalogItemLink = defineLink(
+      { module: "catalog", entity: "item" },
+      { module: "warehouse", entity: "bin" },
+    );
+    const restaurantItemLink = defineLink(
+      { module: "restaurant", entity: "item" },
+      { module: "warehouse", entity: "bin" },
+    );
+
+    expect(catalogItemLink.tableName).toBe("link_catalog_item_warehouse_bin");
+    expect(restaurantItemLink.tableName).toBe("link_restaurant_item_warehouse_bin");
+
+    registry.register(catalogItemLink);
+    expect(() => registry.register(catalogItemLink)).toThrow(DuplicateLinkRegistrationError);
+
+    registry.register(restaurantItemLink);
+    expect(() => registry.findLinkBetween("item", "bin")).toThrow(AmbiguousLinkError);
+
+    const found = registry.findLinkBetween("restaurant.item", "warehouse.bin");
+    expect(found?.link.tableName).toBe("link_restaurant_item_warehouse_bin");
+    expect(found?.direction).toBe("forward");
+  });
+
+  it("serializes concurrent single-relation (isList: false) writes to keep exactly one active link", async () => {
+    const dbClient = await createTestDbClient();
+    const registry = new LinkRegistry(new PostgresLinkStore(dbClient.db));
+    registry.register(variantInventoryItemLink);
+
+    // Fire 8 concurrent writes updating the same leftId (variant_concurrent_1)
+    await Promise.all(
+      Array.from({ length: 8 }, (_, idx) =>
+        registry.createLink(variantInventoryItemLink, "variant_concurrent_1", `inv_${idx}`),
+      ),
+    );
+
+    const { map } = await registry.findLinkedIds("product_variant", "inventory_item", [
+      "variant_concurrent_1",
+    ]);
+    const activeIds = map.get("variant_concurrent_1") ?? [];
+    expect(activeIds).toHaveLength(1);
   });
 });

@@ -261,6 +261,21 @@ export class ZayHttpClient {
     return data;
   }
 
+  /**
+   * Executes a request and validates the unwrapped response payload at runtime
+   * against any Zod-compatible `{ parse(data: unknown): T }` schema.
+   */
+  async requestValidated<T>(
+    method: string,
+    path: string,
+    schema: { parse(data: unknown): T },
+    body?: unknown,
+    options?: ZayRequestOptions,
+  ): Promise<T> {
+    const raw = await this.request<unknown>(method, path, body, options);
+    return schema.parse(raw);
+  }
+
   get<T>(path: string, options?: ZayRequestOptions): Promise<T> {
     return this.request<T>("GET", path, undefined, options);
   }

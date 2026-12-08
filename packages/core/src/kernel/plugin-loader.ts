@@ -26,6 +26,7 @@ import type { ProviderRegistry } from "../providers/registry.js";
 import type { ZayHonoEnv } from "../rbac/middleware.js";
 import type { RbacService } from "../rbac/rbac-service.js";
 import type { WorkflowEngine } from "../workflow/engine.js";
+import type { ExtensionLifecycleTracker } from "./lifecycle.js";
 import { normalizeDependencies, normalizeRoutePath } from "./loader-utils.js";
 
 const DEFAULT_CORE_VERSION = "0.4.0";
@@ -56,6 +57,7 @@ export interface PluginLoaderDeps {
   mergedTables: Record<string, unknown>;
   publicPluginConfig: Record<string, Record<string, unknown>>;
   registerRuntimeAdapters?: (adapters: RuntimeAdaptersRegistration) => void;
+  lifecycleTracker?: ExtensionLifecycleTracker;
 }
 
 function isPluginDeclaration(entry: ZayPluginEntry): entry is ZayPluginDeclaration {
@@ -409,7 +411,7 @@ export class PluginLoader {
     const registerLinks = (links: ModuleLinkDefinition[]): void => {
       for (const link of links) {
         this.deps.linkRegistry.register(link);
-        rollback.links.push(link.name);
+        rollback.links.push(link.tableName);
         rollback.tables.push({
           key: link.tableName,
           existed: Object.hasOwn(this.deps.mergedTables, link.tableName),

@@ -1,4 +1,26 @@
-import type { LinkRecord, ModuleLinkDefinition } from "@zay/types";
+import type { LinkRecord, ModuleEntityDescriptor, ModuleLinkDefinition } from "@zay/types";
+
+export class DuplicateLinkRegistrationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "DuplicateLinkRegistrationError";
+  }
+}
+
+export class AmbiguousLinkError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "AmbiguousLinkError";
+  }
+}
+
+function matchesEntityRef(desc: ModuleEntityDescriptor, ref: string): boolean {
+  const normalized = ref.trim().toLowerCase();
+  if (normalized.includes(".")) {
+    return `${desc.module}.${desc.entity}` === normalized;
+  }
+  return desc.entity === normalized;
+}
 
 export interface LinkStore {
   create(
@@ -21,6 +43,23 @@ export class LinkRegistry {
   }
 
   register(link: ModuleLinkDefinition): void {
+    const existingByTable = this.definitions.get(link.tableName);
+    if (existingByTable) {
+      throw new DuplicateLinkRegistrationError(
+        `Link table "${link.tableName}" is already registered by "${existingByTable.name}" (attempted to register "${link.name}")`,
+      );
+    }
+    for (const existing of this.definitions.values()) {
+      if (existing.name === link.name) {
+        throw new DuplicateLinkRegistrationError(
+          `Link "${link.name}" is already registered on table "${existing.tableName}"`,
+        );
+      }
+    }
+    this.definitions.set(link.tableName, link);
+  }
+
+  replace(link: ModuleLinkDefinition): void {
     this.definitions.set(link.tableName, link);
   }
 
@@ -44,15 +83,24 @@ export class LinkRegistry {
     sourceEntity: string,
     targetEntity: string,
   ): { link: ModuleLinkDefinition; direction: "forward" | "reverse" } | undefined {
+    const matches: Array<{ link: ModuleLinkDefinition; direction: "forward" | "reverse" }> = [];
     for (const def of this.definitions.values()) {
-      if (def.left.entity === sourceEntity && def.right.entity === targetEntity) {
-        return { link: def, direction: "forward" };
-      }
-      if (def.right.entity === sourceEntity && def.left.entity === targetEntity) {
-        return { link: def, direction: "reverse" };
+      if (matchesEntityRef(def.left, sourceEntity) && matchesEntityRef(def.right, targetEntity)) {
+        matches.push({ link: def, direction: "forward" });
+      } else if (
+        matchesEntityRef(def.right, sourceEntity) &&
+        matchesEntityRef(def.left, targetEntity)
+      ) {
+        matches.push({ link: def, direction: "reverse" });
       }
     }
-    return undefined;
+    if (matches.length > 1) {
+      const names = matches.map((m) => m.link.name).join(", ");
+      throw new AmbiguousLinkError(
+        `Multiple links connect "${sourceEntity}" and "${targetEntity}": ${names}. Qualify with "module.entity".`,
+      );
+    }
+    return matches[0];
   }
 
   async createLink(

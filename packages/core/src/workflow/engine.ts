@@ -93,6 +93,7 @@ async function invokeWithTimeout<T>(
   fn: (signal: AbortSignal) => Promise<T>,
   stepName: string,
   timeoutMs?: number,
+  onLateResolution?: (value: T) => void | Promise<void>,
 ): Promise<T> {
   const controller = new AbortController();
   if (!timeoutMs || timeoutMs <= 0) {
@@ -100,11 +101,31 @@ async function invokeWithTimeout<T>(
   }
 
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let timedOut = false;
+
+  const stepPromise = fn(controller.signal);
+  stepPromise.then(
+    (value) => {
+      if (timedOut && onLateResolution) {
+        Promise.resolve(onLateResolution(value)).catch((err) => {
+          console.error(
+            `[zay:workflow] Late-resolution compensation failed for timed-out step "${stepName}":`,
+            err,
+          );
+        });
+      }
+    },
+    () => {
+      // Rejection after timeout is expected when the operation honors AbortSignal.
+    },
+  );
+
   try {
     return await Promise.race([
-      fn(controller.signal),
+      stepPromise,
       new Promise<never>((_, reject) => {
         timer = setTimeout(() => {
+          timedOut = true;
           controller.abort();
           reject(new WorkflowStepTimeoutError(stepName, timeoutMs));
         }, timeoutMs);
@@ -229,6 +250,14 @@ export class WorkflowEngine implements WorkflowEngineLike {
           (signal) => Promise.resolve(step.invoke(stepInput, { ...stepCtx, signal })),
           step.name,
           step.options?.timeoutMs,
+          step.compensate
+            ? async (lateValue) => {
+                const lateCompInput = isStepResponse(lateValue)
+                  ? lateValue.compensateInput
+                  : (lateValue as unknown as TComp);
+                await step.compensate?.(lateCompInput, stepCtx);
+              }
+            : undefined,
         );
       } catch (err) {
         lastError = err;
@@ -583,6 +612,19 @@ export class WorkflowEngine implements WorkflowEngineLike {
 
     for (const run of staleRuns) {
       if (!this.stepsByWorkflow.has(run.workflowName)) {
+        skipped += 1;
+        continue;
+      }
+      const registeredDef = this.definitions.get(run.workflowName);
+      const persistedVersion =
+        run.metadata && typeof run.metadata.__workflowVersion === "string"
+          ? run.metadata.__workflowVersion
+          : undefined;
+      if (
+        registeredDef?.version &&
+        persistedVersion &&
+        registeredDef.version !== persistedVersion
+      ) {
         skipped += 1;
         continue;
       }

@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, ne } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { LinkRecord, ModuleLinkDefinition } from "@zay/types";
@@ -83,6 +83,10 @@ export class PostgresLinkStore implements LinkStore {
 
     if (!link.isList) {
       return this.db.transaction(async (tx) => {
+        // Serialize concurrent single-relation replacements per (tableName, leftId)
+        await tx.execute(
+          sql`SELECT pg_advisory_xact_lock(hashtext(${`${link.tableName}:${leftId}`}))`,
+        );
         await tx
           .update(tbl)
           .set({ deletedAt: new Date() })

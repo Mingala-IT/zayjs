@@ -13,6 +13,8 @@ import type { WorkflowEngineLike } from "./workflow.js";
 
 export type ModuleDistribution = "private" | "public";
 
+export type ModuleTrustLevel = "scoped" | "trusted";
+
 export type ModuleAuthor =
   | string
   | {
@@ -48,6 +50,10 @@ export interface ModuleManifest {
   readonly capabilities?: string[];
   /** Explicit database table prefix owned by this module (defaults to `mod_<slug>_`). */
   readonly tablePrefix?: string;
+  /** Trust boundary for database queries (`"scoped"` by default; `"trusted"` permits cross-module reads). */
+  readonly trustLevel?: ModuleTrustLevel;
+  /** Explicit read-only table names this scoped module is permitted to SELECT from. */
+  readonly readAccess?: string[];
 }
 
 export const moduleManifestSchema = z.object({
@@ -85,6 +91,15 @@ export const moduleManifestSchema = z.object({
     .string()
     .trim()
     .regex(/^[a-z][a-z0-9_]*_$/, "tablePrefix must match ^[a-z][a-z0-9_]*_$")
+    .optional(),
+  trustLevel: z.enum(["scoped", "trusted"]).optional().default("scoped"),
+  readAccess: z
+    .array(
+      z
+        .string()
+        .trim()
+        .regex(/^[a-z][a-z0-9_]*$/, "readAccess entries must be valid SQL table names"),
+    )
     .optional(),
 });
 
@@ -140,13 +155,31 @@ export interface ModuleAdminMetadata {
   }>;
 }
 
+export interface ModuleScopedTableAccess<TRow = Record<string, unknown>> {
+  readonly tableName: string;
+  findById(id: string, idColumn?: string): Promise<TRow | null>;
+  findMany(options?: {
+    where?: Record<string, unknown>;
+    limit?: number;
+    offset?: number;
+    orderBy?: { column: string; direction?: "asc" | "desc" };
+  }): Promise<TRow[]>;
+  insert(values: Record<string, unknown>): Promise<TRow>;
+  updateById(id: string, patch: Record<string, unknown>, idColumn?: string): Promise<TRow | null>;
+  deleteById(id: string, idColumn?: string): Promise<boolean>;
+}
+
 export interface ModuleDatabaseTransaction {
   query<TRow = Record<string, unknown>>(sql: string, params?: unknown[]): Promise<{ rows: TRow[] }>;
+  table?<TRow = Record<string, unknown>>(tableName: string): ModuleScopedTableAccess<TRow>;
 }
 
 export interface ModuleDatabaseAccess extends ModuleDatabaseTransaction {
   readonly tablePrefix: string;
   readonly ownedTables: string[];
+  readonly trustLevel?: ModuleTrustLevel;
+  readonly readAccess?: string[];
+  table<TRow = Record<string, unknown>>(tableName: string): ModuleScopedTableAccess<TRow>;
   transaction<T>(fn: (tx: ModuleDatabaseTransaction) => Promise<T>): Promise<T>;
 }
 

@@ -10,6 +10,8 @@ export * from "./http/response/index.js";
 export * from "./http/utils.js";
 export * from "./kernel/container.js";
 export * from "./kernel/create-kernel.js";
+export * from "./kernel/lifecycle.js";
+export * from "./kernel/module-db-guard.js";
 export * from "./kernel/module-loader.js";
 export * from "./kernel/plugin-loader.js";
 export * from "./modules/cart/routes.js";

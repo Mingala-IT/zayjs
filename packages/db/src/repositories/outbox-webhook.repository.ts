@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { and, desc, eq, lte, sql } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type {
   CreateWebhookInput,
@@ -26,7 +26,7 @@ export interface OutboxListParams {
 
 export interface OutboxRepository {
   enqueue(eventName: string, payload: unknown, tx?: unknown): Promise<OutboxEventDTO>;
-  claimDue(limit?: number): Promise<OutboxEventDTO[]>;
+  claimDue(limit?: number, leaseMs?: number): Promise<OutboxEventDTO[]>;
   markDelivered(id: string): Promise<void>;
   markRetryOrFailed(
     id: string,
@@ -69,13 +69,66 @@ export class PostgresOutboxRepository implements OutboxRepository {
     return this.toDTO(row!);
   }
 
-  async claimDue(limit = 25): Promise<OutboxEventDTO[]> {
-    const rows = await this.db
-      .select()
-      .from(eventOutbox)
-      .where(and(eq(eventOutbox.status, "pending"), lte(eventOutbox.nextRetryAt, new Date())))
-      .limit(limit);
-    return rows.map((r) => this.toDTO(r));
+  async claimDue(limit = 25, leaseMs = 30_000): Promise<OutboxEventDTO[]> {
+    const safeLimit = Math.max(1, Math.floor(limit));
+    const leaseUntil = new Date(Date.now() + Math.max(1000, leaseMs));
+    const res = await this.db.execute(sql`
+      UPDATE event_outbox
+      SET next_retry_at = ${leaseUntil}
+      WHERE id IN (
+        SELECT id
+        FROM event_outbox
+        WHERE status = 'pending'
+          AND next_retry_at <= NOW()
+        ORDER BY created_at ASC
+        LIMIT ${safeLimit}
+        FOR UPDATE SKIP LOCKED
+      )
+      RETURNING
+        id,
+        event_name AS "eventName",
+        payload,
+        status,
+        attempts,
+        last_error AS "lastError",
+        next_retry_at AS "nextRetryAt",
+        created_at AS "createdAt",
+        delivered_at AS "deliveredAt"
+    `);
+
+    const rows = (res.rows ?? []) as Array<{
+      id: string;
+      eventName: string;
+      payload: unknown;
+      status: string;
+      attempts: number;
+      lastError: string | null;
+      nextRetryAt: Date | string;
+      createdAt: Date | string;
+      deliveredAt: Date | string | null;
+    }>;
+
+    return rows.map((row) => ({
+      id: row.id,
+      eventName: row.eventName,
+      payload: row.payload,
+      status: row.status as OutboxStatus,
+      attempts: Number(row.attempts ?? 0),
+      lastError: row.lastError ?? null,
+      nextRetryAt:
+        row.nextRetryAt instanceof Date
+          ? row.nextRetryAt.toISOString()
+          : new Date(row.nextRetryAt).toISOString(),
+      createdAt:
+        row.createdAt instanceof Date
+          ? row.createdAt.toISOString()
+          : new Date(row.createdAt).toISOString(),
+      deliveredAt: row.deliveredAt
+        ? row.deliveredAt instanceof Date
+          ? row.deliveredAt.toISOString()
+          : new Date(row.deliveredAt).toISOString()
+        : null,
+    }));
   }
 
   async markDelivered(id: string): Promise<void> {

@@ -19,6 +19,14 @@ export type WebhookFetchFn = (
   },
 ) => Promise<{ ok: boolean; status: number }>;
 
+export const DEFAULT_CRITICAL_EVENT_PREFIXES = [
+  "order.",
+  "payment.",
+  "refund.",
+  "fulfillment.",
+  "inventory.",
+] as const;
+
 export interface DurableEventBusOptions {
   outboxRepo: OutboxRepository;
   webhookRepo: WebhookRepository;
@@ -29,12 +37,18 @@ export interface DurableEventBusOptions {
   /** Whether this replica should run background workers (false in `WORKER_MODE=web`). */
   runWorker?: boolean;
   /**
-   * When `true`, outbox persistence failures throw instead of being logged and swallowed.
-   * Ensures durable events are never silently lost.
+   * Controls outbox persistence failure handling:
+   * - `true`: ALL outbox persistence failures throw.
+   * - `false`: No outbox persistence failures throw (log + callback only).
+   * - `undefined` (default): Critical commerce events (`strictEventPrefixes`) throw; non-critical events log.
    */
   strictOutbox?: boolean;
+  /** Event name prefixes treated as critical when `strictOutbox` is undefined. */
+  strictEventPrefixes?: readonly string[];
   /** Optional callback invoked when outbox persistence or queue dispatch fails. */
   onOutboxError?: (eventName: string, error: unknown) => void;
+  /** Optional callback invoked when an in-process event subscriber throws. */
+  onSubscriberError?: (eventName: string, error: unknown) => void;
 }
 
 export function signWebhookPayload(secret: string, timestamp: string, rawBody: string): string {
@@ -78,8 +92,11 @@ export class DurableEventBus extends InMemoryEventBus {
   private readonly deliveryTimeoutMs: number;
   private queueAdapter: OutboxQueueAdapter;
   private readonly runWorker: boolean;
-  private readonly strictOutbox: boolean;
+  private readonly strictOutbox: boolean | undefined;
+  private readonly strictEventPrefixes: readonly string[];
   private readonly onOutboxError?: (eventName: string, error: unknown) => void;
+  private readonly onSubscriberError?: (eventName: string, error: unknown) => void;
+  private readonly deliveredEndpoints = new Map<string, Set<string>>();
   private flushing = false;
 
   constructor(options: DurableEventBusOptions) {
@@ -95,8 +112,16 @@ export class DurableEventBus extends InMemoryEventBus {
     this.deliveryTimeoutMs = options.deliveryTimeoutMs ?? 10_000;
     this.queueAdapter = options.queueAdapter ?? new LocalOutboxQueue();
     this.runWorker = options.runWorker ?? true;
-    this.strictOutbox = options.strictOutbox ?? false;
+    this.strictOutbox = options.strictOutbox;
+    this.strictEventPrefixes = options.strictEventPrefixes ?? DEFAULT_CRITICAL_EVENT_PREFIXES;
     this.onOutboxError = options.onOutboxError;
+    this.onSubscriberError = options.onSubscriberError;
+  }
+
+  private isStrictEvent(eventName: string): boolean {
+    if (this.strictOutbox === true) return true;
+    if (this.strictOutbox === false) return false;
+    return this.strictEventPrefixes.some((prefix) => eventName.startsWith(prefix));
   }
 
   get queue(): OutboxQueueAdapter {
@@ -159,13 +184,18 @@ export class DurableEventBus extends InMemoryEventBus {
       } catch (err) {
         this.onOutboxError?.(eventName, err);
         console.error(`[zay:outbox] Failed to persist "${eventName}":`, err);
-        if (this.strictOutbox) {
+        if (this.isStrictEvent(eventName)) {
           throw err;
         }
       }
     }
 
-    await super.emit(event, payload);
+    try {
+      await super.emit(event, payload);
+    } catch (err) {
+      this.onSubscriberError?.(eventName, err);
+      throw err;
+    }
 
     if (record) {
       try {
@@ -204,8 +234,12 @@ export class DurableEventBus extends InMemoryEventBus {
       data: item.payload,
     });
 
+    const alreadyDelivered = this.deliveredEndpoints.get(item.eventId) ?? new Set<string>();
     const errors: string[] = [];
     for (const hook of endpoints) {
+      if (alreadyDelivered.has(hook.id)) {
+        continue;
+      }
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), this.deliveryTimeoutMs);
       try {
@@ -214,6 +248,7 @@ export class DurableEventBus extends InMemoryEventBus {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
+            "Idempotency-Key": `${item.eventId}:${hook.id}`,
             "X-Zay-Event": item.eventName,
             "X-Zay-Delivery-Id": item.eventId,
             "X-Zay-Signature": signature,
@@ -223,6 +258,8 @@ export class DurableEventBus extends InMemoryEventBus {
         });
         if (!res.ok) {
           errors.push(`${hook.url} returned HTTP ${res.status}`);
+        } else {
+          alreadyDelivered.add(hook.id);
         }
       } catch (err) {
         errors.push(`${hook.url}: ${err instanceof Error ? err.message : String(err)}`);
@@ -232,10 +269,12 @@ export class DurableEventBus extends InMemoryEventBus {
     }
 
     if (errors.length === 0) {
+      this.deliveredEndpoints.delete(item.eventId);
       await this.outboxRepo.markDelivered(item.eventId);
       return { delivered: true, errors: [] };
     }
 
+    this.deliveredEndpoints.set(item.eventId, alreadyDelivered);
     await this.outboxRepo.markRetryOrFailed(item.eventId, attemptNumber, errors.join("; "));
     return { delivered: false, errors };
   }

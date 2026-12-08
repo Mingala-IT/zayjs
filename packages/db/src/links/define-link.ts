@@ -1,4 +1,4 @@
-import { getTableName } from "drizzle-orm";
+import { getTableName, sql } from "drizzle-orm";
 import {
   index,
   jsonb,
@@ -49,8 +49,14 @@ export function defineLink(
     );
   }
 
-  const tableName = options.tableName ?? `link_${left.entity}_${right.entity}`;
+  const formatTablePart = (desc: Required<ModuleEntityDescriptor>): string =>
+    desc.entity === desc.module || desc.entity.startsWith(`${desc.module}_`)
+      ? desc.entity
+      : `${desc.module}_${desc.entity}`;
+
+  const tableName = options.tableName ?? `link_${formatTablePart(left)}_${formatTablePart(right)}`;
   const linkName = `${left.module}.${left.entity}<->${right.module}.${right.entity}`;
+  const isList = options.isList ?? true;
 
   const pivotTable = pgTable(
     tableName,
@@ -64,6 +70,13 @@ export function defineLink(
     },
     (table) => [
       uniqueIndex(`uq_${tableName}_pair`).on(table.leftId, table.rightId),
+      ...(!isList
+        ? [
+            uniqueIndex(`uq_${tableName}_active_left`)
+              .on(table.leftId)
+              .where(sql`${table.deletedAt} IS NULL`),
+          ]
+        : []),
       index(`idx_${tableName}_left`).on(table.leftId),
       index(`idx_${tableName}_right`).on(table.rightId),
     ],
@@ -74,7 +87,7 @@ export function defineLink(
     tableName,
     left,
     right,
-    isList: options.isList ?? true,
+    isList,
     table: pivotTable,
   };
 }

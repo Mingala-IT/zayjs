@@ -310,5 +310,43 @@ describe("@zay/js-sdk", () => {
         },
       ]);
     });
+
+    it("validates response payloads at runtime via client.requestValidated()", async () => {
+      const mockFetch = vi.fn(async () =>
+        jsonResponse({ data: { id: "prod_1", title: "Tea" } }),
+      ) as unknown as typeof fetch;
+
+      const sdk = createZaySDK({ baseUrl: "http://localhost:9000", fetch: mockFetch });
+      const validSchema = {
+        parse(raw: unknown): { id: string; title: string } {
+          if (
+            typeof raw === "object" &&
+            raw !== null &&
+            typeof (raw as { id?: unknown }).id === "string" &&
+            typeof (raw as { title?: unknown }).title === "string"
+          ) {
+            return raw as { id: string; title: string };
+          }
+          throw new Error("Invalid response contract");
+        },
+      };
+
+      const product = await sdk.client.requestValidated(
+        "GET",
+        "/admin/products/prod_1",
+        validSchema,
+      );
+      expect(product).toEqual({ id: "prod_1", title: "Tea" });
+
+      const failingSchema = {
+        parse(): never {
+          throw new Error("Missing required field: price");
+        },
+      };
+
+      await expect(
+        sdk.client.requestValidated("GET", "/admin/products/prod_1", failingSchema),
+      ).rejects.toThrow("Missing required field: price");
+    });
   });
 });

@@ -33,6 +33,11 @@ import { Hono } from "hono";
 import type { DurableEventBus } from "../events/durable-event-bus.js";
 import type { ProviderRegistry } from "../providers/registry.js";
 import type { ZayHonoEnv } from "../rbac/middleware.js";
+import {
+  createScopedTableAccess,
+  type ModuleDatabaseScope,
+  validateModuleSqlScope,
+} from "./module-db-guard.js";
 import type { RbacService } from "../rbac/rbac-service.js";
 import type { WorkflowEngine } from "../workflow/engine.js";
 import { normalizeDependencies, normalizeRoutePath } from "./loader-utils.js";
@@ -668,8 +673,17 @@ export class ModuleLoader {
     moduleName: string,
     tablePrefix: string,
     ownedTables: string[],
+    readAccess: string[] = [],
+    trustLevel: "scoped" | "trusted" = "scoped",
   ): ModuleDatabaseAccess {
     const dbClient = this.deps.dbClient;
+    const scope: ModuleDatabaseScope = {
+      moduleName,
+      tablePrefix,
+      ownedTables: [...ownedTables],
+      readAccess: [...readAccess],
+      trustLevel,
+    };
 
     const assertClient = (): ZayDbClient<Record<string, unknown>> => {
       if (!dbClient) {
@@ -680,29 +694,46 @@ export class ModuleLoader {
       return dbClient;
     };
 
-    return {
-      tablePrefix,
-      ownedTables: [...ownedTables],
+    const rootExecutor = {
       async query<TRow = Record<string, unknown>>(
         sql: string,
         params?: unknown[],
       ): Promise<{ rows: TRow[] }> {
+        validateModuleSqlScope(sql, scope);
         const client = assertClient();
         const res = await client.pool.query(sql, params);
         return { rows: (res.rows ?? []) as TRow[] };
+      },
+    };
+
+    return {
+      tablePrefix,
+      ownedTables: [...ownedTables],
+      trustLevel,
+      readAccess: [...readAccess],
+      query: rootExecutor.query,
+      table<TRow = Record<string, unknown>>(tableName: string) {
+        return createScopedTableAccess<TRow>(rootExecutor, tableName, scope);
       },
       async transaction<T>(fn: (tx: ModuleDatabaseTransaction) => Promise<T>): Promise<T> {
         const client = assertClient();
         return withDedicatedConnection(client.pool, async (conn) => {
           await conn.query("BEGIN");
           try {
-            const tx: ModuleDatabaseTransaction = {
+            const txExecutor = {
               async query<TRow = Record<string, unknown>>(
                 sql: string,
                 params?: unknown[],
               ): Promise<{ rows: TRow[] }> {
+                validateModuleSqlScope(sql, scope);
                 const res = await conn.query(sql, params);
                 return { rows: (res.rows ?? []) as TRow[] };
+              },
+            };
+            const tx: ModuleDatabaseTransaction = {
+              query: txExecutor.query,
+              table<TRow = Record<string, unknown>>(tableName: string) {
+                return createScopedTableAccess<TRow>(txExecutor, tableName, scope);
               },
             };
             const result = await fn(tx);
@@ -974,6 +1005,8 @@ export class ModuleLoader {
       manifest.name,
       migrationPlan.tablePrefix,
       migrationPlan.ownedTables,
+      manifest.readAccess ?? [],
+      manifest.trustLevel ?? "scoped",
     );
 
     const ctx: ModuleContext<Hono<ZayHonoEnv>, Record<string, unknown>> = {

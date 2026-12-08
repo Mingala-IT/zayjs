@@ -33,39 +33,3 @@ export function getStoreSdk(baseUrl?: string): ZaySDK {
   }
   return sdk;
 }
-
-/**
- * @deprecated Prefer typed SDK resources (`getStoreSdk().store.*` / `getStoreSdk().auth.*`) for all built-in routes.
- * Use `getStoreSdk().client.request()` only for dynamic third-party custom module endpoints.
- */
-export async function storeFetch<T>(
-  path: string,
-  init: RequestInit = {},
-  baseUrl?: string,
-): Promise<T> {
-  const sdk = getStoreSdk(baseUrl);
-  const method = (init.method ?? "GET").toUpperCase();
-  const headers: Record<string, string> = {};
-  if (init.headers) {
-    new Headers(init.headers).forEach((value, key) => {
-      headers[key] = value;
-    });
-  }
-
-  let parsedBody: unknown;
-  if (typeof init.body === "string") {
-    try {
-      parsedBody = JSON.parse(init.body);
-    } catch {
-      parsedBody = init.body;
-    }
-  } else if (init.body !== undefined && init.body !== null) {
-    parsedBody = init.body;
-  }
-
-  return sdk.client.request<T>(method, path, parsedBody, {
-    headers,
-    signal: init.signal ?? undefined,
-    cache: init.cache ?? "no-store",
-  });
-}

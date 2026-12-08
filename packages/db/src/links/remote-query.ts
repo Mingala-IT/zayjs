@@ -3,13 +3,45 @@ import type {
   RemoteQueryEngineLike,
   RemoteQueryGraphRequest,
   RemoteQueryGraphResult,
+  RemoteQueryLimits,
   RemoteQueryLinkConfig,
   RemoteQueryPagination,
   RemoteQuerySortOrder,
 } from "@zay/types";
 import type { LinkRegistry } from "./link-registry.js";
 
-const MAX_GRAPH_DEPTH = 10;
+const DEFAULT_REMOTE_QUERY_LIMITS: RemoteQueryLimits = {
+  maxDepth: 5,
+  maxLimit: 200,
+  maxLinkBranches: 15,
+};
+
+const RELATION_BATCH_SIZE = 500;
+
+export class RemoteQueryLimitError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "RemoteQueryLimitError";
+  }
+}
+
+function measureLinkTree(
+  nodes: Map<string, LinkTreeNode>,
+  currentDepth = 1,
+): { maxDepth: number; totalBranches: number } {
+  let maxDepth = 0;
+  let totalBranches = 0;
+  for (const node of nodes.values()) {
+    totalBranches += 1;
+    maxDepth = Math.max(maxDepth, currentDepth);
+    if (node.children.size > 0) {
+      const child = measureLinkTree(node.children, currentDepth + 1);
+      maxDepth = Math.max(maxDepth, child.maxDepth);
+      totalBranches += child.totalBranches;
+    }
+  }
+  return { maxDepth, totalBranches };
+}
 
 interface LinkTreeNode {
   segment: string;
@@ -334,8 +366,14 @@ function buildLinkTree(links?: Array<string | RemoteQueryLinkConfig>): Map<strin
  */
 export class RemoteQueryEngine implements RemoteQueryEngineLike {
   private readonly adapters = new Map<string, RemoteQueryAdapter>();
+  private readonly limits: RemoteQueryLimits;
 
-  constructor(private readonly linkRegistry: LinkRegistry) {}
+  constructor(
+    private readonly linkRegistry: LinkRegistry,
+    limits: Partial<RemoteQueryLimits> = {},
+  ) {
+    this.limits = { ...DEFAULT_REMOTE_QUERY_LIMITS, ...limits };
+  }
 
   registerAdapter(adapter: RemoteQueryAdapter): void {
     this.adapters.set(adapter.entity, adapter);
@@ -356,7 +394,28 @@ export class RemoteQueryEngine implements RemoteQueryEngineLike {
       throw new Error(`No RemoteQueryAdapter registered for entity "${request.entity}"`);
     }
 
+    if (
+      request.pagination?.limit !== undefined &&
+      request.pagination.limit > this.limits.maxLimit
+    ) {
+      throw new RemoteQueryLimitError(
+        `Requested pagination limit (${request.pagination.limit}) exceeds maxLimit (${this.limits.maxLimit})`,
+      );
+    }
+
     const linkTree = buildLinkTree(request.links);
+    const { maxDepth, totalBranches } = measureLinkTree(linkTree);
+    if (maxDepth > this.limits.maxDepth) {
+      throw new RemoteQueryLimitError(
+        `Link traversal depth (${maxDepth}) exceeds maxDepth (${this.limits.maxDepth})`,
+      );
+    }
+    if (totalBranches > this.limits.maxLinkBranches) {
+      throw new RemoteQueryLimitError(
+        `Link branch count (${totalBranches}) exceeds maxLinkBranches (${this.limits.maxLinkBranches})`,
+      );
+    }
+
     const linkRootNames = new Set(linkTree.keys());
 
     const preFilters: Record<string, unknown> = {};
@@ -372,30 +431,70 @@ export class RemoteQueryEngine implements RemoteQueryEngineLike {
       }
     }
 
-    const fetched = await baseAdapter.findAll(
-      Object.keys(preFilters).length > 0 ? preFilters : request.filters,
+    const hasPostFilters = Object.keys(postFilters).length > 0;
+    const hasLinkedSort = Boolean(
+      request.sort &&
+        Object.keys(request.sort).some((key) => {
+          const rootSegment = key.split(".")[0] ?? key;
+          return key.includes(".") || linkRootNames.has(rootSegment);
+        }),
     );
-    let workingRecords = fetched
-      .filter((rec) => matchesFilters(rec, preFilters))
-      .map((rec) => cloneRecordShallow(rec));
 
-    if (workingRecords.length > 0 && linkTree.size > 0) {
-      await this.hydrateNodes(
-        request.entity,
-        workingRecords,
-        linkTree,
-        new Set([request.entity]),
-        0,
+    const canPushdown = Boolean(baseAdapter.query) && !hasPostFilters && !hasLinkedSort;
+
+    let totalCount: number;
+    let pagedRecords: Record<string, unknown>[];
+
+    if (canPushdown && baseAdapter.query) {
+      const [rows, pushedCount] = await Promise.all([
+        baseAdapter.query({
+          filters: Object.keys(preFilters).length > 0 ? preFilters : undefined,
+          sort: request.sort,
+          pagination: request.pagination,
+        }),
+        baseAdapter.count
+          ? baseAdapter.count(Object.keys(preFilters).length > 0 ? preFilters : undefined)
+          : Promise.resolve<number | null>(null),
+      ]);
+
+      pagedRecords = rows.map((rec) => cloneRecordShallow(rec));
+      totalCount = pushedCount ?? pagedRecords.length;
+
+      if (pagedRecords.length > 0 && linkTree.size > 0) {
+        await this.hydrateNodes(
+          request.entity,
+          pagedRecords,
+          linkTree,
+          new Set([request.entity]),
+          0,
+        );
+      }
+    } else {
+      const fetched = await baseAdapter.findAll(
+        Object.keys(preFilters).length > 0 ? preFilters : request.filters,
       );
-    }
+      let workingRecords = fetched
+        .filter((rec) => matchesFilters(rec, preFilters))
+        .map((rec) => cloneRecordShallow(rec));
 
-    if (Object.keys(postFilters).length > 0) {
-      workingRecords = workingRecords.filter((rec) => matchesFilters(rec, postFilters));
-    }
+      if (workingRecords.length > 0 && linkTree.size > 0) {
+        await this.hydrateNodes(
+          request.entity,
+          workingRecords,
+          linkTree,
+          new Set([request.entity]),
+          0,
+        );
+      }
 
-    workingRecords = sortRecords(workingRecords, request.sort);
-    const totalCount = workingRecords.length;
-    const pagedRecords = paginateRecords(workingRecords, request.pagination);
+      if (hasPostFilters) {
+        workingRecords = workingRecords.filter((rec) => matchesFilters(rec, postFilters));
+      }
+
+      workingRecords = sortRecords(workingRecords, request.sort);
+      totalCount = workingRecords.length;
+      pagedRecords = paginateRecords(workingRecords, request.pagination);
+    }
 
     const preservedLinkKeys = linkRootNames.size > 0 ? linkRootNames : undefined;
     const projected = pagedRecords.map((rec) =>
@@ -419,7 +518,7 @@ export class RemoteQueryEngine implements RemoteQueryEngineLike {
     visitedEntities: Set<string>,
     depth: number,
   ): Promise<void> {
-    if (depth >= MAX_GRAPH_DEPTH || sourceRecords.length === 0 || nodes.size === 0) {
+    if (depth >= this.limits.maxDepth || sourceRecords.length === 0 || nodes.size === 0) {
       return;
     }
 
@@ -470,8 +569,12 @@ export class RemoteQueryEngine implements RemoteQueryEngineLike {
     );
 
     const allTargetIds = Array.from(new Set(Array.from(map.values()).flat()));
-    const targetRecords =
-      allTargetIds.length > 0 ? await targetAdapter.findByIds(allTargetIds) : [];
+    const targetRecords: Record<string, unknown>[] = [];
+    for (let i = 0; i < allTargetIds.length; i += RELATION_BATCH_SIZE) {
+      const batch = allTargetIds.slice(i, i + RELATION_BATCH_SIZE);
+      const batchRows = await targetAdapter.findByIds(batch);
+      targetRecords.push(...batchRows);
+    }
 
     const hydratedTargets = targetRecords.map((rec) => cloneRecordShallow(rec));
 
@@ -571,6 +674,9 @@ export class RemoteQueryEngine implements RemoteQueryEngineLike {
   }
 }
 
-export function createRemoteQuery(linkRegistry: LinkRegistry): RemoteQueryEngine {
-  return new RemoteQueryEngine(linkRegistry);
+export function createRemoteQuery(
+  linkRegistry: LinkRegistry,
+  limits?: Partial<RemoteQueryLimits>,
+): RemoteQueryEngine {
+  return new RemoteQueryEngine(linkRegistry, limits);
 }

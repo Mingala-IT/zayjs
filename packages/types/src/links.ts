@@ -50,6 +50,21 @@ export interface RemoteQueryLinkConfig {
   fields?: string[];
 }
 
+export interface RemoteQueryAdapterQueryOptions {
+  filters?: Record<string, unknown>;
+  sort?: Record<string, RemoteQuerySortOrder>;
+  pagination?: RemoteQueryPagination;
+}
+
+export interface RemoteQueryLimits {
+  /** Maximum nested link traversal depth (default: 5). */
+  maxDepth: number;
+  /** Maximum page size allowed in pagination.limit (default: 200). */
+  maxLimit: number;
+  /** Maximum total link branches in a single graph request (default: 15). */
+  maxLinkBranches: number;
+}
+
 export interface RemoteQueryAdapter<
   TRecord extends Record<string, unknown> = Record<string, unknown>,
 > {
@@ -59,6 +74,10 @@ export interface RemoteQueryAdapter<
   readonly embeddedRelations?: Record<string, string>;
   findByIds(ids: string[]): Promise<TRecord[]>;
   findAll(filters?: Record<string, unknown>): Promise<TRecord[]>;
+  /** Optional database-level pushdown for filtering, sorting, and pagination. */
+  query?(options?: RemoteQueryAdapterQueryOptions): Promise<TRecord[]>;
+  /** Optional database-level count without fetching every row. */
+  count?(filters?: Record<string, unknown>): Promise<number>;
 }
 
 export interface RemoteQueryGraphRequest {
