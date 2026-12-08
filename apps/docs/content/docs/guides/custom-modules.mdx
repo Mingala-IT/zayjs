@@ -52,5 +52,5 @@ export default defineConfig({
 ## Trust, Packaging & Database Ownership
 
 - **Trusted Execution**: Custom modules run as trusted in-process JavaScript. `tablePrefix` (`mod_<slug>_`) is an ownership and collision-prevention convention, not a SQL sandbox.
-- **Production Packaging** — Build local and package modules to `dist/index.js` for plain Node `>=20` (`NODE_ENV=production` prefers compiled JS entrypoints over TypeScript source files).
+- **Production Packaging** — Build local and package modules to `dist/index.js` for plain Node `>=22` (`NODE_ENV=production` prefers compiled JS entrypoints over TypeScript source files).
 - **Dedicated Connection Transactions** — Use `ctx.db.transaction(async (tx) => ...)` so every query in a unit of work runs on a single dedicated PostgreSQL client connection with automatic rollback on error.

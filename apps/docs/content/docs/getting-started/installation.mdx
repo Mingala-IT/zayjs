@@ -1,13 +1,13 @@
 ---
 title: Installation
-description: "Clone the ZayJS pnpm monorepo, verify Node.js 20+ and PostgreSQL 18 prerequisites, configure environment variables, apply Drizzle schema migrations, seed initial sample store data, and start Zay Server, Admin Console, and Storefront locally for development."
+description: "Clone the ZayJS pnpm monorepo, verify Node.js 22+ and PostgreSQL 18 prerequisites, configure environment variables, apply Drizzle schema migrations, seed initial sample store data, and start Zay Server, Admin Console, and Storefront locally for development."
 ---
 
 Follow these steps to run the API server, Admin Console, and Storefront locally.
 
 ## Prerequisites
 
-- **Node.js `20+` & pnpm `8+`** — Required to run the TypeScript toolchain, workspace scripts, and Hono server runtime across all monorepo packages.
+- **Node.js `22+` & pnpm `8+`** — Required to run the TypeScript toolchain, workspace scripts, and Hono server runtime across all monorepo packages.
 - **PostgreSQL `18`** — Stores all commerce tables, Drizzle migration state, transactional outbox events, and single-node cron jobs locally or inside Docker.
 - **Redis `7` *(Optional)*** — Only needed when enabling `@zay/queue-bullmq` for multi-replica webhook queues, dead-letter replay, repeatable cron coordination, and shared rate limiting.
 

@@ -1,13 +1,13 @@
 ---
 title: "@zay/core"
-description: "Explore the core headless commerce engine (@zay/core), including Awilix IoC kernel bootstrapping via createZayKernel, domain services, Saga WorkflowEngine, Hono HTTP routers, isolated Better Auth, RBAC permissions, single-node queue defaults, and plugin or module loaders."
+description: "Explore the core headless commerce engine (@zay/core), including ServiceContainer kernel bootstrapping via createZayKernel, domain services, Saga WorkflowEngine, Hono HTTP routers, isolated Better Auth, RBAC permissions, single-node queue defaults, and plugin or module loaders."
 ---
 
 `@zay/core` (`packages/core`) coordinates ZayJS domain services, multi-step Saga workflows, HTTP routing, authentication, RBAC, durable event outbox, and plugin loading.
 
 ## Responsibilities
 
-- **Kernel Boot & Dependency Injection** — Boots `createZayKernel(config, options)` using an Awilix IoC container to wire repositories, domain services, providers, plugins, and custom business modules.
+- **Kernel Boot & Dependency Injection** — Boots `createZayKernel(config, options)` using `@zay/core`'s `ServiceContainer` to wire repositories, domain services, providers, plugins, and custom business modules.
 - **Saga Workflow Engine** — Executes multi-step commerce mutations (`completeCart`, `createProducts`, `createFulfillment`, `shipFulfillment`, `refundPayment`, `createOrderExchange`, `createOrderClaim`) with durable checkpoints and reverse-order compensation.
 - **Isolated Auth & RBAC** — Separates `/auth/admin/*` and `/auth/store/*` Better Auth instances and protects every Admin endpoint with `requirePermission(...)` role-based scope checks.
 - **Single-Node Defaults** — Provides zero-Redis implementations (`LocalOutboxQueue`, `LocalCronAdapter`, `InMemoryRateLimitStore`, `InMemoryCacheStore`) backed by PostgreSQL or memory so local and small deployments run without Redis.

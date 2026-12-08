@@ -1,6 +1,6 @@
 ---
 title: Architecture
-description: "Understand ZayJS package dependency layers, the Awilix IoC kernel in @zay/core, strict boundaries between ZayCore, official infrastructure plugins, and custom business modules (@zay/module-sdk), and the API, Schemas, Hooks, and UI frontend feature structure."
+description: "Understand ZayJS package dependency layers, the ServiceContainer kernel in @zay/core, strict boundaries between ZayCore, official infrastructure plugins, and custom business modules (@zay/module-sdk), and the API, Schemas, Hooks, and UI frontend feature structure."
 ---
 
 ZayJS is a strict pnpm monorepo split into **`packages/*`**, **`plugins/*`**, and **`apps/*`**.
@@ -19,11 +19,14 @@ ZayJS is a strict pnpm monorepo split into **`packages/*`**, **`plugins/*`**, an
       <Folder name="config" />
       <Folder name="utils" />
       <Folder name="types" />
-      <Folder name="js-sdk" />
+      <Folder name="module-sdk" />
       <Folder name="db" />
       <Folder name="core" />
+      <Folder name="js-sdk" />
       <Folder name="admin-sdk" />
       <Folder name="ui" />
+      <Folder name="create-module" />
+      <Folder name="create-plugin" />
     </Folder>
     <Folder name="plugins">
       <Folder name="queue-bullmq" />
