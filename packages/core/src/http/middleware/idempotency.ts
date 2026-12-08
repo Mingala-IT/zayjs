@@ -2,9 +2,44 @@ import { createHash } from "node:crypto";
 import type { IdempotencyRepository } from "@zay/db";
 import { respond } from "@zay/module-sdk";
 import type { MiddlewareHandler } from "hono";
+import type { ContentfulStatusCode, StatusCode } from "hono/utils/http-status";
 import type { ZayHonoEnv } from "#rbac/middleware";
 
 const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH"]);
+const EMPTY_BODY_STATUSES = new Set([204, 205, 304]);
+const PRESERVED_RESPONSE_HEADERS = ["content-type", "location", "etag", "cache-control"] as const;
+
+interface StoredIdempotencyEnvelope {
+  __zayIdempotencyEnvelope: true;
+  body: unknown;
+  headers: Record<string, string>;
+}
+
+function isStoredEnvelope(value: unknown): value is StoredIdempotencyEnvelope {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "__zayIdempotencyEnvelope" in value &&
+    (value as { __zayIdempotencyEnvelope?: unknown }).__zayIdempotencyEnvelope === true
+  );
+}
+
+function normalizeQueryString(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl);
+    const entries = Array.from(parsed.searchParams.entries()).sort(([aKey, aVal], [bKey, bVal]) =>
+      aKey === bKey ? aVal.localeCompare(bVal) : aKey.localeCompare(bKey),
+    );
+    return new URLSearchParams(entries).toString();
+  } catch {
+    return "";
+  }
+}
+
+export interface IdempotencyMiddlewareOptions {
+  /** Reclaim abandoned `in_progress` locks older than this threshold (default: 60s). */
+  inProgressTimeoutMs?: number;
+}
 
 /**
  * Idempotency-Key middleware for mutating commerce endpoints.
@@ -12,6 +47,7 @@ const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH"]);
  */
 export function createIdempotencyMiddleware(
   repo: IdempotencyRepository,
+  options: IdempotencyMiddlewareOptions = {},
 ): MiddlewareHandler<ZayHonoEnv> {
   return async (c, next) => {
     if (!MUTATING_METHODS.has(c.req.method)) {
@@ -40,8 +76,9 @@ export function createIdempotencyMiddleware(
       bodyText = "";
     }
 
+    const normalizedQuery = normalizeQueryString(c.req.url);
     const requestHash = createHash("sha256")
-      .update(`${c.req.method}:${c.req.path}:${bodyText}`)
+      .update(`${c.req.method}:${c.req.path}?${normalizedQuery}:${bodyText}`)
       .digest("hex");
 
     const acquired = await repo.acquire({
@@ -49,6 +86,7 @@ export function createIdempotencyMiddleware(
       method: c.req.method,
       path: c.req.path,
       requestHash,
+      inProgressTimeoutMs: options.inProgressTimeoutMs,
     });
 
     if (acquired.state === "mismatch") {
@@ -69,8 +107,27 @@ export function createIdempotencyMiddleware(
 
     if (acquired.state === "replay") {
       c.header("X-Idempotency-Replayed", "true");
-      const status = (acquired.record.responseStatus ?? 200) as Parameters<typeof c.json>[1];
-      return c.json(acquired.record.responseBody ?? {}, status);
+      const status = (acquired.record.responseStatus ?? 200) as StatusCode;
+      const rawStored = acquired.record.responseBody;
+
+      let replayBody: unknown = rawStored;
+      let replayHeaders: Record<string, string> = {};
+      if (isStoredEnvelope(rawStored)) {
+        replayBody = rawStored.body;
+        replayHeaders = rawStored.headers ?? {};
+      }
+
+      for (const [headerName, headerValue] of Object.entries(replayHeaders)) {
+        if (headerName.toLowerCase() !== "content-type") {
+          c.header(headerName, headerValue);
+        }
+      }
+
+      if (EMPTY_BODY_STATUSES.has(status) || replayBody === null || replayBody === undefined) {
+        return c.body(null, status);
+      }
+
+      return c.json(replayBody, status as ContentfulStatusCode);
     }
 
     try {
@@ -81,15 +138,29 @@ export function createIdempotencyMiddleware(
         return;
       }
 
+      const capturedHeaders: Record<string, string> = {};
+      for (const name of PRESERVED_RESPONSE_HEADERS) {
+        const val = c.res.headers.get(name);
+        if (val) {
+          capturedHeaders[name] = val;
+        }
+      }
+
       let responseBody: unknown = null;
       const contentType = c.res.headers.get("content-type") ?? "";
-      if (contentType.includes("application/json")) {
+      if (!EMPTY_BODY_STATUSES.has(status) && contentType.includes("application/json")) {
         responseBody = await c.res
           .clone()
           .json()
           .catch(() => null);
       }
-      await repo.complete(rawKey, status, responseBody);
+
+      const envelope: StoredIdempotencyEnvelope = {
+        __zayIdempotencyEnvelope: true,
+        body: responseBody,
+        headers: capturedHeaders,
+      };
+      await repo.complete(rawKey, status, envelope);
     } catch (err) {
       await repo.release(rawKey);
       throw err;

@@ -222,7 +222,8 @@ function sortRecords(
         return order === "desc" ? -cmp : cmp;
       }
     }
-    return 0;
+    // Deterministic tie-breaker when all sort keys are equal
+    return compareScalars(left.id, right.id);
   });
 }
 

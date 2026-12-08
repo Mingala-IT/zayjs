@@ -1,5 +1,19 @@
 import type { ProviderKind, ProviderMap, ProviderRegistryLike, ZayProviderBase } from "@zay/types";
 
+export class DuplicateProviderRegistrationError extends Error {
+  readonly kind: ProviderKind;
+  readonly providerId: string;
+
+  constructor(kind: ProviderKind, providerId: string) {
+    super(
+      `Provider "${providerId}" is already registered for kind "${kind}". Use replace() to override an existing provider explicitly.`,
+    );
+    this.name = "DuplicateProviderRegistrationError";
+    this.kind = kind;
+    this.providerId = providerId;
+  }
+}
+
 export class ProviderRegistry implements ProviderRegistryLike {
   private readonly registries: {
     [K in ProviderKind]: Map<string, ProviderMap[K]>;
@@ -15,10 +29,22 @@ export class ProviderRegistry implements ProviderRegistryLike {
   private readonly defaults: Partial<Record<ProviderKind, string>> = {};
 
   register<K extends ProviderKind>(kind: K, provider: ProviderMap[K]): void {
+    if (this.registries[kind].has(provider.id)) {
+      throw new DuplicateProviderRegistrationError(kind, provider.id);
+    }
     this.registries[kind].set(provider.id, provider);
     if (!this.defaults[kind]) {
       this.defaults[kind] = provider.id;
     }
+  }
+
+  replace<K extends ProviderKind>(kind: K, provider: ProviderMap[K]): ProviderMap[K] | undefined {
+    const previous = this.registries[kind].get(provider.id);
+    this.registries[kind].set(provider.id, provider);
+    if (!this.defaults[kind]) {
+      this.defaults[kind] = provider.id;
+    }
+    return previous;
   }
 
   unregister<K extends ProviderKind>(kind: K, id: string): boolean {

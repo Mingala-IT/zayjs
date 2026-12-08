@@ -119,7 +119,7 @@ Never bypass the `WorkflowEngine` for multi-step business mutations without a do
 
 - **ZayCore** owns the framework, core packages, core commerce domains, and official infrastructure plugins (`ZayPlugin`, currently `@zay/queue-bullmq`; planned: `@zay/storage-s3`, `@zay/notify-email`).
 - **Developers** build **custom business modules** (`ZayModule` via `@zay/module-sdk`) — never competing custom plugin systems. Private and public modules use the exact same runtime contract.
-- Custom modules own their own `mod_<slug>_*` tables and explicit auditable migrations; never silently run arbitrary third-party migrations at normal startup.
+- Custom modules execute as **trusted server-side Node.js code** (no JS VM sandbox). They own their own `mod_<slug>_*` tables with runtime `validateModuleSqlScope` guardrails and explicit auditable migrations; never silently run arbitrary third-party migrations at normal startup, and never treat `ModuleLoader` as a multi-tenant untrusted code sandbox.
 
 Do not move responsibilities between packages without understanding the architectural consequences.
 
@@ -160,7 +160,11 @@ Responsibilities:
 
 Components should not contain duplicated API logic or unnecessary business logic.
 
-All Admin and Storefront screens must be responsive and mobile-first.
+All Admin, Storefront, and Docs screens must be responsive and mobile-first (`360px` phones, `768px` tablets, `1280px+` desktops) with **zero horizontal overflow**:
+
+- Always put `min-w-0` on CSS Grid and Flex children containing text or badges so intrinsic widths never push cards or badges outside their container.
+- Stack left/right header rows and badge cards vertically on mobile (`flex-col items-start gap-1 sm:flex-row sm:items-center sm:justify-between`) instead of squeezing them on a single line.
+- Pair multi-button CTA groups cleanly on mobile (e.g., full-width primary CTA + 2-column secondary row via `grid-cols-2` on `< sm`, inline `sm:flex` on desktop) so buttons never wrap into orphaned floating links.
 
 ---
 
@@ -569,11 +573,13 @@ pnpm install
 pnpm format:check
 pnpm lint
 pnpm check:imports
+pnpm check:tests
 pnpm typecheck
 pnpm build
 pnpm test:unit
 pnpm test:integration
 pnpm test:workflow
+pnpm test:all
 pnpm test
 ```
 

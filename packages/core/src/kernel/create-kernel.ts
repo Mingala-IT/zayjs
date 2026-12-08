@@ -55,7 +55,22 @@ export interface ZayKernelOptions {
   moduleBaseDir?: string;
 }
 
+export type KernelState = "created" | "starting" | "running" | "stopping" | "stopped" | "failed";
+
+export class KernelLifecycleError extends Error {
+  readonly currentState: KernelState;
+  readonly attemptedAction: "start" | "shutdown";
+
+  constructor(currentState: KernelState, attemptedAction: "start" | "shutdown", message: string) {
+    super(`[zay:kernel] ${message} (state="${currentState}")`);
+    this.name = "KernelLifecycleError";
+    this.currentState = currentState;
+    this.attemptedAction = attemptedAction;
+  }
+}
+
 export interface ZayKernel {
+  readonly state: KernelState;
   readonly config: ZayConfig;
   readonly app: Hono<ZayHonoEnv>;
   readonly storeApp: Hono<ZayHonoEnv>;
@@ -314,7 +329,13 @@ export async function createZayKernel(
   app.route("/store", storeApp);
   app.route("/admin", adminApp);
 
+  let state: KernelState = "created";
+  let shutdownPromise: Promise<void> | null = null;
+
   return {
+    get state() {
+      return state;
+    },
     config,
     app,
     storeApp,
@@ -354,36 +375,100 @@ export async function createZayKernel(
       await moduleLoader.healthCheckAll();
     },
     async start() {
-      await container.cron.start();
-      container.events.startWorker();
-      await moduleLoader.startAll();
-      await container.events.emit("kernel.booted", {
-        pluginCount: loadedPlugins.length,
-        moduleCount: loadedModules.length,
-      });
+      if (state !== "created") {
+        throw new KernelLifecycleError(
+          state,
+          "start",
+          state === "starting"
+            ? "Kernel startup is already in progress"
+            : state === "running"
+              ? "Kernel is already running"
+              : "Cannot restart a stopped or failed kernel; create a new kernel instance",
+        );
+      }
+
+      state = "starting";
+      let cronStarted = false;
+      let workerStarted = false;
+      let modulesStarted = false;
+
+      try {
+        await container.cron.start();
+        cronStarted = true;
+
+        container.events.startWorker();
+        workerStarted = true;
+
+        await moduleLoader.startAll();
+        modulesStarted = true;
+
+        state = "running";
+        await container.events.emit("kernel.booted", {
+          pluginCount: loadedPlugins.length,
+          moduleCount: loadedModules.length,
+        });
+      } catch (startupError) {
+        const rollbackStep = async (label: string, fn: () => Promise<void> | void) => {
+          try {
+            await fn();
+          } catch (rollbackErr) {
+            console.error(`[zay:kernel] Startup rollback failed during "${label}":`, rollbackErr);
+          }
+        };
+
+        if (modulesStarted) {
+          await rollbackStep("modules", () => moduleLoader.teardownAll());
+        }
+        if (workerStarted) {
+          await rollbackStep("events", () => container.events.stopWorker());
+        }
+        if (cronStarted) {
+          await rollbackStep("cron", () => container.cron.stopAll());
+        }
+
+        state = "failed";
+        throw startupError;
+      }
     },
     async shutdown() {
-      const errors: string[] = [];
-      const runStep = async (label: string, fn: () => Promise<void> | void) => {
+      if (state === "stopped") {
+        return;
+      }
+      if (shutdownPromise) {
+        return shutdownPromise;
+      }
+
+      state = "stopping";
+      shutdownPromise = (async () => {
+        const errors: string[] = [];
+        const runStep = async (label: string, fn: () => Promise<void> | void) => {
+          try {
+            await fn();
+          } catch (err) {
+            errors.push(`${label}: ${err instanceof Error ? err.message : String(err)}`);
+          }
+        };
+
         try {
-          await fn();
-        } catch (err) {
-          errors.push(`${label}: ${err instanceof Error ? err.message : String(err)}`);
+          await runStep("modules", () => moduleLoader.teardownAll());
+          await runStep("events", () => container.events.stopWorker());
+          await runStep("cron", () => container.cron.stopAll());
+          for (const hook of [...container.runtimeShutdownHooks].reverse()) {
+            await runStep("runtimeHook", () => hook());
+          }
+          await runStep("plugins", () => loader.teardownAll());
+          await runStep("providers", () => container.providers.shutdownAll());
+        } finally {
+          state = "stopped";
+          shutdownPromise = null;
         }
-      };
 
-      await runStep("modules", () => moduleLoader.teardownAll());
-      await runStep("events", () => container.events.stopWorker());
-      await runStep("cron", () => container.cron.stopAll());
-      for (const hook of [...container.runtimeShutdownHooks].reverse()) {
-        await runStep("runtimeHook", () => hook());
-      }
-      await runStep("plugins", () => loader.teardownAll());
-      await runStep("providers", () => container.providers.shutdownAll());
+        if (errors.length > 0) {
+          throw new Error(`Kernel shutdown encountered errors: ${errors.join("; ")}`);
+        }
+      })();
 
-      if (errors.length > 0) {
-        throw new Error(`Kernel shutdown encountered errors: ${errors.join("; ")}`);
-      }
+      return shutdownPromise;
     },
   };
 }

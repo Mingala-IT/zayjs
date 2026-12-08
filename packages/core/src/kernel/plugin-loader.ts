@@ -321,7 +321,7 @@ export class PluginLoader {
     for (let i = record.providers.length - 1; i >= 0; i--) {
       const providerRecord = record.providers[i]!;
       if (providerRecord.existed && providerRecord.previous) {
-        this.deps.providers.register(providerRecord.kind, providerRecord.previous as never);
+        this.deps.providers.replace(providerRecord.kind, providerRecord.previous as never);
       } else {
         this.deps.providers.unregister(providerRecord.kind, providerRecord.id);
       }
@@ -424,9 +424,20 @@ export class PluginLoader {
 
     const trackedProviders: ProviderRegistryLike = {
       register: <K extends ProviderKind>(kind: K, provider: ProviderMap[K]) => {
-        const existed = this.deps.providers.has(kind, provider.id);
-        const previous = existed ? this.deps.providers.get(kind, provider.id) : undefined;
         const previousDefault = this.deps.providers.getDefaultId(kind);
+        this.deps.providers.register(kind, provider);
+        rollback.providers.push({
+          kind,
+          id: provider.id,
+          existed: false,
+          previous: undefined,
+          previousDefault,
+        });
+      },
+      replace: <K extends ProviderKind>(kind: K, provider: ProviderMap[K]) => {
+        const existed = this.deps.providers.has(kind, provider.id);
+        const previousDefault = this.deps.providers.getDefaultId(kind);
+        const previous = this.deps.providers.replace(kind, provider);
         rollback.providers.push({
           kind,
           id: provider.id,
@@ -434,7 +445,7 @@ export class PluginLoader {
           previous,
           previousDefault,
         });
-        this.deps.providers.register(kind, provider);
+        return previous;
       },
       unregister: <K extends ProviderKind>(kind: K, id: string) =>
         this.deps.providers.unregister(kind, id),

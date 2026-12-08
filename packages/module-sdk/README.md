@@ -11,9 +11,10 @@ Private and public modules share the exact same runtime contract and lifecycle.
 
 ## Trust & Database Ownership Model
 
-- Custom modules execute as **trusted in-process JavaScript** (no JS VM sandbox).
-- `tablePrefix` (`mod_<slug>_`) and `ownedTables` enforce **table ownership and collision prevention** at registration and migration planning time, not row/SQL-level sandboxing.
-- For production deployments on plain Node `>=20`, compile modules to `dist/index.js` (`pnpm build`).
+- **Trusted Server-Side Code**: Both private and public custom modules are loaded dynamically into the host Node.js process and execute with full process privileges (there is no JS VM sandbox). Only install audited, trusted module packages.
+- **Defense-in-Depth DB Guardrail**: `ctx.db.query()`, `ctx.db.transaction()`, and `ctx.db.table(name)` enforce `tablePrefix` (`mod_<slug>_`) and `ownedTables` boundaries at runtime (with optional `manifest.readAccess`), preventing accidental cross-domain coupling—not isolating untrusted JavaScript.
+- **Multi-Tenant Untrusted Extensions**: For untrusted third-party or multi-tenant extensions, run them out-of-process (separate container/service over HTTP + webhooks + API keys) rather than via `ModuleLoader`.
+- For production deployments on plain Node `>=22`, compile modules to `dist/index.js` (`pnpm build`).
 
 ## Quick Example
 

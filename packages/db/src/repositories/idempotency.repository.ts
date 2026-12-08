@@ -1,4 +1,4 @@
-import { eq, lt } from "drizzle-orm";
+import { and, eq, lt } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { IdempotencyRecordDTO, IdempotencyStatus } from "@zay/types";
 import { idempotencyKeys } from "../schemas/platform.js";
@@ -9,6 +9,8 @@ export interface AcquireIdempotencyInput {
   path: string;
   requestHash: string;
   ttlMs?: number;
+  /** Reclaim abandoned `in_progress` locks older than this threshold (default: 60s). */
+  inProgressTimeoutMs?: number;
 }
 
 export type AcquireIdempotencyResult =
@@ -24,6 +26,7 @@ export interface IdempotencyRepository {
 }
 
 const DEFAULT_TTL_MS = 24 * 60 * 60 * 1000;
+const DEFAULT_IN_PROGRESS_TIMEOUT_MS = 60_000;
 
 export class PostgresIdempotencyRepository implements IdempotencyRepository {
   constructor(private readonly db: NodePgDatabase<Record<string, unknown>>) {}
@@ -44,8 +47,20 @@ export class PostgresIdempotencyRepository implements IdempotencyRepository {
 
   async acquire(input: AcquireIdempotencyInput): Promise<AcquireIdempotencyResult> {
     const now = new Date();
-    // Clean expired lock if present
+    const staleInProgressCutoff = new Date(
+      now.getTime() - (input.inProgressTimeoutMs ?? DEFAULT_IN_PROGRESS_TIMEOUT_MS),
+    );
+    // Clean expired keys and reclaim abandoned in_progress locks from crashed workers
     await this.db.delete(idempotencyKeys).where(lt(idempotencyKeys.expiresAt, now));
+    await this.db
+      .delete(idempotencyKeys)
+      .where(
+        and(
+          eq(idempotencyKeys.key, input.key),
+          eq(idempotencyKeys.status, "in_progress"),
+          lt(idempotencyKeys.createdAt, staleInProgressCutoff),
+        ),
+      );
 
     const expiresAt = new Date(now.getTime() + (input.ttlMs ?? DEFAULT_TTL_MS));
     const inserted = await this.db

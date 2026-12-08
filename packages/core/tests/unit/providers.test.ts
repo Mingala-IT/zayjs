@@ -7,7 +7,7 @@ import { FlatRateFulfillmentProvider } from "#providers/defaults/flat-rate-fulfi
 import { FlatRateTaxProvider } from "#providers/defaults/flat-rate-tax.provider";
 import { LocalDiskStorageProvider } from "#providers/defaults/local-disk-storage.provider";
 import { ManualPaymentProvider } from "#providers/defaults/manual-payment.provider";
-import { ProviderRegistry } from "#providers/registry";
+import { DuplicateProviderRegistrationError, ProviderRegistry } from "#providers/registry";
 
 describe("ProviderRegistry & 5 Built-In Default Providers", () => {
   it("handles payment, fulfillment, tax, local disk storage, and notifications with zero plugins", async () => {
@@ -143,5 +143,20 @@ describe("ProviderRegistry & 5 Built-In Default Providers", () => {
     // Shutdown runs in reverse registration order
     await registry.shutdownAll();
     expect(shutdownOrder).toEqual(["unhealthy-pay", "custom-pay"]);
+  });
+
+  it("rejects duplicate provider registration and supports explicit replace()", () => {
+    const registry = new ProviderRegistry();
+    const first = new ManualPaymentProvider();
+    const duplicate = new ManualPaymentProvider();
+
+    registry.register("payment", first);
+    expect(() => registry.register("payment", duplicate)).toThrow(
+      DuplicateProviderRegistrationError,
+    );
+
+    const previous = registry.replace("payment", duplicate);
+    expect(previous).toBe(first);
+    expect(registry.get("payment", "manual")).toBe(duplicate);
   });
 });

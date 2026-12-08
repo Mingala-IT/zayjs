@@ -9,6 +9,7 @@ import type { WorkflowEngineLike } from "./workflow.js";
 
 export interface ProviderRegistryLike {
   register<K extends ProviderKind>(kind: K, provider: ProviderMap[K]): void;
+  replace?<K extends ProviderKind>(kind: K, provider: ProviderMap[K]): ProviderMap[K] | undefined;
   unregister?<K extends ProviderKind>(kind: K, id: string): boolean;
   get<K extends ProviderKind>(kind: K, id?: string): ProviderMap[K];
   getNotificationByChannel(channel: string): ProviderMap["notification"];

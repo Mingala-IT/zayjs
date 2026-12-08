@@ -220,7 +220,7 @@ export function ModularArchitecture() {
               <Package className="h-4 w-4 shrink-0 text-fd-muted-foreground" />
               <div className="min-w-0">
                 <div className="text-xs font-semibold text-fd-foreground sm:truncate">
-                  Custom Business Modules (ZayModule)
+                  Custom Business Modules
                 </div>
                 <div className="text-[11px] text-fd-muted-foreground sm:truncate">
                   Private &amp; public modules via @zay/module-sdk
@@ -240,7 +240,7 @@ export function ModularArchitecture() {
               <Plug className="h-4 w-4 shrink-0 text-fd-muted-foreground" />
               <div className="min-w-0">
                 <div className="text-xs font-semibold text-fd-foreground sm:truncate">
-                  Official Plugins (ZayPlugin)
+                  Official Plugins
                 </div>
                 <div className="text-[11px] text-fd-muted-foreground sm:truncate">
                   Infrastructure adapters (@zay/queue-bullmq)

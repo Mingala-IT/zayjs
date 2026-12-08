@@ -1,16 +1,17 @@
 #!/usr/bin/env node
 /**
- * Monorepo Import Path & Cycle Guard for ZayJS
+ * Monorepo Import Path & Cycle Guard for ZayJS (TypeScript AST-powered)
  *
- * Enforces:
- * 1. Zero >= 2-level (../../) relative imports in packages/apps/plugins src/
+ * Enforces across packages, plugins, and apps:
+ * 1. Zero >= 2-level (../../) relative imports in src/
  *    (except explicitly allowlisted workspace-root config imports).
  * 2. Zero self-package imports (e.g. importing @zay/core from inside @zay/core).
  * 3. Zero cross-package relative imports traversing outside a package root.
- * 4. Zero runtime circular dependencies inside workspace packages.
+ * 4. Zero runtime circular dependencies across packages, plugins, and apps.
  */
 import fs from "node:fs";
 import path from "node:path";
+import ts from "typescript";
 
 const ROOT = process.cwd();
 const WORKSPACE_ROOTS = ["packages", "apps", "plugins"];
@@ -46,15 +47,66 @@ function walkFiles(dir, files = []) {
   return files;
 }
 
-function parseImportSpecifiers(content) {
+/**
+ * Parses static imports, re-exports, type-only imports, and dynamic `import("...")`
+ * expressions using the TypeScript Compiler API AST.
+ */
+function parseImportSpecifiersAst(filePath, content) {
+  const scriptKind = filePath.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+  const sourceFile = ts.createSourceFile(
+    filePath,
+    content,
+    ts.ScriptTarget.Latest,
+    false,
+    scriptKind,
+  );
   const results = [];
-  const re =
-    /(?:^|\n)\s*(?:import|export)\s+(?:type\s+)?(?:[\s\S]*?from\s+)?["']([^"']+)["']/g;
-  let match;
-  while ((match = re.exec(content))) {
-    const isTypeOnly = /(?:import|export)\s+type\b/.test(match[0]);
-    results.push({ spec: match[1], isTypeOnly });
+
+  function visit(node) {
+    if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
+      const clause = node.importClause;
+      let isTypeOnly = Boolean(clause?.isTypeOnly);
+      if (
+        !isTypeOnly &&
+        clause &&
+        !clause.name &&
+        clause.namedBindings &&
+        ts.isNamedImports(clause.namedBindings) &&
+        clause.namedBindings.elements.length > 0 &&
+        clause.namedBindings.elements.every((el) => el.isTypeOnly)
+      ) {
+        isTypeOnly = true;
+      }
+      results.push({ spec: node.moduleSpecifier.text, isTypeOnly });
+    } else if (
+      ts.isExportDeclaration(node) &&
+      node.moduleSpecifier &&
+      ts.isStringLiteral(node.moduleSpecifier)
+    ) {
+      let isTypeOnly = Boolean(node.isTypeOnly);
+      if (
+        !isTypeOnly &&
+        node.exportClause &&
+        ts.isNamedExports(node.exportClause) &&
+        node.exportClause.elements.length > 0 &&
+        node.exportClause.elements.every((el) => el.isTypeOnly)
+      ) {
+        isTypeOnly = true;
+      }
+      results.push({ spec: node.moduleSpecifier.text, isTypeOnly });
+    } else if (
+      ts.isCallExpression(node) &&
+      node.expression.kind === ts.SyntaxKind.ImportKeyword &&
+      node.arguments.length === 1 &&
+      ts.isStringLiteral(node.arguments[0])
+    ) {
+      results.push({ spec: node.arguments[0].text, isTypeOnly: false });
+    }
+
+    ts.forEachChild(node, visit);
   }
+
+  visit(sourceFile);
   return results;
 }
 
@@ -76,8 +128,7 @@ function resolvePackageImport(pkgDir, pkgImports, spec) {
   return null;
 }
 
-function resolveRelativeFile(fromFile, spec) {
-  const base = path.resolve(path.dirname(fromFile), spec.replace(/\.js$/, ""));
+function resolveFileCandidates(base) {
   for (const candidate of [
     base,
     `${base}.ts`,
@@ -92,25 +143,36 @@ function resolveRelativeFile(fromFile, spec) {
   return null;
 }
 
+function resolveRelativeFile(fromFile, spec) {
+  const base = path.resolve(path.dirname(fromFile), spec.replace(/\.js$/, ""));
+  return resolveFileCandidates(base);
+}
+
+function resolveAppAlias(srcDir, spec) {
+  if (!spec.startsWith("@/")) return null;
+  const base = path.resolve(srcDir, spec.slice(2).replace(/\.js$/, ""));
+  return resolveFileCandidates(base);
+}
+
 function checkRuntimeCycles(pkgDir, pkgName, pkgImports) {
   const srcDir = path.join(pkgDir, "src");
   if (!fs.existsSync(srcDir)) return;
 
-  const files = walkFiles(srcDir).filter(
-    (f) => !/\.(test|spec)\.(ts|tsx)$/.test(f),
-  );
+  const files = walkFiles(srcDir).filter((f) => !/\.(test|spec)\.(ts|tsx)$/.test(f));
   const graph = new Map();
 
   for (const file of files) {
     const content = fs.readFileSync(file, "utf8");
     const deps = [];
-    for (const { spec, isTypeOnly } of parseImportSpecifiers(content)) {
+    for (const { spec, isTypeOnly } of parseImportSpecifiersAst(file, content)) {
       if (isTypeOnly) continue;
       let target = null;
       if (spec.startsWith(".")) {
         target = resolveRelativeFile(file, spec);
       } else if (spec.startsWith("#")) {
         target = resolvePackageImport(pkgDir, pkgImports, spec);
+      } else if (spec.startsWith("@/")) {
+        target = resolveAppAlias(srcDir, spec);
       }
       if (target && target.startsWith(srcDir + path.sep)) {
         deps.push(target);
@@ -184,49 +246,36 @@ for (const root of WORKSPACE_ROOTS) {
       const isTest = /\.(test|spec)\.(ts|tsx)$/.test(file);
       const content = fs.readFileSync(file, "utf8");
 
-      for (const { spec } of parseImportSpecifiers(content)) {
+      for (const { spec } of parseImportSpecifiersAst(file, content)) {
         if (ALLOWLIST.has(`${relFile}::${spec}`)) continue;
 
-        // 1. Self-package import check
         if (spec === pkgName || spec.startsWith(`${pkgName}/`)) {
-          errors.push(
-            `[self-import] ${relFile}: imports own package "${spec}"`,
-          );
+          errors.push(`[self-import] ${relFile}: imports own package "${spec}"`);
           continue;
         }
 
         if (!spec.startsWith(".")) continue;
 
-        // 2. Cross-package relative import check
         const resolved = path.resolve(path.dirname(file), spec);
         if (!resolved.startsWith(pkgDir + path.sep) && resolved !== pkgDir) {
-          errors.push(
-            `[cross-pkg-relative] ${relFile}: "${spec}" escapes ${pkgName}`,
-          );
+          errors.push(`[cross-pkg-relative] ${relFile}: "${spec}" escapes ${pkgName}`);
           continue;
         }
 
-        // 3. Deep relative import check (>= 2 levels in non-test src files)
         const ups = (spec.match(/\.\.\//g) || []).length;
         if (!isTest && ups >= 2) {
-          errors.push(
-            `[deep-relative] ${relFile}: "${spec}" traverses ${ups} levels`,
-          );
+          errors.push(`[deep-relative] ${relFile}: "${spec}" traverses ${ups} levels`);
         }
       }
     }
 
-    // 4. Runtime circular dependency check for packages/*
-    if (root === "packages") {
-      checkRuntimeCycles(pkgDir, pkgName, pkgImports);
-    }
+    // Runtime circular dependency check across packages, plugins, AND apps
+    checkRuntimeCycles(pkgDir, pkgName, pkgImports);
   }
 }
 
 if (errors.length > 0) {
-  console.error(
-    `[check:imports] FAILED with ${errors.length} violation(s):\n`,
-  );
+  console.error(`[check:imports] FAILED with ${errors.length} violation(s):\n`);
   for (const err of errors) {
     console.error(`  - ${err}`);
   }
@@ -234,5 +283,5 @@ if (errors.length > 0) {
 }
 
 console.log(
-  `[check:imports] OK: ${checkedPackages} workspace packages, ${checkedFiles} source files verified (0 deep relative imports, 0 self-imports, 0 cycles).`,
+  `[check:imports] OK (TS AST): ${checkedPackages} workspace packages/plugins/apps, ${checkedFiles} source files verified (0 deep relative imports, 0 self-imports, 0 cycles).`,
 );

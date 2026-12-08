@@ -21,6 +21,7 @@
     "test:unit": "pnpm --filter @zay/config test && pnpm --filter @zay/utils test && pnpm --filter @zay/module-sdk test && pnpm --filter @zay/js-sdk test && pnpm --filter @zay/core test:unit && pnpm --filter @zay/queue-bullmq test && pnpm --filter @zay/admin-sdk test && pnpm --filter @zay/ui test && pnpm --filter create-zay-module test && pnpm --filter create-zay-plugin test",
     "test:integration": "pnpm --filter @zay/db test:integration && pnpm --filter @zay/core test:integration",
     "test:workflow": "pnpm --filter @zay/core test:workflow",
+    "test:all": "pnpm test:unit && pnpm test:integration && pnpm test:workflow",
     "dev:server": "pnpm --filter @zay/server dev",
     "dev:admin": "pnpm --filter @zay/admin dev",
     "dev:storefront": "pnpm --filter @zay/storefront dev",

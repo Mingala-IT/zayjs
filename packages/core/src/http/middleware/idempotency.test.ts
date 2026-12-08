@@ -130,7 +130,14 @@ describe("createIdempotencyMiddleware", () => {
       headers: { "idempotency-key": "k_ok" },
       body: "{}",
     });
-    expect(okRepo.complete).toHaveBeenCalledWith("k_ok", 201, { id: "ord_1" });
+    expect(okRepo.complete).toHaveBeenCalledWith(
+      "k_ok",
+      201,
+      expect.objectContaining({
+        __zayIdempotencyEnvelope: true,
+        body: { id: "ord_1" },
+      }),
+    );
     expect(okRepo.release).not.toHaveBeenCalled();
 
     const failRepo = makeRepo();
@@ -142,5 +149,63 @@ describe("createIdempotencyMiddleware", () => {
     });
     expect(failRepo.release).toHaveBeenCalledWith("k_500");
     expect(failRepo.complete).not.toHaveBeenCalled();
+  });
+
+  it("includes sorted query parameters in request fingerprint and replays 204 empty responses & headers accurately", async () => {
+    const hashes: string[] = [];
+    const repo = makeRepo({
+      acquire: vi.fn(async (input) => {
+        hashes.push(input.requestHash);
+        return { state: "acquired" as const };
+      }),
+    });
+    const app = buildApp(repo, (c) => {
+      c.header("Location", "/orders/ord_99");
+      return c.body(null, 204);
+    });
+
+    await app.request("/orders?b=2&a=1", {
+      method: "POST",
+      headers: { "idempotency-key": "k_q1" },
+      body: "{}",
+    });
+    await app.request("/orders?a=1&b=2", {
+      method: "POST",
+      headers: { "idempotency-key": "k_q2" },
+      body: "{}",
+    });
+    await app.request("/orders?a=1&b=9", {
+      method: "POST",
+      headers: { "idempotency-key": "k_q3" },
+      body: "{}",
+    });
+
+    // Equivalent query params in different order produce identical hash; different param produces distinct hash
+    expect(hashes[0]).toBe(hashes[1]);
+    expect(hashes[0]).not.toBe(hashes[2]);
+
+    // Replay a stored 204 response with Location header
+    const replayRepo = makeRepo({
+      acquire: vi.fn().mockResolvedValue({
+        state: "replay",
+        record: {
+          responseStatus: 204,
+          responseBody: {
+            __zayIdempotencyEnvelope: true,
+            body: null,
+            headers: { location: "/orders/ord_99" },
+          },
+        },
+      }),
+    });
+    const replayRes = await buildApp(replayRepo).request("/orders", {
+      method: "POST",
+      headers: { "idempotency-key": "k_204" },
+      body: "{}",
+    });
+    expect(replayRes.status).toBe(204);
+    expect(replayRes.headers.get("X-Idempotency-Replayed")).toBe("true");
+    expect(replayRes.headers.get("location")).toBe("/orders/ord_99");
+    expect(await replayRes.text()).toBe("");
   });
 });
