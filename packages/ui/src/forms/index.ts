@@ -1,5 +1,11 @@
 export { Combobox, type ComboboxOption, type ComboboxProps } from "./combobox/combobox.js";
-export { DatePicker, type DatePickerProps } from "./date-picker/date-picker.js";
+export {
+  DatePicker,
+  type DatePickerMode,
+  type DatePickerProps,
+  DateTimePicker,
+  type DateTimePickerProps,
+} from "./date-picker/date-picker.js";
 export {
   DateRangePicker,
   type DateRangePickerProps,

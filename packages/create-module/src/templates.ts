@@ -303,7 +303,7 @@ export function create${pascalName}Module(
       description: "${pascalName} custom business module for ZayJS",
       distribution: "${distribution}",
       compatibility: {
-        core: ">=0.4.0 <1.0.0",
+        core: ">=0.1.0 <1.0.0",
         sdk: "^0.1.0",
       },
       capabilities: ["${slug}"],

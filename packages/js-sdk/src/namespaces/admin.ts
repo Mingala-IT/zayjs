@@ -643,10 +643,9 @@ export function createAdminNamespace(client: ZayHttpClient) {
       },
 
       listLocations(options?: ZayRequestOptions) {
-        return client.get<{ stock_locations: StockLocationDTO[] }>(
-          "/admin/stock-locations",
-          options,
-        );
+        return client.get<{
+          stock_locations: Array<StockLocationDTO & { salesChannelIds?: string[] }>;
+        }>("/admin/stock-locations", options);
       },
 
       createLocation(payload: CreateStockLocationInput, options?: ZayRequestOptions) {

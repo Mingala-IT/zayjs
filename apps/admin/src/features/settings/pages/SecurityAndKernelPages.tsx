@@ -366,7 +366,7 @@ export function ApiKeysSettingsPage() {
             <PermissionGate permission="settings:manage">
               <Button size="sm" variant="secondary" onClick={() => openChannelDrawer(k)}>
                 <Link2 className="h-3.5 w-3.5" />
-                Channels
+                Manage Channels
               </Button>
             </PermissionGate>
           )}

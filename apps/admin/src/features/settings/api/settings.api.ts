@@ -83,6 +83,12 @@ export const settingsApi = {
     return adminSdk.admin.inventory.updateLocationSalesChannels(locationId, { add: [channelId] });
   },
 
+  unlinkChannelFromLocation(locationId: string, channelId: string) {
+    return adminSdk.admin.inventory.updateLocationSalesChannels(locationId, {
+      remove: [channelId],
+    });
+  },
+
   listRoles() {
     return adminSdk.admin.rbac.listRoles();
   },

@@ -111,7 +111,7 @@ describe("Custom Module System Real PostgreSQL (PGlite) Integration", () => {
         name: "restaurant",
         version: "0.1.0",
         distribution: "private",
-        compatibility: { core: ">=0.4.0 <1.0.0", sdk: "^0.1.0" },
+        compatibility: { core: ">=0.1.0 <1.0.0", sdk: "^0.1.0" },
         tablePrefix: "mod_restaurant_",
       },
       configSchema: z.object({

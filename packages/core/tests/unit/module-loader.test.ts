@@ -42,7 +42,7 @@ function createTestLoaderDeps(baseDir?: string) {
   const adminExtensions: ConstructorParameters<typeof ModuleLoader>[0]["adminExtensions"] = [];
 
   const loader = new ModuleLoader({
-    coreVersion: "0.4.0",
+    coreVersion: "0.1.0",
     sdkVersion: "0.1.0",
     baseDir,
     storeApp,
@@ -234,7 +234,7 @@ describe("ModuleLoader & Module Lifecycle", () => {
     const adminExtensions: ConstructorParameters<typeof ModuleLoader>[0]["adminExtensions"] = [];
 
     const loader = new ModuleLoader({
-      coreVersion: "0.4.0",
+      coreVersion: "0.1.0",
       sdkVersion: "0.1.0",
       storeApp,
       adminApp,
@@ -498,7 +498,7 @@ describe("ModuleLoader & Module Lifecycle", () => {
     );
 
     const loader = new ModuleLoader({
-      coreVersion: "0.4.0",
+      coreVersion: "0.1.0",
       sdkVersion: "0.1.0",
       dbClient,
       storeApp,
@@ -582,7 +582,7 @@ describe("ModuleLoader & Module Lifecycle", () => {
         import { LinkRegistry } from ${JSON.stringify(dbDistUrl)};
         import { ModuleLoader, ModuleRegistry, ModuleServiceRegistry, RbacService, ProviderRegistry, WorkflowEngine, CronScheduler } from ${JSON.stringify(coreDistUrl)};
         const loader = new ModuleLoader({
-          coreVersion: "0.4.0",
+          coreVersion: "0.1.0",
           sdkVersion: "0.1.0",
           baseDir: ${JSON.stringify(tempDir)},
           storeApp: new Hono(),

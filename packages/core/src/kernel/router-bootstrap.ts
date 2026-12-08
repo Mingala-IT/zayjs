@@ -78,7 +78,7 @@ import {
 import type { ZayHonoEnv } from "../rbac/middleware.js";
 import type { KernelContainer } from "./container.js";
 
-export const ZAY_KERNEL_VERSION = "0.4.0";
+export const ZAY_KERNEL_VERSION = "0.1.0";
 
 export interface RouterBootstrapOptions {
   config: ZayConfig;

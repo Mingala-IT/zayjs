@@ -24,7 +24,7 @@ export type ModuleAuthor =
     };
 
 export interface ModuleCompatibility {
-  /** SemVer range of compatible `@zay/core` versions (e.g. `"^0.4.0"`). */
+  /** SemVer range of compatible `@zay/core` versions (e.g. `"^0.1.0"`). */
   core?: string;
   /** SemVer range of compatible `@zay/module-sdk` versions (e.g. `"^0.1.0"`). */
   sdk?: string;

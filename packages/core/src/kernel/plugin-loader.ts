@@ -29,7 +29,7 @@ import type { WorkflowEngine } from "../workflow/engine.js";
 import type { ExtensionLifecycleTracker } from "./lifecycle.js";
 import { normalizeDependencies, normalizeRoutePath } from "./loader-utils.js";
 
-const DEFAULT_CORE_VERSION = "0.4.0";
+const DEFAULT_CORE_VERSION = "0.1.0";
 
 export interface LoadedPluginSummary {
   name: string;

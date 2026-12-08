@@ -52,7 +52,7 @@ describe("Unicode Handles & Standardized Plugin Contracts", () => {
     const pluginB = definePlugin<Hono<ZayHonoEnv>>({
       name: "@acme/b-analytics",
       version: "1.0.0",
-      compatibility: { core: "^0.4.0" },
+      compatibility: { core: "^0.1.0" },
       dependencies: { "@acme/a-base": "^1.0.0" },
       capabilities: ["analytics"],
       setup() {
@@ -66,7 +66,7 @@ describe("Unicode Handles & Standardized Plugin Contracts", () => {
     const pluginA = definePlugin<Hono<ZayHonoEnv>>({
       name: "@acme/a-base",
       version: "1.2.0",
-      compatibility: { core: "^0.4.0" },
+      compatibility: { core: "^0.1.0" },
       capabilities: ["base"],
       setup() {
         initOrder.push("a");

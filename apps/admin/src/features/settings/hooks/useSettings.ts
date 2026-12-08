@@ -164,9 +164,27 @@ export function useStockLocationMutations() {
       settingsApi.linkChannelToLocation(vars.locationId, vars.channelId),
     onSuccess: () => {
       toast.success("Sales channel linked to stock location successfully.");
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.settings.stockLocations(),
+      });
     },
     onError: (err) =>
       toast.error("Unable to link sales channel.", {
+        description: getErrorMessage(err),
+      }),
+  });
+
+  const unlinkChannelMutation = useMutation({
+    mutationFn: (vars: { locationId: string; channelId: string }) =>
+      settingsApi.unlinkChannelFromLocation(vars.locationId, vars.channelId),
+    onSuccess: () => {
+      toast.success("Sales channel unlinked from stock location.");
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.settings.stockLocations(),
+      });
+    },
+    onError: (err) =>
+      toast.error("Unable to unlink sales channel.", {
         description: getErrorMessage(err),
       }),
   });
@@ -185,7 +203,7 @@ export function useStockLocationMutations() {
       }),
   });
 
-  return { createMutation, linkChannelMutation, deleteMutation };
+  return { createMutation, linkChannelMutation, unlinkChannelMutation, deleteMutation };
 }
 
 export function useRbacRoles() {

@@ -7,6 +7,7 @@ import {
   DataTable,
   DatePicker,
   DateRangePicker,
+  DateTimePicker,
   Field,
   Form,
   Input,
@@ -75,6 +76,32 @@ describe("ZayUI Phase 3 Forms & Data Display", () => {
     const startInput = screen.getByLabelText("Start date");
     await user.type(startInput, "2026-12-01");
     expect(onRange).toHaveBeenCalledWith({ from: "2026-12-01" });
+  });
+
+  it("selects date and time via custom ZayUI DateTimePicker popover and supports clearing", async () => {
+    const user = userEvent.setup();
+    const onDateTime = vi.fn();
+
+    render(
+      <DateTimePicker
+        aria-label="Starts At"
+        defaultValue="2026-12-08T09:00"
+        min="2026-12-05"
+        onValueChange={onDateTime}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Open date and time picker" }));
+    expect(screen.getByRole("button", { name: "December 4, 2026" })).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "December 10, 2026" }));
+    expect(onDateTime).toHaveBeenLastCalledWith("2026-12-10T09:00");
+
+    await user.selectOptions(screen.getByLabelText("Minute"), "30");
+    expect(onDateTime).toHaveBeenLastCalledWith("2026-12-10T09:30");
+
+    await user.click(screen.getByRole("button", { name: "Clear date" }));
+    expect(onDateTime).toHaveBeenLastCalledWith("");
   });
 
   it("renders Avatar, Progress, DataTable sorting, keyboard row activation, and Pagination", async () => {

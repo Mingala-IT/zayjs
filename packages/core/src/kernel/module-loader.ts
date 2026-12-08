@@ -43,7 +43,7 @@ import type { RbacService } from "../rbac/rbac-service.js";
 import type { WorkflowEngine } from "../workflow/engine.js";
 import { normalizeDependencies, normalizeRoutePath } from "./loader-utils.js";
 
-const DEFAULT_CORE_VERSION = "0.4.0";
+const DEFAULT_CORE_VERSION = "0.1.0";
 const MIGRATION_ADVISORY_LOCK_ID = 74291834;
 
 export class ModuleServiceRegistry implements ModuleServiceRegistryLike {

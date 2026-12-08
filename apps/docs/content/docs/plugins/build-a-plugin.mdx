@@ -66,7 +66,7 @@ export default function orderSmsPlugin(options: OrderSmsOptions) {
   return definePlugin({
     name: "@acme/order-sms",
     version: "1.0.0",
-    compatibility: { core: ">=0.4.0 <1.0.0" },
+    compatibility: { core: ">=0.1.0 <1.0.0" },
     capabilities: ["notification", "sms"],
     setup(ctx) {
       ctx.providers.register("notification", smsProvider);

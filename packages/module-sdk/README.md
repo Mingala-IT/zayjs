@@ -29,7 +29,7 @@ export default defineModule({
     version: "0.1.0",
     description: "Table reservations and menu management",
     distribution: "private",
-    compatibility: { core: "^0.4.0", sdk: "^0.1.0" },
+    compatibility: { core: "^0.1.0", sdk: "^0.1.0" },
   },
   configSchema: z.object({
     defaultTurnMinutes: z.number().int().positive().default(90),

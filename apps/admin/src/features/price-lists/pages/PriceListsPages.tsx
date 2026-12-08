@@ -12,6 +12,7 @@ import {
   Card,
   Combobox,
   type ComboboxOption,
+  DateTimePicker,
   Drawer,
   Field,
   Input,
@@ -216,10 +217,32 @@ export function PriceListsPage() {
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Starts At">
-              <Input type="datetime-local" {...form.register("startsAt")} />
+              <Controller
+                control={form.control}
+                name="startsAt"
+                render={({ field }) => (
+                  <DateTimePicker
+                    aria-label="Starts At"
+                    value={field.value ?? ""}
+                    onValueChange={field.onChange}
+                    max={form.watch("endsAt") || undefined}
+                  />
+                )}
+              />
             </Field>
             <Field label="Ends At">
-              <Input type="datetime-local" {...form.register("endsAt")} />
+              <Controller
+                control={form.control}
+                name="endsAt"
+                render={({ field }) => (
+                  <DateTimePicker
+                    aria-label="Ends At"
+                    value={field.value ?? ""}
+                    onValueChange={field.onChange}
+                    min={form.watch("startsAt") || undefined}
+                  />
+                )}
+              />
             </Field>
           </div>
         </form>

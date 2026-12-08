@@ -27,7 +27,19 @@ export function createStockLocationAdminRouter(
   const router = new Hono<ZayHonoEnv>();
 
   router.get("/", requirePermission(rbac, "inventory:read"), async (c) => {
-    const stock_locations = await stockLocationService.list();
+    const rawLocations = await stockLocationService.list();
+    if (rawLocations.length === 0) {
+      return respond.ok(c, { stock_locations: [], count: 0 });
+    }
+    const { map } = await linkRegistry.findLinkedIds(
+      "stock_location",
+      "sales_channel",
+      rawLocations.map((loc) => loc.id),
+    );
+    const stock_locations = rawLocations.map((loc) => ({
+      ...loc,
+      salesChannelIds: map.get(loc.id) ?? [],
+    }));
     return respond.ok(c, { stock_locations, count: stock_locations.length });
   });
 
@@ -40,7 +52,15 @@ export function createStockLocationAdminRouter(
         message: "Stock location not found",
       });
     }
-    return respond.ok(c, { stock_location });
+    const { map } = await linkRegistry.findLinkedIds("stock_location", "sales_channel", [
+      stock_location.id,
+    ]);
+    return respond.ok(c, {
+      stock_location: {
+        ...stock_location,
+        salesChannelIds: map.get(stock_location.id) ?? [],
+      },
+    });
   });
 
   router.post("/", requirePermission(rbac, "inventory:write"), async (c) => {
