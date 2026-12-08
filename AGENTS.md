@@ -466,20 +466,21 @@ No changes should be merged into the protected main branch unless all required c
 
 # 13. Documentation Requirements
 
-Update documentation when changing:
+Update documentation (`apps/docs/content/docs/` and relevant `README.md` files) **in the same change** whenever modifying:
 
-- Public APIs.
-- Provider interfaces.
-- Plugin configuration.
-- Database schemas.
-- Workflows.
-- Developer-facing configuration.
-- Installation and migration procedures.
-- Breaking changes.
+- Public APIs, HTTP endpoints, or `@zay/js-sdk` methods.
+- Provider interfaces, official plugins, or workspace packages.
+- Environment variables (`@zay/config`) or `zay.config.ts` options.
+- Database schemas or Saga workflows.
+- Runtime prerequisites (Node.js, pnpm, PostgreSQL), CLI scripts, or CI workflows.
+- Installation, migration, or deployment procedures.
+- Breaking changes or deprecations.
 
 Documentation must describe actual implemented behavior.
 
 Never document planned behavior as if it already exists.
+
+After syncing docs, run `pnpm --filter @zay/docs typecheck` (which runs `verify-docs.mjs` and `tsc --noEmit`) to verify zero broken links or stale package references.
 
 ---
 
