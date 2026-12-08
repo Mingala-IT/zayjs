@@ -49,13 +49,13 @@ flowchart LR
 
 ZayJS separates platform foundation from merchant and developer business logic:
 
-- **ZayCore Team** owns the runtime kernel, core commerce modules (`Products`, `Orders`, `Customers`, `Inventory`), `@zay/module-sdk`, and official infrastructure plugins (`@zay/storage-s3`, `@zay/queue-bullmq`, `@zay/notify-email`).
+- **ZayCore Team** owns the runtime kernel, core commerce modules (`Products`, `Orders`, `Customers`, `Inventory`), `@zay/module-sdk`, and official infrastructure plugins (currently `@zay/queue-bullmq`; planned: `@zay/storage-s3`, `@zay/notify-email`).
 - **ZayJS Developers** build **custom business modules** (`Restaurant`, `Booking`, `Loyalty`, `Subscription`, `School`, `Rental`) using `@zay/module-sdk` and `create-zay-module`. Private and public modules use the exact same runtime contract.
 
 ```mermaid
 flowchart LR
   ZAYCORE["<b>ZayCore Foundation</b><br/>Kernel, SDK & Core Domains"]:::ioc
-  PLUGINS["<b>Official Plugins</b><br/>S3, BullMQ, Email, Payments"]:::data
+  PLUGINS["<b>Official Plugins</b><br/>BullMQ (S3, Email planned)"]:::data
   RUNTIME["<b>ZayJS Runtime</b><br/>ModuleLoader & PluginLoader"]:::app
   PRIV["<b>Private Modules</b><br/>./src/modules/*"]:::entry
   PUB["<b>Public Modules</b><br/>@org/zay-module-*"]:::async
@@ -87,7 +87,6 @@ flowchart LR
 | `@zay/module-sdk` | Official SDK (`defineModule`, `ModuleRegistry`) for custom business modules | TypeScript, Zod |
 | `create-zay-module` | Developer CLI for scaffolding private or public custom business modules | Node.js ESM |
 | `create-zay-plugin` | ZayCore CLI for scaffolding official infrastructure plugins | Node.js ESM |
-| `@zay/storage-s3` | S3-compatible storage integration for S3, Cloudflare R2, and MinIO | AWS SDK v3 |
 | `@zay/queue-bullmq` | Optional distributed queue and rate-limiting integration | BullMQ, ioredis |
 | `@zay/server` | HTTP server runtime and static upload serving | Hono Node Server |
 | `@zay/admin` | Merchant operations dashboard | Vite, React, React Router, TanStack Query |

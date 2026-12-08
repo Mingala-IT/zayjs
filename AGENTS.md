@@ -117,7 +117,7 @@ Never bypass the `WorkflowEngine` for multi-step business mutations without a do
 
 ## 3.1.1 Ownership & Extension Model
 
-- **ZayCore** owns the framework, core packages, core commerce domains, and official infrastructure plugins (`ZayPlugin` such as `@zay/storage-s3`, `@zay/queue-bullmq`, `@zay/notify-email`).
+- **ZayCore** owns the framework, core packages, core commerce domains, and official infrastructure plugins (`ZayPlugin`, currently `@zay/queue-bullmq`; planned: `@zay/storage-s3`, `@zay/notify-email`).
 - **Developers** build **custom business modules** (`ZayModule` via `@zay/module-sdk`) — never competing custom plugin systems. Private and public modules use the exact same runtime contract.
 - Custom modules own their own `mod_<slug>_*` tables and explicit auditable migrations; never silently run arbitrary third-party migrations at normal startup.
 

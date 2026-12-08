@@ -30,8 +30,14 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Check formatting
+        run: pnpm format:check
+
       - name: Lint workspace
         run: pnpm lint
+
+      - name: Check import paths & circular dependencies
+        run: pnpm check:imports
 
       - name: Build packages
         run: pnpm build
@@ -39,14 +45,8 @@ jobs:
       - name: Typecheck workspace
         run: pnpm typecheck
 
-      - name: Verify all core tests are classified
-        run: |
-          UNCLASSIFIED=$(find packages/core/tests -type f -name '*.test.ts' ! -path 'packages/core/tests/unit/*' ! -name '*.integration.test.ts' ! -name '*.workflow.test.ts')
-          if [ -n "$UNCLASSIFIED" ]; then
-            echo "Unclassified test files found in packages/core/tests:"
-            echo "$UNCLASSIFIED"
-            exit 1
-          fi
+      - name: Verify test classification & CI wiring
+        run: pnpm check:tests
 
       - name: Run unit tests
         run: pnpm test:unit
@@ -58,7 +58,7 @@ jobs:
         run: pnpm test:workflow
 
   postgres-modules:
-    name: Real PostgreSQL & Node 20 Module Verification
+    name: Real PostgreSQL Module Verification
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -81,10 +81,10 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
 
-      - name: Setup Node.js 20
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: pnpm
 
       - name: Install dependencies

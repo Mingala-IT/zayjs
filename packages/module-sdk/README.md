@@ -4,7 +4,7 @@ Official SDK for building **private** and **public** custom business modules on 
 
 ## Ownership Model
 
-- **ZayCore** owns `@zay/core`, core commerce modules, and official infrastructure plugins (`@zay/storage-s3`, `@zay/queue-bullmq`, `@zay/notify-email`).
+- **ZayCore** owns `@zay/core`, core commerce modules, and official infrastructure plugins (currently `@zay/queue-bullmq`; planned: `@zay/storage-s3`, `@zay/notify-email`).
 - **ZayJS Developers** build custom business capabilities (e.g. Restaurant, Booking, Loyalty, Subscription, Rental) using `defineModule()` from `@zay/module-sdk`.
 
 Private and public modules share the exact same runtime contract and lifecycle.
