@@ -547,7 +547,7 @@ export function WorkflowExecutionsPage() {
               <ol className="space-y-1.5">
                 {selected.executedSteps.map((step, idx) => (
                   <li
-                    key={`${step}-${idx}`}
+                    key={step}
                     className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 font-mono text-slate-700"
                   >
                     <span className="text-slate-400">{idx + 1}.</span>
@@ -563,9 +563,9 @@ export function WorkflowExecutionsPage() {
                   LIFO Compensations ({selected.compensations.length})
                 </p>
                 <ul className="space-y-1.5">
-                  {selected.compensations.map((comp, idx) => (
+                  {selected.compensations.map((comp) => (
                     <li
-                      key={`${comp.stepName}-${idx}`}
+                      key={`${comp.stepName}-${comp.status}`}
                       className="flex items-center justify-between rounded-lg bg-amber-50/70 px-3 py-2"
                     >
                       <span className="font-mono text-slate-800">{comp.stepName}</span>

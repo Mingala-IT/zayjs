@@ -226,8 +226,8 @@ export function OrderConfirmationCard({ order }: { order: OrderDTO }) {
                   </p>
                   {addressLines.length > 0 ? (
                     <div className="space-y-0.5 text-xs leading-relaxed text-neutral-600">
-                      {addressLines.map((line, i) => (
-                        <p key={i}>{line}</p>
+                      {addressLines.map((line) => (
+                        <p key={line}>{line}</p>
                       ))}
                     </div>
                   ) : (

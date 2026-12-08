@@ -277,8 +277,8 @@ export function ShippingSettingsPage() {
                         <div className="flex flex-wrap items-center gap-2">
                           <MapPin className="h-3.5 w-3.5 text-slate-500" />
                           <span className="text-xs font-semibold text-slate-900">{zone.name}</span>
-                          {zone.geoZones.map((gz, i) => (
-                            <Badge key={`${gz.countryCode}-${i}`} variant="neutral">
+                          {zone.geoZones.map((gz) => (
+                            <Badge key={gz.countryCode} variant="neutral">
                               {gz.countryCode.toUpperCase()}
                             </Badge>
                           ))}

@@ -161,29 +161,35 @@ export function ProductVariantSelector({
   className,
 }: ProductVariantSelectorProps) {
   return (
-    <div role="radiogroup" aria-label={label} className={cn("flex flex-wrap gap-2", className)}>
+    <fieldset aria-label={label} className={cn("m-0 flex flex-wrap gap-2 border-0 p-0", className)}>
       {options.map((opt) => {
         const selected = opt.id === value;
+        const isDisabled = disabled || opt.disabled;
         return (
-          <button
+          <label
             key={opt.id}
-            type="button"
-            role="radio"
-            aria-checked={selected}
-            disabled={disabled || opt.disabled}
-            onClick={() => onValueChange?.(opt.id)}
             className={cn(
-              "cursor-pointer rounded-xl px-3 py-1.5 text-xs font-medium ring-1 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 disabled:cursor-not-allowed disabled:opacity-40",
+              "inline-flex cursor-pointer items-center rounded-xl px-3 py-1.5 text-xs font-medium ring-1 transition has-[:focus-visible]:outline-none has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-slate-900",
+              isDisabled && "cursor-not-allowed opacity-40",
               selected
                 ? "bg-slate-900 text-white ring-slate-900"
                 : "bg-white text-slate-700 ring-slate-200 hover:bg-slate-50",
             )}
           >
+            <input
+              type="radio"
+              name={label}
+              value={opt.id}
+              checked={selected}
+              disabled={isDisabled}
+              onChange={() => onValueChange?.(opt.id)}
+              className="sr-only"
+            />
             {opt.label}
-          </button>
+          </label>
         );
       })}
-    </div>
+    </fieldset>
   );
 }
 

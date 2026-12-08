@@ -1,5 +1,5 @@
 import { Search } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { DialogModal } from "@zay/ui";
 import { COMMAND_PALETTE_ITEMS } from "./layout/navigation";
@@ -7,6 +7,13 @@ import { COMMAND_PALETTE_ITEMS } from "./layout/navigation";
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (open) {
+      inputRef.current?.focus();
+    }
+  }, [open]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -27,7 +34,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       <div className="flex items-center gap-2.5 border-b border-slate-100 px-4 py-3.5">
         <Search className="h-4 w-4 text-slate-400" />
         <input
-          autoFocus
+          ref={inputRef}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Jump to page or setting..."

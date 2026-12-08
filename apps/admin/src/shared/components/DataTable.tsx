@@ -132,8 +132,8 @@ export function DataTable<T>({
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading ? (
-                Array.from({ length: 4 }).map((_, idx) => (
-                  <tr key={idx}>
+                ["skeleton-1", "skeleton-2", "skeleton-3", "skeleton-4"].map((rowKey) => (
+                  <tr key={rowKey}>
                     {columns.map((col) => (
                       <td key={col.key} className="px-3.5 py-4 sm:px-5">
                         <Skeleton className="h-4 w-24" />

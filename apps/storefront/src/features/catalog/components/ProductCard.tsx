@@ -53,6 +53,7 @@ export function ProductCard({
           className="flex h-full w-full items-center justify-center"
         >
           {product.thumbnail ? (
+            // biome-ignore lint/performance/noImgElement: merchant product URLs can be dynamic external/local-disk origins outside Next.js static remotePatterns
             <img
               src={product.thumbnail}
               alt={product.title}

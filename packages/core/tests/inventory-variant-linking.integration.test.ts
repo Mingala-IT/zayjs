@@ -1,7 +1,6 @@
 import type { MiddlewareHandler } from "hono";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { ZayHonoEnv } from "../src/index.js";
-import type { ZayKernel } from "../src/kernel/create-kernel.js";
 import { createTestZayKernel, type ZayKernelTestHandle } from "./helpers/test-db.js";
 
 const testAuthMiddleware: MiddlewareHandler<ZayHonoEnv> = async (c, next) => {
