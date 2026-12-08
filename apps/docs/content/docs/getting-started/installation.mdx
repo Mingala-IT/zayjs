@@ -18,14 +18,8 @@ Follow these steps to create a ZayJS project and run the API server, Admin Conso
 
 Scaffold a standalone store directly from GitHub with the official **ZayJS CLI** (no npm publish required), or clone the monorepo:
 
-<Tabs items={["CLI (npx)", "CLI (global)", "Clone"]}>
-  <Tab value="CLI (npx)">
-    ```bash
-    npx github:Mingala-IT/zayjs-cli new my-store
-    cd my-store
-    ```
-  </Tab>
-  <Tab value="CLI (global)">
+<Tabs items={["CLI", "Clone"]}>
+  <Tab value="CLI">
     ```bash
     pnpm add -g github:Mingala-IT/zayjs-cli
     zay new my-store
@@ -41,7 +35,7 @@ Scaffold a standalone store directly from GitHub with the official **ZayJS CLI**
   </Tab>
 </Tabs>
 
-Pass `--package-manager npm` for npm workspaces or `--ref <tag>` to pin a release. See the [ZayJS CLI Reference](/docs/reference/cli) for all commands.
+Pass `--ref <tag>` to pin a specific release. See the [ZayJS CLI Reference](/docs/reference/cli) for all commands.
 </Step>
 
 <Step>

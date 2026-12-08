@@ -7,24 +7,14 @@ The official **ZayJS CLI** (`zay`) lives in the lightweight [Mingala-IT/zayjs-cl
 
 ## Install from GitHub
 
-Requires **Node.js `22+`**. No npm registry publish or account is required.
+Requires **Node.js `22+`** and **pnpm `8+`**. No npm registry publish or account is required.
 
-<Tabs items={["npx", "pnpm -g"]}>
-  <Tab value="npx">
-    ```bash
-    # Run directly without installing globally
-    npx github:Mingala-IT/zayjs-cli --help
-    npx github:Mingala-IT/zayjs-cli new my-store
-    ```
-  </Tab>
-  <Tab value="pnpm -g">
-    ```bash
-    # Install persistently so the `zay` command is available everywhere
-    pnpm add -g github:Mingala-IT/zayjs-cli
-    zay version
-    ```
-  </Tab>
-</Tabs>
+```bash
+pnpm add -g github:Mingala-IT/zayjs-cli
+zay version
+```
+
+If pnpm global bin is not configured yet, run `pnpm setup` once and reload your shell.
 
 ## Create a New Store
 
@@ -32,8 +22,8 @@ Requires **Node.js `22+`**. No npm registry publish or account is required.
 # Default: pnpm workspace pinned to v0.1.0-beta.1
 zay new my-store
 
-# Use npm workspaces or pin a specific release tag / commit SHA
-zay new my-store --package-manager npm --ref v0.1.0-beta.1
+# Pin a specific release tag or commit SHA
+zay new my-store --ref v0.1.0-beta.1
 ```
 
 When you run `zay new <name>`, the CLI:
