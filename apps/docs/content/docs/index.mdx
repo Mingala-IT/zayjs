@@ -22,7 +22,7 @@ See [Installation](/docs/getting-started/installation) for full setup details or
 ## What You Get
 
 - **Modular Database** — Core commerce schemas stay isolated inside `@zay/db` without cross-domain foreign keys, while custom business modules own their own `mod_<slug>_*` tables and auditable SQL migrations.
-- **Custom Business Modules** — Build domain features such as Restaurant, Booking, Loyalty, or Subscriptions using `@zay/module-sdk` and `zay module create` without altering core framework files.
+- **Custom Modules** — Build domain features such as Restaurant, Booking, Loyalty, or Subscriptions using `@zay/module-sdk` and `zay module create` without altering core framework files.
 - **Official Infrastructure Plugins** — Swap distributed Redis queues (`@zay/queue-bullmq`) or custom storage, payment, and notification providers (`ZayPlugin`) directly from `zay.config.ts`.
 - **Safe Checkouts** — Multi-step Saga workflows in `@zay/core` persist step checkpoints and automatically run compensating rollbacks in reverse order if payment, inventory, or fulfillment fails.
 - **Web & Mobile Ready** — Separate Better Auth instances isolate Admin and Customer sessions while supporting HTTP-only web cookies, mobile Bearer tokens, and server API keys.
@@ -41,7 +41,7 @@ See [Installation](/docs/getting-started/installation) for full setup details or
     href="/docs/reference/cli"
   />
   <Card
-    title="Custom Business Modules"
+    title="Custom Modules"
     description="Build domain features like Loyalty, Booking, or Restaurant with @zay/module-sdk without modifying core framework packages."
     href="/docs/guides/custom-modules"
   />
