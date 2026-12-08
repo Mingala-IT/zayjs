@@ -1,5 +1,6 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
+import { CliInstallChip } from "@/components/cli-install-chip";
 import { HeroShowcase } from "@/components/hero-showcase";
 
 export function HeroSection() {
@@ -37,6 +38,8 @@ export function HeroSection() {
               Explore Plugins
             </Link>
           </div>
+
+          <CliInstallChip />
         </div>
 
         {/* Right Column (55%): Admin Console + Storefront Preview */}

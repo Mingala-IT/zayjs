@@ -9,7 +9,7 @@ The official **ZayJS CLI** (`zay`) lives in the lightweight [Mingala-IT/zayjs-cl
 
 Requires **Node.js `22+`**. No npm registry publish or account is required.
 
-<Tabs items={["npx", "npm -g"]}>
+<Tabs items={["npx", "pnpm -g"]}>
   <Tab value="npx">
     ```bash
     # Run directly without installing globally
@@ -17,11 +17,11 @@ Requires **Node.js `22+`**. No npm registry publish or account is required.
     npx github:Mingala-IT/zayjs-cli new my-store
     ```
   </Tab>
-  <Tab value="npm -g">
+  <Tab value="pnpm -g">
     ```bash
     # Install persistently so the `zay` command is available everywhere
-    npm install -g github:Mingala-IT/zayjs-cli
-    zay --version
+    pnpm add -g github:Mingala-IT/zayjs-cli
+    zay version
     ```
   </Tab>
 </Tabs>
@@ -93,7 +93,7 @@ zay generate admin-page loyalty
 ## End-to-End Workflow
 
 ```bash
-npm install -g github:Mingala-IT/zayjs-cli
+pnpm add -g github:Mingala-IT/zayjs-cli
 zay new my-store
 cd my-store
 zay module create loyalty --private

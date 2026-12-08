@@ -16,7 +16,7 @@ Requires Node.js `>=22.0.0`.
 npx github:Mingala-IT/zayjs-cli --help
 
 # Or install globally
-npm install -g github:Mingala-IT/zayjs-cli
+pnpm add -g github:Mingala-IT/zayjs-cli
 zay --version
 ```
 
