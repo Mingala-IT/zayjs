@@ -17,7 +17,6 @@ import {
   type ModuleLinkDefinition,
   type ModuleMigrationEntry,
   type ModuleMigrationPlan,
-  type ModuleRegistry,
   type ModuleServiceRegistryLike,
   type PermissionDefinition,
   type PermissionString,
@@ -39,6 +38,7 @@ import {
   type ModuleDatabaseScope,
   validateModuleSqlScope,
 } from "./module-db-guard.js";
+import type { ModuleRegistry } from "./module-registry.js";
 import type { RbacService } from "../rbac/rbac-service.js";
 import type { WorkflowEngine } from "../workflow/engine.js";
 import { normalizeDependencies, normalizeRoutePath } from "./loader-utils.js";

@@ -46,7 +46,7 @@ ZayJS is a strict pnpm monorepo split into **`packages/*`**, **`plugins/*`**, an
 | `@zay/db` | Isolated Drizzle schemas, links, repositories | HTTP routes, workflows |
 | `@zay/core` | Kernel, workflows, auth, RBAC, local queues | Vendor SDKs (Stripe, S3, Redis) |
 | `@zay/admin-sdk` | Admin slots, module/plugin extensions, and RBAC gates | App-specific pages |
-| `@zay/module-sdk` | Official SDK (`defineModule`, `ModuleRegistry`) for business modules | Kernel internals |
+| `@zay/module-sdk` | Official SDK (`defineModule`, `ModuleContext`, `respond`) for business modules | Kernel internals |
 | `@zay/ui` | Shared Base UI + Tailwind components | Feature API calls |
 | `create-zay-module` | CLI scaffolder for private and public business modules | Runtime coupling |
 | `plugins/*` | Official ZayCore infrastructure plugins (`@zay/queue-bullmq`) | Business domains |

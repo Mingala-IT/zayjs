@@ -110,7 +110,7 @@ Never bypass the `WorkflowEngine` for multi-step business mutations without a do
 - `@zay/core`: business logic, kernel, services, workflows, authentication, RBAC, and event infrastructure.
 - `@zay/js-sdk`: typed API clients.
 - `@zay/admin-sdk`: admin extension and permission interfaces.
-- `@zay/module-sdk`: official SDK (`defineModule`, `ModuleRegistry`, manifest/config validation) for private and public custom business modules.
+- `@zay/module-sdk`: official SDK (`defineModule`, `ModuleContext`, `respond`, manifest/config validation) for private and public custom business modules.
 - `@zay/ui`: shared UI primitives.
 - `create-zay-module`: developer CLI for scaffolding custom business modules.
 - `create-zay-plugin`: ZayCore CLI for scaffolding official infrastructure plugins.
@@ -526,6 +526,16 @@ If a test cannot be executed, clearly state why.
 Never claim successful verification without actual execution.
 
 Do not modify or remove existing tests merely to hide implementation failures.
+
+## 14.1 Mandatory Coding Standards Review & Lockfile Sync
+
+Applies to **every code change**, including one-line fixes.
+
+1. **Read before editing:** Review relevant sections of root `CODING_STANDARDS.md` and `.agents/skills/zayjs-framework/SKILL.md`.
+2. **API responses:** Never copy legacy `c.json(...)` during refactors. Use `respond.*` from `@zay/module-sdk`. Exceptions: `/openapi.json` and `idempotency.ts` replay.
+3. **Architecture:** Keep `create-kernel.ts` and `router-bootstrap.ts` limited to composition and lifecycle. Domain routes, subscribers, and notification copy belong in their owning modules.
+4. **Lockfile sync:** After any `package.json` dependency change, run `pnpm install --no-frozen-lockfile`, then verify with `pnpm install --frozen-lockfile`.
+5. **Final review:** Review the complete final diff against coding standards. Fix violations introduced by the change before completion.
 
 ---
 

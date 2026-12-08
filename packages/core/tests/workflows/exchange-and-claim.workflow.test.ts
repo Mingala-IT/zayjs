@@ -5,9 +5,13 @@ import {
 } from "@zay/db/internal";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ZayKernel } from "#kernel/create-kernel";
-import { createTestDbClient, createTestZayKernel } from "../helpers/test-db.js";
+import {
+  createTestDbClient,
+  createTestZayKernel,
+  type ZayKernelTestHandle,
+} from "../helpers/test-db.js";
 
-async function seedExchangeFixture(kernel: ZayKernel) {
+async function seedExchangeFixture(kernel: ZayKernelTestHandle) {
   const region = await kernel.modules.region.create({
     name: "US",
     currencyCode: "usd",

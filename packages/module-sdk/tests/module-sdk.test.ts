@@ -3,7 +3,6 @@ import { z } from "zod";
 import {
   defineModule,
   deriveModuleTablePrefix,
-  ModuleRegistry,
   validateModuleConfig,
   validateModuleManifest,
 } from "../src/index.js";
@@ -45,33 +44,5 @@ describe("@zay/module-sdk", () => {
     expect(() => validateModuleConfig(schema, { maxPartySize: -3 }, "restaurant")).toThrow(
       /restaurant.*maxPartySize/,
     );
-  });
-
-  it("tracks registered modules and migration plans in ModuleRegistry", () => {
-    const registry = new ModuleRegistry();
-    registry.register({
-      name: "restaurant",
-      version: "0.1.0",
-      distribution: "private",
-      capabilities: ["reservations"],
-      dependencies: [],
-      mountedStorePaths: ["/store/restaurant"],
-      mountedAdminPaths: ["/admin/restaurant"],
-      tableNames: ["mod_restaurant_tables"],
-      linkNames: [],
-      permissions: ["restaurant:read"],
-      migrationPlan: {
-        moduleName: "restaurant",
-        moduleVersion: "0.1.0",
-        tablePrefix: "mod_restaurant_",
-        ownedTables: ["mod_restaurant_tables"],
-        migrations: [{ id: "0001_init", hasDownSql: true }],
-        autoRunAtStartup: false,
-      },
-    });
-
-    expect(registry.has("restaurant")).toBe(true);
-    expect(registry.getMigrationPlans()).toHaveLength(1);
-    expect(registry.getMigrationPlans()[0]?.autoRunAtStartup).toBe(false);
   });
 });

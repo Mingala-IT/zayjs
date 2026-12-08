@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { LinkRegistry } from "@zay/db/internal";
-import { defineModule, ModuleRegistry } from "@zay/module-sdk";
+import { defineModule } from "@zay/module-sdk";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -17,6 +17,7 @@ import {
   ModuleServiceRegistry,
   prepareModuleMigrationPlan,
 } from "#kernel/module-loader";
+import { ModuleRegistry } from "#kernel/module-registry";
 import { ProviderRegistry } from "#providers/registry";
 import type { ZayHonoEnv } from "#rbac/middleware";
 import { RbacService } from "#rbac/rbac-service";
@@ -574,14 +575,12 @@ describe("ModuleLoader & Module Lifecycle", () => {
       // 2. Plain Node subprocess (no tsx, no vitest) importing built @zay/core/internal & @zay/db/internal
       const coreDistUrl = pathToFileURL(resolve(process.cwd(), "dist/internal.js")).href;
       const dbDistUrl = pathToFileURL(resolve(process.cwd(), "../db/dist/internal.js")).href;
-      const sdkDistUrl = pathToFileURL(resolve(process.cwd(), "../module-sdk/dist/index.js")).href;
       const honoUrl = pathToFileURL(resolve(process.cwd(), "node_modules/hono/dist/index.js")).href;
 
       const runnerScript = `
         import { Hono } from ${JSON.stringify(honoUrl)};
         import { LinkRegistry } from ${JSON.stringify(dbDistUrl)};
-        import { ModuleRegistry } from ${JSON.stringify(sdkDistUrl)};
-        import { ModuleLoader, ModuleServiceRegistry, RbacService, ProviderRegistry, WorkflowEngine, CronScheduler } from ${JSON.stringify(coreDistUrl)};
+        import { ModuleLoader, ModuleRegistry, ModuleServiceRegistry, RbacService, ProviderRegistry, WorkflowEngine, CronScheduler } from ${JSON.stringify(coreDistUrl)};
         const loader = new ModuleLoader({
           coreVersion: "0.4.0",
           sdkVersion: "0.1.0",
@@ -634,5 +633,34 @@ describe("ModuleLoader & Module Lifecycle", () => {
     } finally {
       await rm(tempDir, { recursive: true, force: true });
     }
+  });
+
+  it("tracks registered modules, rejects duplicates, and exposes migration plans in ModuleRegistry", () => {
+    const registry = new ModuleRegistry();
+    const summary = {
+      name: "restaurant",
+      version: "0.1.0",
+      distribution: "private" as const,
+      capabilities: ["reservations"],
+      dependencies: [],
+      mountedStorePaths: ["/store/restaurant"],
+      mountedAdminPaths: ["/admin/restaurant"],
+      tableNames: ["mod_restaurant_tables"],
+      linkNames: [],
+      permissions: ["restaurant:read"],
+      migrationPlan: {
+        moduleName: "restaurant",
+        moduleVersion: "0.1.0",
+        tablePrefix: "mod_restaurant_",
+        ownedTables: ["mod_restaurant_tables"],
+        migrations: [{ id: "0001_init", hasDownSql: true }],
+        autoRunAtStartup: false as const,
+      },
+    };
+    registry.register(summary);
+    expect(registry.has("restaurant")).toBe(true);
+    expect(registry.getMigrationPlans()).toHaveLength(1);
+    expect(registry.getMigrationPlans()[0]?.autoRunAtStartup).toBe(false);
+    expect(() => registry.register(summary)).toThrow(/Duplicate module registration/);
   });
 });

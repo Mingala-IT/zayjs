@@ -16,10 +16,10 @@ import type {
   LoadedModuleSummary,
   ModuleAdminMetadata,
   ModuleMigrationPlan,
-  ModuleRegistry,
   OutboxQueueAdapter,
   ProviderKind,
   RateLimitStore,
+  RemoteQueryEngineLike,
   ZayConfig,
 } from "@zay/module-sdk";
 import type { Hono, MiddlewareHandler } from "hono";
@@ -39,6 +39,7 @@ import type { WorkflowEngine } from "../workflow/engine.js";
 import type { buildCreateProductsWorkflow } from "../workflows/create-products.workflow.js";
 import { createKernelContainer, type ZayCoreModules, type ZayCoreWorkflows } from "./container.js";
 import { ModuleLoader, type ModuleServiceRegistry } from "./module-loader.js";
+import type { ModuleRegistry } from "./module-registry.js";
 import { type LoadedPluginSummary, PluginLoader } from "./plugin-loader.js";
 import { registerRemoteQueryAdapters } from "./remote-query-bootstrap.js";
 import { createKernelApps, ZAY_KERNEL_VERSION } from "./router-bootstrap.js";
@@ -78,6 +79,9 @@ export class KernelLifecycleError extends Error {
 export interface ZayKernelInternals {
   readonly adminAuth: ZayAuthInstance;
   readonly customerAuth: ZayAuthInstance;
+  readonly modules: ZayCoreModules;
+  readonly linkRegistry: LinkRegistry;
+  readonly remoteQuery: RemoteQueryEngine;
   readonly moduleRegistry: ModuleRegistry;
   readonly tables: Record<string, unknown>;
   readonly idempotencyRepo: IdempotencyRepository;
@@ -103,9 +107,7 @@ export interface ZayKernel {
   readonly workerMode: WorkerMode;
   readonly queueMode: string;
   readonly rbac: RbacService;
-  readonly linkRegistry: LinkRegistry;
-  readonly remoteQuery: RemoteQueryEngine;
-  readonly modules: ZayCoreModules;
+  readonly remoteQuery: RemoteQueryEngineLike;
   readonly customModules: LoadedModuleSummary[];
   readonly moduleServices: ModuleServiceRegistry;
   readonly moduleMigrationPlans: ModuleMigrationPlan[];
@@ -300,6 +302,9 @@ export async function createZayKernel(
   const internals: ZayKernelInternals = {
     adminAuth,
     customerAuth,
+    modules: container.modules,
+    linkRegistry: container.linkRegistry,
+    remoteQuery: container.remoteQuery,
     moduleRegistry: container.moduleRegistry,
     tables: container.tables,
     idempotencyRepo: container.idempotencyRepo,
@@ -327,9 +332,7 @@ export async function createZayKernel(
       return container.queueMode;
     },
     rbac: container.rbac,
-    linkRegistry: container.linkRegistry,
     remoteQuery: container.remoteQuery,
-    modules: container.modules,
     customModules: loadedModules,
     moduleServices: container.moduleServices,
     moduleMigrationPlans: container.moduleRegistry.getMigrationPlans(),

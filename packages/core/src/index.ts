@@ -10,7 +10,6 @@ export {
   createZayKernel,
   KernelLifecycleError,
   type KernelState,
-  type ZayCoreModules,
   type ZayCoreWorkflows,
   type ZayKernel,
   type ZayKernelOptions,

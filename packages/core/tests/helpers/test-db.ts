@@ -7,7 +7,16 @@ import type { ZayConfig } from "@zay/types";
 import { migrate as pgMigrate } from "drizzle-orm/node-postgres/migrator";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
-import { createZayKernel, type ZayKernel, type ZayKernelOptions } from "#kernel/create-kernel";
+import {
+  createZayKernel,
+  getKernelInternals,
+  type ZayKernel,
+  type ZayKernelInternals,
+  type ZayKernelOptions,
+} from "#kernel/create-kernel";
+
+export type ZayKernelTestHandle = Omit<ZayKernel, "remoteQuery"> &
+  Pick<ZayKernelInternals, "modules" | "linkRegistry" | "remoteQuery">;
 
 const MIGRATIONS_DIR = fileURLToPath(new URL("../../../db/drizzle", import.meta.url));
 
@@ -79,7 +88,7 @@ export async function createTestZayKernel(
   options: Omit<ZayKernelOptions, "dbClient"> & {
     dbClient?: ZayDbClient<Record<string, unknown>>;
   } = {},
-): Promise<ZayKernel> {
+): Promise<ZayKernelTestHandle> {
   const ownedDb = options.dbClient ? null : await createTestDbClient();
   const dbClient = options.dbClient ?? ownedDb!;
   const kernel = await createZayKernel(config, {
@@ -88,18 +97,23 @@ export async function createTestZayKernel(
     dbClient,
   });
 
-  if (!ownedDb) {
-    return kernel;
-  }
-
+  const internals = getKernelInternals(kernel);
   const originalShutdown = kernel.shutdown.bind(kernel);
+
   return Object.create(kernel, {
-    shutdown: {
-      value: async () => {
-        await originalShutdown();
-        await ownedDb.close();
-      },
-      enumerable: true,
-    },
-  }) as ZayKernel;
+    modules: { value: internals.modules, enumerable: true },
+    linkRegistry: { value: internals.linkRegistry, enumerable: true },
+    remoteQuery: { value: internals.remoteQuery, enumerable: true },
+    ...(ownedDb
+      ? {
+          shutdown: {
+            value: async () => {
+              await originalShutdown();
+              await ownedDb.close();
+            },
+            enumerable: true,
+          },
+        }
+      : {}),
+  }) as ZayKernelTestHandle;
 }

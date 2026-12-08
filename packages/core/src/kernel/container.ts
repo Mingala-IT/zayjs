@@ -40,7 +40,7 @@ import {
   type WebhookRepository,
   type WorkflowExecutionRepository,
 } from "@zay/db/internal";
-import { type ModuleAdminMetadata, ModuleRegistry } from "@zay/module-sdk";
+import type { ModuleAdminMetadata } from "@zay/module-sdk";
 import type {
   CacheStore,
   CronQueueAdapter,
@@ -90,6 +90,7 @@ import {
   buildShipFulfillmentWorkflow,
 } from "../workflows/fulfill-and-refund.workflows.js";
 import { ModuleServiceRegistry } from "./module-loader.js";
+import { ModuleRegistry } from "./module-registry.js";
 
 export interface ZayCoreModules {
   region: RegionService;
