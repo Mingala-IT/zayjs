@@ -90,13 +90,6 @@ async function seed(): Promise<void> {
             regionId: globalRegionId,
           },
           {
-            iso2: "sg",
-            iso3: "sgp",
-            name: "SINGAPORE",
-            displayName: "Singapore",
-            regionId: globalRegionId,
-          },
-          {
             iso2: "mm",
             iso3: "mmr",
             name: "MYANMAR",
@@ -115,12 +108,12 @@ async function seed(): Promise<void> {
       defaultChannelId = generateEntityId("sc");
       await db.insert(salesChannels).values({
         id: defaultChannelId,
-        name: "Default Web Storefront",
+        name: "Default Storefront",
         description: "Primary storefront sales channel",
         isDisabled: false,
         isDefault: true,
       });
-      console.info("[zay:seed] Created Default Web Storefront sales channel");
+      console.info("[zay:seed] Created Default Storefront sales channel");
     } else {
       defaultChannelId = existingChannels[0]!.id;
     }
@@ -134,13 +127,13 @@ async function seed(): Promise<void> {
         id: mainWarehouseId,
         name: "Main Warehouse",
         address: {
-          address1: "100 Commerce Way",
+          address1: "100 Commerce St",
           city: "Yangon",
           countryCode: "mm",
         },
       });
       await linkStore.create(salesChannelStockLocationLink, defaultChannelId, mainWarehouseId);
-      console.info("[zay:seed] Created Main Warehouse & linked to Default Web Storefront");
+      console.info("[zay:seed] Created Main Warehouse & linked to Default Storefront");
     } else {
       mainWarehouseId = existingLocations[0]!.id;
     }
@@ -148,22 +141,22 @@ async function seed(): Promise<void> {
     // 5. Sample Published Products + Variants + Price Sets + Inventory Items/Levels + Links
     const samples = [
       {
-        handle: "zay-essential-cotton-tee",
-        title: "Zay Essential Cotton Tee",
+        handle: "essential-cotton-tee",
+        title: "Essential Cotton Tee",
         subtitle: "240gsm organic heavyweight cotton",
         description: "Minimalist everyday crewneck tee built for clean-room headless demos.",
         variantTitle: "Black / M",
-        sku: "ZAY-TEE-BLK-M",
+        sku: "TEE-BLK-M",
         usdAmount: 2900,
         mmkAmount: 45000,
       },
       {
-        handle: "zay-canvas-studio-tote",
-        title: "Zay Canvas Studio Tote",
+        handle: "canvas-studio-tote",
+        title: "Canvas Studio Tote",
         subtitle: "16oz waxed cotton canvas",
         description: "Structured studio tote bag with laptop sleeve and reinforced handles.",
         variantTitle: "Natural / One Size",
-        sku: "ZAY-TOTE-NAT-OS",
+        sku: "TOTE-NAT-OS",
         usdAmount: 4200,
         mmkAmount: 68000,
       },
@@ -276,12 +269,12 @@ async function seed(): Promise<void> {
     if (existingCustomers.length === 0) {
       await db.insert(customers).values({
         id: generateEntityId("cus"),
-        email: "demo.buyer@zay.local",
+        email: "demo.customer@gmail.com",
         firstName: "Demo",
-        lastName: "Buyer",
+        lastName: "Customer",
         hasAccount: false,
       });
-      console.info("[zay:seed] Seeded sample customer demo.buyer@zay.local");
+      console.info("[zay:seed] Seeded sample customer demo.customer@gmail.com");
     }
 
     // 7. Starter Promotion Code (WELCOME10 = 10% off)
@@ -334,10 +327,10 @@ async function seed(): Promise<void> {
     if (existingKeys.length === 0) {
       await db.insert(apiKeys).values({
         id: generateEntityId("apk"),
-        title: "Default Storefront Key",
+        title: "Storefront Key",
         type: "publishable",
-        token: "pk_zay_dev_storefront_0123456789abcdef",
-        redacted: "pk_zay_dev_***cdef",
+        token: "pk_dev_storefront_0123456789abcdef",
+        redacted: "pk_dev_***cdef",
         createdBy: "seed",
       });
       console.info("[zay:seed] Created default Publishable API Key");
