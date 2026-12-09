@@ -10,7 +10,7 @@ export const baseOptions: BaseLayoutProps = {
       </span>
     ),
   },
-  githubUrl: "https://github.com/mingala-mm/zayjs",
+  githubUrl: "https://github.com/mingalahq/zayjs",
   links: [
     {
       text: "Docs",

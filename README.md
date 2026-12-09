@@ -191,7 +191,7 @@ A bug fix should include a regression test where practical. Changes to workflows
 - [Coding Standards](./docs/CODING_STANDARDS.md) — Formatting, TypeScript rules, imports, and API response envelopes
 - [Architecture](./docs/ARCHITECTURE.md) — Package boundaries, public vs. internal exports, and kernel lifecycle
 - [Module Authoring](./docs/MODULE_AUTHORING.md) — Private and public modules, manifests, and project registration
-- [CLI and Distribution](./docs/CLI_AND_DISTRIBUTION.md) — Official [zayjs-cli](https://github.com/mingala-mm/zayjs-cli) GitHub installation and project scaffolding
+- [CLI and Distribution](./docs/CLI_AND_DISTRIBUTION.md) — Official [zayjs-cli](https://github.com/mingalahq/zayjs-cli) GitHub installation and project scaffolding
 - [Testing](./docs/TESTING.md) — Unit, workflow, and PostgreSQL integration test suites
 - [Releasing](./docs/RELEASING.md) — Release checklist for tagging the framework and verifying the CLI
 
