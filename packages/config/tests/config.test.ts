@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  ConfigValidationError,
   DEFAULTS,
   createTrustedOriginsResolver,
   isPrivateLanOrigin,
@@ -88,14 +89,54 @@ describe("@zay/config", () => {
     expect(prodResolver(lanReq)).not.toContain("http://192.168.1.25:3000");
   });
 
-  it("resolves client API URL across explicit override, browser LAN, and SSR", () => {
-    expect(resolveClientApiUrl("https://api.zay.dev/")).toBe("https://api.zay.dev");
-    expect(resolveClientApiUrl(undefined)).toBe("http://localhost:9000");
+  it("resolves client API URL across explicit override, browser LAN, HTTPS, custom port, and SSR", () => {
+    expect(resolveClientApiUrl("https://api.zay.dev///")).toBe("https://api.zay.dev");
+    expect(resolveClientApiUrl("   ")).toBe("http://localhost:9000");
+    expect(resolveClientApiUrl(undefined, 9100)).toBe("http://localhost:9100");
 
     (globalThis as { window?: unknown }).window = {
       location: { protocol: "http:", hostname: "192.168.1.25" },
     };
     expect(resolveClientApiUrl(undefined)).toBe("http://192.168.1.25:9000");
     expect(resolveClientApiUrl("http://custom.local:9999")).toBe("http://custom.local:9999");
+
+    (globalThis as { window?: unknown }).window = {
+      location: { protocol: "https:", hostname: "shop.local" },
+    };
+    expect(resolveClientApiUrl(undefined, 8443)).toBe("https://shop.local:8443");
+  });
+
+  it("throws ConfigValidationError when production AUTH_SECRET is missing, default, or too short", () => {
+    const cases = [
+      { NODE_ENV: "production" },
+      { NODE_ENV: "production", AUTH_SECRET: DEFAULTS.authSecret },
+      { NODE_ENV: "production", AUTH_SECRET: "too-short" },
+    ];
+
+    for (const rawEnv of cases) {
+      expect(() => loadEnv(rawEnv)).toThrow(ConfigValidationError);
+      try {
+        loadEnv(rawEnv);
+      } catch (err) {
+        expect(err).toBeInstanceOf(ConfigValidationError);
+        expect((err as ConfigValidationError).code).toBe("CONFIG_VALIDATION_ERROR");
+        expect((err as ConfigValidationError).variable).toBe("AUTH_SECRET");
+      }
+    }
+  });
+
+  it("falls back safely on invalid ports, worker modes, and parses explicit boolean overrides", () => {
+    const env = loadEnv({
+      NODE_ENV: "development",
+      PORT: "99999",
+      ADMIN_PORT: "abc",
+      WORKER_MODE: "unknown",
+      ALLOW_LAN_ORIGINS: "false",
+    });
+
+    expect(env.port).toBe(DEFAULTS.serverPort);
+    expect(env.adminPort).toBe(DEFAULTS.adminPort);
+    expect(env.workerMode).toBe("all");
+    expect(env.allowLanOrigins).toBe(false);
   });
 });

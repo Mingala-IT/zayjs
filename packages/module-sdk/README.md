@@ -4,10 +4,17 @@ Official SDK for building **private** and **public** custom business modules on 
 
 ## Ownership Model
 
-- **ZayCore** owns `@zay/core`, core commerce modules, and official infrastructure plugins (currently `@zay/queue-bullmq`; planned: `@zay/storage-s3`, `@zay/notify-email`).
+- **ZayCore** owns `@zay/core`, core commerce modules, and official infrastructure plugins (`@zay/queue-bullmq`).
 - **ZayJS Developers** build custom business capabilities (e.g. Restaurant, Booking, Loyalty, Subscription, Rental) using `defineModule()` from `@zay/module-sdk`.
 
 Private and public modules share the exact same runtime contract and lifecycle.
+
+## Public API
+
+- **Module Definition**: `defineModule`, `validateModuleManifest`, `validateModuleConfig`, `ModuleConfigValidationError`, `deriveModuleTablePrefix`.
+- **HTTP Envelopes**: `respond` (`respond.ok`, `respond.created`, `respond.list`, `respond.noContent`, `respond.error`), `buildPaginationMetadata`, `normalizeErrorResponse`, `extractRequestId`.
+- **RBAC Guard**: `requireModulePermission(rbac, permission)` enforcing `401`/`403` using standardized `respond.error` envelopes.
+- **Contracts**: Re-exports shared DTOs, error codes (`ZAY_ERROR_CODES`), and module interfaces from `@zay/types`.
 
 ## Trust & Database Ownership Model
 
@@ -21,7 +28,7 @@ Private and public modules share the exact same runtime contract and lifecycle.
 ```ts
 import { Hono } from "hono";
 import { z } from "zod";
-import { defineModule } from "@zay/module-sdk";
+import { defineModule, respond } from "@zay/module-sdk";
 
 export default defineModule({
   manifest: {
@@ -36,8 +43,18 @@ export default defineModule({
   }),
   register(ctx) {
     const router = new Hono();
-    router.get("/health", (c) => c.json({ ok: true, turnMinutes: ctx.config.defaultTurnMinutes }));
+    router.get("/health", (c) =>
+      respond.ok(c, { ok: true, turnMinutes: ctx.config.defaultTurnMinutes }),
+    );
     ctx.mountStoreRouter("restaurant", router);
   },
 });
+```
+
+## Development
+
+```bash
+pnpm --filter @zay/module-sdk build
+pnpm --filter @zay/module-sdk typecheck
+pnpm --filter @zay/module-sdk test
 ```

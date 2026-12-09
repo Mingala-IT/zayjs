@@ -8,6 +8,20 @@ const kebabOptional = z
     message: "Handle must contain letters, numbers, and single hyphens",
   });
 
+const optionalMinorUnitAmount = z
+  .string()
+  .trim()
+  .refine(
+    (v) => {
+      if (v === "") return true;
+      const num = Number(v);
+      return Number.isInteger(num) && num >= 0;
+    },
+    { message: "Must be a whole number 0 or more" },
+  );
+
+export const currencyPriceMapSchema = z.record(z.string(), optionalMinorUnitAmount);
+
 export const createProductFormSchema = z.object({
   title: z.string().trim().min(1, "Product title is required"),
   subtitle: z.string().trim().optional(),
@@ -18,8 +32,7 @@ export const createProductFormSchema = z.object({
   salesChannelIds: z.array(z.string()),
   variantTitle: z.string().trim().min(1, "Variant title is required"),
   sku: z.string().trim().optional(),
-  usdCents: z.coerce.number().int().min(0, "Must be 0 or more"),
-  mmkAmount: z.coerce.number().int().min(0, "Must be 0 or more"),
+  prices: currencyPriceMapSchema,
 });
 
 export const editProductFormSchema = z.object({
@@ -32,13 +45,11 @@ export const editProductFormSchema = z.object({
 export const addVariantFormSchema = z.object({
   title: z.string().trim().min(1, "Variant title is required"),
   sku: z.string().trim().optional(),
-  usdCents: z.coerce.number().int().min(0, "Must be 0 or more"),
-  mmkAmount: z.coerce.number().int().min(0, "Must be 0 or more"),
+  prices: currencyPriceMapSchema,
 });
 
 export const variantPricesFormSchema = z.object({
-  usdCents: z.coerce.number().int().min(0, "Must be 0 or more"),
-  mmkAmount: z.coerce.number().int().min(0, "Must be 0 or more"),
+  prices: currencyPriceMapSchema,
 });
 
 export const collectionFormSchema = z.object({

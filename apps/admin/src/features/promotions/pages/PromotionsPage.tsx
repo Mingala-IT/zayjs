@@ -6,6 +6,7 @@ import { PermissionGate } from "@zay/admin-sdk";
 import { ADMIN_DEFAULTS } from "@zay/config/client";
 import type { PromotionDTO } from "@zay/types";
 import { Badge, Button, Drawer, Field, Input, PageHeader, Select, StatusBadge } from "@zay/ui";
+import { CurrencyCombobox } from "@/shared/components/CurrencyCountryPickers";
 import { DataTable, type DataTableColumn } from "@/shared/components/DataTable";
 import { formatMinorAmount } from "@/shared/lib/format";
 import { usePromotionMutations, usePromotionsList } from "../hooks/usePromotions";
@@ -245,8 +246,19 @@ export function PromotionsPage() {
             </Field>
           </div>
           {watchValueType === "fixed" && (
-            <Field label="Currency Code">
-              <Input maxLength={3} {...form.register("currencyCode")} placeholder="usd" />
+            <Field label="Currency">
+              <Controller
+                control={form.control}
+                name="currencyCode"
+                render={({ field }) => (
+                  <CurrencyCombobox
+                    scope="store"
+                    value={field.value ?? ""}
+                    onChange={field.onChange}
+                    ariaLabel="Promotion Currency"
+                  />
+                )}
+              />
             </Field>
           )}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

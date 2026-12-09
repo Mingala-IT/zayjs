@@ -4,22 +4,22 @@ Centralized environment configuration, default ports, CORS, and origin resolutio
 
 ## Overview
 
-`@zay/config` loads and normalizes runtime environment variables (`loadEnv`), defines default server/admin/storefront ports (`PORTS`), and resolves CORS and Better Auth trusted origins across localhost and private LAN networks in development.
+`@zay/config` loads and validates runtime environment variables (`loadEnv`), defines default ports (`PORTS`) and browser-safe UI fallback constants (`STOREFRONT_DEFAULTS`, `ADMIN_DEFAULTS`), and resolves CORS and Better Auth trusted origins across localhost and private LAN networks.
 
 ## Responsibilities
 
-- Parse server environment variables (`NODE_ENV`, `PORT`, `DATABASE_URL`, `REDIS_URL`, `WORKER_MODE`, `AUTH_URL`, `AUTH_SECRET`, `CORS_ORIGINS`, `ALLOW_LAN_ORIGINS`).
-- Resolve client API URLs for browser, LAN, and SSR contexts via `@zay/config/client`.
+- Parse and validate server environment variables (`NODE_ENV`, `PORT`, `DATABASE_URL`, `REDIS_URL`, `WORKER_MODE`, `AUTH_URL`, `AUTH_SECRET`, `CORS_ORIGINS`, `ALLOW_LAN_ORIGINS`), throwing `ConfigValidationError` on invalid production secrets.
+- Resolve client API URLs for browser, LAN, and SSR contexts via the browser-safe `@zay/config/client` entry point.
 - Enforce production origin lockdown (private LAN origins are only auto-allowed outside production).
 
 ## Usage
 
 ```ts
-import { loadEnv, resolveCorsOrigin } from "@zay/config";
+import { ConfigValidationError, loadEnv, resolveCorsOrigin } from "@zay/config";
 import { resolveClientApiUrl } from "@zay/config/client";
 
 const env = loadEnv();
-const apiUrl = resolveClientApiUrl({ explicitUrl: process.env.NEXT_PUBLIC_ZAY_SERVER_URL });
+const apiUrl = resolveClientApiUrl(process.env.NEXT_PUBLIC_ZAY_SERVER_URL);
 ```
 
 ## Development

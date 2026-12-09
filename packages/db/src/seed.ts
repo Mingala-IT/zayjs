@@ -40,7 +40,7 @@ async function seed(): Promise<void> {
   const url = loadEnv().databaseUrl;
   const client = createDbClient(url, allCoreTables);
   const { db } = client;
-  const linkStore = new PostgresLinkStore(db as never);
+  const linkStore = new PostgresLinkStore(db);
 
   try {
     // 1. Baseline Currencies

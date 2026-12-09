@@ -2,7 +2,7 @@
  * Zero-decimal currencies stored in whole units (divisor = 1).
  * Includes MMK per Myanmar e-commerce convention alongside ISO-4217 zero-decimal currencies.
  */
-export const ZERO_DECIMAL_CURRENCIES = new Set([
+export const ZERO_DECIMAL_CURRENCIES: ReadonlySet<string> = new Set([
   "BIF",
   "CLP",
   "DJF",
@@ -26,7 +26,13 @@ export const ZERO_DECIMAL_CURRENCIES = new Set([
 /**
  * Three-decimal currencies stored in 1/1000 minor units (divisor = 1000).
  */
-export const THREE_DECIMAL_CURRENCIES = new Set(["BHD", "JOD", "KWD", "OMR", "TND"]);
+export const THREE_DECIMAL_CURRENCIES: ReadonlySet<string> = new Set([
+  "BHD",
+  "JOD",
+  "KWD",
+  "OMR",
+  "TND",
+]);
 
 export function getCurrencyDecimals(currencyCode: string): number {
   const upper = currencyCode.trim().toUpperCase();
@@ -45,6 +51,7 @@ export function toMinorAmount(majorAmount: number, currencyCode: string): number
   return Math.round(majorAmount * 10 ** decimals);
 }
 
+const MAX_FORMATTER_CACHE_SIZE = 128;
 const formatterCache = new Map<string, Intl.NumberFormat>();
 
 function getCachedCurrencyFormatter(
@@ -64,6 +71,12 @@ function getCachedCurrencyFormatter(
       minimumFractionDigits: decimals,
       maximumFractionDigits: decimals,
     });
+    if (formatterCache.size >= MAX_FORMATTER_CACHE_SIZE) {
+      const oldestKey = formatterCache.keys().next().value;
+      if (oldestKey !== undefined) {
+        formatterCache.delete(oldestKey);
+      }
+    }
     formatterCache.set(key, fmt);
     return fmt;
   } catch {

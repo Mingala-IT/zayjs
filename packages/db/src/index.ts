@@ -9,6 +9,7 @@
 export {
   createDbClient,
   type ZayDbClient,
+  type ZayDbPoolOptions,
   type ZayQueryClient,
   type ZayQueryExecutor,
 } from "./client.js";

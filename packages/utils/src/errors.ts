@@ -14,6 +14,7 @@ export interface StructuredErrorLike {
 }
 
 const ERROR_CODE_MESSAGES: Record<string, string> = {
+  BAD_REQUEST: "The request could not be processed. Please check your input.",
   UNAUTHORIZED: "Your session has expired. Please sign in again.",
   INVALID_API_KEY: "API key is invalid or revoked. Check your configuration.",
   FORBIDDEN: "You do not have permission to perform this action.",
@@ -23,8 +24,15 @@ const ERROR_CODE_MESSAGES: Record<string, string> = {
   CONFLICT: "This record conflicts with an existing item.",
   ADMIN_EXISTS: "An admin account already exists. Please sign in.",
   RATE_LIMITED: "Too many requests. Please wait a moment and try again.",
+  IDEMPOTENCY_CONFLICT: "A conflicting request was already processed. Please retry with a new key.",
+  IDEMPOTENCY_KEY_MISMATCH: "This request key was already used with different parameters.",
+  IDEMPOTENCY_IN_PROGRESS: "A matching request is already in progress. Please wait a moment.",
+  INVALID_IDEMPOTENCY_KEY: "Invalid request idempotency key. Please try again.",
   INSUFFICIENT_INVENTORY: "Not enough stock is available to complete this request.",
   PAYMENT_FAILED: "Payment could not be processed. Please try another method.",
+  MODULE_DB_ISOLATION_ERROR: "Module database access was blocked by isolation rules.",
+  REMOTE_QUERY_LIMIT_EXCEEDED: "Query result limit exceeded. Narrow your filters and try again.",
+  INTERNAL_SERVER_ERROR: "Something went wrong on our side. Please try again.",
   INTERNAL_ERROR: "Something went wrong on our side. Please try again.",
   SERVICE_UNAVAILABLE: "The service is temporarily unavailable. Please try again shortly.",
 };

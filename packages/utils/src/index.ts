@@ -27,6 +27,8 @@ export {
   type ParsedSemver,
 } from "./semver.js";
 
+export { matchPermission, hasPermissionMatch } from "./permissions.js";
+
 export {
   COUNTRY_PRESETS,
   COUNTRY_OPTIONS,

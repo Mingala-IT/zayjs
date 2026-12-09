@@ -9,6 +9,17 @@ import { parseOriginList } from "./origins.js";
 export type NodeEnv = "development" | "production" | "test";
 export type WorkerMode = "all" | "web" | "worker";
 
+export class ConfigValidationError extends Error {
+  readonly code = "CONFIG_VALIDATION_ERROR" as const;
+  readonly variable?: string;
+
+  constructor(message: string, variable?: string) {
+    super(message);
+    this.name = "ConfigValidationError";
+    this.variable = variable;
+  }
+}
+
 export interface EnvConfig {
   nodeEnv: NodeEnv;
   isProduction: boolean;
@@ -80,8 +91,9 @@ export function loadEnv(rawEnv: Record<string, string | undefined> = process.env
     isProduction &&
     (!rawEnv.AUTH_SECRET?.trim() || authSecret === DEFAULTS.authSecret || authSecret.length < 16)
   ) {
-    throw new Error(
+    throw new ConfigValidationError(
       "[zay:config] AUTH_SECRET must be set to a strong secret (>= 16 chars) in production.",
+      "AUTH_SECRET",
     );
   }
 

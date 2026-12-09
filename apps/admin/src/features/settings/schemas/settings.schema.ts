@@ -2,8 +2,10 @@ import { z } from "zod";
 
 export const storeFormSchema = z.object({
   name: z.string().trim().min(1, "Store name is required"),
-  defaultCurrencyCode: z.string().trim().length(3, "Use a 3-letter ISO currency code"),
-  supportedCurrencies: z.string().trim().min(3, "Provide at least one currency"),
+  defaultCurrencyCode: z.string().trim().length(3, "Select a default currency"),
+  supportedCurrencyCodes: z
+    .array(z.string().trim().length(3))
+    .min(1, "Select at least one currency"),
   defaultRegionId: z.string(),
   defaultSalesChannelId: z.string(),
   defaultLocationId: z.string(),
@@ -11,8 +13,8 @@ export const storeFormSchema = z.object({
 
 export const regionFormSchema = z.object({
   name: z.string().trim().min(1, "Region name is required"),
-  currencyCode: z.string().trim().length(3, "Use a 3-letter ISO currency code"),
-  countriesCsv: z.string().trim(),
+  currencyCode: z.string().trim().length(3, "Select a currency"),
+  countryCodes: z.array(z.string().trim().length(2)),
   taxInclusive: z.boolean(),
   automaticTaxes: z.boolean(),
 });
@@ -75,7 +77,7 @@ export const fulfillmentSetFormSchema = z.object({
 
 export const serviceZoneFormSchema = z.object({
   name: z.string().trim().min(1, "Zone name is required"),
-  countriesCsv: z.string().trim().min(2, "Enter ISO2 codes (e.g. mm, th, us)"),
+  countryCodes: z.array(z.string().trim().length(2)).min(1, "Select at least one country"),
 });
 
 export const shippingOptionFormSchema = z.object({

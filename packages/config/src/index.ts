@@ -16,6 +16,7 @@ export {
 } from "./origins.js";
 
 export {
+  ConfigValidationError,
   loadEnv,
   type NodeEnv,
   type WorkerMode,

@@ -4,25 +4,22 @@ import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { PermissionGate } from "@zay/admin-sdk";
 import type { RegionDTO } from "@zay/types";
-import { DEFAULT_CURRENCY_CODE, getCountryPreset } from "@zay/utils";
-import { Badge, Button, Checkbox, Drawer, Field, Input, PageHeader, Textarea } from "@zay/ui";
+import { DEFAULT_COUNTRY_CODE, DEFAULT_CURRENCY_CODE, getCountryPreset } from "@zay/utils";
+import { Badge, Button, Checkbox, Drawer, Field, Input, PageHeader } from "@zay/ui";
+import { CountryChipSelect, CurrencyCombobox } from "@/shared/components/CurrencyCountryPickers";
 import { DataTable, type DataTableColumn } from "@/shared/components/DataTable";
 import { useRegionMutations, useRegionsList } from "../hooks/useSettings";
 import { regionFormSchema, type RegionFormValues } from "../schemas/settings.schema";
 
-function parseCountriesCsv(csv: string) {
-  return csv
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean)
-    .map((entry) => {
-      const [iso2Raw, nameRaw] = entry.split(":");
-      const iso2 = (iso2Raw ?? "").trim().toLowerCase().slice(0, 2);
+function buildRegionCountries(iso2Codes: string[]) {
+  return iso2Codes
+    .map((raw) => raw.trim().toLowerCase().slice(0, 2))
+    .filter((iso2) => iso2.length === 2)
+    .map((iso2) => {
       const preset = getCountryPreset(iso2);
-      const name = (nameRaw ?? preset?.name ?? iso2.toUpperCase()).trim();
+      const name = preset?.name ?? iso2.toUpperCase();
       return { iso2, iso3: preset?.iso3, name, displayName: name };
-    })
-    .filter((c) => c.iso2.length === 2);
+    });
 }
 
 export function RegionsSettingsPage() {
@@ -37,7 +34,7 @@ export function RegionsSettingsPage() {
     defaultValues: {
       name: "",
       currencyCode: DEFAULT_CURRENCY_CODE,
-      countriesCsv: "mm:Myanmar, th:Thailand",
+      countryCodes: [DEFAULT_COUNTRY_CODE],
       taxInclusive: false,
       automaticTaxes: true,
     },
@@ -48,9 +45,9 @@ export function RegionsSettingsPage() {
     form.reset({
       name: editing?.name ?? "",
       currencyCode: editing?.currencyCode ?? DEFAULT_CURRENCY_CODE,
-      countriesCsv: editing
-        ? editing.countries.map((c) => `${c.iso2}:${c.name}`).join(", ")
-        : "mm:Myanmar, th:Thailand",
+      countryCodes: editing
+        ? editing.countries.map((c) => c.iso2.toLowerCase())
+        : [DEFAULT_COUNTRY_CODE],
       taxInclusive: editing?.taxInclusive ?? false,
       automaticTaxes: editing?.automaticTaxes ?? true,
     });
@@ -64,7 +61,7 @@ export function RegionsSettingsPage() {
         currencyCode: vals.currencyCode.toLowerCase(),
         taxInclusive: vals.taxInclusive,
         automaticTaxes: vals.automaticTaxes,
-        countries: parseCountriesCsv(vals.countriesCsv),
+        countries: buildRegionCountries(vals.countryCodes),
       },
     });
     setDrawerOpen(false);
@@ -196,18 +193,33 @@ export function RegionsSettingsPage() {
           <Field label="Region Name" required error={form.formState.errors.name?.message}>
             <Input {...form.register("name")} placeholder="e.g. Southeast Asia" />
           </Field>
-          <Field
-            label="Currency Code (ISO3)"
-            required
-            error={form.formState.errors.currencyCode?.message}
-          >
-            <Input maxLength={3} {...form.register("currencyCode")} placeholder="usd" />
+          <Field label="Currency" required error={form.formState.errors.currencyCode?.message}>
+            <Controller
+              control={form.control}
+              name="currencyCode"
+              render={({ field }) => (
+                <CurrencyCombobox
+                  scope="all"
+                  value={field.value}
+                  onChange={field.onChange}
+                  invalid={Boolean(form.formState.errors.currencyCode)}
+                  ariaLabel="Region Currency"
+                />
+              )}
+            />
           </Field>
-          <Field
-            label="Countries"
-            hint="Comma-separated iso2:Name pairs (e.g. mm:Myanmar, th:Thailand)"
-          >
-            <Textarea rows={2} {...form.register("countriesCsv")} />
+          <Field label="Countries">
+            <Controller
+              control={form.control}
+              name="countryCodes"
+              render={({ field }) => (
+                <CountryChipSelect
+                  value={field.value}
+                  onChange={field.onChange}
+                  placeholder="Add country..."
+                />
+              )}
+            />
           </Field>
           <div className="space-y-2.5 pt-1">
             <Controller

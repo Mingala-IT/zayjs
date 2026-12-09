@@ -1,3 +1,4 @@
+import { ZAY_ERROR_CODES } from "@zay/types";
 import { getErrorMessage } from "@zay/utils";
 import {
   applyAuthToRequest,
@@ -83,7 +84,9 @@ export class ZayApiError extends Error {
   get isIdempotencyConflict(): boolean {
     return (
       this.status === 409 &&
-      (this.code === "IDEMPOTENCY_IN_PROGRESS" || this.code === "IDEMPOTENCY_KEY_MISMATCH")
+      (this.code === ZAY_ERROR_CODES.IDEMPOTENCY_CONFLICT ||
+        this.code === ZAY_ERROR_CODES.IDEMPOTENCY_IN_PROGRESS ||
+        this.code === ZAY_ERROR_CODES.IDEMPOTENCY_KEY_MISMATCH)
     );
   }
 }
@@ -239,7 +242,20 @@ export class ZayHttpClient {
     }
 
     const text = await res.text();
-    const parsed = (text ? JSON.parse(text) : undefined) as unknown;
+    let parsed: unknown;
+    if (text) {
+      try {
+        parsed = JSON.parse(text) as unknown;
+      } catch (err) {
+        throw new ZayApiError({
+          status: res.status,
+          code: "INVALID_JSON_RESPONSE",
+          message: `Expected JSON response from ${method} ${path}, received invalid JSON.`,
+          requestId,
+          details: err instanceof Error ? err.message : undefined,
+        });
+      }
+    }
     const unwrapped =
       parsed !== null &&
       typeof parsed === "object" &&

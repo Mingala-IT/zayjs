@@ -1,34 +1,39 @@
 # `@zay/admin-sdk`
 
-Plugin extension and RBAC permission helpers for `@zay/admin`.
+Admin UI extension registry and RBAC permission helpers for `@zay/admin`, ZayJS plugins, and custom business modules.
 
 ## Overview
 
-`@zay/admin-sdk` enables external ZayJS plugins to register Admin UI widgets into named zones, add navigation routes, and gate visibility using wildcard-capable RBAC permissions.
+`@zay/admin-sdk` enables external ZayJS plugins and custom business modules to register Admin UI widgets into named `<PluginSlot />` / `<ModuleSlot />` zones, add sidebar routes, and gate UI visibility using wildcard-capable RBAC permissions.
 
 ## Responsibilities
 
-- Provide `defineAdminExtension(...)` for declaring Admin widgets and routes.
-- Collect, sort, and permission-filter plugin extensions for `@zay/admin`.
-- Match exact and wildcard permissions (`products:*`, `*`) consistently with backend RBAC.
+- **Extension Registration**: `defineAdminExtension`, `defineModuleAdminExtension`, `PluginRegistryProvider`, `ModuleRegistryProvider`, `PluginSlot`, `ModuleSlot`, `collectZoneWidgets`, `collectAdminRoutes`, and `useAdminRoutes`.
+- **RBAC Permission Helpers**: `RbacProvider`, `useRbac`, `useCanPermission`, `PermissionGate`, and `hasPermissionMatch` (supporting `*`, `<resource>:*`, and exact permissions).
+- **Fault Isolation**: Every slot widget renders inside an error boundary with a built-in Retry action so extension errors cannot crash the host Admin Console.
 
 ## Usage
 
 ```tsx
-import { defineAdminExtension } from "@zay/admin-sdk";
+import { defineAdminExtension, PermissionGate, PluginSlot } from "@zay/admin-sdk";
 
 export const adminExtension = defineAdminExtension({
-  pluginName: "my-plugin",
+  pluginName: "@acme/order-sms",
   widgets: [
     {
-      id: "order-note-widget",
+      id: "order-sms.status",
       zone: "order.details.after",
       order: 50,
       requiredPermission: "orders:read",
-      component: () => <div>Custom widget</div>,
+      component: () => <div>SMS delivery status</div>,
     },
   ],
 });
+
+// Inside @zay/admin pages:
+<PermissionGate permission="orders:read">
+  <PluginSlot name="order.details.after" context={{ orderId }} />
+</PermissionGate>;
 ```
 
 ## Development
@@ -43,4 +48,5 @@ pnpm --filter @zay/admin-sdk test
 
 - [Root README](../../README.md)
 - [`@zay/admin`](../../apps/admin/README.md)
+- [`@zay/module-sdk`](../module-sdk/README.md)
 - [`create-zay-plugin`](../create-plugin/README.md)

@@ -45,4 +45,27 @@ describe("@zay/admin-sdk", () => {
     const routes = collectAdminRoutes([ext], ["orders:read"]);
     expect(routes.map((r) => r.path)).toEqual(["/loyalty"]);
   });
+
+  it("deduplicates widgets by id and routes by path across extensions", () => {
+    const extA = defineAdminExtension({
+      pluginName: "@acme/ext-a",
+      widgets: [
+        { id: "shared-widget", zone: "dashboard.after", order: 10, component: DummyWidget },
+      ],
+      routes: [{ id: "r1", path: "/shared", label: "First", component: DummyWidget }],
+    });
+    const extB = defineAdminExtension({
+      pluginName: "@acme/ext-b",
+      widgets: [{ id: "shared-widget", zone: "dashboard.after", order: 5, component: DummyWidget }],
+      routes: [{ id: "r2", path: "/shared", label: "Second", component: DummyWidget }],
+    });
+
+    const widgets = collectZoneWidgets([extA, extB], "dashboard.after");
+    expect(widgets).toHaveLength(1);
+    expect(widgets[0]?.order).toBe(10);
+
+    const routes = collectAdminRoutes([extA, extB]);
+    expect(routes).toHaveLength(1);
+    expect(routes[0]?.label).toBe("First");
+  });
 });

@@ -22,6 +22,7 @@ import {
   Textarea,
 } from "@zay/ui";
 import { useProductDetail, useProductsList } from "@/features/products/hooks/useProducts";
+import { CurrencyCombobox } from "@/shared/components/CurrencyCountryPickers";
 import { DataTable, type DataTableColumn } from "@/shared/components/DataTable";
 import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
 import {
@@ -456,12 +457,20 @@ export function PriceListDetailPage() {
           )}
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field
-              label="Currency Code"
-              required
-              error={form.formState.errors.currencyCode?.message}
-            >
-              <Input maxLength={3} {...form.register("currencyCode")} />
+            <Field label="Currency" required error={form.formState.errors.currencyCode?.message}>
+              <Controller
+                control={form.control}
+                name="currencyCode"
+                render={({ field }) => (
+                  <CurrencyCombobox
+                    scope="store"
+                    value={field.value}
+                    onChange={field.onChange}
+                    invalid={Boolean(form.formState.errors.currencyCode)}
+                    ariaLabel="Price List Currency"
+                  />
+                )}
+              />
             </Field>
             <Field
               label="Amount (minor units)"

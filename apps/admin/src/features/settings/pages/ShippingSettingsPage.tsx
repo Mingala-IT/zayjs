@@ -18,6 +18,7 @@ import {
   Skeleton,
 } from "@zay/ui";
 import { formatMinorAmount } from "@/shared/lib/format";
+import { CountryChipSelect, CurrencyCombobox } from "@/shared/components/CurrencyCountryPickers";
 import {
   useFulfillmentSets,
   useShippingMutations,
@@ -66,7 +67,7 @@ export function ShippingSettingsPage() {
 
   const zoneForm = useForm<ServiceZoneFormValues>({
     resolver: zodResolver(serviceZoneFormSchema),
-    defaultValues: { name: "", countriesCsv: "mm, us" },
+    defaultValues: { name: "", countryCodes: ["mm", "us"] },
   });
 
   const optionForm = useForm<ShippingOptionFormValues>({
@@ -99,8 +100,7 @@ export function ShippingSettingsPage() {
 
   async function onCreateZone(vals: ServiceZoneFormValues) {
     if (!zoneTarget) return;
-    const codes = vals.countriesCsv
-      .split(",")
+    const codes = vals.countryCodes
       .map((s) => s.trim().toLowerCase())
       .filter((s) => s.length === 2);
     if (codes.length === 0) return;
@@ -113,7 +113,7 @@ export function ShippingSettingsPage() {
       },
     });
     setZoneTarget(null);
-    zoneForm.reset({ name: "", countriesCsv: "mm, us" });
+    zoneForm.reset({ name: "", countryCodes: ["mm", "us"] });
   }
 
   async function onCreateOption(vals: ShippingOptionFormValues) {
@@ -435,12 +435,18 @@ export function ShippingSettingsPage() {
           <Field label="Zone Name" required error={zoneForm.formState.errors.name?.message}>
             <Input {...zoneForm.register("name")} placeholder="e.g. Southeast Asia" />
           </Field>
-          <Field
-            label="Country Codes (comma-separated ISO2)"
-            required
-            error={zoneForm.formState.errors.countriesCsv?.message}
-          >
-            <Input {...zoneForm.register("countriesCsv")} placeholder="mm, th, sg" />
+          <Field label="Countries" required error={zoneForm.formState.errors.countryCodes?.message}>
+            <Controller
+              control={zoneForm.control}
+              name="countryCodes"
+              render={({ field }) => (
+                <CountryChipSelect
+                  value={field.value}
+                  onChange={field.onChange}
+                  placeholder="Add country..."
+                />
+              )}
+            />
           </Field>
         </form>
       </Drawer>
@@ -483,7 +489,19 @@ export function ShippingSettingsPage() {
               required
               error={optionForm.formState.errors.currencyCode?.message}
             >
-              <Input maxLength={3} {...optionForm.register("currencyCode")} className="uppercase" />
+              <Controller
+                control={optionForm.control}
+                name="currencyCode"
+                render={({ field }) => (
+                  <CurrencyCombobox
+                    scope="store"
+                    value={field.value}
+                    onChange={field.onChange}
+                    invalid={Boolean(optionForm.formState.errors.currencyCode)}
+                    ariaLabel="Shipping Option Currency"
+                  />
+                )}
+              />
             </Field>
           </div>
         </form>

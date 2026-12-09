@@ -5,8 +5,10 @@ import { Controller, useForm } from "react-hook-form";
 import { Button, Checkbox, Drawer, Field, Input, Select, Textarea, useToast } from "@zay/ui";
 import { uploadAdminFile } from "@/shared/api/client";
 import { getErrorMessage } from "@/shared/lib/format";
+import { buildPricesPayload, useActiveCurrencies } from "../hooks/useActiveCurrencies";
 import { useCreateProduct, useProductFormOptions } from "../hooks/useProducts";
 import { createProductFormSchema, type CreateProductFormValues } from "../schemas/product.schema";
+import { CurrencyPriceFields } from "./CurrencyPriceFields";
 
 const STATUS_OPTIONS = [
   { value: "published", label: "Published" },
@@ -28,6 +30,7 @@ export function CreateProductDrawer({
   const createMutation = useCreateProduct();
 
   const { collectionsQuery, channelsQuery } = useProductFormOptions(open);
+  const { currencies } = useActiveCurrencies();
   const collectionsData = collectionsQuery.data;
   const channelsData = channelsQuery.data;
 
@@ -52,8 +55,7 @@ export function CreateProductDrawer({
       salesChannelIds: [],
       variantTitle: "Default / M",
       sku: "",
-      usdCents: 0,
-      mmkAmount: 0,
+      prices: {},
     },
   });
 
@@ -102,10 +104,7 @@ export function CreateProductDrawer({
         {
           title: values.variantTitle,
           sku: values.sku || null,
-          prices: [
-            { currencyCode: "usd", amount: values.usdCents },
-            { currencyCode: "mmk", amount: values.mmkAmount },
-          ],
+          prices: buildPricesPayload(values.prices),
         },
       ],
     });
@@ -268,18 +267,16 @@ export function CreateProductDrawer({
             <Field label="SKU">
               <Input {...register("sku")} placeholder="e.g. SHIRT-M" />
             </Field>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Field
-                label="USD Price (cents)"
-                hint="2900 = $29.00"
-                error={errors.usdCents?.message}
-              >
-                <Input type="number" min={0} {...register("usdCents")} />
-              </Field>
-              <Field label="MMK Price" hint="Whole Kyat" error={errors.mmkAmount?.message}>
-                <Input type="number" min={0} {...register("mmkAmount")} />
-              </Field>
-            </div>
+            <CurrencyPriceFields
+              currencies={currencies}
+              values={watch("prices")}
+              errors={Object.fromEntries(
+                Object.entries(errors.prices ?? {}).map(([code, err]) => [code, err?.message]),
+              )}
+              onChange={(code, nextValue) =>
+                setValue(`prices.${code}`, nextValue, { shouldDirty: true, shouldValidate: true })
+              }
+            />
           </>
         )}
       </form>

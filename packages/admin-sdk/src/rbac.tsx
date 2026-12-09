@@ -1,4 +1,4 @@
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useMemo, type ReactNode } from "react";
 import type { PermissionString } from "@zay/types";
 
 export function hasPermissionMatch(
@@ -14,7 +14,7 @@ export function hasPermissionMatch(
   });
 }
 
-interface RbacContextValue {
+export interface RbacContextValue {
   permissions: PermissionString[];
   roleLabel?: string;
 }
@@ -30,7 +30,11 @@ export interface RbacProviderProps {
 }
 
 export function RbacProvider({ permissions, roleLabel, children }: RbacProviderProps) {
-  return <RbacContext.Provider value={{ permissions, roleLabel }}>{children}</RbacContext.Provider>;
+  const value = useMemo<RbacContextValue>(
+    () => ({ permissions, roleLabel }),
+    [permissions, roleLabel],
+  );
+  return <RbacContext.Provider value={value}>{children}</RbacContext.Provider>;
 }
 
 export function useRbac(): RbacContextValue {

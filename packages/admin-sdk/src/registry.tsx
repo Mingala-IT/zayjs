@@ -33,9 +33,10 @@ export function collectZoneWidgets(
   grantedPermissions?: readonly PermissionString[],
 ): ReactAdminWidget[] {
   const widgets: ReactAdminWidget[] = [];
+  const seenIds = new Set<string>();
   for (const ext of extensions) {
     for (const widget of ext.widgets ?? []) {
-      if (widget.zone !== zone) continue;
+      if (widget.zone !== zone || seenIds.has(widget.id)) continue;
       if (
         grantedPermissions &&
         widget.requiredPermission &&
@@ -43,6 +44,7 @@ export function collectZoneWidgets(
       ) {
         continue;
       }
+      seenIds.add(widget.id);
       widgets.push(widget);
     }
   }
@@ -54,8 +56,10 @@ export function collectAdminRoutes(
   grantedPermissions?: readonly PermissionString[],
 ): ReactAdminRoute[] {
   const routes: ReactAdminRoute[] = [];
+  const seenPaths = new Set<string>();
   for (const ext of extensions) {
     for (const route of ext.routes ?? []) {
+      if (seenPaths.has(route.path)) continue;
       if (
         grantedPermissions &&
         route.requiredPermission &&
@@ -63,13 +67,14 @@ export function collectAdminRoutes(
       ) {
         continue;
       }
+      seenPaths.add(route.path);
       routes.push(route);
     }
   }
   return routes;
 }
 
-interface PluginRegistryContextValue {
+export interface PluginRegistryContextValue {
   extensions: ReactAdminExtension[];
 }
 
@@ -110,20 +115,43 @@ class WidgetBoundary extends Component<
     console.error(`[zay:admin-sdk] Widget "${this.props.widgetId}" crashed:`, error, info);
   }
 
+  private handleReset = (): void => {
+    this.setState({ hasError: false });
+  };
+
   render() {
     if (this.state.hasError) {
       return (
         <div
           role="alert"
           style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "0.75rem",
             padding: "0.75rem 1rem",
             borderRadius: "0.5rem",
-            background: "#fef2f2",
-            color: "#991b1b",
+            background: "var(--zay-danger-bg, #fef2f2)",
+            color: "var(--zay-danger-fg, #991b1b)",
             fontSize: "0.875rem",
           }}
         >
-          Plugin widget &ldquo;{this.props.widgetId}&rdquo; failed to render.
+          <span>Plugin widget &ldquo;{this.props.widgetId}&rdquo; failed to render.</span>
+          <button
+            type="button"
+            onClick={this.handleReset}
+            style={{
+              padding: "0.25rem 0.625rem",
+              borderRadius: "0.375rem",
+              background: "transparent",
+              color: "inherit",
+              border: "1px solid currentColor",
+              fontSize: "0.75rem",
+              cursor: "pointer",
+            }}
+          >
+            Retry
+          </button>
         </div>
       );
     }

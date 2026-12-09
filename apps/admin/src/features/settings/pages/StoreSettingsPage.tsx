@@ -5,6 +5,7 @@ import { Controller, useForm } from "react-hook-form";
 import { PermissionGate, PluginSlot } from "@zay/admin-sdk";
 import { DEFAULT_CURRENCY_CODE, DEFAULT_SUPPORTED_CURRENCY_CODES } from "@zay/utils";
 import { Button, Card, Field, Input, PageHeader, Select, Skeleton } from "@zay/ui";
+import { CurrencyChipSelect, CurrencyCombobox } from "@/shared/components/CurrencyCountryPickers";
 import { QueryErrorCard } from "@/shared/components/QueryState";
 import {
   useRegionsList,
@@ -27,7 +28,7 @@ export function StoreSettingsPage() {
     defaultValues: {
       name: "",
       defaultCurrencyCode: DEFAULT_CURRENCY_CODE,
-      supportedCurrencies: DEFAULT_SUPPORTED_CURRENCY_CODES.join(", "),
+      supportedCurrencyCodes: [...DEFAULT_SUPPORTED_CURRENCY_CODES],
       defaultRegionId: "",
       defaultSalesChannelId: "",
       defaultLocationId: "",
@@ -40,7 +41,7 @@ export function StoreSettingsPage() {
     form.reset({
       name: store.name,
       defaultCurrencyCode: store.defaultCurrencyCode,
-      supportedCurrencies: store.supportedCurrencyCodes.join(", "),
+      supportedCurrencyCodes: store.supportedCurrencyCodes,
       defaultRegionId: store.defaultRegionId ?? "",
       defaultSalesChannelId: store.defaultSalesChannelId ?? "",
       defaultLocationId: store.defaultLocationId ?? "",
@@ -48,13 +49,14 @@ export function StoreSettingsPage() {
   }, [form, storeQuery.data]);
 
   function onSubmit(vals: StoreFormValues) {
+    const defaultCode = vals.defaultCurrencyCode.toLowerCase();
+    const supported = Array.from(
+      new Set([defaultCode, ...vals.supportedCurrencyCodes.map((c) => c.toLowerCase())]),
+    );
     saveMutation.mutate({
       name: vals.name,
-      defaultCurrencyCode: vals.defaultCurrencyCode.toLowerCase(),
-      supportedCurrencyCodes: vals.supportedCurrencies
-        .split(",")
-        .map((s) => s.trim().toLowerCase())
-        .filter((s) => s.length === 3),
+      defaultCurrencyCode: defaultCode,
+      supportedCurrencyCodes: supported,
       defaultRegionId: vals.defaultRegionId || null,
       defaultSalesChannelId: vals.defaultSalesChannelId || null,
       defaultLocationId: vals.defaultLocationId || null,
@@ -123,18 +125,48 @@ export function StoreSettingsPage() {
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field
-                  label="Default Currency (ISO3)"
+                  label="Default Currency"
                   required
                   error={form.formState.errors.defaultCurrencyCode?.message}
                 >
-                  <Input maxLength={3} {...form.register("defaultCurrencyCode")} />
+                  <Controller
+                    control={form.control}
+                    name="defaultCurrencyCode"
+                    render={({ field }) => (
+                      <CurrencyCombobox
+                        scope="all"
+                        value={field.value}
+                        onChange={(nextCode) => {
+                          field.onChange(nextCode);
+                          const currentSupported = form.getValues("supportedCurrencyCodes");
+                          if (nextCode && !currentSupported.includes(nextCode)) {
+                            form.setValue("supportedCurrencyCodes", [
+                              nextCode,
+                              ...currentSupported,
+                            ]);
+                          }
+                        }}
+                        invalid={Boolean(form.formState.errors.defaultCurrencyCode)}
+                        ariaLabel="Default Currency"
+                      />
+                    )}
+                  />
                 </Field>
                 <Field
                   label="Supported Currencies"
-                  hint="Comma-separated 3-letter codes (e.g. usd, mmk)"
-                  error={form.formState.errors.supportedCurrencies?.message}
+                  error={form.formState.errors.supportedCurrencyCodes?.message}
                 >
-                  <Input {...form.register("supportedCurrencies")} />
+                  <Controller
+                    control={form.control}
+                    name="supportedCurrencyCodes"
+                    render={({ field }) => (
+                      <CurrencyChipSelect
+                        value={field.value}
+                        onChange={field.onChange}
+                        lockedCodes={[form.watch("defaultCurrencyCode")]}
+                      />
+                    )}
+                  />
                 </Field>
               </div>
 

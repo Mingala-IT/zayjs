@@ -1,0 +1,268 @@
+import type {
+  CreateDraftOrderInput,
+  CreateOrderClaimInput,
+  CreateOrderExchangeInput,
+  CreateRefundReasonInput,
+  CreateReturnReasonInput,
+  DraftOrderDTO,
+  FulfillmentDTO,
+  OrderClaimDTO,
+  OrderDTO,
+  OrderEventDTO,
+  OrderExchangeDTO,
+  RefundReasonDTO,
+  ReturnReasonDTO,
+} from "@zay/types";
+import type { ZayHttpClient, ZayRequestOptions } from "../client.js";
+
+export function createAdminOrdersNamespace(client: ZayHttpClient) {
+  return {
+    orders: {
+      list(
+        params: {
+          q?: string;
+          status?: string;
+          payment_status?: string;
+          limit?: number;
+          offset?: number;
+        } = {},
+        options?: ZayRequestOptions,
+      ) {
+        return client.get<{ orders: OrderDTO[]; count: number }>("/admin/orders", {
+          ...options,
+          query: { ...params, ...options?.query },
+        });
+      },
+
+      retrieve(id: string, options?: ZayRequestOptions) {
+        return client.get<{ order: OrderDTO }>(`/admin/orders/${encodeURIComponent(id)}`, options);
+      },
+
+      listEvents(id: string, options?: ZayRequestOptions) {
+        return client.get<{ events: OrderEventDTO[]; count: number }>(
+          `/admin/orders/${encodeURIComponent(id)}/events`,
+          options,
+        );
+      },
+
+      addNote(id: string, payload: { message: string }, options?: ZayRequestOptions) {
+        return client.post<{ event: OrderEventDTO }>(
+          `/admin/orders/${encodeURIComponent(id)}/notes`,
+          payload,
+          options,
+        );
+      },
+
+      capturePayment(id: string, options?: ZayRequestOptions) {
+        return client.post<{ order: OrderDTO }>(
+          `/admin/orders/${encodeURIComponent(id)}/capture`,
+          undefined,
+          options,
+        );
+      },
+
+      refund(
+        id: string,
+        payload: { amount: number; reason?: string },
+        options?: ZayRequestOptions,
+      ) {
+        return client.post<{ order: OrderDTO }>(
+          `/admin/orders/${encodeURIComponent(id)}/refund`,
+          payload,
+          options,
+        );
+      },
+
+      createFulfillment(
+        id: string,
+        payload: {
+          providerId: string;
+          locationId: string | null;
+          items: Array<{ orderItemId: string; quantity: number }>;
+        },
+        options?: ZayRequestOptions,
+      ) {
+        return client.post<{ order: OrderDTO }>(
+          `/admin/orders/${encodeURIComponent(id)}/fulfillments`,
+          payload,
+          options,
+        );
+      },
+
+      shipFulfillment(
+        orderId: string,
+        fulfillmentId: string,
+        payload: { trackingNumber?: string },
+        options?: ZayRequestOptions,
+      ) {
+        return client.post<{ order: OrderDTO; fulfillment: FulfillmentDTO }>(
+          `/admin/orders/${encodeURIComponent(orderId)}/fulfillments/${encodeURIComponent(fulfillmentId)}/ship`,
+          payload,
+          options,
+        );
+      },
+
+      deliverFulfillment(orderId: string, fulfillmentId: string, options?: ZayRequestOptions) {
+        return client.post<{ order: OrderDTO; fulfillment: FulfillmentDTO }>(
+          `/admin/orders/${encodeURIComponent(orderId)}/fulfillments/${encodeURIComponent(fulfillmentId)}/deliver`,
+          undefined,
+          options,
+        );
+      },
+
+      cancelFulfillment(orderId: string, fulfillmentId: string, options?: ZayRequestOptions) {
+        return client.post<{ order: OrderDTO; fulfillment: FulfillmentDTO }>(
+          `/admin/orders/${encodeURIComponent(orderId)}/fulfillments/${encodeURIComponent(fulfillmentId)}/cancel`,
+          undefined,
+          options,
+        );
+      },
+
+      cancel(id: string, payload?: { reason?: string }, options?: ZayRequestOptions) {
+        return client.post<{ order: OrderDTO }>(
+          `/admin/orders/${encodeURIComponent(id)}/cancel`,
+          payload,
+          options,
+        );
+      },
+
+      listExchanges(orderId: string, options?: ZayRequestOptions) {
+        return client.get<{ exchanges: OrderExchangeDTO[]; count: number }>(
+          `/admin/orders/${encodeURIComponent(orderId)}/exchanges`,
+          options,
+        );
+      },
+
+      createExchange(
+        orderId: string,
+        payload: CreateOrderExchangeInput,
+        options?: ZayRequestOptions,
+      ) {
+        return client.post<{ exchange: OrderExchangeDTO }>(
+          `/admin/orders/${encodeURIComponent(orderId)}/exchanges`,
+          payload,
+          options,
+        );
+      },
+
+      cancelExchange(orderId: string, exchangeId: string, options?: ZayRequestOptions) {
+        return client.post<{ exchange: OrderExchangeDTO }>(
+          `/admin/orders/${encodeURIComponent(orderId)}/exchanges/${encodeURIComponent(exchangeId)}/cancel`,
+          undefined,
+          options,
+        );
+      },
+
+      listClaims(orderId: string, options?: ZayRequestOptions) {
+        return client.get<{ claims: OrderClaimDTO[]; count: number }>(
+          `/admin/orders/${encodeURIComponent(orderId)}/claims`,
+          options,
+        );
+      },
+
+      createClaim(orderId: string, payload: CreateOrderClaimInput, options?: ZayRequestOptions) {
+        return client.post<{ claim: OrderClaimDTO }>(
+          `/admin/orders/${encodeURIComponent(orderId)}/claims`,
+          payload,
+          options,
+        );
+      },
+
+      resolveClaim(
+        orderId: string,
+        claimId: string,
+        payload: { note?: string | null } = {},
+        options?: ZayRequestOptions,
+      ) {
+        return client.post<{ claim: OrderClaimDTO }>(
+          `/admin/orders/${encodeURIComponent(orderId)}/claims/${encodeURIComponent(claimId)}/resolve`,
+          payload,
+          options,
+        );
+      },
+    },
+
+    draftOrders: {
+      list(options?: ZayRequestOptions) {
+        return client.get<{ draft_orders: DraftOrderDTO[] }>("/admin/draft-orders", options);
+      },
+
+      create(payload: CreateDraftOrderInput, options?: ZayRequestOptions) {
+        return client.post<{ draft_order: DraftOrderDTO }>("/admin/draft-orders", payload, options);
+      },
+
+      complete(id: string, options?: ZayRequestOptions) {
+        return client.post<{ order: OrderDTO }>(
+          `/admin/draft-orders/${encodeURIComponent(id)}/complete`,
+          undefined,
+          options,
+        );
+      },
+
+      convert(id: string, options?: ZayRequestOptions) {
+        return client.post<{ draft_order: DraftOrderDTO; order: OrderDTO }>(
+          `/admin/draft-orders/${encodeURIComponent(id)}/convert`,
+          undefined,
+          options,
+        );
+      },
+
+      cancel(id: string, options?: ZayRequestOptions) {
+        return client.post<{ draft_order: DraftOrderDTO }>(
+          `/admin/draft-orders/${encodeURIComponent(id)}/cancel`,
+          undefined,
+          options,
+        );
+      },
+
+      delete(id: string, options?: ZayRequestOptions) {
+        return client.delete<{ id: string; deleted: boolean }>(
+          `/admin/draft-orders/${encodeURIComponent(id)}`,
+          options,
+        );
+      },
+    },
+
+    returnReasons: {
+      list(options?: ZayRequestOptions) {
+        return client.get<{ return_reasons: ReturnReasonDTO[] }>("/admin/return-reasons", options);
+      },
+
+      create(payload: CreateReturnReasonInput, options?: ZayRequestOptions) {
+        return client.post<{ return_reason: ReturnReasonDTO }>(
+          "/admin/return-reasons",
+          payload,
+          options,
+        );
+      },
+
+      delete(id: string, options?: ZayRequestOptions) {
+        return client.delete<{ id: string; deleted: boolean }>(
+          `/admin/return-reasons/${encodeURIComponent(id)}`,
+          options,
+        );
+      },
+    },
+
+    refundReasons: {
+      list(options?: ZayRequestOptions) {
+        return client.get<{ refund_reasons: RefundReasonDTO[] }>("/admin/refund-reasons", options);
+      },
+
+      create(payload: CreateRefundReasonInput, options?: ZayRequestOptions) {
+        return client.post<{ refund_reason: RefundReasonDTO }>(
+          "/admin/refund-reasons",
+          payload,
+          options,
+        );
+      },
+
+      delete(id: string, options?: ZayRequestOptions) {
+        return client.delete<{ id: string; deleted: boolean }>(
+          `/admin/refund-reasons/${encodeURIComponent(id)}`,
+          options,
+        );
+      },
+    },
+  };
+}

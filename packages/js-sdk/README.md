@@ -1,16 +1,16 @@
 # `@zay/js-sdk`
 
-Typed HTTP client SDK for ZayJS Storefront, Admin, React Native, and server-to-server integrations.
+Typed HTTP client SDK for ZayJS Storefront, Admin Console, React Native, and server-to-server integrations.
 
 ## Overview
 
-`@zay/js-sdk` wraps ZayJS HTTP endpoints with typed `.store`, `.admin`, and `.auth` namespaces, automatic `Idempotency-Key` support on mutating requests, and pluggable authentication strategies.
+`@zay/js-sdk` wraps ZayJS HTTP endpoints with typed `.store`, `.admin`, and `.auth` namespaces, automatic `{ data }` envelope unwrapping, `Idempotency-Key` support on mutating requests, and pluggable authentication strategies.
 
 ## Responsibilities
 
-- Expose typed methods for Store, Admin, Auth, Search, Payments, Uploads, and Workflows.
-- Support cookie sessions (web), bearer tokens with `TokenStorage` (React Native), and API keys (`sk_zay_*` / `pk_zay_*`).
-- Surface structured API errors (`ZayApiError`) including 409 idempotency conflicts.
+- Expose typed resource namespaces for Store, Admin (catalog, orders, commerce, settings, platform), and Auth.
+- Support browser cookie sessions (`mode: "cookie"`), mobile bearer tokens (`mode: "bearer"` + `TokenStorage`), and server API keys (`mode: "api-key"`).
+- Normalize HTTP errors, 409 idempotency conflicts (`ZayApiError.isIdempotencyConflict`), and invalid JSON responses into structured `ZayApiError` instances.
 
 ## Usage
 
@@ -19,7 +19,7 @@ import { createZaySDK } from "@zay/js-sdk";
 
 const sdk = createZaySDK({
   baseUrl: "http://localhost:9000",
-  auth: { type: "cookie" },
+  auth: { mode: "cookie" },
 });
 
 const { products } = await sdk.store.products.list();

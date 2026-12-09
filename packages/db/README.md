@@ -6,25 +6,25 @@ PostgreSQL persistence layer for ZayJS built on Drizzle ORM.
 
 `@zay/db` owns all isolated domain database schemas, Drizzle migrations, PostgreSQL repositories, cross-module pivot links (`defineLink`), and `RemoteQueryEngine` graph traversal.
 
-## Responsibilities
+## Public vs. Internal API
 
-- Define domain tables under `src/schemas/` and migrations under `drizzle/`.
-- Implement repository classes (`Postgres*Repository`) with transaction and row-locking support.
-- Coordinate cross-module relationships via `defineLink(...)`, `LinkRegistry`, `PostgresLinkStore`, and `RemoteQueryEngine`.
-
-## Features
-
-- **Isolated Domain Schemas**: Separate schema files for catalog, pricing, inventory, cart, order, payment, fulfillment, tax, promotion, customer, RBAC, auth, and platform outbox/workflows.
-- **RemoteQuery v2**: Nested graph queries, filter operators (`$in`, `$gt`, `$contains`), field projection, and pagination (`graphWithCount`).
-- **PGlite Integration Tests**: Verified against real Drizzle migrations using embedded PGlite (`@electric-sql/pglite`).
+- **`@zay/db` (Public API)**: `createDbClient` (with `ZayDbPoolOptions` and safe pool error handling), `generateEntityId`, `defineLink`, `getLinkTableName`, and stable persistence errors (`AmbiguousLinkError`, `DuplicateLinkRegistrationError`, `RemoteQueryLimitError`, `InsufficientInventoryError`).
+- **`@zay/db/internal` (Internal API)**: Drizzle `pgTable` schemas, 23 `Postgres*Repository` classes, `PostgresLinkStore`, `DrizzleRemoteQueryAdapter`, `LinkRegistry`, and `RemoteQueryEngine`. Reserved strictly for `@zay/core` and database tests (enforced by `pnpm check:imports`).
 
 ## Usage
 
 ```ts
-import { createDbClient, PostgresOrderRepository } from "@zay/db";
+import { createDbClient, defineLink } from "@zay/db";
 
-const client = createDbClient(process.env.DATABASE_URL!);
-const orders = new PostgresOrderRepository(client.db);
+const client = createDbClient(process.env.DATABASE_URL!, undefined, {
+  max: 20,
+  idleTimeoutMillis: 30_000,
+});
+
+const productChannelLink = defineLink(
+  { module: "product", entity: "product" },
+  { module: "sales_channel", entity: "sales_channel" },
+);
 ```
 
 ## Development

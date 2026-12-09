@@ -1,9 +1,10 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { Controller, useForm } from "react-hook-form";
 import type { ProductDTO, ProductStatus, ProductVariantDTO } from "@zay/types";
 import { Button, Drawer, Field, Input, Select, Textarea } from "@zay/ui";
 import { extractVariantPrices } from "../api/products.api";
+import { buildPricesPayload, useActiveCurrencies } from "../hooks/useActiveCurrencies";
 import {
   addVariantFormSchema,
   editProductFormSchema,
@@ -12,6 +13,7 @@ import {
   type EditProductFormValues,
   type VariantPricesFormValues,
 } from "../schemas/product.schema";
+import { CurrencyPriceFields } from "./CurrencyPriceFields";
 
 const PRODUCT_STATUS_OPTIONS = [
   { value: "published", label: "Published" },
@@ -139,28 +141,28 @@ export function AddVariantDrawer({
     prices: Array<{ currencyCode: string; amount: number }>;
   }) => Promise<void>;
 }) {
+  const { currencies } = useActiveCurrencies();
   const {
     register,
     handleSubmit,
     reset,
+    watch,
+    setValue,
     formState: { errors },
   } = useForm<AddVariantFormValues>({
     resolver: zodResolver(addVariantFormSchema),
-    defaultValues: { title: "", sku: "", usdCents: 0, mmkAmount: 0 },
+    defaultValues: { title: "", sku: "", prices: {} },
   });
 
   useEffect(() => {
-    if (open) reset({ title: "", sku: "", usdCents: 0, mmkAmount: 0 });
+    if (open) reset({ title: "", sku: "", prices: {} });
   }, [open, reset]);
 
   async function onSubmit(values: AddVariantFormValues) {
     await onCreate({
       title: values.title,
       sku: values.sku || null,
-      prices: [
-        { currencyCode: "usd", amount: values.usdCents },
-        { currencyCode: "mmk", amount: values.mmkAmount },
-      ],
+      prices: buildPricesPayload(values.prices),
     });
     onClose();
   }
@@ -193,14 +195,16 @@ export function AddVariantDrawer({
         <Field label="SKU">
           <Input {...register("sku")} />
         </Field>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field label="USD (cents)" error={errors.usdCents?.message}>
-            <Input type="number" min={0} {...register("usdCents")} />
-          </Field>
-          <Field label="MMK" error={errors.mmkAmount?.message}>
-            <Input type="number" min={0} {...register("mmkAmount")} />
-          </Field>
-        </div>
+        <CurrencyPriceFields
+          currencies={currencies}
+          values={watch("prices")}
+          errors={Object.fromEntries(
+            Object.entries(errors.prices ?? {}).map(([code, err]) => [code, err?.message]),
+          )}
+          onChange={(code, nextValue) =>
+            setValue(`prices.${code}`, nextValue, { shouldDirty: true, shouldValidate: true })
+          }
+        />
       </form>
     </Drawer>
   );
@@ -220,30 +224,39 @@ export function VariantPricesDrawer({
     prices: Array<{ currencyCode: string; amount: number }>,
   ) => Promise<void>;
 }) {
+  const existingVariantPrices = useMemo(
+    () => (variant ? extractVariantPrices(variant).filter((p) => !p.priceListId) : []),
+    [variant],
+  );
+  const existingCurrencyCodes = useMemo(
+    () => existingVariantPrices.map((p) => p.currencyCode),
+    [existingVariantPrices],
+  );
+  const { currencies } = useActiveCurrencies(existingCurrencyCodes);
+
   const {
-    register,
     handleSubmit,
     reset,
+    watch,
+    setValue,
     formState: { errors },
   } = useForm<VariantPricesFormValues>({
     resolver: zodResolver(variantPricesFormSchema),
-    defaultValues: { usdCents: 0, mmkAmount: 0 },
+    defaultValues: { prices: {} },
   });
 
   useEffect(() => {
     if (!variant) return;
-    const raw = extractVariantPrices(variant);
-    const usd = raw.find((p) => p.currencyCode === "usd" && !p.priceListId)?.amount ?? 0;
-    const mmk = raw.find((p) => p.currencyCode === "mmk" && !p.priceListId)?.amount ?? 0;
-    reset({ usdCents: usd, mmkAmount: mmk });
-  }, [reset, variant]);
+    const initial: Record<string, string> = {};
+    for (const p of existingVariantPrices) {
+      initial[p.currencyCode.toLowerCase()] = String(p.amount);
+    }
+    reset({ prices: initial });
+  }, [existingVariantPrices, reset, variant]);
 
   async function onSubmit(values: VariantPricesFormValues) {
     if (!variant) return;
-    await onSavePrices(variant.id, [
-      { currencyCode: "usd", amount: values.usdCents },
-      { currencyCode: "mmk", amount: values.mmkAmount },
-    ]);
+    await onSavePrices(variant.id, buildPricesPayload(values.prices));
     onClose();
   }
 
@@ -252,7 +265,7 @@ export function VariantPricesDrawer({
       open={Boolean(variant)}
       onClose={onClose}
       title={`Edit Prices — ${variant?.title ?? ""}`}
-      description="Update prices for this variant."
+      description="Update prices across your store and region currencies."
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
@@ -270,16 +283,16 @@ export function VariantPricesDrawer({
         className="space-y-4"
         noValidate
       >
-        <Field
-          label="USD Amount (minor units / cents)"
-          hint="2900 = $29.00"
-          error={errors.usdCents?.message}
-        >
-          <Input type="number" min={0} {...register("usdCents")} />
-        </Field>
-        <Field label="MMK Amount (Kyat)" error={errors.mmkAmount?.message}>
-          <Input type="number" min={0} {...register("mmkAmount")} />
-        </Field>
+        <CurrencyPriceFields
+          currencies={currencies}
+          values={watch("prices")}
+          errors={Object.fromEntries(
+            Object.entries(errors.prices ?? {}).map(([code, err]) => [code, err?.message]),
+          )}
+          onChange={(code, nextValue) =>
+            setValue(`prices.${code}`, nextValue, { shouldDirty: true, shouldValidate: true })
+          }
+        />
       </form>
     </Drawer>
   );

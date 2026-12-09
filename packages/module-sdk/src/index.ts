@@ -1,7 +1,8 @@
 import type { z } from "zod";
-import { respond } from "./response/index.js";
+import { respond, type ResponseContextLike } from "./response/index.js";
 import {
   moduleManifestSchema,
+  ZAY_ERROR_CODES,
   type ModuleManifest,
   type PermissionString,
   type RbacPrincipal,
@@ -10,6 +11,22 @@ import {
 } from "@zay/types";
 
 export const ZAY_MODULE_SDK_VERSION = "0.1.0";
+
+export class ModuleConfigValidationError extends Error {
+  readonly code = "MODULE_CONFIG_VALIDATION_ERROR" as const;
+  readonly moduleName: string;
+  readonly issues: readonly z.ZodIssue[];
+
+  constructor(moduleName: string, issues: readonly z.ZodIssue[]) {
+    const details = issues
+      .map((issue) => `${issue.path.join(".") || "root"}: ${issue.message}`)
+      .join("; ");
+    super(`Invalid configuration for module "${moduleName}": ${details}`);
+    this.name = "ModuleConfigValidationError";
+    this.moduleName = moduleName;
+    this.issues = issues;
+  }
+}
 
 export * from "@zay/types";
 
@@ -56,10 +73,7 @@ export function validateModuleConfig<TConfig>(
 
   const parsed = schema.safeParse(rawConfig ?? {});
   if (!parsed.success) {
-    const details = parsed.error.issues
-      .map((issue) => `${issue.path.join(".") || "root"}: ${issue.message}`)
-      .join("; ");
-    throw new Error(`Invalid configuration for module "${moduleName}": ${details}`);
+    throw new ModuleConfigValidationError(moduleName, parsed.error.issues);
   }
   return parsed.data;
 }
@@ -77,33 +91,36 @@ export function defineModule<TRouter = unknown, TConfig = Record<string, unknown
   };
 }
 
+export type ModuleRouteContextLike = ResponseContextLike & {
+  get(key: "principal"): RbacPrincipal | null | undefined;
+};
+
 /**
  * Framework-agnostic RBAC route guard for custom business module Admin routes.
  * Enforces `401` when unauthenticated and `403` when missing `permission`.
  */
-export function requireModulePermission(rbac: RbacServiceLike, permission: PermissionString) {
+export function requireModulePermission(
+  rbac: Pick<RbacServiceLike, "hasPermission">,
+  permission: PermissionString,
+) {
   return async (
-    c: {
-      get(key: "principal"): RbacPrincipal | null | undefined;
-      json(data: unknown, status?: number): Response;
-      body?: (data: null, status?: number) => Response;
-    },
+    c: ModuleRouteContextLike,
     next: () => Promise<void>,
   ): Promise<Response | undefined> => {
     const principal = c.get("principal");
     if (!principal) {
-      return respond.error(c as unknown as Parameters<typeof respond.error>[0], {
+      return respond.error(c, {
         status: 401,
-        code: "UNAUTHORIZED",
+        code: ZAY_ERROR_CODES.UNAUTHORIZED,
         message: "Authentication required for admin endpoint.",
         details: { requiredPermission: permission },
       });
     }
 
     if (!rbac.hasPermission(principal, permission)) {
-      return respond.error(c as unknown as Parameters<typeof respond.error>[0], {
+      return respond.error(c, {
         status: 403,
-        code: "FORBIDDEN",
+        code: ZAY_ERROR_CODES.FORBIDDEN,
         message: `Missing required permission "${permission}".`,
         details: { requiredPermission: permission },
       });
