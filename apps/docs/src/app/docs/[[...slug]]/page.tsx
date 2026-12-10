@@ -9,6 +9,7 @@ import defaultMdxComponents from "fumadocs-ui/mdx";
 import { DocsBody, DocsDescription, DocsPage, DocsTitle } from "fumadocs-ui/page";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Mermaid } from "@/components/mermaid";
 import { source } from "@/lib/source";
 
 const mdxComponents = {
@@ -21,6 +22,7 @@ const mdxComponents = {
   File,
   Files,
   Folder,
+  Mermaid,
   Step,
   Steps,
   Tab,

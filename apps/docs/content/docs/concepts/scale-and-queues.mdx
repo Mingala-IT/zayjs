@@ -9,22 +9,43 @@ description: "Compare single-node PostgreSQL outbox deployments against multi-re
 
 ### Single-Node Mode (Default `@zay/core`)
 
-```text
-Client Traffic ──► Single Node (@zay/server, WORKER_MODE=all)
-                      ├── Hono HTTP API
-                      ├── InMemoryCache + InMemoryRateLimit
-                      └── LocalOutboxQueue + LocalCronAdapter
-                            └──► PostgreSQL 15+ (Commerce + Outbox)
+```mermaid
+flowchart LR
+  classDef entry fill:#e0f2fe,stroke:#0284c7,stroke-width:1.5px,color:#0369a1,rx:6px,ry:6px;
+  classDef app fill:#ede9fe,stroke:#7c3aed,stroke-width:1.5px,color:#5b21b6,rx:6px,ry:6px;
+  classDef db fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#9f1239,rx:6px,ry:6px;
+
+  TRAFFIC["<b>Client Traffic</b><br/>Admin · Storefront · Mobile"]:::entry
+  NODE["<b>Single Node (@zay/server)</b><br/>WORKER_MODE=all<br/>InMemoryCache · LocalOutbox · Cron"]:::app
+  PG[("<b>PostgreSQL 15+</b><br/>Commerce + Outbox Tables")]:::db
+
+  TRAFFIC --> NODE --> PG
 ```
 
 ### Multi-Node Cluster (`@zay/queue-bullmq` + Redis 7)
 
-```text
-Load Balancer ──┬──► Web Pod 1 (WORKER_MODE=web)  ──┐
-                └──► Web Pod 2 (WORKER_MODE=web)  ──┼──► PostgreSQL 15+
-                                                    │
-                     Worker Pod (WORKER_MODE=worker)┼──► Redis 7 (noeviction)
-                       └─ BullMQ Outbox / Cron / DLQ┘     (Rate Limit + Cache)
+```mermaid
+flowchart LR
+  classDef entry fill:#e0f2fe,stroke:#0284c7,stroke-width:1.5px,color:#0369a1,rx:6px,ry:6px;
+  classDef app fill:#ede9fe,stroke:#7c3aed,stroke-width:1.5px,color:#5b21b6,rx:6px,ry:6px;
+  classDef async fill:#ecfdf5,stroke:#059669,stroke-width:1.5px,color:#065f46,rx:6px,ry:6px;
+  classDef db fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#9f1239,rx:6px,ry:6px;
+
+  LB["<b>Load Balancer</b><br/>HTTPS / TLS"]:::entry
+  W1["<b>Web Pod 1</b><br/>WORKER_MODE=web"]:::app
+  W2["<b>Web Pod 2</b><br/>WORKER_MODE=web"]:::app
+  WORKER["<b>Worker Pod</b><br/>WORKER_MODE=worker"]:::async
+  REDIS[("<b>Redis 7 (noeviction)</b><br/>BullMQ · Rate Limit · Cache")]:::async
+  PG[("<b>PostgreSQL 15+</b><br/>Primary Database")]:::db
+
+  LB --> W1
+  LB --> W2
+  W1 --> PG
+  W2 --> PG
+  W1 -->|"Enqueue"| REDIS
+  W2 -->|"Enqueue"| REDIS
+  REDIS -->|"Consume & DLQ"| WORKER
+  WORKER --> PG
 ```
 
 ## Queue Modes

@@ -14,6 +14,22 @@ description: "Run and configure the Hono HTTP server entrypoint (@zay/server), u
 
 ## Request Lifecycle
 
+```mermaid
+flowchart LR
+  classDef entry fill:#e0f2fe,stroke:#0284c7,stroke-width:1.5px,color:#0369a1,rx:6px,ry:6px;
+  classDef ioc fill:#fef3c7,stroke:#d97706,stroke-width:1.5px,color:#92400e,rx:6px,ry:6px;
+  classDef app fill:#ede9fe,stroke:#7c3aed,stroke-width:1.5px,color:#5b21b6,rx:6px,ry:6px;
+  classDef data fill:#ecfdf5,stroke:#059669,stroke-width:1.5px,color:#065f46,rx:6px,ry:6px;
+
+  EDGE["<b>Edge Middleware</b><br/>RequestId · Headers · 2MB Cap"]:::entry
+  RATE["<b>Rate Limiter</b><br/>/auth/* & Checkout"]:::ioc
+  AUTH["<b>Actor Isolation</b><br/>zay_admin vs zay_store + Keys"]:::app
+  IDEM["<b>Idempotency</b><br/>Idempotency-Key Replay"]:::ioc
+  ROUTE["<b>Router & Modules</b><br/>Core + Custom Sub-Routers"]:::data
+
+  EDGE --> RATE --> AUTH --> IDEM --> ROUTE
+```
+
 1. **Global Edge Middleware** — Applies `requestContextMiddleware` (`X-Request-Id`), `securityHeadersMiddleware`, `bodyLimitMiddleware` (`2 MB` default), and CORS rules.
 2. **Rate Limiting** — Throttles `/auth/*` and `/store/carts/:id/complete` using memory or Redis (`@zay/queue-bullmq`).
 3. **Isolated Session & Key Resolution** — `/admin/*` resolves `zay_admin` cookies or `sk_zay_*` secret keys into `principal`; `/store/*` resolves `zay_store` cookies into `authUser` and `x-publishable-api-key` into scoped sales channels.

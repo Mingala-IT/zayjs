@@ -16,22 +16,26 @@ A customer session cookie can **never** authenticate against `/admin/*`, and an 
 
 ## Permission Evaluation & Security Boundaries
 
-```text
-Incoming Request (/admin/*)
-  │
-  ▼
-1. Resolve Principal (Server-Side Only — never trust client role headers)
-  ├─ Cookie (zay_admin HTTP-only) ──► Better Auth Admin session + zay_user_role lookup
-  └─ Bearer sk_zay_* / Mobile token ──► Secret key validation or Better Auth bearer()
-  │
-  ├──[No Principal]──────────────────► 401 UNAUTHORIZED
-  │
-  ▼
-2. requirePermission(rbac, "products:write") / requireModulePermission(...)
-  ├─ Evaluates wildcard scopes ("*", "products:*", "products:write")
-  │
-  ├──[Missing Scope]─────────────────► 403 FORBIDDEN
-  └──[Granted]───────────────────────► Execute Handler (scoped to store/tenant)
+```mermaid
+flowchart LR
+  classDef entry fill:#e0f2fe,stroke:#0284c7,stroke-width:1.5px,color:#0369a1,rx:6px,ry:6px;
+  classDef ioc fill:#fef3c7,stroke:#d97706,stroke-width:1.5px,color:#92400e,rx:6px,ry:6px;
+  classDef app fill:#ede9fe,stroke:#7c3aed,stroke-width:1.5px,color:#5b21b6,rx:6px,ry:6px;
+  classDef deny fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#9f1239,rx:6px,ry:6px;
+  classDef ok fill:#ecfdf5,stroke:#059669,stroke-width:1.5px,color:#065f46,rx:6px,ry:6px;
+
+  REQ["<b>Admin Request</b><br/>/admin/*"]:::entry
+  AUTH["<b>Resolve Principal</b><br/>zay_admin cookie or sk_zay_*"]:::ioc
+  RBAC["<b>RBAC Guard</b><br/>requirePermission()"]:::app
+  E401["<b>401 UNAUTHORIZED</b><br/>No principal"]:::deny
+  E403["<b>403 FORBIDDEN</b><br/>Missing scope"]:::deny
+  PASS["<b>Execute Handler</b><br/>Authorized & scoped"]:::ok
+
+  REQ --> AUTH
+  AUTH -->|"Missing / customer session"| E401
+  AUTH -->|"Valid staff principal"| RBAC
+  RBAC -->|"Scope mismatch"| E403
+  RBAC -->|"Matches * or resource:action"| PASS
 ```
 
 ## Cookies, Bearer Tokens & API Keys

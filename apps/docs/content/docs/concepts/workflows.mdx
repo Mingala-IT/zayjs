@@ -36,26 +36,30 @@ const reserveStockStep = createStep(
 
 ## Complete Checkout Sequence (`complete-cart`)
 
-```text
-Client POST /store/carts/:id/complete (Idempotency-Key)
-  │
-  ▼
-1. Acquire cart lock & validate shipping/items
-  │
-  ▼
-2. Allocate stock by SalesChannel <-> StockLocation priority
-  │  (compensate -> release stock reservations)
-  ▼
-3. Create Order ("pending") with server-calculated totals
-  │  (compensate -> cancel pending order)
-  ▼
-4. Authorize PaymentProvider with referenceId = order.id
-  │
-  ├──[Success]──► Mark cart completed, emit "order.placed", return Order
-  │
-  └──[Failure]──► Run LIFO compensations:
-                   cancel pending order -> release stock -> unlock cart
-                   emit "order.payment_failed" -> return 402/400 error
+```mermaid
+sequenceDiagram
+  autonumber
+  actor Client as Storefront / App
+  participant API as @zay/server
+  participant Saga as WorkflowEngine
+  participant Inv as Inventory & Order
+  participant Pay as PaymentProvider
+
+  Client->>API: POST /store/carts/:id/complete (Idempotency-Key)
+  API->>Saga: execute("complete-cart", cartId)
+  Saga->>Inv: Lock cart & reserve stock by warehouse priority
+  Saga->>Inv: Create Order ("pending") with server totals
+  Saga->>Pay: authorize(amount, referenceId = order.id)
+  alt Payment Authorized
+    Pay-->>Saga: status = "authorized"
+    Saga->>Inv: Mark cart completed & emit "order.placed"
+    Saga-->>Client: 200 OK { data: { order } }
+  else Payment Failed
+    Pay-->>Saga: error / declined
+    Saga->>Inv: Compensate (LIFO): cancel order & release stock
+    Saga->>Inv: Unlock cart & emit "order.payment_failed"
+    Saga-->>Client: 402 / 400 { error }
+  end
 ```
 
 ## Durable Step Checkpoints

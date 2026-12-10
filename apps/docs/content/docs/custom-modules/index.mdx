@@ -81,6 +81,23 @@ export default defineConfig({
 
 ## Module Lifecycle
 
+```mermaid
+flowchart LR
+  classDef entry fill:#e0f2fe,stroke:#0284c7,stroke-width:1.5px,color:#0369a1,rx:6px,ry:6px;
+  classDef ioc fill:#fef3c7,stroke:#d97706,stroke-width:1.5px,color:#92400e,rx:6px,ry:6px;
+  classDef db fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#9f1239,rx:6px,ry:6px;
+  classDef app fill:#ede9fe,stroke:#7c3aed,stroke-width:1.5px,color:#5b21b6,rx:6px,ry:6px;
+  classDef async fill:#ecfdf5,stroke:#059669,stroke-width:1.5px,color:#065f46,rx:6px,ry:6px;
+
+  DISC["<b>1. Discover & Validate</b><br/>Manifest + configSchema"]:::entry
+  SORT["<b>2. SemVer & Deps</b><br/>Topological Sort"]:::ioc
+  DB["<b>3. DB Scope</b><br/>mod_* & Migration Plan"]:::db
+  REG["<b>4. register(ctx)</b><br/>Routes · RBAC · Admin UI"]:::app
+  HOOKS["<b>5. Runtime Hooks</b><br/>onStart · Health · Shutdown"]:::async
+
+  DISC --> SORT --> DB --> REG --> HOOKS
+```
+
 1. **Discover & Validate** — Imports the module, validates `manifest` with `moduleManifestSchema`, and parses `options` against `configSchema`.
 2. **Compatibility & Dependencies** — Checks `compatibility.core` and `compatibility.sdk` SemVer ranges, detects cycles, and sorts topologically by `dependencies` and `optionalDependencies`.
 3. **Database & Migrations** — Enforces `mod_<slug>_*` table ownership and builds an auditable `ModuleMigrationPlan` (`autoRunAtStartup: false`).

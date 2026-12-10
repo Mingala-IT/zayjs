@@ -20,19 +20,31 @@ See [Project Structure](/docs/getting-started/project-structure) for the full wo
 
 ## Dependency Graph & Direction
 
-```text
-@zay/config  ·  @zay/utils  ·  @zay/types  ·  @zay/ui      (Leaf packages: 0 @zay/* deps)
-        ▲                 ▲                    ▲
-        │                 │                    │
-  @zay/module-sdk   @zay/admin-sdk       @zay/js-sdk       (SDKs: depend on leaf packages only)
-        ▲                 ▲                    ▲
-        │                 │                    │
-Custom Modules    plugins/* (ZayPlugin)   @zay/admin & @zay/storefront
-        │                 │                    │
-        └────────► @zay/core ◄─────────────────┘ (HTTP via @zay/js-sdk)
-                       │
-                       ▼
-                    @zay/db (Postgres + Drizzle + defineLink + RemoteQuery)
+```mermaid
+flowchart LR
+  classDef leaf fill:#f1f5f9,stroke:#475569,stroke-width:1.5px,color:#1e293b,rx:6px,ry:6px;
+  classDef sdk fill:#fef3c7,stroke:#d97706,stroke-width:1.5px,color:#92400e,rx:6px,ry:6px;
+  classDef ext fill:#ecfdf5,stroke:#059669,stroke-width:1.5px,color:#065f46,rx:6px,ry:6px;
+  classDef core fill:#ede9fe,stroke:#7c3aed,stroke-width:1.5px,color:#5b21b6,rx:6px,ry:6px;
+  classDef db fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#9f1239,rx:6px,ry:6px;
+  classDef app fill:#e0f2fe,stroke:#0284c7,stroke-width:1.5px,color:#0369a1,rx:6px,ry:6px;
+
+  LEAF["<b>Leaf Packages</b><br/>@zay/types · @zay/config<br/>@zay/utils · @zay/ui"]:::leaf
+  MSDK["<b>@zay/module-sdk</b><br/>@zay/admin-sdk"]:::sdk
+  JSDK["<b>@zay/js-sdk</b><br/>Typed HTTP Client"]:::sdk
+  EXT["<b>Extensions</b><br/>Custom Modules · plugins/*"]:::ext
+  APPS["<b>Frontend Apps</b><br/>@zay/admin · @zay/storefront"]:::app
+  CORE["<b>@zay/core</b><br/>Kernel · Workflows · RBAC"]:::core
+  DB[("<b>@zay/db</b><br/>Drizzle · Links · RemoteQuery")]:::db
+
+  LEAF --> MSDK
+  LEAF --> JSDK
+  MSDK --> EXT
+  JSDK --> APPS
+  EXT -->|"Loaded at boot"| CORE
+  APPS -->|"HTTP via SDK"| CORE
+  CORE -->|"@zay/db/internal"| DB
+  EXT -.->|"defineLink only"| DB
 ```
 
 `pnpm check:imports` enforces these rules using the TypeScript Compiler AST: leaf packages cannot depend on other `@zay/*` packages, plugins cannot import `@zay/core` or `@zay/db/internal`, and `@zay/core/internal` is blocked outside `@zay/core`.

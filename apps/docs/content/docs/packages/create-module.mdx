@@ -38,21 +38,24 @@ npx create-zay-module <module-name> [target-directory] [--private|--public]
 
 ### Generated Files
 
-```text
-<target-directory>/
-├── package.json        # "." and "./admin" exports, tsup & vitest scripts
-├── tsconfig.json       # Strict ES2022 + react-jsx config
-├── tsup.config.ts      # Bundles src/index.ts & src/admin.tsx to dist/
-├── README.md           # Registration & zay.config.ts snippet
-├── src/
-│   ├── index.ts        # defineModule(...) entrypoint + migrations
-│   ├── schema.ts       # Drizzle pgTable using mod_<snake>_records
-│   ├── service.ts      # Scoped ModuleDatabaseAccess queries
-│   ├── routes.ts       # Hono Admin router with requireModulePermission + respond
-│   └── admin.tsx       # defineModuleAdminExtension("./admin") stub
-└── tests/
-    └── <slug>.test.ts  # Manifest & 401/403/200 RBAC Vitest suite
-```
+<Files>
+  <Folder name="<target-directory>" defaultOpen>
+    <File name="package.json (. and ./admin exports, tsup & vitest scripts)" />
+    <File name="tsconfig.json (strict ES2022 + react-jsx config)" />
+    <File name="tsup.config.ts (bundles src/index.ts & src/admin.tsx to dist/)" />
+    <File name="README.md (registration & zay.config.ts snippet)" />
+    <Folder name="src" defaultOpen>
+      <File name="index.ts (defineModule entrypoint + migrations)" />
+      <File name="schema.ts (Drizzle pgTable using mod_<snake>_records)" />
+      <File name="service.ts (scoped ModuleDatabaseAccess queries)" />
+      <File name="routes.ts (Hono Admin router with RBAC + respond)" />
+      <File name="admin.tsx (defineModuleAdminExtension stub)" />
+    </Folder>
+    <Folder name="tests" defaultOpen>
+      <File name="<slug>.test.ts (Manifest & 401/403/200 RBAC Vitest suite)" />
+    </Folder>
+  </Folder>
+</Files>
 
 ## Usage
 

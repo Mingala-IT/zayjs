@@ -43,17 +43,19 @@ Choose the workflow that matches what you are building:
 
 ### Expected Standalone Project Layout (`zay new my-store`)
 
-```text
-my-store/
-├── .env                  # Copied from .env.example (developer-owned)
-├── zay.config.ts         # Register plugins and custom modules (developer-owned)
-├── zay.project.json      # CLI metadata (frameworkSource, frameworkRef, packageManager)
-├── src/
-│   └── modules/          # Your private custom business modules (developer-owned)
-├── apps/                 # Deployable Server, Admin, Storefront (avoid editing core shells)
-├── packages/             # Framework core packages (avoid editing directly)
-└── plugins/              # Official infrastructure plugins (e.g. @zay/queue-bullmq)
-```
+<Files>
+  <Folder name="my-store" defaultOpen>
+    <File name=".env (copied from .env.example — developer-owned)" />
+    <File name="zay.config.ts (plugins & modules — developer-owned)" />
+    <File name="zay.project.json (CLI release source metadata)" />
+    <Folder name="src" defaultOpen>
+      <Folder name="modules (your private business modules — developer-owned)" />
+    </Folder>
+    <Folder name="apps (Server, Admin, Storefront — avoid editing core shells)" />
+    <Folder name="packages (framework core packages — avoid editing directly)" />
+    <Folder name="plugins (official plugins e.g. @zay/queue-bullmq)" />
+  </Folder>
+</Files>
 
 Keep business customizations inside `src/modules/*` and `zay.config.ts` rather than editing `packages/*` or `apps/*` internals so future pinned-tag upgrades stay clean.
 </Step>

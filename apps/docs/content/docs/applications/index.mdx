@@ -14,11 +14,27 @@ ZayJS includes four applications under `apps/`:
 
 ## Application Interaction Architecture
 
-```text
-Zay Admin      ──► @zay/js-sdk ──┐
-                                 ├──► Zay Server (@zay/server) ──► @zay/core ──┬──► PostgreSQL (@zay/db)
-Zay Storefront ──► @zay/js-sdk ──┘                                             ├──► Custom Modules
-                                                                               └──► Plugins (Redis/BullMQ)
+```mermaid
+flowchart LR
+  classDef entry fill:#e0f2fe,stroke:#0284c7,stroke-width:1.5px,color:#0369a1,rx:6px,ry:6px;
+  classDef ioc fill:#fef3c7,stroke:#d97706,stroke-width:1.5px,color:#92400e,rx:6px,ry:6px;
+  classDef app fill:#ede9fe,stroke:#7c3aed,stroke-width:1.5px,color:#5b21b6,rx:6px,ry:6px;
+  classDef db fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#9f1239,rx:6px,ry:6px;
+  classDef async fill:#ecfdf5,stroke:#059669,stroke-width:1.5px,color:#065f46,rx:6px,ry:6px;
+
+  ADMIN["<b>Zay Admin</b><br/>@zay/admin"]:::entry
+  STORE["<b>Zay Storefront</b><br/>@zay/storefront"]:::entry
+  SDK["<b>@zay/js-sdk</b><br/>Typed Client"]:::ioc
+  SRV["<b>Zay Server</b><br/>@zay/server"]:::app
+  CORE["<b>@zay/core</b><br/>Kernel & RBAC"]:::app
+  PG[("<b>PostgreSQL</b><br/>@zay/db")]:::db
+  EXT["<b>Extensions</b><br/>Custom Modules · Plugins"]:::async
+
+  ADMIN --> SDK
+  STORE --> SDK
+  SDK --> SRV --> CORE
+  CORE --> PG
+  CORE --> EXT
 ```
 
 Both `@zay/admin` and `@zay/storefront` never import `@zay/core` or `@zay/db` directly—every API interaction crosses the HTTP boundary through `@zay/js-sdk`.

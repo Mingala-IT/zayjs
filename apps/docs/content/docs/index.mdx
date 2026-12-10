@@ -11,25 +11,36 @@ description: "Overview of the ZayJS open-source modular TypeScript commerce fram
 
 ## Ecosystem Architecture
 
-```text
-┌─────────────────────┐   ┌─────────────────────┐   ┌─────────────────────┐
-│   @zay/admin (UI)   │   │ @zay/storefront(SSR)│   │ Mobile / Custom App │
-└──────────┬──────────┘   └──────────┬──────────┘   └──────────┬──────────┘
-           │                         │                         │
-           └─────────────────────────┼─────────────────────────┘
-                                     ▼  (@zay/js-sdk · cookies / Bearer / API keys)
-                      ┌──────────────────────────────┐
-                      │   @zay/server  +  @zay/core  │
-                      ├──────────────┬───────────────┤
-                      │ Core Domains │Custom Modules │ ◄── @zay/module-sdk (src/modules/*)
-                      │ (ZayCore)    │ (Developers)  │
-                      └──────┬───────┴───────┬───────┘
-                             │               │
-                             ▼               ▼
-                      ┌─────────────┐ ┌─────────────┐
-                      │ PostgreSQL  │ │Plugins(Redis│ ◄── @zay/queue-bullmq, S3, Payment
-                      │  (@zay/db)  │ │ / Providers)│
-                      └─────────────┘ └─────────────┘
+```mermaid
+flowchart LR
+  classDef entry fill:#e0f2fe,stroke:#0284c7,stroke-width:1.5px,color:#0369a1,rx:6px,ry:6px;
+  classDef ioc fill:#fef3c7,stroke:#d97706,stroke-width:1.5px,color:#92400e,rx:6px,ry:6px;
+  classDef app fill:#ede9fe,stroke:#7c3aed,stroke-width:1.5px,color:#5b21b6,rx:6px,ry:6px;
+  classDef db fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#9f1239,rx:6px,ry:6px;
+  classDef async fill:#ecfdf5,stroke:#059669,stroke-width:1.5px,color:#065f46,rx:6px,ry:6px;
+
+  ADMIN["<b>@zay/admin</b><br/>Vite + React 19"]:::entry
+  STORE["<b>@zay/storefront</b><br/>Next.js 15 SSR"]:::entry
+  MOBILE["<b>Mobile & Scripts</b><br/>React Native / Node"]:::entry
+
+  SDK["<b>@zay/js-sdk</b><br/>Cookies · Bearer · API Keys"]:::ioc
+
+  subgraph RUNTIME["Zay Server (@zay/server + @zay/core)"]
+    direction TB
+    CORE["<b>Core Domains</b><br/>Products · Orders · Carts"]:::app
+    MOD["<b>Custom Modules</b><br/>@zay/module-sdk"]:::app
+  end
+
+  PG[("<b>PostgreSQL 15+</b><br/>@zay/db · Drizzle")]:::db
+  PLUGINS["<b>Plugins & Providers</b><br/>@zay/queue-bullmq · S3 · Pay"]:::async
+
+  ADMIN --> SDK
+  STORE --> SDK
+  MOBILE --> SDK
+  SDK -->|"Typed HTTP"| RUNTIME
+  CORE --> PG
+  MOD -->|"mod_* scoped"| PG
+  RUNTIME -->|"ZayPlugin"| PLUGINS
 ```
 
 ## Quick Start
