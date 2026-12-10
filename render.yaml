@@ -16,13 +16,3 @@ services:
         sync: false
       - key: CORS_ORIGINS
         sync: false
-
-  - type: web
-    name: zay-docs
-    runtime: node
-    buildCommand: pnpm install --frozen-lockfile && pnpm build:docs
-    startCommand: "pnpm --filter @zay/docs exec next start --port $PORT"
-    healthCheckPath: /
-    envVars:
-      - key: NODE_ENV
-        value: production
