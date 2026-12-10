@@ -173,6 +173,9 @@ importers:
       '@types/node':
         specifier: ^22.10.5
         version: 22.20.7
+      tsup:
+        specifier: ^8.3.5
+        version: 8.5.1(tsx@4.23.15)(typescript@5.9.3)
 
   apps/storefront:
     dependencies:
