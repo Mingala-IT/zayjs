@@ -37,6 +37,10 @@ pnpm --filter @zay/server start
 pnpm --filter @zay/server typecheck
 ```
 
+### Vercel
+
+The server's `vercel.json` runs `pnpm build:server:vercel` from the workspace root. This builds `@zay/server` and its workspace dependencies in dependency order.
+
 ### Environment Variables
 
 - `DATABASE_URL` (required PostgreSQL connection string)
