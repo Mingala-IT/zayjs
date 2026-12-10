@@ -605,7 +605,6 @@ pnpm test:unit
 pnpm test:integration
 pnpm test:workflow
 pnpm test:all
-pnpm test
 ```
 
 Never merge unverified changes into the protected `main` branch.

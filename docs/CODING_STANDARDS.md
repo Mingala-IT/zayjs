@@ -932,7 +932,7 @@ pnpm format:check
 pnpm lint
 pnpm check:imports
 pnpm typecheck
-pnpm test
+pnpm test:all
 pnpm build
 ```
 

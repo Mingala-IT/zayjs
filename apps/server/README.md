@@ -37,9 +37,13 @@ pnpm --filter @zay/server start
 pnpm --filter @zay/server typecheck
 ```
 
-### Vercel
+### Render
 
-The server's `vercel.json` runs `pnpm build:server:vercel` from the workspace root. This builds `@zay/server` and its workspace dependencies in dependency order.
+The repository-root [`render.yaml`](../../render.yaml) defines the server Web Service. It builds with `pnpm build:server`, starts with `pnpm --filter @zay/server start`, and uses `/health/ready` as its health check.
+
+Set `DATABASE_URL` to a PostgreSQL connection string, `AUTH_URL` to the service's public HTTPS URL, and `CORS_ORIGINS` to the comma-separated public origins for the Admin and Storefront apps. Render generates `AUTH_SECRET` from the Blueprint. Apply database migrations with `pnpm db:migrate` before serving production traffic.
+
+Render's filesystem is ephemeral by default. Configure persistent storage or an external storage provider before relying on local uploads across deployments.
 
 ### Environment Variables
 

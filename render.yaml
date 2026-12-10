@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: zay-server
+    runtime: node
+    buildCommand: pnpm install --frozen-lockfile && pnpm build:server
+    startCommand: pnpm --filter @zay/server start
+    healthCheckPath: /health/ready
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: AUTH_SECRET
+        generateValue: true
+      - key: AUTH_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+
+  - type: web
+    name: zay-docs
+    runtime: node
+    buildCommand: pnpm install --frozen-lockfile && pnpm build:docs
+    startCommand: "pnpm --filter @zay/docs exec next start --port $PORT"
+    healthCheckPath: /
+    envVars:
+      - key: NODE_ENV
+        value: production

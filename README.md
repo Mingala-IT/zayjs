@@ -181,7 +181,7 @@ Run the repository verification commands from the workspace root:
 ```bash
 pnpm build      # Build packages, plugins, and applications
 pnpm typecheck  # Type-check workspace projects
-pnpm test       # Run the configured Vitest test suites
+pnpm test:all   # Run unit, integration, and workflow tests
 ```
 
 A bug fix should include a regression test where practical. Changes to workflows should cover both successful execution and relevant failure/compensation paths.
