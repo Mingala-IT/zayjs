@@ -39,6 +39,12 @@ pnpm --filter @zay/storefront typecheck
 - `NEXT_PUBLIC_ZAY_SERVER_URL` (optional explicit API base URL; defaults to `@zay/config` resolution)
 - `STOREFRONT_PORT` (optional, default `3000`)
 
+### Vercel Deployment
+
+Create a Vercel project with the Root Directory set to `apps/storefront`. The [`vercel.json`](./vercel.json) builds the app and its workspace dependencies from the monorepo root. Set `NEXT_PUBLIC_ZAY_SERVER_URL` to the public Render server URL in the Vercel project's Production environment.
+
+After deployment, add the Storefront site's production origin to the server's `CORS_ORIGINS` on Render. Preview deployments require their origins to be allowed separately if they need to call the production API.
+
 ## Architecture Notes
 
 - Uses `@source "../../../../packages/ui/src";` in `src/app/globals.css` so Tailwind CSS v4 includes `@zay/ui` utility classes.
