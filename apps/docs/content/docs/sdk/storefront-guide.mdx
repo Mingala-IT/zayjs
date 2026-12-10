@@ -15,8 +15,22 @@ const { store } = await zay.store.config.retrieve();
 const { regions } = await zay.store.regions.list();
 const activeRegion = regions[0];
 
-const { products } = await zay.store.products.list({
-  currencyCode: activeRegion.currencyCode,
+const controller = new AbortController();
+
+const { products, count } = await zay.store.products.list(
+  {
+    currencyCode: activeRegion.currencyCode,
+    q: "tea",
+    limit: 20,
+    offset: 0,
+  },
+  { signal: controller.signal },
+);
+
+const searchResults = await zay.store.search.query({
+  q: "green tea",
+  limit: 10,
+  offset: 0,
 });
 ```
 </Step>

@@ -30,4 +30,12 @@ description: "Resolve common ZayJS setup and runtime issues involving Redis Bull
   <Accordion title="Admin Console shows stale workspace package">
     Vite caches workspace dependencies in `apps/admin/node_modules/.vite`. After rebuilding `@zay/ui` or `@zay/js-sdk`, restart `pnpm dev:admin`.
   </Accordion>
+
+  <Accordion title="Missing tables or migration errors on startup">
+    ZayJS never auto-executes database migrations during HTTP server startup. Run `zay db migrate` (or `pnpm db:migrate`) after verifying `DATABASE_URL` in `.env`, and run `zay doctor` to inspect prerequisites.
+  </Accordion>
+
+  <Accordion title="Node.js version or dual lockfile errors">
+    ZayJS requires Node.js `>=22.0.0`. Do not mix `pnpm-lock.yaml` and `package-lock.json` in the same project root; remove the unused lockfile or select one explicitly with `zay new my-store --pm pnpm`.
+  </Accordion>
 </Accordions>

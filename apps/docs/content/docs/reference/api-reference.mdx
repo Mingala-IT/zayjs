@@ -19,15 +19,49 @@ description: "Look up verified HTTP methods, routes, RBAC permissions, authentic
 
 All core routes and custom modules return `{ data }` or `{ data, metadata }` on success, and `{ error }` on failure:
 
-```json
-{
-  "error": {
-    "code": "INVALID_ARGUMENT",
-    "message": "Cart is empty",
-    "request_id": "req_01J..."
-  }
-}
-```
+<Tabs items={["Success (Single)", "Success (List)", "Error"]}>
+  <Tab value="Success (Single)">
+    ```json
+    {
+      "data": {
+        "id": "prod_01J...",
+        "title": "Shan Green Tea"
+      }
+    }
+    ```
+  </Tab>
+  <Tab value="Success (List)">
+    ```json
+    {
+      "data": [{ "id": "prod_01J..." }],
+      "metadata": { "count": 42, "limit": 20, "offset": 0 }
+    }
+    ```
+  </Tab>
+  <Tab value="Error">
+    ```json
+    {
+      "error": {
+        "code": "INVALID_ARGUMENT",
+        "message": "Cart is empty",
+        "request_id": "req_01J..."
+      }
+    }
+    ```
+  </Tab>
+</Tabs>
+
+### Standard Error Status Codes
+
+| Status | Error Code | Trigger |
+|---|---|---|
+| `400` | `INVALID_ARGUMENT` | Malformed JSON or Zod schema validation failure (`details` included) |
+| `401` | `UNAUTHORIZED` | Missing or expired session cookie, Bearer token, or secret API key |
+| `403` | `FORBIDDEN` | Authenticated user lacks required RBAC `<resource>:<action>` scope |
+| `404` | `NOT_FOUND` | Requested entity ID does not exist or belongs to another customer |
+| `409` | `IDEMPOTENCY_CONFLICT` / `IDEMPOTENCY_IN_PROGRESS` | Reused `Idempotency-Key` with mismatched payload or concurrent flight |
+| `429` | `RATE_LIMITED` | Exceeded `/auth/*` or `/store/carts/:id/complete` rate limit |
+| `503` | `SERVICE_UNAVAILABLE` | PostgreSQL readiness probe (`/health/ready`) failed |
 
 ## Auth (`/auth/*`)
 
