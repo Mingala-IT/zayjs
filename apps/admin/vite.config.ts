@@ -8,7 +8,7 @@ import { zayAdminPlugins } from "./zay-plugins.vite";
 const adminPort = Number(process.env.ADMIN_PORT ?? PORTS.admin);
 
 export default defineConfig({
-  envPrefix: ["VITE_", "ZAY_CONSOLE_API_URL"],
+  envPrefix: ["VITE_", "ZAY_SERVER_URL"],
   plugins: [react(), tailwindcss(), zayAdminPlugins()],
   resolve: {
     alias: {
@@ -17,6 +17,7 @@ export default defineConfig({
   },
   server: {
     host: true,
-    port: Number.isInteger(adminPort) && adminPort > 0 ? adminPort : PORTS.admin,
+    port:
+      Number.isInteger(adminPort) && adminPort > 0 ? adminPort : PORTS.admin,
   },
 });

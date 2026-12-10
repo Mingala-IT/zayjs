@@ -62,6 +62,14 @@ export function createZayAuth(options: ZayAuthOptions): ZayAuthInstance {
     trustedOrigins: createTrustedOriginsResolver(configuredOrigins, allowLan),
     advanced: {
       cookiePrefix,
+      ...(env.isProduction
+        ? {
+            defaultCookieAttributes: {
+              sameSite: "none" as const,
+              secure: true,
+            },
+          }
+        : {}),
     },
     plugins: [bearer()],
     database: drizzleAdapter(options.dbClient.db, {

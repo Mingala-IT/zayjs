@@ -108,4 +108,56 @@ describe("Better Auth & Admin/Store isolation integration", () => {
     });
     expect([401, 403]).toContain(customerToAdminProducts.status);
   });
+
+  it("sets cross-site session cookies to SameSite=None and Secure in production", async () => {
+    const originalEnv = {
+      nodeEnv: process.env.NODE_ENV,
+      authSecret: process.env.AUTH_SECRET,
+      authUrl: process.env.AUTH_URL,
+      corsOrigins: process.env.CORS_ORIGINS,
+    };
+
+    process.env.NODE_ENV = "production";
+    process.env.AUTH_SECRET = "integration-test-auth-secret-at-least-32-characters";
+    process.env.AUTH_URL = "https://api.example.com";
+    process.env.CORS_ORIGINS = "https://admin.example.com";
+
+    let kernel: Awaited<ReturnType<typeof createTestZayKernel>>;
+    try {
+      kernel = await createTestZayKernel();
+      kernels.push(kernel);
+    } finally {
+      if (originalEnv.nodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = originalEnv.nodeEnv;
+      if (originalEnv.authSecret === undefined) delete process.env.AUTH_SECRET;
+      else process.env.AUTH_SECRET = originalEnv.authSecret;
+      if (originalEnv.authUrl === undefined) delete process.env.AUTH_URL;
+      else process.env.AUTH_URL = originalEnv.authUrl;
+      if (originalEnv.corsOrigins === undefined) delete process.env.CORS_ORIGINS;
+      else process.env.CORS_ORIGINS = originalEnv.corsOrigins;
+    }
+
+    const setupRes = await kernel.app.request("/auth/admin/setup", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: "https://admin.example.com",
+      },
+      body: JSON.stringify({
+        name: "Production Cookie Test",
+        email: "production-cookie@example.com",
+        password: "SuperSecurePassword123!",
+      }),
+    });
+
+    expect([200, 201]).toContain(setupRes.status);
+    const cookieHeaders = setupRes.headers.getSetCookie?.() ?? [
+      setupRes.headers.get("set-cookie") ?? "",
+    ];
+    expect(cookieHeaders.length).toBeGreaterThan(0);
+    for (const cookie of cookieHeaders) {
+      expect(cookie).toMatch(/;\s*SameSite=None/i);
+      expect(cookie).toMatch(/;\s*Secure(?:;|$)/i);
+    }
+  });
 });

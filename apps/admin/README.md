@@ -39,11 +39,11 @@ pnpm --filter @zay/admin typecheck
 ### Environment Variables
 
 - `ADMIN_PORT` (optional, default `5173`)
-- `ZAY_CONSOLE_API_URL` (optional explicit API base URL; defaults to `@zay/config` LAN/localhost resolution)
+- `ZAY_SERVER_URL` (optional explicit API base URL; defaults to `@zay/config` LAN/localhost resolution)
 
 ### Vercel Deployment
 
-Create a Vercel project with the Root Directory set to `apps/admin`. The [`vercel.json`](./vercel.json) builds the app and its workspace dependencies from the monorepo root and configures SPA route fallback. Set `ZAY_CONSOLE_API_URL` to the public Render server URL in the Vercel project's Production environment.
+Create a Vercel project with the Root Directory set to `apps/admin`. The [`vercel.json`](./vercel.json) builds the app and its workspace dependencies from the monorepo root and configures SPA route fallback. Set `ZAY_SERVER_URL` to the public Render server URL in the Vercel project's Production environment.
 
 After deployment, add the Admin site's production origin to the server's `CORS_ORIGINS` on Render. Preview deployments require their origins to be allowed separately if they need to call the production API.
 

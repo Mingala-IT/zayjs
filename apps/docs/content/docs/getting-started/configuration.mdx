@@ -24,10 +24,10 @@ Configuration loads through `@zay/config` (`loadEnv()` on server, `@zay/config/c
 
 ### Admin Console (`@zay/admin`)
 
-| Variable              | Default                                   | Description                                                                                |
-| --------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `ADMIN_PORT`          | `5173`                                    | Vite dev server port (used by `loadEnv()` for default CORS)                                |
-| `ZAY_CONSOLE_API_URL` | Auto-resolved via `resolveClientApiUrl()` | Explicit backend API URL for Vite builds (defaults to port `9000` on the current hostname) |
+| Variable         | Default                                   | Description                                                                                |
+| ---------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `ADMIN_PORT`     | `5173`                                    | Vite dev server port (used by `loadEnv()` for default CORS)                                |
+| `ZAY_SERVER_URL` | Auto-resolved via `resolveClientApiUrl()` | Explicit backend API URL for Vite builds (defaults to port `9000` on the current hostname) |
 
 ### Storefront (`@zay/storefront`)
 

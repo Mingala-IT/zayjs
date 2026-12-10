@@ -46,6 +46,8 @@ The repository-root [`render.yaml`](../../render.yaml) defines the server Web Se
 
 Set `DATABASE_URL` to a PostgreSQL connection string, `AUTH_URL` to the service's public HTTPS URL, and `CORS_ORIGINS` to the comma-separated public origins for the Admin and Storefront apps. Render generates `AUTH_SECRET` from the Blueprint. The paid Render Web Service runs `pnpm db:migrate` before each deployment; if a migration fails, Render stops that deployment.
 
+In production, auth cookies use `SameSite=None; Secure` to support cross-site Vercel-to-Render requests. Browser privacy settings may still block third-party cookies; using Admin, Storefront, and API custom domains under the same registrable domain is the most reliable deployment.
+
 Render's filesystem is ephemeral by default. Configure persistent storage or an external storage provider before relying on local uploads across deployments.
 
 ### Environment Variables

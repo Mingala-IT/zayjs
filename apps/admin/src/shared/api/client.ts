@@ -8,7 +8,7 @@ import {
 
 export function getAdminApiUrl(): string {
   return resolveClientApiUrl(
-    import.meta.env.ZAY_CONSOLE_API_URL as string | undefined,
+    import.meta.env.ZAY_SERVER_URL as string | undefined,
   );
 }
 
