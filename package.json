@@ -27,7 +27,7 @@
     "dev:storefront": "pnpm --filter @zay/storefront dev",
     "dev:docs": "pnpm --filter @zay/docs dev",
     "db:generate": "pnpm --filter @zay/db db:generate",
-    "db:migrate": "pnpm --filter @zay/db db:migrate",
+    "db:migrate": "node --env-file-if-exists=.env scripts/db-migrate.mjs",
     "db:seed": "pnpm --filter @zay/db db:seed"
   },
   "devDependencies": {

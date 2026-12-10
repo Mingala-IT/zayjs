@@ -21,10 +21,11 @@ Hono HTTP runtime and worker entrypoint for the ZayJS commerce backend.
 
 ## Development
 
+The server's local dev command loads the repository-root `.env`.
+
 ```bash
-# Run database migrations and seed data first
+# Apply migrations using the repository-root .env
 pnpm db:migrate
-pnpm db:seed
 
 # Start dev server (default port 9000)
 pnpm --filter @zay/server dev
@@ -36,6 +37,8 @@ pnpm --filter @zay/server start
 # Type-check
 pnpm --filter @zay/server typecheck
 ```
+
+`pnpm db:seed` adds demo catalog/customer data and a development publishable key. Only run it against a development database, not production.
 
 ### Render
 

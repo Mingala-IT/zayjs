@@ -1,0 +1,3 @@
+CREATE UNIQUE INDEX "uq_link_cart_payment_collection_active_left" ON "link_cart_payment_collection" USING btree ("cart_id") WHERE "link_cart_payment_collection"."deleted_at" IS NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "uq_link_product_variant_inventory_item_active_left" ON "link_product_variant_inventory_item" USING btree ("product_variant_id") WHERE "link_product_variant_inventory_item"."deleted_at" IS NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "uq_link_product_variant_price_set_active_left" ON "link_product_variant_price_set" USING btree ("product_variant_id") WHERE "link_product_variant_price_set"."deleted_at" IS NULL;
