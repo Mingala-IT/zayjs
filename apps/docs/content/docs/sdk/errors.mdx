@@ -1,0 +1,57 @@
+---
+title: Error Handling & Validation
+description: "Catch and inspect typed ZayApiError responses from @zay/js-sdk, check isUnauthorized, isForbidden, isNotFound, and isIdempotencyConflict helpers, pair with getUserErrorMessage() for safe UI toasts, and validate payloads via requestValidated()."
+---
+
+Every non-2xx HTTP response from `@zay/server` throws a **`ZayApiError`** parsed from `{ error: { code, message, details, request_id } }`.
+
+## `ZayApiError` Properties & Helpers
+
+| Property / Getter | Type | Purpose |
+|---|---|---|
+| `status` | `number` | HTTP status code (`400`, `401`, `403`, `404`, `409`, `422`, `500`) |
+| `code` | `string` | Machine-readable error code (e.g. `INVALID_ARGUMENT`, `UNAUTHORIZED`, `IDEMPOTENCY_CONFLICT`) |
+| `message` | `string` | Redacted error description safe for logging or display |
+| `requestId` | `string \| undefined` | Server `X-Request-Id` / `request_id` correlation identifier |
+| `details` | `unknown` | Optional structured validation field errors |
+| `isUnauthorized` | `boolean` | `true` when `status === 401` |
+| `isForbidden` | `boolean` | `true` when `status === 403` |
+| `isNotFound` | `boolean` | `true` when `status === 404` |
+| `isIdempotencyConflict` | `boolean` | `true` when `status === 409` with an idempotency conflict/in-progress code |
+
+## Handling Errors in UI & API Code
+
+```ts
+import { ZayApiError } from "@zay/js-sdk";
+import { getUserErrorMessage } from "@zay/utils";
+
+try {
+  await zay.admin.orders.capturePayment(orderId);
+} catch (err) {
+  if (err instanceof ZayApiError) {
+    if (err.isUnauthorized) redirectToLogin();
+    if (err.isForbidden) showToast("Missing orders:write permission");
+    if (err.isIdempotencyConflict) showToast("Payment capture is already in progress");
+    console.error({ status: err.status, code: err.code, requestId: err.requestId });
+  }
+  showToast(getUserErrorMessage(err));
+}
+```
+
+## Runtime Schema Validation (`requestValidated`)
+
+Verify custom module or dynamic payloads at runtime with any Zod schema:
+
+```ts
+import { z } from "zod";
+
+const loyaltyBalanceSchema = z.object({
+  points: z.number().int().nonnegative(),
+});
+
+const balance = await zay.client.requestValidated(
+  "GET",
+  "/store/loyalty/balance",
+  loyaltyBalanceSchema,
+);
+```

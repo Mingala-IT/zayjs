@@ -1,16 +1,18 @@
 {
   "title": "Packages",
-  "description": "Reference the modular TypeScript packages under packages/ powering the ZayJS ecosystem, covering the commerce kernel, Drizzle PostgreSQL layer, Base UI primitives, Storefront and Admin SDKs, shared DTO contracts, environment config, utilities, and CLI scaffolders.",
+  "description": "Reference all eleven modular TypeScript packages under packages/ powering the ZayJS ecosystem, covering @zay/core, @zay/db, @zay/types, @zay/module-sdk, @zay/admin-sdk, @zay/js-sdk, @zay/ui, @zay/config, @zay/utils, and both CLI scaffolders.",
   "pages": [
     "index",
     "core",
     "db",
-    "ui",
-    "js-sdk",
-    "admin-sdk",
     "types",
+    "module-sdk",
+    "admin-sdk",
+    "js-sdk",
+    "ui",
     "config",
     "utils",
+    "create-module",
     "create-plugin"
   ]
 }

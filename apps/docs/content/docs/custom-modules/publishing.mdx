@@ -1,0 +1,59 @@
+---
+title: Building & Publishing
+description: "Compile custom business modules to ESM dist/index.js and dist/admin.js artifacts with tsup for plain Node.js >=22 production execution, declare SemVer compatibility ranges, and publish reusable public modules to npm or private registries."
+---
+
+Production deployments run on plain **Node.js `>=22.0.0`** without a TypeScript loader (`tsx`), so both private and public custom modules must compile to ESM JavaScript before deployment or publishing.
+
+## 1. Bundle to `dist/` with `tsup`
+
+Scaffolded modules include a `tsup.config.ts` targeting both server (`.`) and Admin (`./admin`) entry points:
+
+```ts
+import { defineConfig } from "tsup";
+
+export default defineConfig({
+  entry: ["src/index.ts", "src/admin.tsx"],
+  format: ["esm"],
+  dts: true,
+  clean: true,
+});
+```
+
+Run:
+
+```bash
+pnpm build
+```
+
+When `NODE_ENV=production`, `ModuleLoader` prefers compiled `dist/index.js` entry points over TypeScript source files.
+
+## 2. Prepare a Public Module for Publishing
+
+Before publishing a reusable module (`distribution: "public"`):
+
+1. Set `"private": false` in `package.json` and keep `"files": ["dist"]`.
+2. Declare accurate `compatibility.core` and `compatibility.sdk` SemVer ranges in `manifest`.
+3. Keep framework packages (`@zay/admin-sdk`, `drizzle-orm`, `react`) as `peerDependencies` where appropriate to avoid duplicate React/Drizzle instances.
+4. Run `pnpm typecheck && pnpm test && pnpm build` and `zay module validate`.
+
+## 3. Install in Another Store
+
+Merchants install your published package and enable it in `zay.config.ts`:
+
+```bash
+pnpm add @acme/zay-module-loyalty
+```
+
+```ts
+import { defineConfig } from "@zay/types";
+
+export default defineConfig({
+  modules: [
+    {
+      resolve: "@acme/zay-module-loyalty",
+      options: { pointsPerUnit: 10 },
+    },
+  ],
+});
+```

@@ -1,0 +1,97 @@
+---
+title: "@zay/module-sdk"
+description: "Author private project-local and public reusable custom business modules using @zay/module-sdk, including defineModule, manifest and Zod config validation, mod_<slug>_* table prefix helpers, RBAC route guards, and standardized respond HTTP envelopes."
+---
+
+`@zay/module-sdk` (`packages/module-sdk`) is the official SDK for building **Custom Business Modules** (`ZayModule`) without importing `@zay/core`, `@zay/core/internal`, or `@zay/db/internal`.
+
+## Overview
+
+- **Unified Module Contract** — Private project modules (`src/modules/<slug>`) and public reusable packages (`@acme/zay-module-*`) share the exact same `defineModule(...)` runtime contract.
+- **Validation & Isolation** — Validates `ModuleManifest`, optional Zod `configSchema`, and `mod_<slug>_*` table ownership prefixes before `ModuleLoader` boots the module.
+- **Standardized HTTP Responses** — Provides `respond` (`ok`, `created`, `accepted`, `noContent`, `list`, `error`) and `requireModulePermission(...)` so custom module routes match core API envelopes and RBAC semantics.
+
+## Installation
+
+```bash
+pnpm add @zay/module-sdk hono zod
+```
+
+## Exports
+
+| Entry Point | Exports |
+|---|---|
+| `@zay/module-sdk` | `defineModule`, `validateModuleManifest`, `validateModuleConfig`, `deriveModuleTablePrefix`, `requireModulePermission`, `ModuleConfigValidationError`, `ZAY_MODULE_SDK_VERSION`, `respond`, `buildPaginationMetadata`, `extractRequestId`, `normalizeErrorResponse`, plus all re-exported `@zay/types` contracts |
+
+## API Reference
+
+| Symbol | Signature / Purpose |
+|---|---|
+| `defineModule(moduleDef)` | Validates `manifest` with `moduleManifestSchema`, defaults `distribution` (`"private"`) and `tablePrefix` (`mod_<slug>_`), and returns a typed `ZayModule`. |
+| `validateModuleManifest(manifest)` | Parses and normalizes `ModuleManifest` fields and derives deterministic `tablePrefix` values. |
+| `validateModuleConfig(schema, rawConfig, moduleName)` | Validates module `options` against an optional Zod schema; throws `ModuleConfigValidationError` on invalid input. |
+| `deriveModuleTablePrefix(moduleName)` | Maps `"loyalty"` to `"mod_loyalty_"` and `"@acme/zay-module-loyalty"` to `"mod_acme_zay_module_loyalty_"`. |
+| `requireModulePermission(rbac, permission)` | Hono middleware returning `401 UNAUTHORIZED` when `principal` is missing or `403 FORBIDDEN` when lacking `permission`. |
+| `respond` | Response builders (`ok`, `created`, `accepted`, `noContent`, `list`, `error`) returning `{ data }`, `{ data, metadata }`, or `{ error }`. |
+
+## Usage
+
+```ts
+import { Hono } from "hono";
+import { z } from "zod";
+import {
+  defineModule,
+  requireModulePermission,
+  respond,
+  validateModuleConfig,
+  type ModuleRouteContextLike,
+} from "@zay/module-sdk";
+
+const configSchema = z.object({
+  pointsPerUnit: z.number().int().positive().default(10),
+});
+
+export function createLoyaltyModule(rawOptions?: Record<string, unknown>) {
+  const config = validateModuleConfig(configSchema, rawOptions, "loyalty");
+
+  return defineModule({
+    manifest: {
+      name: "loyalty",
+      version: "0.1.0",
+      distribution: "private",
+      compatibility: { core: ">=0.1.0 <1.0.0", sdk: "^0.1.0" },
+      tablePrefix: "mod_loyalty_",
+    },
+    configSchema,
+    permissions: [
+      { key: "loyalty:read", description: "Read loyalty balances", module: "loyalty" },
+    ],
+    register(ctx) {
+      const admin = new Hono<ModuleRouteContextLike & { Variables: { principal: any } }>();
+      admin.get("/", requireModulePermission(ctx.rbac, "loyalty:read"), (c) =>
+        respond.list(c, [], { count: 0, limit: 20, offset: 0 }),
+      );
+      ctx.mountAdminRouter("loyalty", admin);
+      ctx.services.register("loyalty.config", config);
+    },
+  });
+}
+```
+
+## Integration
+
+- **Core Kernel (`@zay/core`)** — `ModuleLoader` invokes `register(ctx)`, enforces `ctx.db` table scope (`mod_<slug>_*`), mounts `/store/*` and `/admin/*` sub-routers, and runs `onStart`, `onHealthCheck`, and `onShutdown`.
+- **Admin Console (`@zay/admin-sdk`)** — Export `"./admin"` using `defineModuleAdminExtension(...)` alongside `@zay/module-sdk` routes so Admin discovers navigation, pages, and slot widgets.
+- **Database Links (`@zay/db`)** — Pair `defineModule` with `defineLink(..., { tableName: "mod_<slug>_..." })` to relate module tables to core entities without foreign keys.
+
+## Stability
+
+**Developer API (Stable)** — Follows SemVer; additive improvements ship in minor releases and breaking contract changes are reserved for major releases. Re-exports `@zay/types` contracts for single-import ergonomics.
+
+## Development
+
+```bash
+pnpm --filter @zay/module-sdk build
+pnpm --filter @zay/module-sdk typecheck
+pnpm --filter @zay/module-sdk test
+```

@@ -1,27 +1,20 @@
 ---
 title: Zay Storefront (@zay/storefront)
-description: "Build and customize the customer-facing Next.js 15 App Router storefront (@zay/storefront) using @zay/js-sdk in cookie session mode, accessible @zay/ui components, multi-region currency formatting, slide-over shopping bag drawers, and idempotent checkout flows."
+description: "Build and customize the customer-facing Next.js 15 App Router storefront (@zay/storefront), balancing Server Component SSR reads with interactive browser @zay/js-sdk cookie mutations, @zay/ui components, and multi-region currency formatting."
 ---
 
-`@zay/storefront` (`apps/storefront`) is the customer-facing storefront for browsing products, managing a shopping bag, completing checkout, and viewing order history.
+`@zay/storefront` (`apps/storefront`) is the customer-facing Next.js 15 App Router storefront for browsing catalogs, managing shopping carts, completing checkout, and viewing customer order history.
 
-## Responsibilities
+## SSR vs. Client-Side `@zay/js-sdk` Usage
 
-- **SSR & Dynamic Store Routes** — Renders server-rendered and dynamic Next.js 15 routes (`/`, `/products/[id]`, `/checkout`, `/orders/[id]`, `/account`) for fast catalog browsing and SEO.
-- **Isolated Customer Sessions** — Communicates with `@zay/server` strictly through `@zay/js-sdk` using customer cookie sessions (`/auth/store/*`) and publishable API keys.
-- **Composable UI System** — Builds storefront layouts, drawers, forms, and status indicators from `@zay/ui` primitives and commerce components.
+- **Server Components (SSR)** — Catalog pages (`/`, `/products/[id]`) fetch initial products, collections, and store settings on the server using `@zay/js-sdk` with `NEXT_PUBLIC_ZAY_SERVER_URL` and `NEXT_PUBLIC_ZAY_PUBLISHABLE_KEY` so HTML renders with full metadata and SEO content.
+- **Client Components (Interactive Flows)** — Cart mutations, promo codes, payment sessions, checkout completion, and `/account` customer profile forms run in the browser via `getStoreSdk()` (`mode: "cookie"`, `credentials: "include"`), sending the HTTP-only `zay_store` session cookie automatically.
+- **Zero Raw `fetch()`** — Feature modules under `src/features/<domain>/` call `storeFetch()` / `getStoreSdk()` rather than direct `fetch()` calls.
 
-## Main Features
+## Main Features & Stack
 
-- **Catalog & Search** — Filter products by collection, search by keyword, select variants, and display prices formatted for the active region's currency.
-- **Cart & Checkout** — Manage items in a slide-over bag drawer, choose shipping options, apply promotion codes, initialize payment sessions, and confirm orders idempotently.
-- **Customer Account** — Provide customer sign-up, sign-in, password reset, profile editing, saved shipping addresses, and full order history views.
-
-## Technology Stack & Integrations
-
-- **Frontend Stack (`Next.js 15 App Router`, `React 19`, `TanStack Query`, `React Hook Form`, `Zod`)** — Pairs server-rendered product catalog routes with interactive client cart drawers and validated checkout forms.
-- **Internal Dependencies (`@zay/js-sdk`, `@zay/ui`, `@zay/types`, `@zay/utils`, `@zay/config`)** — Provides typed Storefront API calls, shared Base UI components, DTO contracts, currency formatting, and API URL resolution.
-- **Tailwind CSS v4 Source Scanning** — Configured with `@source "../../../../packages/ui/src";` in `src/app/globals.css` so Tailwind v4 includes all utility classes from `@zay/ui`.
+- **Catalog, Cart & Account** — Multi-region currency display via `@zay/utils`, slide-over cart drawer, idempotent checkout (`Idempotency-Key`), and customer address/order history management.
+- **Shared ZayUI & Tailwind v4** — Scans `../../../../packages/ui/src` via `@source` in `src/app/globals.css`.
 
 ## Local Development
 
@@ -29,7 +22,6 @@ description: "Build and customize the customer-facing Next.js 15 App Router stor
 pnpm --filter @zay/storefront dev
 ```
 
-### Environment Variables
-
-- `STOREFRONT_PORT` *(optional, default `3000`)* — Local Next.js development server port for `@zay/storefront`.
-- `NEXT_PUBLIC_ZAY_SERVER_URL` *(optional)* — Explicit `@zay/server` base URL override exposed to Next.js client and SSR requests.
+- `STOREFRONT_PORT` *(optional, default `3000`)* — Local Next.js dev port.
+- `NEXT_PUBLIC_ZAY_SERVER_URL` *(optional)* — Explicit `@zay/server` base URL override.
+- `NEXT_PUBLIC_ZAY_PUBLISHABLE_KEY` *(optional)* — Publishable `pk_zay_*` sales channel key.

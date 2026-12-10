@@ -6,6 +6,15 @@ const withMDX = createMDX();
 const config = {
   reactStrictMode: true,
   transpilePackages: ["@zay/ui"],
+  async redirects() {
+    return [
+      {
+        source: "/docs/guides/custom-modules",
+        destination: "/docs/custom-modules",
+        permanent: true,
+      },
+    ];
+  },
 };
 
 export default withMDX(config);

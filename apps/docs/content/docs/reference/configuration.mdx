@@ -1,0 +1,30 @@
+---
+title: Configuration Reference
+description: "Quick reference for all zay.config.ts properties (server, database, providers, providerOptions, plugins, modules) and @zay/config environment variables across Zay Server, Zay Admin, and Zay Storefront."
+---
+
+This reference summarizes `ZayConfig` (`defineConfig` in `@zay/types`) and runtime environment variables (`loadEnv()` in `@zay/config`). For step-by-step setup examples, see [Configuration](/docs/getting-started/configuration).
+
+## `zay.config.ts` Schema (`ZayConfig`)
+
+| Section | Key | Type / Default | Description |
+|---|---|---|---|
+| `server` | `port` | `number` (`9000`) | HTTP listen port |
+| `server` | `corsOrigins` | `string[]` | Explicit browser CORS origin allowlist |
+| `server` | `requirePublishableKey` | `boolean` (`false`) | Require `x-publishable-api-key` on all `/store/*` routes |
+| `server` | `rateLimit` | `{ windowMs?, maxRequests? }` | Rate-limit window and request cap for `/auth/*` and checkout |
+| `server` | `maxBodyBytes` | `number` (`2097152`) | Global HTTP request body size cap (2 MB default) |
+| `server` | `logRequests` | `boolean` (`false`) | Enable structured request logging middleware |
+| `database` | `url` | `string` | PostgreSQL 15+ connection string |
+| `providers` | `payment \| fulfillment \| tax \| storage \| notification \| search` | `string` | Default provider ID per category (`manual`, `flat-rate`, `flat-rate-tax`, `local-disk`, `console`, `basic-search`) |
+| `providerOptions` | `flatRateShippingAmount`, `flatRateTaxRate`, `localStorageDir` | `number \| string` | Built-in default provider tuning options |
+| `plugins` | `ZayPluginEntry[]` | `[]` | `{ resolve, options }` entries or inline `ZayPlugin` objects |
+| `modules` | `ZayModuleEntry[]` | `[]` | `{ resolve, options }` entries or inline `ZayModule` objects |
+
+## Environment Variables Summary
+
+| Scope | Variables |
+|---|---|
+| **Server (`@zay/server`)** | `NODE_ENV`, `PORT`, `DATABASE_URL`, `REDIS_URL`, `WORKER_MODE`, `STORAGE_DIR`, `AUTH_URL`, `AUTH_SECRET`, `CORS_ORIGINS`, `ALLOW_LAN_ORIGINS` |
+| **Admin (`@zay/admin`)** | `ADMIN_PORT`, `VITE_ZAY_SERVER_URL` |
+| **Storefront (`@zay/storefront`)** | `STOREFRONT_PORT`, `NEXT_PUBLIC_ZAY_SERVER_URL`, `NEXT_PUBLIC_ZAY_PUBLISHABLE_KEY` |

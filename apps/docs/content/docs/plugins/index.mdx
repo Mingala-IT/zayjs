@@ -1,9 +1,23 @@
 ---
 title: Plugin System
-description: "Extend ZayJS infrastructure—such as BullMQ Redis queues (@zay/queue-bullmq) and custom storage, payment, notification, search, tax, or fulfillment provider adapters—via ZayPlugin packages configured in zay.config.ts without modifying core framework code."
+description: "Extend ZayJS infrastructure—such as BullMQ Redis queues (@zay/queue-bullmq) and storage, payment, notification, search, tax, or fulfillment provider adapters—via ZayPlugin packages configured in zay.config.ts while keeping business features in Custom Modules."
 ---
 
-Plugins hook into ZayJS purely through `zay.config.ts`—never edit `@zay/core`, `@zay/admin`, or `@zay/storefront`. Today, **`@zay/queue-bullmq`** is the implemented official plugin in `plugins/`, and you can register custom provider plugins using `definePlugin`.
+Plugins hook into ZayJS purely through `zay.config.ts`—never edit `@zay/core`, `@zay/admin`, or `@zay/storefront`. Plugins exist for **infrastructure integrations** (queues, storage, payments, notifications, search, tax, fulfillment), while **business features** belong in [Custom Modules](/docs/custom-modules).
+
+## Plugins vs. Custom Modules
+
+| Extension Type | Responsibility | Maintainer |
+|---|---|---|
+| **Core** | Fundamental commerce functionality (`products`, `orders`, `carts`, `inventory`) | ZayCore |
+| **Official Plugin** | Infrastructure integration (`@zay/queue-bullmq`) | ZayCore |
+| **Custom Module (Private)** | Project-specific business features (`restaurant`, `booking`, `loyalty`) | Project developer |
+| **Custom Module (Public)** | Reusable business features published as npm/workspace packages | Module author |
+
+## Implemented vs. Custom Plugins
+
+- **Implemented Official Plugin**: [`@zay/queue-bullmq`](/docs/plugins/queue-bullmq) ships inside `plugins/queue-bullmq` and swaps core's single-node queue, cron, cache, and rate limiter for Redis 7 + BullMQ.
+- **Custom Infrastructure Plugins**: You can build your own `ZayPlugin` adapters (for S3 storage, regional payment wallets, SMS/email providers, or search engines) using `definePlugin` from `@zay/types` and `create-zay-plugin`.
 
 ## Config Setup
 
@@ -101,7 +115,7 @@ Plugins can extend core infrastructure, run multiple notification channels side 
   </Tab>
 </Tabs>
 
-## Plugin Contracts
+## Plugin Lifecycle & Contracts
 
 Plugins declare `@zay/core` SemVer compatibility, peer dependencies, and capabilities on `definePlugin`:
 
@@ -113,10 +127,17 @@ export default definePlugin({
   dependencies: { "@zay/queue-bullmq": "^0.1.0" },
   capabilities: ["storage", "s3"],
   setup(ctx) {},
+  async teardown() {},
 });
 ```
 
-`PluginLoader` validates version ranges on boot, initializes plugins in topological dependency order, and runs `teardown()` in reverse order.
+`PluginLoader` executes a deterministic lifecycle on kernel boot and shutdown:
+
+1. **Resolve & Validate** — Imports `{ resolve, options }` entries, validates metadata with `zayPluginMetadataSchema`, and checks `compatibility.core` SemVer ranges.
+2. **Dependency Ordering** — Verifies required `dependencies` versions, detects duplicate names or dependency cycles, and sorts plugins topologically (honoring `optionalDependencies` ordering).
+3. **Register & Setup** — Runs `setup(ctx)` to register providers (`ctx.providers`), runtime adapters (`ctx.registerRuntimeAdapters`), event subscribers (`ctx.events`), cron jobs (`ctx.cron`), and safe storefront config (`ctx.registerPublicConfig`).
+4. **Configuration & Secrets** — Pass secrets through `options` in `zay.config.ts` from `process.env`; never expose server credentials via `ctx.registerPublicConfig()`.
+5. **Rollback & Teardown** — If `setup(ctx)` throws, `PluginLoader` automatically rolls back registered providers, event listeners, cron jobs, permissions, and public config. On `kernel.shutdown()`, `teardown()` runs in reverse boot order.
 
 ## Official Plugins
 

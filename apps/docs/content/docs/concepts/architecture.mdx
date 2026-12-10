@@ -1,13 +1,49 @@
 ---
 title: Architecture
-description: "Understand ZayJS package dependency layers, the ServiceContainer kernel in @zay/core, strict boundaries between ZayCore, official infrastructure plugins, and custom business modules (@zay/module-sdk), and the API, Schemas, Hooks, and UI frontend feature structure."
+description: "Understand ZayJS package dependency layers, the ServiceContainer kernel lifecycle in @zay/core, clear extension ownership across ZayCore, official infrastructure plugins, and custom business modules (@zay/module-sdk), and frontend feature structure."
 ---
 
-ZayJS is a strict pnpm monorepo split into **`packages/*`**, **`plugins/*`**, and **`apps/*`**.
+ZayJS is a strict pnpm monorepo split into **`packages/*`**, **`plugins/*`**, and **`apps/*`**. Developers extend ZayJS through `zay.config.ts` without modifying core framework packages or application shells.
+
+## Extension Ownership Model
+
+| Extension Type | Responsibility | Maintainer | Contract |
+|---|---|---|---|
+| **Core** | Fundamental commerce domains, kernel, auth, RBAC, workflows | ZayCore | `@zay/core`, `@zay/db` |
+| **Official Plugin** | Infrastructure & runtime adapters (queues, storage, gateways) | ZayCore | `definePlugin` (`@zay/types`) |
+| **Custom Module (Private)** | Project-specific business features (`mod_<slug>_*` tables, routes) | Project developer | `defineModule` (`@zay/module-sdk`) |
+| **Custom Module (Public)** | Reusable shareable business features published as packages | Module author | `defineModule` (`@zay/module-sdk`) |
 
 ## Monorepo Layout
 
 See [Project Structure](/docs/getting-started/project-structure) for the full workspace directory tree across `apps/`, `packages/`, and `plugins/`.
+
+## Dependency Graph & Direction
+
+```text
+@zay/config  ·  @zay/utils  ·  @zay/types  ·  @zay/ui      (Leaf packages: 0 @zay/* deps)
+        ▲                 ▲                    ▲
+        │                 │                    │
+  @zay/module-sdk   @zay/admin-sdk       @zay/js-sdk       (SDKs: depend on leaf packages only)
+        ▲                 ▲                    ▲
+        │                 │                    │
+Custom Modules    plugins/* (ZayPlugin)   @zay/admin & @zay/storefront
+        │                 │                    │
+        └────────► @zay/core ◄─────────────────┘ (HTTP via @zay/js-sdk)
+                       │
+                       ▼
+                    @zay/db (Postgres + Drizzle + defineLink + RemoteQuery)
+```
+
+`pnpm check:imports` enforces these rules using the TypeScript Compiler AST: leaf packages cannot depend on other `@zay/*` packages, plugins cannot import `@zay/core` or `@zay/db/internal`, and `@zay/core/internal` is blocked outside `@zay/core`.
+
+## Runtime Lifecycle (`createZayKernel`)
+
+1. **Database & Repositories** — Connects `@zay/db` (`createDbClient`), initializes domain repositories, `LinkRegistry`, and `RemoteQueryEngine`.
+2. **Core Container & Defaults** — Registers core services, Saga `WorkflowEngine`, Better Auth instances, RBAC service, and built-in single-node default providers.
+3. **Plugins (`PluginLoader`)** — Validates `compatibility.core` and `dependencies`, sorts plugins topologically, runs `setup(ctx)`, and registers providers or runtime adapters (`@zay/queue-bullmq`).
+4. **Custom Modules (`ModuleLoader`)** — Validates manifests and `configSchema`, enforces `mod_<slug>_*` table scope, prepares auditable `ModuleMigrationPlan` metadata, mounts routes, and runs `onStart(ctx)`.
+5. **Graceful Shutdown** — Runs `onShutdown(ctx)` on modules and `teardown()` on plugins in reverse load order, shuts down providers, and closes database pools.
 
 ## Package Boundaries
 

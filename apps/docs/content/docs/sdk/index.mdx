@@ -1,32 +1,49 @@
 ---
 title: SDK Overview
-description: "Configure @zay/js-sdk across Next.js web browsers with HTTP-only cookies and publishable API keys, React Native mobile apps with Bearer token storage, and Node.js server scripts with secret API keys for Storefront and Admin endpoints."
+description: "Initialize and configure @zay/js-sdk across browser, Next.js SSR, React Native, and Node.js server environments, covering .auth, .store, .admin, and .client namespaces, pagination, request cancellation, file uploads, and idempotency options."
 ---
 
-`@zay/js-sdk` is an isomorphic TypeScript client for **browsers**, **Next.js SSR**, **React Native**, and **Node.js**.
+`@zay/js-sdk` is an isomorphic TypeScript client (`createZaySDK` / `ZaySDK`) for **browsers**, **Next.js SSR**, **React Native**, and **Node.js**. Every request unwraps `{ data }` envelopes automatically and throws typed `ZayApiError` instances on failure.
 
-## Auth Modes
+## Environment Initialization
 
-<Tabs items={["Web", "Mobile", "Server"]}>
-  <Tab value="Web">
+<Tabs items={["Browser / Admin", "Next.js SSR", "React Native", "Node Server Script"]}>
+  <Tab value="Browser / Admin">
     ```ts
+    import { resolveClientApiUrl } from "@zay/config/client";
     import { createZaySDK } from "@zay/js-sdk";
 
     export const zay = createZaySDK({
-      baseUrl: "https://api.yourstore.com",
-      publishableKey: "pk_zay_store_...",
+      baseUrl: resolveClientApiUrl(process.env.NEXT_PUBLIC_ZAY_SERVER_URL),
+      publishableKey: process.env.NEXT_PUBLIC_ZAY_PUBLISHABLE_KEY,
       auth: { mode: "cookie" },
     });
     ```
   </Tab>
-  <Tab value="Mobile">
+  <Tab value="Next.js SSR">
+    ```ts
+    import { cookies } from "next/headers";
+    import { createZaySDK } from "@zay/js-sdk";
+
+    export async function getServerStoreSdk() {
+      const cookieHeader = (await cookies()).toString();
+      return createZaySDK({
+        baseUrl: process.env.NEXT_PUBLIC_ZAY_SERVER_URL ?? "http://localhost:9000",
+        publishableKey: process.env.NEXT_PUBLIC_ZAY_PUBLISHABLE_KEY,
+        auth: { mode: "cookie" },
+        headers: cookieHeader ? { cookie: cookieHeader } : undefined,
+      });
+    }
+    ```
+  </Tab>
+  <Tab value="React Native">
     ```ts
     import * as SecureStore from "expo-secure-store";
     import { createZaySDK } from "@zay/js-sdk";
 
     export const zay = createZaySDK({
-      baseUrl: "https://api.yourstore.com",
-      publishableKey: "pk_zay_mobile_...",
+      baseUrl: process.env.EXPO_PUBLIC_ZAY_API_URL!,
+      publishableKey: process.env.EXPO_PUBLIC_ZAY_PUBLISHABLE_KEY,
       auth: {
         mode: "bearer",
         tokenStorage: {
@@ -40,13 +57,14 @@ description: "Configure @zay/js-sdk across Next.js web browsers with HTTP-only c
     });
     ```
   </Tab>
-  <Tab value="Server">
+  <Tab value="Node Server Script">
     ```ts
     import { createZaySDK } from "@zay/js-sdk";
 
     const zay = createZaySDK({
-      baseUrl: "https://api.yourstore.com",
+      baseUrl: process.env.ZAY_SERVER_URL ?? "http://localhost:9000",
       auth: { mode: "api-key", secretKey: process.env.ZAY_SECRET_KEY! },
+      idempotency: { autoGenerate: true, keyPrefix: "job_" },
     });
 
     const { products } = await zay.admin.products.list({ status: "published" });
@@ -54,16 +72,62 @@ description: "Configure @zay/js-sdk across Next.js web browsers with HTTP-only c
   </Tab>
 </Tabs>
 
-## Web Cookies
+## Namespaces
 
-Browser mode sends `credentials: "include"` and attaches `x-publishable-api-key` on every `/store/*` request.
+| Namespace | Purpose | Examples |
+|---|---|---|
+| `zay.auth` | Admin staff and customer sessions | `zay.auth.store.signIn(...)`, `zay.auth.admin.me()` |
+| `zay.store` | Customer catalog, carts, checkout, orders, profile | `zay.store.products.list(...)`, `zay.store.carts.complete(...)` |
+| `zay.admin` | Merchant catalog, orders, inventory, RBAC, queues | `zay.admin.products.create(...)`, `zay.admin.orders.refund(...)` |
+| `zay.client` | Low-level HTTP transport (`get`, `post`, `patch`, `delete`, `requestWithMeta`, `requestValidated`) | Custom module endpoints such as `/store/loyalty` |
 
-## Mobile Bearer
+## Pagination, Filtering & Cancellation
 
-Bearer mode reads the `set-auth-token` header on sign-in, saves it via `tokenStorage`, and clears it on sign-out.
+Every `ZayRequestOptions` object accepts `query`, `headers`, `cache`, `signal`, and `idempotencyKey`:
 
-## Server Keys
+```ts
+const controller = new AbortController();
 
-<Callout type="warn" title="Keep sk_zay_* keys on the server">
-  Secret API keys grant full admin access. Never embed them in browsers or mobile bundles.
-</Callout>
+const { products, count } = await zay.store.products.list(
+  {
+    q: "tea",
+    limit: 20,
+    offset: 0,
+    currencyCode: "MMK",
+  },
+  { signal: controller.signal },
+);
+
+// Cancel in-flight search request if user types a new query
+controller.abort();
+```
+
+## File Uploads & Idempotency
+
+- **Uploads (`FormData`)**: `await zay.admin.uploads.upload(file, "products")` posts `multipart/form-data` cleanly without overriding `Content-Type` boundaries.
+- **Idempotency**: Pass `{ idempotencyKey }` or `withIdempotency(createIdempotencyKey("chk_"))` on `POST`/`PUT`/`PATCH` calls, or enable `idempotency: { autoGenerate: true }` globally in `createZaySDK`. Inspect `meta.replayed` via `zay.client.requestWithMeta(...)`.
+
+## Next Guides
+
+<Cards>
+  <Card
+    title="Authentication Strategies"
+    description="Configure cookie, Bearer tokenStorage, and secret or publishable API keys safely across clients."
+    href="/docs/sdk/authentication"
+  />
+  <Card
+    title="Storefront Guide"
+    description="Implement catalog browsing, cart management, shipping selection, and idempotent checkout."
+    href="/docs/sdk/storefront-guide"
+  />
+  <Card
+    title="Admin & Uploads"
+    description="Manage products, orders, uploads, outbox queues, workflows, and custom module endpoints."
+    href="/docs/sdk/admin-and-errors"
+  />
+  <Card
+    title="Error Handling"
+    description="Handle ZayApiError status helpers, requestId tracing, Zod validation, and user-safe toasts."
+    href="/docs/sdk/errors"
+  />
+</Cards>

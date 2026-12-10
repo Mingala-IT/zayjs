@@ -1,20 +1,25 @@
 ---
 title: Zay Docs (@zay/docs)
-description: "Run, author, and build the Fumadocs v15 and Next.js 15 developer documentation portal (@zay/docs), including MDX content collections under content/docs/, sidebar meta.json configuration, static search indexing, @zay/ui brand components, and automated verification checks."
+description: "Run, author, and validate the Fumadocs v15 and Next.js 15 developer documentation portal (@zay/docs), including MDX content conventions, meta.json navigation, automated export/link verification scripts, and production build checks."
 ---
 
 `@zay/docs` (`apps/docs`) powers the ZayJS documentation site using Fumadocs v15 and Next.js 15 App Router.
 
-## Responsibilities
+## Contributing Documentation
 
-- **MDX Compilation** — Compiles all Markdown/MDX pages and category `meta.json` navigation trees under `content/docs/` using `fumadocs-mdx` with full TypeScript validation.
-- **Static Pages & Search Indexing** — Generates static HTML routes and client/server search indexes (`/api/search`) at build time for instant documentation lookup.
-- **Shared Brand & UI** — Renders ZayJS brand marks, interactive previews, and architecture visualizations using `@zay/ui` and Fumadocs UI tokens.
+1. **Edit or Add MDX Pages** — Author documentation under `apps/docs/content/docs/<section>/<page>.mdx` and register new pages in that folder's `meta.json`.
+2. **Follow Accuracy & Style Standards** — Verify every package name, CLI flag, env var, and HTTP route against actual workspace source code (`packages/*`, `plugins/*`, `apps/*`). Include a concise 36–38 word `description` in frontmatter.
+3. **Sync Docs with Code Changes** — Update relevant `.mdx` pages in the same pull request whenever modifying public APIs, routes, SDK methods, config keys, or package exports.
+4. **Run Automated Gates**:
+
+```bash
+pnpm --filter @zay/docs verify     # Validates meta.json, /docs/* links, @zay/* packages & Stability Policy exports
+pnpm --filter @zay/docs typecheck  # Runs verify-docs.mjs, fumadocs-mdx, and tsc --noEmit
+pnpm --filter @zay/docs build      # Full Next.js static + search index production build
+```
 
 ## Local Development
 
 ```bash
 pnpm --filter @zay/docs dev
-pnpm --filter @zay/docs build
-pnpm --filter @zay/docs typecheck
 ```

@@ -1,25 +1,26 @@
 ---
-title: Admin & Errors
-description: "Handle typed ZayApiError responses with status codes and request IDs, manage admin products and orders, upload store media, inspect webhook outbox queues, and invoke custom module or plugin endpoints cleanly via @zay/js-sdk."
+title: Admin & Operations SDK
+description: "Execute Admin API operations with @zay/js-sdk including product CRUD, order captures and exchanges, multipart media uploads, outbox and BullMQ dead-letter queue inspection, Saga workflow compensation, and custom module HTTP requests."
 ---
 
-## Error Handling
+Use `zay.admin.*` for core merchant operations and `zay.client.*` for custom business module endpoints.
 
-Every non-2xx response throws a `ZayApiError` with convenient boolean helpers:
+## Catalog, Orders & Inventory
 
 ```ts
-import { ZayApiError } from "@zay/js-sdk";
+// List products with pagination and search
+const { products, count } = await zay.admin.products.list({
+  q: "coffee",
+  limit: 20,
+  offset: 0,
+});
 
-try {
-  await zay.admin.orders.capturePayment(orderId);
-} catch (err) {
-  if (err instanceof ZayApiError) {
-    if (err.isUnauthorized) redirectToLogin();
-    if (err.isForbidden) showToast("Missing orders:manage permission");
-    if (err.isIdempotencyConflict) showToast("Order is already being processed");
-    console.error(err.status, err.code, err.message, err.requestId);
-  }
-}
+// Create a product
+const { product } = await zay.admin.products.create({
+  title: "Shan Green Tea",
+  handle: "shan-green-tea",
+  status: "published",
+});
 ```
 
 ## File Uploads
@@ -33,7 +34,7 @@ console.log(file.url); // Local /uploads/... or S3/R2 CDN URL
 
 ```ts
 // Paginated outbox filtered by status
-const { events, count } = await zay.admin.outbox.list({
+const { events } = await zay.admin.outbox.list({
   limit: 20,
   offset: 0,
   status: "failed",
@@ -47,7 +48,7 @@ if (jobs[0]) {
 }
 ```
 
-## Workflows & Orders
+## Workflows, Warehouses & Exchanges
 
 <Tabs items={["Workflows", "Warehouses", "Exchanges"]}>
   <Tab value="Workflows">
@@ -79,18 +80,21 @@ if (jobs[0]) {
   </Tab>
 </Tabs>
 
-## Custom Routes
+## Custom Module Endpoints
 
-When you add a custom business module or plugin that mounts custom endpoints (for example `/store/reviews` or `/admin/printing/...`), use `zay.client` directly — it automatically inherits your auth strategy, `publishableKey`, `Idempotency-Key`, and `ZayApiError` parsing:
+When a custom business module mounts routes under `/store/<slug>/*` or `/admin/<slug>/*`, call them via `zay.client` so auth, `publishableKey`, `Idempotency-Key`, and `ZayApiError` handling remain consistent:
 
 ```ts
-const reviews = await zay.client.get<{ items: ReviewDTO[] }>(
-  `/store/reviews?product_id=${productId}`,
+const accounts = await zay.client.get<{ id: string; points: number }[]>(
+  "/admin/loyalty",
+  { query: { limit: 20, offset: 0 } },
 );
 
 await zay.client.post(
-  "/store/reviews",
-  { productId, rating: 5, comment: "Great quality!" },
-  { idempotencyKey: "rev_123" },
+  "/admin/loyalty/award",
+  { customerId, points: 50 },
+  { idempotencyKey: "award_01J..." },
 );
 ```
+
+See [Error Handling & Validation](/docs/sdk/errors) for full `ZayApiError` handling patterns.

@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import ts from "typescript";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const docsRoot = path.resolve(__dirname, "..");
@@ -22,6 +23,27 @@ function walk(dir, extFilter) {
     }
   }
   return results;
+}
+
+function getModuleExportNames(entryFile) {
+  if (!fs.existsSync(entryFile)) return [];
+  const program = ts.createProgram([entryFile], {
+    allowJs: false,
+    skipLibCheck: true,
+    jsx: ts.JsxEmit.ReactJSX,
+    moduleResolution: ts.ModuleResolutionKind.NodeNext,
+    module: ts.ModuleKind.NodeNext,
+    target: ts.ScriptTarget.ES2022,
+  });
+  const checker = program.getTypeChecker();
+  const sourceFile = program.getSourceFile(entryFile);
+  if (!sourceFile) return [];
+  const symbol = checker.getSymbolAtLocation(sourceFile);
+  if (!symbol) return [];
+  return checker
+    .getExportsOfModule(symbol)
+    .map((exp) => exp.getName())
+    .filter((name) => !name.startsWith("__"));
 }
 
 // 1. Collect actual workspace package names and CLI binaries
@@ -108,11 +130,54 @@ for (const file of checkFiles) {
   }
 }
 
+// 5. Verify Stability Policy documents key public/developer/extension package exports
+const stabilityPath = path.join(contentRoot, "concepts", "stability-policy.mdx");
+if (fs.existsSync(stabilityPath)) {
+  const stabilityContent = fs.readFileSync(stabilityPath, "utf8");
+  const checkedEntryPoints = [
+    { label: "@zay/core", file: path.join(repoRoot, "packages/core/src/index.ts") },
+    { label: "@zay/db", file: path.join(repoRoot, "packages/db/src/index.ts") },
+    { label: "@zay/config", file: path.join(repoRoot, "packages/config/src/index.ts") },
+    { label: "@zay/utils", file: path.join(repoRoot, "packages/utils/src/index.ts") },
+    { label: "@zay/admin-sdk", file: path.join(repoRoot, "packages/admin-sdk/src/index.ts") },
+    { label: "@zay/queue-bullmq", file: path.join(repoRoot, "plugins/queue-bullmq/src/index.ts") },
+    {
+      label: "@zay/types (providers)",
+      file: path.join(repoRoot, "packages/types/src/providers.ts"),
+      onlyRegex: /(?:Provider|ProviderKind|ProviderMap|ZayProviderBase)$/,
+    },
+    {
+      label: "@zay/types (plugin)",
+      file: path.join(repoRoot, "packages/types/src/plugin.ts"),
+      onlyRegex: /^(?:definePlugin|defineConfig|ZayPlugin|ZayConfig|ProviderRegistryLike)/,
+    },
+    {
+      label: "@zay/types (module)",
+      file: path.join(repoRoot, "packages/types/src/module.ts"),
+      onlyRegex: /^(?:ZayModule|AnyZayModule|ModuleManifest|ModuleContext|LoadedModuleSummary)/,
+    },
+  ];
+
+  for (const spec of checkedEntryPoints) {
+    const exportsList = getModuleExportNames(spec.file);
+    for (const expName of exportsList) {
+      if (spec.onlyRegex && !spec.onlyRegex.test(expName)) continue;
+      // Ignore pure internal DTO/type helper names if not matched; check backticked or plain symbol mention
+      const symbolRegex = new RegExp(`\\b${expName}\\b`);
+      if (!symbolRegex.test(stabilityContent)) {
+        errors.push(
+          `Stability Policy is missing documented export "${expName}" from ${spec.label}`,
+        );
+      }
+    }
+  }
+}
+
 if (errors.length > 0) {
   console.error(`Docs verification failed:\n${errors.map((e) => `  - ${e}`).join("\n")}`);
   process.exit(1);
 }
 
 console.log(
-  `[verify-docs] OK: ${mdxFiles.length} MDX files, ${validRoutes.size} routes, ${workspacePackages.size} workspace packages verified.`,
+  `[verify-docs] OK: ${mdxFiles.length} MDX files, ${validRoutes.size} routes, ${workspacePackages.size} workspace packages, and Stability Policy exports verified.`,
 );

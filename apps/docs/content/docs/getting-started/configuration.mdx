@@ -1,34 +1,47 @@
 ---
 title: Configuration
-description: "Configure server and frontend environment variables through @zay/config, set PostgreSQL and optional Redis connection strings, define CORS and Better Auth trusted origins, and register built-in providers, official plugins, and custom modules in zay.config.ts."
+description: "Configure environment variables separately for @zay/server, @zay/admin, and @zay/storefront through @zay/config, set PostgreSQL and optional Redis connections, manage CORS and LAN origins, and wire plugins and modules in zay.config.ts."
 ---
 
-Configuration loads through `@zay/config` (`loadEnv()`) and merges with root `zay.config.ts`.
+Configuration loads through `@zay/config` (`loadEnv()` on server, `@zay/config/client` in browsers) and merges with root `zay.config.ts`.
 
-## Env Variables
+## Environment Variables by Application
 
-| Variable | Default | Prod | Description |
+### Server (`@zay/server` & `@zay/core`)
+
+| Variable | Default | Required in Prod | Description |
 |---|---|---|---|
 | `NODE_ENV` | `development` | Yes | Runtime mode (`development`, `production`, `test`) |
 | `PORT` | `9000` | No | HTTP port for `@zay/server` |
-| `ADMIN_PORT` | `5173` | No | Dev port for `@zay/admin` |
-| `STOREFRONT_PORT` | `3000` | No | Dev port for `@zay/storefront` |
-| `DATABASE_URL` | `localhost:5432/zay_dev` | Yes | PostgreSQL 15+ connection string |
-| `REDIS_URL` | *(optional)* | No | Redis URL when using `@zay/queue-bullmq` |
-| `WORKER_MODE` | `all` | No | Replica mode (`all`, `web`, or `worker`) |
-| `STORAGE_DIR` | `./uploads` | No | Directory for built-in disk storage |
-| `AUTH_URL` | `http://localhost:9000` | Yes | Public server URL for auth callbacks |
-| `AUTH_SECRET` | dev fallback | Yes | Signing secret (`>= 16` chars in prod) |
-| `CORS_ORIGINS` | `localhost:5173,3000` | Yes | Allowed browser origins (comma-separated) |
-| `ALLOW_LAN_ORIGINS` | `true` (dev) / `false` (prod) | No | Allow local LAN IPs (`192.168.*`, `.local`) |
-| `VITE_ZAY_SERVER_URL` | auto | No | API URL override for `@zay/admin` |
-| `NEXT_PUBLIC_ZAY_SERVER_URL` | auto | No | API URL override for `@zay/storefront` |
+| `DATABASE_URL` | `postgres://postgres:password@localhost:5432/zay_dev` | Yes | PostgreSQL 15+ connection string |
+| `REDIS_URL` | *(unset)* | No | Redis 7 URL enabling `@zay/queue-bullmq` |
+| `WORKER_MODE` | `all` | No | Process role (`all`, `web`, or `worker`) |
+| `STORAGE_DIR` | `./uploads` | No | Local directory for `LocalDiskStorageProvider` |
+| `AUTH_URL` | `http://localhost:9000` | Yes | Public server base URL for Better Auth callbacks |
+| `AUTH_SECRET` | dev fallback | Yes | Signing secret (`>= 16` chars in production) |
+| `CORS_ORIGINS` | `localhost:5173,3000` | Yes | Comma-separated allowed browser origins |
+| `ALLOW_LAN_ORIGINS` | `true` (dev) / `false` (prod) | No | Allow private RFC1918 LAN IPs (`192.168.*`, `.local`) |
+
+### Admin Console (`@zay/admin`)
+
+| Variable | Default | Description |
+|---|---|---|
+| `ADMIN_PORT` | `5173` | Vite dev server port (used by `loadEnv()` for default CORS) |
+| `VITE_ZAY_SERVER_URL` | Auto-resolved via `resolveClientApiUrl()` | Explicit backend API URL for Vite builds (defaults to port `9000` on the current hostname) |
+
+### Storefront (`@zay/storefront`)
+
+| Variable | Default | Description |
+|---|---|---|
+| `STOREFRONT_PORT` | `3000` | Next.js dev server port (used by `loadEnv()` for default CORS) |
+| `NEXT_PUBLIC_ZAY_SERVER_URL` | Auto-resolved via `resolveClientApiUrl()` | Explicit backend API URL for SSR and browser `@zay/js-sdk` calls |
+| `NEXT_PUBLIC_ZAY_PUBLISHABLE_KEY` | *(optional)* | Publishable `pk_zay_*` key scoping `/store/*` catalog queries to a sales channel |
 
 <Callout type="warn" title="Production boot guards">
-  When `NODE_ENV=production`, `loadEnv()` fails fast if `AUTH_SECRET` is unset or shorter than `16` characters. When `@zay/queue-bullmq` is active, `@zay/server` also checks Redis reachability before serving traffic.
+  When `NODE_ENV=production`, `loadEnv()` fails fast if `AUTH_SECRET` is unset, equals the dev fallback, or is shorter than `16` characters. When `@zay/queue-bullmq` is active, `@zay/server` also checks Redis reachability before serving traffic.
 </Callout>
 
-## Config File
+## Config File (`zay.config.ts`)
 
 ```ts
 import { loadEnv } from "@zay/config";
@@ -50,6 +63,7 @@ export default defineConfig({
     tax: "flat-rate-tax",
     storage: "local-disk",
     notification: "console",
+    search: "basic-search",
   },
   providerOptions: {
     flatRateShippingAmount: 500,
@@ -57,7 +71,6 @@ export default defineConfig({
     localStorageDir: env.storageDir,
   },
   plugins: [
-    // Enable Redis + BullMQ automatically when REDIS_URL is configured:
     ...(env.redisUrl
       ? [
           {
@@ -68,7 +81,6 @@ export default defineConfig({
       : []),
   ],
   modules: [
-    // Register private or public custom business modules:
     // { resolve: "./src/modules/loyalty", options: { pointsPerUnit: 10 } },
   ],
 });

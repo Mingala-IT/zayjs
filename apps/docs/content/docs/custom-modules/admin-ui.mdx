@@ -1,0 +1,94 @@
+---
+title: Admin UI Extensions
+description: "Add sidebar navigation items, full Admin Console pages, and embedded slot widgets from custom business modules using @zay/admin-sdk, package.json ./admin exports, and ModuleAdminMetadata without editing @zay/admin."
+---
+
+Custom modules extend `@zay/admin` without modifying core Admin source files by exporting a `"./admin"` entry point powered by `@zay/admin-sdk` and registering metadata on `defineModule`.
+
+## 1. Export `"./admin"` in `package.json`
+
+```json
+{
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./admin": {
+      "types": "./dist/admin.d.ts",
+      "import": "./dist/admin.js"
+    }
+  }
+}
+```
+
+## 2. Declare Pages & Slot Widgets (`src/admin.tsx`)
+
+Use `defineModuleAdminExtension(...)` from `@zay/admin-sdk` and build UI with `@zay/ui` primitives:
+
+```tsx
+// src/admin.tsx
+import { PermissionGate, defineModuleAdminExtension } from "@zay/admin-sdk";
+import { Card, CardContent, CardHeader, CardTitle } from "@zay/ui";
+
+function LoyaltyPage() {
+  return (
+    <PermissionGate permission="loyalty:read">
+      <Card>
+        <CardHeader>
+          <CardTitle>Loyalty Accounts</CardTitle>
+        </CardHeader>
+        <CardContent>Manage customer loyalty balances and point rules.</CardContent>
+      </Card>
+    </PermissionGate>
+  );
+}
+
+export default defineModuleAdminExtension({
+  moduleName: "loyalty",
+  routes: [
+    {
+      id: "loyalty.accounts",
+      path: "/loyalty",
+      label: "Loyalty",
+      requiredPermission: "loyalty:read",
+      component: LoyaltyPage,
+    },
+  ],
+  widgets: [
+    {
+      id: "loyalty.customer-summary",
+      zone: "customer.details.after",
+      order: 40,
+      requiredPermission: "loyalty:read",
+      component: ({ context }) => (
+        <div className="rounded-xl border p-4 text-sm">
+          Loyalty profile for customer <strong>{String(context?.customerId ?? "")}</strong>
+        </div>
+      ),
+    },
+  ],
+});
+```
+
+## 3. Register Server-Side Admin Metadata
+
+Mirror navigation, route, and widget metadata on `defineModule({ admin })` (or `ctx.registerAdminExtension(...)`) so `GET /admin/kernel/meta` advertises module extensions to Admin:
+
+```ts
+admin: {
+  navigation: [
+    {
+      id: "loyalty.nav",
+      label: "Loyalty",
+      path: "/loyalty",
+      order: 60,
+      requiredPermission: "loyalty:read",
+    },
+  ],
+}
+```
+
+## Supported Widget Zones
+
+`AdminZoneName` supports `dashboard.{before,after}`, `order.list.{before,after}`, `order.details.{before,after,side.before,side.after}`, `product.list.{before,after}`, `product.details.{before,after,side.before,side.after}`, `customer.list.{before,after}`, `customer.details.{before,after}`, and `settings.details.{before,after}`.

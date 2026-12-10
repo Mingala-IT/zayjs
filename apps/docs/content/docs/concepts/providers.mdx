@@ -1,48 +1,117 @@
 ---
 title: Providers
-description: "Swap payment gateways, fulfillment calculators, tax engines, file storage, notification channels, and search backends by implementing typed provider interfaces from @zay/types and registering them through ProviderRegistry in zay.config.ts without modifying core code."
+description: "Swap payment gateways, fulfillment calculators, tax engines, file storage, notification channels, and search backends by implementing all six typed provider interfaces from @zay/types and registering them through ProviderRegistry without modifying core code."
 ---
 
-ZayJS isolates external service integrations behind typed contracts in `@zay/types` and resolves them at runtime through `ProviderRegistry` in `@zay/core`.
+ZayJS isolates external service integrations behind six typed provider contracts in `@zay/types` (`ProviderMap`) and resolves them at runtime through `ProviderRegistry` in `@zay/core`.
 
 ## Built-in Default Providers
 
 Out of the box, `@zay/core` registers single-node defaults so you can develop locally without external SaaS accounts:
 
-| Category | Built-in Default | Production Plugin Alternative |
+| Category | Interface | Built-in Default (`id`) | Production Plugin Alternative |
+|---|---|---|---|
+| **Payment** | `PaymentProvider` | `ManualPaymentProvider` (`manual`) | Stripe, KBZPay, WavePay, 2C2P |
+| **Fulfillment** | `FulfillmentProvider` | `FlatRateFulfillmentProvider` (`flat-rate`) | Shippo, EasyPost, DHL, local courier |
+| **Tax** | `TaxProvider` | `FlatRateTaxProvider` (`flat-rate-tax`) | Avalara, TaxJar, Stripe Tax |
+| **Storage** | `StorageProvider` | `LocalDiskStorageProvider` (`local-disk`) | Amazon S3, Cloudflare R2, MinIO |
+| **Notification** | `NotificationProvider` | `ConsoleNotificationProvider` (`console`) | Resend, SendGrid, SMSPoh, FCM |
+| **Search** | `SearchProvider` | `BasicSearchProvider` (`basic-search`) | Meilisearch, Algolia, Typesense |
+
+## Provider Lifecycle Contract (`ZayProviderBase`)
+
+Every provider interface extends `ZayProviderBase` from `@zay/types`:
+
+| Member | Type | Purpose |
 |---|---|---|
-| **Payment** | `ManualPaymentProvider` (`manual`) | Custom `PaymentProvider` plugin |
-| **Fulfillment** | `FlatRateFulfillmentProvider` (`flat-rate`) | Custom `FulfillmentProvider` plugin |
-| **Tax** | `FlatRateTaxProvider` (`flat-rate-tax`) | Custom `TaxProvider` plugin |
-| **Storage** | `LocalDiskStorageProvider` (`local-disk`) | Custom `StorageProvider` plugin (e.g., S3, R2, MinIO) |
-| **Notification** | `ConsoleNotificationProvider` (`console`) | Custom `NotificationProvider` plugin (e.g., Resend, SMTP, SMS) |
-| **Search** | `BasicSearchProvider` (`basic-search`) | Custom `SearchProvider` plugin |
+| `id` | `readonly string` | Unique provider key within its `ProviderKind` |
+| `capabilities` | `readonly string[]` *(optional)* | Advertised feature tags (e.g. `["3ds", "refunds"]`) |
+| `healthCheck()` | `() => Promise<void> \| void` *(optional)* | Invoked by `ProviderRegistry.healthCheckAll()` and `kernel.healthCheck()` |
+| `shutdown()` | `() => Promise<void> \| void` *(optional)* | Invoked in reverse registration order by `kernel.shutdown()` |
+
+`ProviderRegistry` also exposes `unregister(kind, id)` (restoring fallback defaults during plugin setup rollback) and `replace(kind, provider)` for intentional overrides.
+
+## Provider Interface Reference
+
+<Tabs items={["Payment", "Fulfillment", "Tax", "Storage", "Notification", "Search"]}>
+  <Tab value="Payment">
+    `PaymentProvider` manages authorization, capture, refunds, cancellations, client checkout sessions, and async payment webhooks:
+
+    - `initiateSession?(input)` — Creates a provider session (`PaymentSessionResult` with client `data` such as `clientSecret` or `qrCode`).
+    - `authorize(input)` — Authorizes `amount` in minor units for `currencyCode` and `referenceId`.
+    - `capture(transactionId, amount?)` — Captures an authorized transaction (full or partial).
+    - `refund(transactionId, amount, reason?)` — Issues a refund against a captured transaction.
+    - `cancel(transactionId)` — Voids an uncaptured authorization.
+    - `getStatus(transactionId)` — Returns `"pending" | "authorized" | "captured" | "canceled" | "refunded" | "error"`.
+    - `handleWebhook?(rawBody, headers)` — Verifies and normalizes provider webhook payloads into `PaymentWebhookResult`.
+  </Tab>
+  <Tab value="Fulfillment">
+    `FulfillmentProvider` computes shipping rates and manages carrier shipments:
+
+    - `calculateRate(input)` — Returns `{ amount, currencyCode, estimatedDays? }` for `destinationCountry`, `itemCount`, and `subtotal`.
+    - `createShipment(input)` — Books a carrier shipment for an `orderId`, `items`, and `destinationAddress`.
+    - `cancelShipment(shipmentId)` — Cancels a pending shipment.
+    - `getTracking(shipmentId)` — Fetches latest `ShipmentResult` (`"created" | "in_transit" | "delivered" | "canceled"`).
+  </Tab>
+  <Tab value="Tax">
+    `TaxProvider` computes per-line and shipping taxes for carts and orders:
+
+    - `calculateTaxLines(input)` — Evaluates `currencyCode`, `countryCode`, `regionId`, `taxInclusive`, `items`, and `shippingAmount`, returning itemized `TaxLineResult[]`, `shippingTaxAmount`, and `totalTaxAmount`.
+  </Tab>
+  <Tab value="Storage">
+    `StorageProvider` persists binary assets such as product images and exports:
+
+    - `upload(input)` — Stores `{ filename, mimeType, content: Uint8Array, folder? }` and returns `{ key, url, size, mimeType }`.
+    - `delete(key)` — Removes an object by storage `key`.
+    - `getUrl(key)` — Resolves a public or signed URL for `key`.
+  </Tab>
+  <Tab value="Notification">
+    `NotificationProvider` dispatches transactional notifications across channels (`"email"`, `"sms"`, `"push"`, `"webhook"`):
+
+    - `channels?` — Optional channel list (e.g. `["sms"]`) allowing multiple providers to coexist via `ctx.providers.getNotificationByChannel(channel)`.
+    - `send(input)` — Sends `{ channel, to, template, subject?, data? }` and returns `{ messageId, channel, delivered }`.
+  </Tab>
+  <Tab value="Search">
+    `SearchProvider` indexes catalog entities and serves Storefront `/store/search` queries:
+
+    - `indexDocuments(indexName, documents)` — Upserts `SearchDocument[]` (`{ id, ... }`) into the target index.
+    - `deleteDocuments(indexName, ids)` — Removes documents by `id` from the index.
+    - `search(indexName, query)` — Queries `{ q?, filters?, limit?, offset? }` and returns `{ hits, count, limit, offset }`.
+  </Tab>
+</Tabs>
 
 ## Registering a Provider in a Plugin
 
-Plugins receive `ctx.providers` during `setup(ctx)` and can register implementations and set defaults:
+Plugins receive `ctx.providers` during `setup(ctx)` and register implementations and defaults without modifying core:
 
 ```ts
-import { definePlugin } from "@zay/types";
+import { definePlugin, type SearchProvider } from "@zay/types";
 
-export function customStoragePlugin() {
+export function customSearchPlugin() {
+  const searchProvider: SearchProvider = {
+    id: "acme-search",
+    capabilities: ["typo-tolerance", "facets"],
+    async indexDocuments(indexName, documents) {},
+    async deleteDocuments(indexName, ids) {},
+    async search(indexName, query) {
+      return { hits: [], count: 0, limit: query.limit ?? 20, offset: query.offset ?? 0 };
+    },
+  };
+
   return definePlugin({
-    name: "custom-storage",
+    name: "@acme/search",
     version: "0.1.0",
     setup(ctx) {
-      ctx.providers.register("storage", myProvider);
-      ctx.providers.setDefault("storage", myProvider.id);
+      ctx.providers.register("search", searchProvider);
+      ctx.providers.setDefault("search", searchProvider.id);
     },
   });
 }
 ```
 
-## Provider Lifecycle & Cleanup
-
-All six provider contracts extend `ZayProviderBase`, supporting optional `capabilities`, `healthCheck()`, and `shutdown()` hooks. `ProviderRegistry` exposes `unregister(kind, id)` (restoring fallback defaults during plugin rollback), `healthCheckAll()`, and reverse-order `shutdownAll()`, which `createZayKernel()` wires into `kernel.healthCheck()` and `kernel.shutdown()`.
-
 ## Related Documentation
 
 - [Plugins Overview](/docs/plugins)
 - [Build a Plugin](/docs/plugins/build-a-plugin)
+- [Stability Policy](/docs/concepts/stability-policy)
 - [`@zay/types` Package](/docs/packages/types)

@@ -15,10 +15,12 @@
     "sdk",
     "---Plugins---",
     "plugins",
-    "---Development---",
-    "development",
+    "---Custom Modules---",
+    "custom-modules",
     "---Guides---",
     "guides",
+    "---Development---",
+    "development",
     "---Reference---",
     "reference"
   ]

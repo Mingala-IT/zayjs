@@ -1,33 +1,63 @@
 ---
 title: "@zay/db"
-description: "Manage isolated PostgreSQL domain schemas, Drizzle ORM SQL migrations, and transactional repositories with FOR UPDATE row locking in @zay/db, and define decoupled cross-module relationships using defineLink pivot tables, PostgresLinkStore, and batched RemoteQueryEngine graph queries."
+description: "Manage isolated PostgreSQL domain schemas, Drizzle ORM SQL migrations, and transactional repositories with FOR UPDATE row locking in @zay/db, and define decoupled cross-module relationships using defineLink pivot tables and RemoteQueryEngine graph queries."
 ---
 
 `@zay/db` (`packages/db`) owns all PostgreSQL persistence, isolated domain tables, Drizzle migrations, repositories, `defineLink(...)` pivots, and `RemoteQueryEngine`.
 
-## Responsibilities
+## Overview
 
 - **Isolated Schemas & Migrations** — Maintains domain-specific Drizzle schemas (`src/schemas/*.ts`) and generated SQL migrations (`drizzle/`) without cross-domain foreign-key coupling so modules evolve independently.
-- **Transactional Repositories** — Implements `Postgres*Repository` classes with explicit transaction boundaries and row-level `FOR UPDATE` locking to keep concurrent inventory, reservation, and cart mutations safe.
+- **Transactional Repositories** — Implements `Postgres*Repository` and parity `InMemory*Repository` classes with explicit transaction boundaries and row-level `FOR UPDATE` locking to keep concurrent inventory, reservation, and cart mutations safe.
 - **Module Links & Remote Queries** — Manages decoupled cross-domain pivot tables through `LinkRegistry` and `PostgresLinkStore`, and resolves nested entity graphs in batches via `RemoteQueryEngine`.
 
-## Public vs. Internal Entry Points
+## Installation
 
-- **`@zay/db` (Public & Developer API)**: Exports `createDbClient`, `ZayDbClient`, `generateEntityId`, `defineLink`, `getLinkTableName`, `LinkStore`, and persistence error classes (`AmbiguousLinkError`, `DuplicateLinkRegistrationError`, `RemoteQueryLimitError`, `InsufficientInventoryError`).
-- **`@zay/db/internal` (Internal API)**: Contains Drizzle `pgTable` schemas, concrete `Postgres*Repository` implementations, `PostgresLinkStore`, `DrizzleRemoteQueryAdapter`, `LinkRegistry`, and `RemoteQueryEngine`. Reserved strictly for `@zay/core` and database tests (enforced by `pnpm check:imports`).
+```bash
+pnpm add @zay/db drizzle-orm
+```
+
+## Exports
+
+| Entry Point | Exports |
+|---|---|
+| `@zay/db` *(Public & Developer API)* | `createDbClient`, `ZayDbClient`, `ZayDbPoolOptions`, `ZayQueryClient`, `ZayQueryExecutor`, `generateEntityId`, `defineLink`, `getLinkTableName`, `AmbiguousLinkError`, `DuplicateLinkRegistrationError`, `LinkStore`, `RemoteQueryLimitError`, `InsufficientInventoryError` |
+| `@zay/db/internal` *(Internal API)* | Drizzle `pgTable` domain schemas, `Postgres*Repository` and `InMemory*Repository` implementations, `PostgresLinkStore`, `DrizzleRemoteQueryAdapter`, `LinkRegistry`, `RemoteQueryEngine` (`@zay/core` and DB tests only) |
+
+## API Reference
+
+| Symbol | Purpose |
+|---|---|
+| `createDbClient(url, poolOptions?)` | Creates a `pg.Pool`-backed Drizzle client (`ZayDbClient`) with `db`, `pool`, and `close()`. |
+| `generateEntityId(prefix)` | Generates prefixed unique IDs (e.g. `prod_01...`, `ord_01...`). |
+| `defineLink(left, right, options?)` | Declares a cross-module Drizzle pivot table (`tableName` defaults to `link_<left>_<right>`, or override with `mod_<slug>_*` in custom modules). |
+| `getLinkTableName(link)` | Extracts the SQL table name string from a `ModuleLinkDefinition`. |
+| `InsufficientInventoryError` / `RemoteQueryLimitError` | Domain persistence errors thrown on stock shortfalls or graph query limit violations. |
 
 ## Usage
 
 ```ts
-import { createDbClient, defineLink } from "@zay/db";
+import { createDbClient, defineLink, generateEntityId } from "@zay/db";
 
-const client = createDbClient(process.env.DATABASE_URL!);
+const dbClient = createDbClient(process.env.DATABASE_URL!);
+const recordId = generateEntityId("rev");
 
-export const customerLoyaltyLink = defineLink(
-  { module: "customer", entity: "customer" },
-  { module: "loyalty", entity: "account" },
+export const productReviewLink = defineLink(
+  { module: "product", entity: "product" },
+  { module: "reviews", entity: "review" },
+  { tableName: "mod_reviews_product_links" },
 );
 ```
+
+## Integration
+
+- **Core Kernel (`@zay/core`)** — Pass `dbClient` into `createZayKernel({}, { dbClient })`. Only `@zay/core` may import `@zay/db/internal`.
+- **Custom Business Modules** — Use `defineLink` from `@zay/db` and register links on `defineModule({ links: [...] })` or `ctx.registerLinks(...)`, then query across domains via `ctx.remoteQuery.graph(...)`.
+
+## Stability
+
+- **`@zay/db`**: **Public & Developer API (Stable)** — Follows SemVer.
+- **`@zay/db/internal`**: **Internal API** — Restricted to `@zay/core` by `pnpm check:imports`.
 
 ## Development
 

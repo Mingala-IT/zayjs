@@ -1,23 +1,42 @@
 ---
 title: Contributing
-description: "Review ZayJS engineering standards, strict domain isolation rules, ZayCore versus custom module ownership boundaries, Saga workflow compensation requirements, pull request checklists, and the test, build, and docs Definition of Done before submitting changes."
+description: "Follow ZayJS engineering standards for creating or modifying core commerce domains, introducing or deprecating public APIs, syncing @zay/js-sdk and @zay/docs, enforcing domain isolation and Saga compensations, and passing the Definition of Done."
 ---
 
-All contributors and AI coding agents must follow the repository's `AGENTS.md` Engineering Constitution.
+All contributors and AI coding agents must follow the repository's `AGENTS.md` Engineering Constitution and `docs/CODING_STANDARDS.md`.
 
 ## Architectural Rules
 
-- **Domain Isolation**: Never import another domain's Drizzle tables or perform cross-module SQL joins; use `defineLink(...)` and `RemoteQueryEngine`.
-- **Extension Ownership**: ZayCore owns core domains and official infrastructure plugins (`ZayPlugin`). Custom business features belong in **custom business modules** (`ZayModule` via `@zay/module-sdk`), never in a competing plugin API.
-- **Saga Workflows** — Coordinate multi-step state mutations with `createWorkflow(...)` and `createStep(...)` so partial failures automatically trigger reverse-order compensating rollbacks instead of leaving corrupted data.
-- **SDK Boundaries** — Route all Admin and Storefront API calls through `@zay/js-sdk` (zero raw `fetch()` in feature components) so auth, headers, and error parsing stay consistent.
-- **Auth & RBAC** — Keep `/auth/admin/*` and `/auth/store/*` Better Auth instances strictly isolated and guard every Admin endpoint with `requirePermission(...)`.
+- **Domain Isolation** — Never import another domain's Drizzle tables or perform cross-module SQL joins; use `defineLink(...)` and `RemoteQueryEngine`.
+- **Extension Ownership** — ZayCore owns core domains and official infrastructure plugins (`ZayPlugin`). Custom business features belong in **custom business modules** (`ZayModule` via `@zay/module-sdk`).
+- **Saga Workflows** — Coordinate multi-step state mutations with `createWorkflow(...)` and `createStep(...)` so partial failures trigger LIFO compensations automatically.
+- **SDK & Response Envelopes** — Core routes use `respond.*` from `@zay/module-sdk`, and Admin/Storefront features route all HTTP traffic through `@zay/js-sdk`.
+- **Auth & RBAC** — Keep `/auth/admin/*` and `/auth/store/*` Better Auth instances isolated and guard every Admin route with `requirePermission(...)`.
+
+## Common Contributor Workflows
+
+### Create a New Core Domain
+
+1. Define isolated Drizzle tables in `packages/db/src/schemas/<domain>.ts` (no cross-domain SQL FKs) and generate additive migrations via `pnpm --filter @zay/db db:generate`.
+2. Add repository interfaces and `InMemory*` + `Postgres*` implementations in `packages/db/src/repositories/`.
+3. Add shared DTOs and Zod schemas in `packages/types/src/`.
+4. Implement the domain service and Hono routers (`respond.*` + `requirePermission`) in `packages/core/src/modules/<domain>/`, and wire them in `ServiceContainer` and `router-bootstrap.ts`.
+5. Expose typed methods in `@zay/js-sdk` and document new routes/types in `apps/docs/content/docs/`.
+
+### Modify an Existing Core Domain
+
+- Preserve existing `migrations/` history (add new additive migrations instead of editing released SQL).
+- Update both `InMemory*Repository` and `Postgres*Repository` for dual-persistence parity.
+- Keep `create-kernel.ts` and `router-bootstrap.ts` focused on composition; keep domain logic inside `packages/core/src/modules/<domain>/`.
+
+### Introduce or Deprecate a Public API
+
+- **New Public API**: Export intentionally from the package's root `src/index.ts` (never expose internal helpers through root barrels; keep internals in `@zay/core/internal` or `@zay/db/internal`). Add it to [Stability Policy](/docs/concepts/stability-policy) so `pnpm --filter @zay/docs verify` passes.
+- **Deprecate an API**: Mark the symbol with `@deprecated` JSDoc and emit a runtime deprecation notice where practical for at least one minor release before removing it in a major release.
 
 ## Definition of Done
 
-Before opening or merging a pull request, ensure:
-
-- [ ] Architecture and package boundaries are respected.
-- [ ] Appropriate unit, integration, and workflow tests are added or updated.
-- [ ] `pnpm format:check`, `pnpm lint`, `pnpm check:imports`, `pnpm check:tests`, `pnpm build`, `pnpm typecheck`, `pnpm test:unit`, `pnpm test:integration`, and `pnpm test:workflow` pass with exit code `0`.
-- [ ] Relevant READMEs and documentation pages are updated.
+- [ ] Architecture, import path (`#...` subpaths), and package boundaries are respected (`pnpm check:imports`).
+- [ ] Unit, integration, and workflow tests are added or updated (`pnpm test:all`).
+- [ ] `pnpm format:check`, `pnpm lint`, `pnpm check:tests`, `pnpm build`, and `pnpm typecheck` exit `0`.
+- [ ] Relevant `apps/docs` pages and `README.md` files are updated in the same change.

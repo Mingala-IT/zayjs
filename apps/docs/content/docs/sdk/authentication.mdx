@@ -1,0 +1,63 @@
+---
+title: Authentication Strategies
+description: "Configure @zay/js-sdk authentication across HTTP-only browser cookies (cookie mode), React Native Bearer tokens with TokenStorage and set-auth-token capture (bearer mode), and server-to-server secret API keys (api-key mode)."
+---
+
+`@zay/js-sdk` supports three isolated authentication modes configured through `auth` in `createZaySDK(config)`.
+
+## 1. Cookie Mode (`mode: "cookie"`)
+
+Designed for `@zay/admin`, `@zay/storefront`, and Next.js SSR:
+
+```ts
+import { createZaySDK } from "@zay/js-sdk";
+
+const zay = createZaySDK({
+  baseUrl: "https://api.yourstore.com",
+  publishableKey: "pk_zay_...",
+  auth: { mode: "cookie" },
+});
+```
+
+- Sends `credentials: "include"` on browser requests so HTTP-only `zay_admin` or `zay_store` cookies travel automatically without exposing session tokens to JavaScript.
+- Attaches `x-publishable-api-key: pk_zay_*` on `/store/*` requests when `publishableKey` is set.
+
+## 2. Bearer Mode (`mode: "bearer"`)
+
+Designed for React Native, Expo, and native mobile clients where cookies are unavailable:
+
+```ts
+import { createMemoryTokenStorage, createZaySDK } from "@zay/js-sdk";
+
+const zay = createZaySDK({
+  baseUrl: "https://api.yourstore.com",
+  publishableKey: "pk_zay_mobile_...",
+  auth: {
+    mode: "bearer",
+    tokenStorage: createMemoryTokenStorage(), // Replace with SecureStore in production
+  },
+});
+
+await zay.auth.store.signIn({ email: "buyer@example.com", password: "password123" });
+```
+
+- When `/auth/store/sign-in/email` or `/auth/store/sign-up/email` responds with a `set-auth-token` header, `@zay/js-sdk` automatically persists it via `tokenStorage.setToken(token)`.
+- Subsequent requests automatically attach `Authorization: Bearer <token>`.
+- Manage tokens manually if needed via `zay.client.getToken()`, `zay.client.setToken(token)`, and `zay.client.clearToken()`.
+
+## 3. Secret API-Key Mode (`mode: "api-key"`)
+
+Designed strictly for trusted Node.js backend scripts, cron workers, and ERP sync jobs targeting `/admin/*`:
+
+```ts
+import { createZaySDK } from "@zay/js-sdk";
+
+const zay = createZaySDK({
+  baseUrl: "https://api.yourstore.com",
+  auth: { mode: "api-key", secretKey: process.env.ZAY_SECRET_KEY! },
+});
+```
+
+<Callout type="warn" title="Never expose sk_zay_* keys to clients">
+  Secret API keys (`sk_zay_*`) grant Admin privileges. Never include `mode: "api-key"` or `ZAY_SECRET_KEY` in browser bundles, `NEXT_PUBLIC_*` variables, or mobile apps.
+</Callout>

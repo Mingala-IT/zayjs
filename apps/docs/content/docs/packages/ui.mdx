@@ -1,46 +1,67 @@
 ---
 title: "@zay/ui"
-description: "Use the accessible, composable React 19 UI component library (@zay/ui) built on Base UI and Tailwind CSS v4, providing primitives, overlays, forms, data-display tables, layout shells, feedback toasts, ZayLogo, and commerce StatusBadge components."
+description: "Use the accessible, composable React 19 UI component library (@zay/ui) built on Base UI and Tailwind CSS v4, with CSS custom property theming, primitives, overlays, forms, data tables, layout shells, feedback toasts, and commerce badges."
 ---
 
 `@zay/ui` (`packages/ui`) is the ZayUI React 19 component library built on `@base-ui/react`, `clsx`, `tailwind-merge` (`cn()`), and Tailwind CSS v4.
 
-## Subpath Exports
+## Overview
 
-| Import Path | Included Components |
+- **Accessible Primitives** — Wraps `@base-ui/react` primitives with keyboard navigation, focus trapping, ARIA roles, and responsive defaults for `360px` phones through `1280px+` desktops.
+- **Zero App Coupling** — Leaf UI package with zero `@zay/*` dependencies, zero HTTP calls, and zero router dependencies so `@zay/admin`, `@zay/storefront`, and `@zay/docs` share identical visuals.
+
+## Installation
+
+```bash
+pnpm add @zay/ui @base-ui/react react react-dom
+```
+
+Import ZayUI design tokens and declare Tailwind v4 `@source` scanning in your app CSS:
+
+```css
+@import "tailwindcss";
+@import "@zay/ui/tokens.css";
+@source "../../../packages/ui/src";
+```
+
+## Exports
+
+| Import Path | Included Exports |
 |---|---|
-| `@zay/ui` | Root re-exports of primitives, overlays, forms, data display, layout, feedback, `StatusBadge`, `ZayLogo`, `cn` |
+| `@zay/ui` | Root barrel exporting all components, `StatusBadge`, `ZayLogo`, `cn` |
 | `@zay/ui/primitives` | `Button`, `IconButton`, `Input`, `Textarea`, `Label`, `Separator`, `Checkbox`, `RadioGroup`, `Switch`, `Select` |
-| `@zay/ui/overlays` | `Dialog`, `DialogModal`, `AlertDialog`, `AlertDialogAction`, `Drawer`, `Popover`, `Tooltip`, `DropdownMenu`, `ContextMenu` |
-| `@zay/ui/forms` | `Field`, `Form`, `NumberInput`, `Combobox`, `DatePicker`, `DateRangePicker` |
+| `@zay/ui/overlays` | `Dialog`, `DialogModal`, `AlertDialog`, `Drawer`, `Popover`, `Tooltip`, `DropdownMenu`, `ContextMenu` |
+| `@zay/ui/forms` | `Field`, `Form`, `NumberInput`, `Combobox`, `DatePicker`, `DateTimePicker`, `DateRangePicker` |
 | `@zay/ui/data-display` | `Badge`, `Avatar`, `Table`, `DataTable`, `Pagination`, `Progress`, `Skeleton` |
 | `@zay/ui/layout` | `Card`, `PageHeader`, `EmptyState`, `ScrollArea`, `Breadcrumb`, `StatCard`, `Sidebar`, `Tabs`, `Accordion`, `Collapsible` |
 | `@zay/ui/feedback` | `Alert`, `ToastProvider`, `useToast`, `Spinner` |
 | `@zay/ui/commerce` | `ProductCard`, `ProductSelector`, `ProductVariantSelector`, `WarehouseSelector`, `PriceDisplay`, `DiscountBadge`, `CurrencyInput`, `StatusBadge`, `OrderStatus`, `PaymentStatus`, `InventoryStatus`, `StockIndicator`, `OrderTimeline` |
-| `@zay/ui/tokens.css` | CSS custom properties (`--zay-bg`, `--zay-fg`, `--zay-primary`, `--zay-border`, `--zay-danger`) for light/dark theming |
+| `@zay/ui/tokens.css` | Light (`:root`) and dark (`.dark`, `[data-theme="dark"]`) CSS variables (`--zay-bg`, `--zay-fg`, `--zay-primary`, `--zay-accent`, `--zay-success`, `--zay-warning`, `--zay-danger`, `--zay-border`, `--zay-radius-*`) |
 
-## Tailwind CSS v4 Setup
+## API Reference
 
-Consuming Tailwind v4 apps must declare `@source` so ZayUI utility classes are included:
+| Component / Hook | Key Props / Methods |
+|---|---|
+| `Button` / `IconButton` | `variant` (`"primary" \| "secondary" \| "outline" \| "ghost" \| "danger"`), `size`, `loading`, `disabled` |
+| `DialogModal` / `AlertDialog` | Accessible modal dialogs for forms and destructive confirmations (`open`, `onOpenChange`, `title`, `description`) |
+| `Combobox` | Supports `filterMode="client"` or `filterMode="server"` with `onInputValueChange` and `loading` for async pickers |
+| `DataTable` | Typed `columns: DataTableColumn<T>[]`, `data`, `sort`, `onSortChange`, `emptyState` |
+| `ToastProvider` & `useToast()` | `toast.success()`, `toast.error()`, `toast.warning()`, `toast.info()`, `toast.loading()`, `toast.promise()`, `toast.dismiss()` |
+| `StatusBadge` & `ZayLogo` | Semantic status indicator and brand mark component |
 
-```css
-@import "tailwindcss";
-@source "../../../packages/ui/src";
-```
+## Usage
 
-## Toast Notifications
-
-Wrap your app with `<ToastProvider />` and use `useToast()` for consistent, accessible, deduplicated notifications:
+### Toast Notifications & Async Mutations
 
 ```tsx
-import { useToast } from "@zay/ui";
+import { Button, useToast } from "@zay/ui";
 import { getUserErrorMessage } from "@zay/utils";
 
-function SaveButton() {
+function SaveButton({ onSave }: { onSave: () => Promise<void> }) {
   const { toast } = useToast();
 
   async function handleSave() {
-    await toast.promise(saveProduct(), {
+    await toast.promise(onSave(), {
       loading: "Saving product...",
       success: "Product updated successfully.",
       error: (err) => ({
@@ -50,11 +71,34 @@ function SaveButton() {
     });
   }
 
-  return <button onClick={handleSave}>Save</button>;
+  return <Button onClick={handleSave}>Save Changes</Button>;
 }
 ```
 
-Available methods: `toast.success()`, `toast.error()`, `toast.warning()`, `toast.info()`, `toast.loading()`, `toast.promise()`, and `toast.dismiss()`.
+### Server-Filtered Combobox
+
+```tsx
+import { Combobox } from "@zay/ui/forms";
+
+<Combobox
+  filterMode="server"
+  options={productOptions}
+  loading={isSearching}
+  onInputValueChange={setSearchQuery}
+  value={selectedProductId}
+  onValueChange={setSelectedProductId}
+  placeholder="Search products..."
+/>
+```
+
+## Integration
+
+- **Theming**: Override `--zay-primary`, `--zay-accent`, or `--zay-radius-*` in your app stylesheet after importing `@zay/ui/tokens.css`; toggle `.dark` or `data-theme="dark"` for dark mode.
+- **Error Formatting**: Pair `useToast()` with `getUserErrorMessage(err)` from `@zay/utils` to surface safe API messages.
+
+## Stability
+
+**Public API (Stable)** — Leaf package with zero `@zay/*` dependencies; follows SemVer for exported components and CSS token names.
 
 ## Development
 

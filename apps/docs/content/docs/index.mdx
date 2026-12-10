@@ -1,23 +1,50 @@
 ---
 title: Introduction
-description: "Overview of the ZayJS open-source TypeScript commerce framework, covering the core Hono HTTP API, PostgreSQL and Drizzle ORM persistence layer, Vite Admin Console, Next.js Storefront, official BullMQ plugin, typed client SDK, and custom business module SDK."
+description: "Overview of the ZayJS open-source modular TypeScript commerce framework, covering the Hono HTTP API, PostgreSQL and Drizzle ORM persistence layer, Vite Admin Console, Next.js Storefront, official BullMQ plugin, typed client SDK, and custom modules."
 ---
 
-**ZayJS** is an open-source headless commerce framework written in **TypeScript** — powered by Hono, PostgreSQL + Drizzle ORM, React 19, and Next.js 15.
+**ZayJS** is an open-source, modular **TypeScript** commerce framework designed to evolve through real-world commerce projects—powered by Hono, PostgreSQL + Drizzle ORM, React 19, and Next.js 15.
+
+<Callout type="info" title="Current Development Status">
+  ZayJS is actively developed in `0.1.0-beta.1`. Core commerce domains, Saga workflows, RBAC, and the `@zay/module-sdk` contract are covered by automated unit, integration, and workflow suites, while real-world merchant deployments continue validating edge cases.
+</Callout>
+
+## Ecosystem Architecture
+
+```text
+┌─────────────────────┐   ┌─────────────────────┐   ┌─────────────────────┐
+│   @zay/admin (UI)   │   │ @zay/storefront(SSR)│   │ Mobile / Custom App │
+└──────────┬──────────┘   └──────────┬──────────┘   └──────────┬──────────┘
+           │                         │                         │
+           └─────────────────────────┼─────────────────────────┘
+                                     ▼  (@zay/js-sdk · cookies / Bearer / API keys)
+                      ┌──────────────────────────────┐
+                      │   @zay/server  +  @zay/core  │
+                      ├──────────────┬───────────────┤
+                      │ Core Domains │Custom Modules │ ◄── @zay/module-sdk (src/modules/*)
+                      │ (ZayCore)    │ (Developers)  │
+                      └──────┬───────┴───────┬───────┘
+                             │               │
+                             ▼               ▼
+                      ┌─────────────┐ ┌─────────────┐
+                      │ PostgreSQL  │ │Plugins(Redis│ ◄── @zay/queue-bullmq, S3, Payment
+                      │  (@zay/db)  │ │ / Providers)│
+                      └─────────────┘ └─────────────┘
+```
 
 ## Quick Start
 
-Create and run a standalone store in under a minute using the GitHub-installable **ZayJS CLI** (no npm publish required):
+Create and run a standalone store using the GitHub-installable **ZayJS CLI** (no npm publish required):
 
 ```bash
 pnpm add -g github:mingalahq/zayjs-cli
 zay new my-store
-cd my-store && cp .env.example .env
+cd my-store
 createdb zay_dev
 zay db migrate && zay db seed && zay dev
 ```
 
-See [Installation](/docs/getting-started/installation) for full setup details or the [ZayJS CLI Reference](/docs/reference/cli) for `zay module` and `zay generate` commands.
+See [Installation](/docs/getting-started/installation) for standalone store vs. monorepo contributor setup, or the [ZayJS CLI Reference](/docs/reference/cli) for `zay module` and `zay generate` commands.
 
 ## What You Get
 
@@ -32,7 +59,7 @@ See [Installation](/docs/getting-started/installation) for full setup details or
 <Cards>
   <Card
     title="Installation"
-    description="Scaffold a store with ZayJS CLI or clone the monorepo, configure PostgreSQL, migrate, seed, and start local apps."
+    description="Scaffold a standalone store with ZayJS CLI or clone the monorepo, configure PostgreSQL, migrate, seed, and start local apps."
     href="/docs/getting-started/installation"
   />
   <Card
@@ -43,7 +70,7 @@ See [Installation](/docs/getting-started/installation) for full setup details or
   <Card
     title="Custom Modules"
     description="Build domain features like Loyalty, Booking, or Restaurant with @zay/module-sdk without modifying core framework packages."
-    href="/docs/guides/custom-modules"
+    href="/docs/custom-modules"
   />
   <Card
     title="API Reference"

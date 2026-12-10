@@ -1,0 +1,53 @@
+---
+title: Testing Modules
+description: "Write fast isolated Vitest unit tests, RBAC 401/403/200 route tests, PGlite database integration tests for mod_<slug>_* migrations, and run zay module validate to verify contract compliance without booting the full monorepo."
+---
+
+Custom modules ship with isolated test suites so you can verify business logic, migrations, and RBAC rules independently of `@zay/server`.
+
+## 1. Unit & RBAC Route Tests
+
+Test manifest metadata, config validation, service methods, and `requireModulePermission` status codes (`401`, `403`, `200`) using `Hono.request(...)` and `vitest`:
+
+```ts
+import { Hono } from "hono";
+import { describe, expect, it } from "vitest";
+import type { RbacPrincipal, RbacServiceLike } from "@zay/module-sdk";
+import { createLoyaltyAdminRouter } from "../src/routes.js";
+
+describe("loyalty admin routes", () => {
+  it("enforces 401, 403, and 200 RBAC boundaries", async () => {
+    const app = new Hono<{ Variables: { principal: RbacPrincipal | null } }>();
+    app.use("*", async (c, next) => {
+      const role = c.req.header("x-role");
+      c.set("principal", role ? { id: "u1", roles: [role] } : null);
+      await next();
+    });
+
+    const fakeService = { listAccounts: async () => [] };
+    const fakeRbac: Pick<RbacServiceLike, "hasPermission"> = {
+      hasPermission: (principal) => Boolean(principal.roles?.includes("admin")),
+    };
+    app.route("/", createLoyaltyAdminRouter(fakeService as never, fakeRbac));
+
+    expect((await app.request("/")).status).toBe(401);
+    expect((await app.request("/", { headers: { "x-role": "viewer" } })).status).toBe(403);
+    expect((await app.request("/", { headers: { "x-role": "admin" } })).status).toBe(200);
+  });
+});
+```
+
+## 2. Database & Integration Tests
+
+Run your `database.migrations` `upSql` and `downSql` scripts against PGlite or a test PostgreSQL database to verify idempotency (`IF NOT EXISTS`), column constraints, and transaction rollbacks.
+
+## 3. Validate Contract & Boundaries
+
+```bash
+pnpm test
+pnpm typecheck
+pnpm build
+zay module validate
+```
+
+`zay module validate` verifies that the module builds cleanly, exposes valid manifest metadata, and avoids importing `@zay/core/internal` or `@zay/db/internal`.

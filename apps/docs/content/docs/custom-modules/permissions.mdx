@@ -1,0 +1,59 @@
+---
+title: Permissions & RBAC
+description: "Declare module RBAC permissions and default roles in defineModule(), guard custom Admin API endpoints with requireModulePermission() on the server, and filter Admin Console UI visibility with PermissionGate and useCanPermission()."
+---
+
+Every custom module Admin endpoint and Admin UI surface must enforce explicit Role-Based Access Control (RBAC) permissions—never rely on frontend permission checks alone.
+
+## 1. Declare Permissions & Roles
+
+Use `resource:action` keys in `defineModule(...)`:
+
+```ts
+import { defineModule } from "@zay/module-sdk";
+
+export default defineModule({
+  manifest: { name: "loyalty", version: "0.1.0" },
+  permissions: [
+    { key: "loyalty:read", description: "View loyalty accounts", module: "loyalty" },
+    { key: "loyalty:write", description: "Award or adjust loyalty points", module: "loyalty" },
+  ],
+  roles: [
+    {
+      name: "Loyalty Manager",
+      description: "Full access to loyalty accounts",
+      permissions: ["loyalty:read", "loyalty:write"],
+    },
+  ],
+});
+```
+
+`ModuleLoader` registers these permissions and roles with `@zay/core`'s `RbacService` during boot and rolls them back automatically if module loading fails.
+
+## 2. Enforce on the Server
+
+Protect every `/admin/<slug>/*` route with `requireModulePermission(ctx.rbac, "<resource>:<action>")`:
+
+```ts
+admin.post("/award", requireModulePermission(ctx.rbac, "loyalty:write"), async (c) => {
+  // Only reached when principal is authenticated (401) and authorized (403)
+});
+```
+
+## 3. Gate Admin UI Visibility
+
+Match server permissions in React components using `<PermissionGate />` or `useCanPermission()` from `@zay/admin-sdk`:
+
+```tsx
+import { PermissionGate, useCanPermission } from "@zay/admin-sdk";
+
+export function LoyaltyActions() {
+  const canWrite = useCanPermission("loyalty:write");
+
+  return (
+    <PermissionGate permission="loyalty:read" fallback={<p>Read permission required.</p>}>
+      {canWrite ? <button type="button">Award Points</button> : null}
+    </PermissionGate>
+  );
+}
+```

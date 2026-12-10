@@ -1,28 +1,22 @@
 ---
 title: Zay Admin (@zay/admin)
-description: "Develop and deploy the Vite 6 and React 19 merchant operations dashboard (@zay/admin) featuring TanStack Query server state, feature-scoped modules, Command Palette navigation, RBAC UI permission gates via @zay/admin-sdk, and dynamic plugin UI discovery."
+description: "Develop and deploy the Vite 6 and React 19 merchant operations dashboard (@zay/admin), including TanStack Query feature modules, automatic custom-module and plugin UI discovery via virtual:zay-admin-extensions, and RBAC permission gating."
 ---
 
 `@zay/admin` (`apps/admin`) is the merchant dashboard for operating stores, managing catalogs, processing orders, and configuring platform settings.
 
-## Responsibilities
+## Extension Discovery (Routes, Navigation, Widgets & Permissions)
 
-- **Merchant Operations UI** — Provides complete management screens across catalog, pricing, promotions, inventory, orders, customers, and store settings for day-to-day commerce operations.
-- **Typed SDK Transport** — Routes every backend request through `@zay/js-sdk` rather than raw `fetch()` calls so auth, headers, and error handling remain uniform.
-- **RBAC & Extension Mounting** — Enforces UI permission gates via `@zay/admin-sdk` and automatically mounts plugin and custom-module Admin extensions via `virtual:zay-admin-extensions`.
+Custom modules and plugins extend Admin without modifying `apps/admin` files:
 
-## Main Features
+1. **Build-Time Discovery (`zay-plugins.vite.ts`)** — Vite scans `zay.config.ts` `resolve` entries for `"./admin"` package exports or local `src/admin.tsx` / `dist/admin.js` files and bundles them into `virtual:zay-admin-extensions`.
+2. **Runtime Kernel Metadata (`GET /admin/kernel/meta`)** — `@zay/server` exposes loaded module `admin` navigation items, routes, and registered RBAC permissions (`ModuleLoader`).
+3. **RBAC Filtering (`@zay/admin-sdk`)** — `<ModuleSlot />` / `<PluginSlot />` and `useAdminRoutes()` filter widgets, navigation links, and routes against the active staff user's granted permissions inside error-isolated boundaries.
 
-- **Authentication & Team** — Supports first-run Super Admin setup, session login, password reset flows, staff email invitations, and role-based access control management.
-- **Catalog & Pricing** — Manage products, variants, collections, categories, region-aware price lists, percentage/fixed promotions, and promotional campaigns from one interface.
-- **Orders & Inventory** — Inspect order timelines, create split fulfillments and shipments, issue refunds, manage draft orders, and adjust multi-location stock levels.
-- **Operations & Platform** — Configure regions, tax rates, shipping options, sales channels, publishable/secret API keys, webhook endpoints, and Saga workflow run logs.
+## Responsibilities & Stack
 
-## Technology Stack & Integrations
-
-- **Frontend Stack (`Vite 6`, `React 19`, `React Router 7`, `TanStack Query`, `React Hook Form`, `Zod`)** — Combines fast SPA bundling, client-side routing, cached server-state queries, and schema-validated merchant forms.
-- **Internal Dependencies (`@zay/js-sdk`, `@zay/admin-sdk`, `@zay/ui`, `@zay/types`, `@zay/utils`, `@zay/config`)** — Ensures typed API transport, RBAC UI gating, shared ZayUI primitives, and consistent currency/origin helpers.
-- **Tailwind CSS v4 Source Scanning** — Configured with `@source "../../../packages/ui/src";` so Tailwind v4 compiles utility classes used inside `@zay/ui` components automatically.
+- **Feature Layer Architecture** — Each domain under `src/features/<domain>/` separates `api/`, `schemas/`, `hooks/`, and `components/` / `pages/`, routing all HTTP calls through `@zay/js-sdk`.
+- **Frontend Stack (`Vite 6`, `React 19`, `React Router 7`, `TanStack Query`, `React Hook Form`, `Zod`)** — Combines fast SPA bundling, cached server state, and schema-validated merchant forms styled with `@zay/ui`.
 
 ## Local Development
 
@@ -30,7 +24,5 @@ description: "Develop and deploy the Vite 6 and React 19 merchant operations das
 pnpm --filter @zay/admin dev
 ```
 
-### Environment Variables
-
-- `ADMIN_PORT` *(optional, default `5173`)* — Local Vite development server port for `@zay/admin`.
-- `VITE_ZAY_SERVER_URL` *(optional)* — Explicit `@zay/server` base URL override when the API runs on a non-default host or port.
+- `ADMIN_PORT` *(optional, default `5173`)* — Local Vite development server port.
+- `VITE_ZAY_SERVER_URL` *(optional)* — Explicit `@zay/server` base URL override.

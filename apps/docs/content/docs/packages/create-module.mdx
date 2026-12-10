@@ -1,0 +1,91 @@
+---
+title: "create-zay-module"
+description: "Scaffold private project-local or public npm custom business modules using create-zay-module, generating TypeScript build config, Drizzle mod_<slug>_* tables, SQL migrations, RBAC-guarded Hono routes, Admin extensions, and Vitest unit tests."
+---
+
+`create-zay-module` (`packages/create-module`) is the standalone CLI generator for scaffolding ZayJS custom business modules (`ZayModule`) backed by `@zay/module-sdk`.
+
+## Overview
+
+- **Private or Public Modes** — Generates either a project-local module (`--private`, default) or a shareable npm workspace package (`--public`) using the exact same `defineModule` runtime contract.
+- **Complete Starter Structure** — Outputs Drizzle `mod_<slug>_*` schemas, initial `upSql`/`downSql` migrations, scoped service methods, RBAC-protected Hono routes, `@zay/admin-sdk` extension metadata, and Vitest RBAC tests.
+
+## Installation
+
+Run on demand with `npx` or via the [ZayJS CLI](/docs/reference/cli) (`zay module create`):
+
+```bash
+npx create-zay-module <module-name> [target-directory] [--private|--public]
+```
+
+## Exports
+
+| Binary / Entry | Purpose |
+|---|---|
+| `create-zay-module` (`./dist/cli.js`) | Executable scaffolder CLI accepting `<module-name>`, optional `[target-directory]`, and `--private` / `--public` flags |
+
+## API Reference
+
+### Arguments & Flags
+
+| Argument / Flag | Default | Purpose |
+|---|---|---|
+| `<module-name>` | Required | Package or slug identifier (e.g. `restaurant` or `@acme/zay-module-loyalty`) |
+| `[target-directory]` | `./<slug>` | Output folder path (for example `./src/modules/restaurant`) |
+| `--private` | Default | Sets `distribution: "private"` and `"private": true` in `package.json` |
+| `--public` | Off | Sets `distribution: "public"` and `"private": false` for npm publishing |
+| `-h`, `--help` | Off | Prints usage help and exits (`0` when `<module-name>` is given, `1` otherwise) |
+
+### Generated Files
+
+```text
+<target-directory>/
+├── package.json        # "." and "./admin" exports, tsup & vitest scripts
+├── tsconfig.json       # Strict ES2022 + react-jsx config
+├── tsup.config.ts      # Bundles src/index.ts & src/admin.tsx to dist/
+├── README.md           # Registration & zay.config.ts snippet
+├── src/
+│   ├── index.ts        # defineModule(...) entrypoint + migrations
+│   ├── schema.ts       # Drizzle pgTable using mod_<snake>_records
+│   ├── service.ts      # Scoped ModuleDatabaseAccess queries
+│   ├── routes.ts       # Hono Admin router with requireModulePermission + respond
+│   └── admin.tsx       # defineModuleAdminExtension("./admin") stub
+└── tests/
+    └── <slug>.test.ts  # Manifest & 401/403/200 RBAC Vitest suite
+```
+
+## Usage
+
+```bash
+# Private module inside an existing store project
+npx create-zay-module restaurant ./src/modules/restaurant
+
+# Public publishable module package
+npx create-zay-module @acme/zay-module-loyalty --public
+cd loyalty
+pnpm install && pnpm test && pnpm build
+```
+
+## Integration
+
+Register the generated directory or package name in `zay.config.ts`:
+
+```ts
+import { defineConfig } from "@zay/types";
+
+export default defineConfig({
+  modules: [{ resolve: "./src/modules/restaurant" }],
+});
+```
+
+## Stability
+
+**Developer Tooling** — Generated modules target `@zay/module-sdk` `^0.1.0` and `@zay/admin-sdk` `^0.1.0` with ESM `dist/` output compatible with Node.js `>=22.0.0`.
+
+## Development
+
+```bash
+pnpm --filter create-zay-module build
+pnpm --filter create-zay-module typecheck
+pnpm --filter create-zay-module test
+```

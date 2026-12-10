@@ -1,0 +1,82 @@
+---
+title: Services & Events
+description: "Implement domain service classes in custom business modules, register them in ctx.services, interact with core services safely, subscribe to ZayEventMap domain events, and schedule recurring tasks with ctx.cron without modifying core."
+---
+
+Keep business rules inside focused TypeScript service classes rather than embedding database queries directly inside HTTP route handlers.
+
+## 1. Create a Module Service
+
+Use `ModuleDatabaseAccess` from `@zay/module-sdk` and generate prefixed IDs with `generateEntityId` from `@zay/db`:
+
+```ts
+// src/service.ts
+import { generateEntityId } from "@zay/db";
+import type { ModuleDatabaseAccess } from "@zay/module-sdk";
+
+export interface LoyaltyAccount {
+  id: string;
+  customer_id: string;
+  points: number;
+}
+
+export class LoyaltyService {
+  constructor(private readonly db: ModuleDatabaseAccess) {}
+
+  async listAccounts(limit = 20, offset = 0): Promise<LoyaltyAccount[]> {
+    return this.db.table<LoyaltyAccount>("mod_loyalty_accounts").findMany({
+      limit,
+      offset,
+      orderBy: { column: "created_at", direction: "desc" },
+    });
+  }
+
+  async awardPoints(customerId: string, points: number): Promise<LoyaltyAccount> {
+    return this.db.transaction(async (tx) => {
+      const table = tx.table?.("mod_loyalty_accounts");
+      if (!table) throw new Error("Scoped table accessor unavailable");
+      return (await table.insert({
+        id: generateEntityId("loy"),
+        customer_id: customerId,
+        points,
+      })) as unknown as LoyaltyAccount;
+    });
+  }
+}
+```
+
+## 2. Register in `ctx.services`
+
+Register your service during `register(ctx)` so routes, event subscribers, and dependent modules can resolve it:
+
+```ts
+register(ctx) {
+  const loyaltyService = new LoyaltyService(ctx.db);
+  ctx.services.register("loyaltyService", loyaltyService);
+}
+```
+
+## 3. Subscribe to Domain Events & Cron Jobs
+
+React to core commerce lifecycle events via `ctx.events.subscribe(...)` and schedule background jobs via `ctx.cron.schedule(...)`:
+
+```ts
+register(ctx) {
+  const loyaltyService = new LoyaltyService(ctx.db);
+  ctx.services.register("loyaltyService", loyaltyService);
+
+  ctx.events.subscribe("order.placed", async ({ customerId, total }) => {
+    if (!customerId) return;
+    const points = Math.floor(total / 100);
+    if (points > 0) {
+      await loyaltyService.awardPoints(customerId, points);
+    }
+  });
+
+  ctx.cron.schedule("loyalty.expire-points", "0 2 * * *", async () => {
+    // Periodic point expiration maintenance
+  });
+}
+```
+
+`ModuleLoader` automatically cleans up event subscriptions and scheduled cron jobs if `register(ctx)` fails or when `kernel.shutdown()` runs.

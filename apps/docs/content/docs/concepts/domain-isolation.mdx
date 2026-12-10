@@ -1,15 +1,15 @@
 ---
 title: Domain Isolation
-description: "Learn how ZayJS prevents cross-domain foreign-key coupling by isolating each module's Drizzle schema and domain service, disallowing cross-module SQL joins, and connecting independent entities through defineLink pivot tables and batched remoteQuery.graphWithCount() graph queries."
+description: "Learn how ZayJS prevents cross-domain foreign-key coupling by isolating built-in core schemas and custom business module tables, disallowing cross-module SQL joins, and connecting independent entities through defineLink pivot tables and remoteQuery graphs."
 ---
 
-In a monolithic backend, tables tangle with foreign keys across unrelated domains. ZayJS prevents coupling by enforcing **strict domain isolation**.
+In a monolithic backend, tables tangle with foreign keys across unrelated domains. ZayJS prevents coupling by enforcing **strict domain isolation** across both built-in commerce domains and custom business modules.
 
 ## Isolation Rules
 
-- **Dedicated Schema & Service** — Each domain owns its own Drizzle schema (`packages/db/src/schemas/<module>.ts`) and service (`packages/core/src/modules/<module>/`), keeping tables and business logic self-contained.
-- **Zero Cross-Module Imports** — Domain services never import another module's Drizzle tables or execute cross-module SQL `JOIN`s directly, preventing schema changes in one module from breaking another.
-- **Link Pivots Instead of Foreign Keys** — Cross-module relationships route through `defineLink(...)` pivot tables managed by `LinkRegistry` with zero cross-module SQL `FOREIGN KEY` constraints.
+- **Built-In Core Domains** — Core commerce tables live under `packages/db/src/schemas/<module>.ts` and are owned exclusively by services in `packages/core/src/modules/<module>/`, keeping catalog, inventory, cart, order, and customer schemas self-contained.
+- **Custom Business Modules** — Developer-built features (`Restaurant`, `Booking`, `Reviews`, `Loyalty`) own their own `mod_<slug>_*` tables declared on `defineModule(...)`, guarded at runtime by `ctx.db` scope enforcement without touching core schemas.
+- **Zero Cross-Module Joins** — Domain services and custom modules never execute cross-module SQL `JOIN`s or add cross-domain `FOREIGN KEY` constraints; instead, relationships route through `defineLink(...)` pivot tables managed by `LinkRegistry`.
 
 ## RemoteQuery v2 Graphs
 
@@ -43,25 +43,35 @@ const page = await kernel.remoteQuery.graphWithCount({
 | `$gt` / `$gte` / `$lt` / `$lte` | Numeric, Date, or lexical comparisons | `{ "metadata.rank": { $gte: 10 } }` |
 | `$contains` | Case-insensitive substring or array check | `{ title: { $contains: "coffee" } }` |
 
-## Plugin Module Links
+## Custom Module Links
 
-Plugins link custom tables to any core ZayJS entity inside `setup(ctx)`:
+Business features such as product reviews belong in a **Custom Business Module** (`defineModule` from `@zay/module-sdk`), never in an infrastructure plugin. Custom modules link their `mod_<slug>_*` tables to core ZayJS entities using `defineLink(...)` with a module-prefixed pivot `tableName`:
 
 ```ts
 import { defineLink } from "@zay/db";
-import { definePlugin } from "@zay/types";
+import { defineModule } from "@zay/module-sdk";
 
 const productReviewLink = defineLink(
   { module: "product", entity: "product", linkKey: "product_id" },
   { module: "reviews", entity: "review", linkKey: "review_id" },
+  { tableName: "mod_reviews_product_links" },
 );
 
-export default definePlugin({
-  name: "@acme/reviews",
-  version: "1.0.0",
-  setup(ctx) {
-    ctx.registerTables({ reviews: reviewsTable });
-    ctx.registerLinks([productReviewLink]);
+export default defineModule({
+  manifest: {
+    name: "reviews",
+    version: "1.0.0",
+    distribution: "private",
+    tablePrefix: "mod_reviews_",
+  },
+  database: {
+    tables: { mod_reviews_items: reviewsTable },
+  },
+  links: [productReviewLink],
+  register(ctx) {
+    // Register domain services, Storefront/Admin routes, and event subscribers here
   },
 });
 ```
+
+Keep infrastructure integrations (such as Redis queues, payment gateways, and S3 storage) inside `ZayPlugin` packages, and keep domain tables and business workflows inside `ZayModule` packages.

@@ -1,39 +1,31 @@
 ---
 title: Zay Server (@zay/server)
-description: "Run and configure the Hono HTTP server entrypoint (@zay/server) that initializes PostgreSQL via @zay/db, boots the @zay/core kernel, mounts Storefront, Admin, Auth, and OpenAPI routes, loads plugins, and runs background workers by WORKER_MODE."
+description: "Run and configure the Hono HTTP server entrypoint (@zay/server), understand its deterministic kernel boot sequence and middleware request lifecycle, load plugins and custom modules from zay.config.ts, and control worker pods via WORKER_MODE."
 ---
 
-`@zay/server` (`apps/server`) is the HTTP server runtime that boots `@zay/core`, connects to PostgreSQL via `@zay/db`, loads plugins from `zay.config.ts`, and serves Store, Admin, Auth, OpenAPI, and health endpoints.
+`@zay/server` (`apps/server`) is the thin HTTP server runtime that boots `@zay/core`, connects to PostgreSQL via `@zay/db`, loads plugins and custom modules from `zay.config.ts`, and serves Store, Admin, Auth, OpenAPI, and health endpoints.
 
-## Responsibilities
+## Boot Sequence
 
-- **Kernel & Database Boot** — Initializes `createDbClient(DATABASE_URL)` and `createZayKernel(...)` so PostgreSQL repositories, domain services, Saga workflows, plugins, and custom modules wire up cleanly before traffic arrives.
-- **Origin & Security Rules** — Applies CORS headers and Better Auth trusted-origin policies from `@zay/config`, validating browser, Storefront, and Admin origins consistently across environments.
-- **Static Media Serving** — Serves uploaded product and store media from local disk when `LocalDiskStorageProvider` is active, without requiring external object storage in development.
-- **Worker Lifecycle** — Starts or omits background outbox queue and cron workers based on `WORKER_MODE` so you can run single-process or split web/worker deployments.
+1. **Load Config (`loadEnv()`)** — Validates `DATABASE_URL`, `AUTH_SECRET`, `PORT`, `CORS_ORIGINS`, and `WORKER_MODE`.
+2. **Connect PostgreSQL (`createDbClient()`)** — Opens the `pg.Pool` connection without running auto-migrations (`zay db migrate` is explicit).
+3. **Create Kernel (`createZayKernel()`)** — Wires repositories, core services, Saga workflows, Better Auth, default providers, `PluginLoader`, and `ModuleLoader`.
+4. **Start Workers & Listen** — Starts outbox/cron loops per `WORKER_MODE` (`all`, `web`, or `worker`) and binds `@hono/node-server`.
 
-## Main Features
+## Request Lifecycle
 
-- **HTTP Endpoints** — Mounts Storefront (`/store/*`), Admin (`/admin/*`), isolated Better Auth (`/auth/admin/*`, `/auth/store/*`), live OpenAPI 3.1 (`/openapi.json`), and readiness probes (`/health`, `/health/ready`).
-- **Horizontal Scaling** — Supports `WORKER_MODE=all | web | worker` alongside `@zay/queue-bullmq` so stateless web pods handle HTTP while dedicated worker pods process jobs.
-- **LAN Development** — Enables local-network testing from mobile devices and simulators in non-production environments when `ALLOW_LAN_ORIGINS` is set.
-
-## Technology Stack & Integrations
-
-- **Runtime (`Node.js 22+`, `Hono`, `@hono/node-server`)** — Serves low-overhead HTTP routes and middleware using Hono's standard Web Fetch API adapter on Node.js.
-- **Internal Dependencies (`@zay/core`, `@zay/db`, `@zay/config`)** — Separates HTTP bootstrapping from the commerce kernel, PostgreSQL Drizzle persistence, and centralized environment/CORS validation.
+1. **Global Edge Middleware** — Applies `requestContextMiddleware` (`X-Request-Id`), `securityHeadersMiddleware`, `bodyLimitMiddleware` (`2 MB` default), and CORS rules.
+2. **Rate Limiting** — Throttles `/auth/*` and `/store/carts/:id/complete` using memory or Redis (`@zay/queue-bullmq`).
+3. **Isolated Session & Key Resolution** — `/admin/*` resolves `zay_admin` cookies or `sk_zay_*` secret keys into `principal`; `/store/*` resolves `zay_store` cookies into `authUser` and `x-publishable-api-key` into scoped sales channels.
+4. **Idempotency & Routing** — Deduplicates requests carrying `Idempotency-Key` before dispatching to core routers or mounted custom module sub-routers.
+5. **Centralized Error Handling** — `handleKernelError` converts uncaught errors into `{ error: { code, message, details, request_id } }` without leaking SQL internals.
 
 ## Local Development
 
 ```bash
-# With ZayJS CLI (or: pnpm db:migrate && pnpm db:seed && pnpm dev:server)
 zay db migrate
 zay db seed
 zay dev
 ```
 
-### Environment Variables
-
-Required in production: `DATABASE_URL`, `AUTH_SECRET` (`>= 16` chars), `AUTH_URL`, and `CORS_ORIGINS`. Optional: `PORT` (`9000`), `REDIS_URL`, `WORKER_MODE` (`all | web | worker`), `STORAGE_DIR` (`./uploads`), and `ALLOW_LAN_ORIGINS`.
-
-See [Configuration](/docs/getting-started/configuration) for the full environment variable reference and `zay.config.ts` schema.
+Required in production: `DATABASE_URL`, `AUTH_SECRET` (`>= 16` chars), `AUTH_URL`, and `CORS_ORIGINS`. See [Configuration](/docs/getting-started/configuration) for full env details.

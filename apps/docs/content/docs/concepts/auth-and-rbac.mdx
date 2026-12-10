@@ -1,6 +1,6 @@
 ---
 title: Auth & RBAC
-description: "Enforce strict isolation between Admin Staff and Storefront Customer Better Auth instances, support web cookies, mobile Bearer tokens, and publishable or secret API keys, manage staff invites, and guard /admin/* routes with RBAC scopes."
+description: "Enforce strict isolation between Admin Staff and Storefront Customer Better Auth instances, trace request principal resolution and RBAC wildcard evaluation, support web cookies, mobile Bearer tokens, and API keys, and guard /admin/* routes."
 ---
 
 ZayJS runs **one real authentication system** across development and production (zero dev-only bypass headers) with **strict actor isolation** between staff and shoppers.
@@ -14,9 +14,30 @@ ZayJS runs **one real authentication system** across development and production 
 
 A customer session cookie can **never** authenticate against `/admin/*`, and an admin session can **never** impersonate a storefront customer.
 
-## Cookies & Bearer
+## Permission Evaluation & Security Boundaries
+
+```text
+Incoming Request (/admin/*)
+  │
+  ▼
+1. Resolve Principal (Server-Side Only — never trust client role headers)
+  ├─ Cookie (zay_admin HTTP-only) ──► Better Auth Admin session + zay_user_role lookup
+  └─ Bearer sk_zay_* / Mobile token ──► Secret key validation or Better Auth bearer()
+  │
+  ├──[No Principal]──────────────────► 401 UNAUTHORIZED
+  │
+  ▼
+2. requirePermission(rbac, "products:write") / requireModulePermission(...)
+  ├─ Evaluates wildcard scopes ("*", "products:*", "products:write")
+  │
+  ├──[Missing Scope]─────────────────► 403 FORBIDDEN
+  └──[Granted]───────────────────────► Execute Handler (scoped to store/tenant)
+```
+
+## Cookies, Bearer Tokens & API Keys
 
 Both auth instances enable Better Auth's `bearer()` plugin:
+
 - **Web Browsers (`credentials: "include"`)** — Storefront and Admin web apps authenticate with HTTP-only cookies automatically so session tokens are never exposed to client-side JavaScript.
 - **React Native / Mobile Apps** — Receive a session token in the `set-auth-token` response header on sign-in or sign-up and automatically attach `Authorization: Bearer <token>` via `@zay/js-sdk`.
 - **Server-to-Server Scripts** — Authenticate `/admin/*` requests with `Authorization: Bearer sk_zay_*` secret keys and scope `/store/*` sales channels with `x-publishable-api-key: pk_zay_*`.
@@ -40,7 +61,7 @@ adminApp.post(
 );
 ```
 
-In `@zay/admin`, UI controls mirror backend permissions using `@zay/admin-sdk`:
+In `@zay/admin`, UI controls mirror backend permissions using `@zay/admin-sdk` (note: UI gates hide controls only; authorization is always enforced on the server):
 
 ```tsx
 <PermissionGate permission="products:write">

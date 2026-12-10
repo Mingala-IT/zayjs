@@ -1,6 +1,6 @@
 ---
 title: Applications Overview
-description: "Overview of the four deployable applications under apps/: the Hono HTTP API and background worker server (@zay/server), Vite merchant Admin Console (@zay/admin), Next.js 15 App Router Storefront (@zay/storefront), and Fumadocs developer documentation portal (@zay/docs)."
+description: "Overview of the four deployable applications under apps/—Zay Server (@zay/server), Zay Admin (@zay/admin), Zay Storefront (@zay/storefront), and Zay Docs (@zay/docs)—and how they communicate through @zay/js-sdk and @zay/core."
 ---
 
 ZayJS includes four applications under `apps/`:
@@ -11,6 +11,17 @@ ZayJS includes four applications under `apps/`:
 | **Zay Admin** | `@zay/admin` | Vite, React 19, React Router, TanStack Query | `5173` |
 | **Zay Storefront** | `@zay/storefront` | Next.js 15 App Router, React 19, Tailwind CSS v4 | `3000` |
 | **Zay Docs** | `@zay/docs` | Next.js 15, Fumadocs v15 | `3001` |
+
+## Application Interaction Architecture
+
+```text
+Zay Admin      ──► @zay/js-sdk ──┐
+                                 ├──► Zay Server (@zay/server) ──► @zay/core ──┬──► PostgreSQL (@zay/db)
+Zay Storefront ──► @zay/js-sdk ──┘                                             ├──► Custom Modules
+                                                                               └──► Plugins (Redis/BullMQ)
+```
+
+Both `@zay/admin` and `@zay/storefront` never import `@zay/core` or `@zay/db` directly—every API interaction crosses the HTTP boundary through `@zay/js-sdk`.
 
 <Cards>
   <Card

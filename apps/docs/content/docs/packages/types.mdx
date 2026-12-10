@@ -1,17 +1,76 @@
 ---
 title: "@zay/types"
-description: "Reference shared TypeScript contracts in @zay/types for commerce DTOs, provider interfaces (Payment, Fulfillment, Tax, Storage, Notification, Search), Saga workflow definitions, ZayPlugin infrastructure manifests, and ZayModule custom business module contracts across the monorepo."
+description: "Reference shared TypeScript contracts in @zay/types for commerce DTOs, all six provider interfaces, Saga workflow definitions, RBAC permissions, ZayPlugin infrastructure manifests, ZayModule contracts, and Zod input validation schemas."
 ---
 
-`@zay/types` (`packages/types`) is the shared contract package used across `@zay/db`, `@zay/core`, `@zay/js-sdk`, `@zay/admin-sdk`, plugins, and apps.
+`@zay/types` (`packages/types`) is a zero-dependency leaf contract package shared across `@zay/db`, `@zay/core`, `@zay/js-sdk`, `@zay/admin-sdk`, `@zay/module-sdk`, plugins, and apps.
 
-- **Commerce DTOs** — Shared request/response types for products, variants, carts, orders, fulfillments, payments, promotions, regions, inventory, and customers so frontend SDKs and backend handlers stay type-synchronized.
-- **Provider Contracts** — Standard TypeScript interfaces (`PaymentProvider`, `FulfillmentProvider`, `TaxProvider`, `StorageProvider`, `NotificationProvider`, `SearchProvider`) that infrastructure plugins implement and register with `ProviderRegistry` in `@zay/core`.
-- **Plugin & Module Contracts** — Typed definitions (`definePlugin`, `ZayPlugin`, `ZayModule`, and SemVer `compatibility` metadata) enforced across official infrastructure plugins and private or public custom business modules.
+## Overview
+
+- **Zero Runtime Coupling** — Depends only on `zod`, ensuring browser storefronts, React Native clients, Node servers, and external modules share identical DTOs and schemas without pulling in server or React dependencies.
+- **Authoritative Extension Contracts** — Defines `ZayPlugin`, `ZayModule`, all six `ProviderMap` interfaces, `WorkflowStep`/`WorkflowDefinition`, and `ZayConfig` (`defineConfig`, `definePlugin`).
+
+## Installation
+
+```bash
+pnpm add @zay/types zod
+```
+
+*(Custom business modules receive all `@zay/types` exports automatically through `@zay/module-sdk`.)*
+
+## Exports
+
+| Entry Point | Exports |
+|---|---|
+| `@zay/types` | Single root barrel combining `errors`, `providers`, `workflow`, `rbac`, `links`, `events`, `runtime`, `admin`, `plugin`, `module`, and domain DTO/Zod schema modules |
+
+## API Reference
+
+| Contract Group | Key Exports |
+|---|---|
+| **Errors & Handles** | `ZAY_ERROR_CODES`, `ZayErrorCode`, `UNICODE_HANDLE_REGEX`, `PaginationParams` |
+| **Config & Plugins** | `defineConfig`, `definePlugin`, `ZayConfig`, `ZayPlugin`, `ZayPluginContext`, `ZayPluginEntry`, `ZayPluginDeclaration`, `ZayPluginCompatibility`, `zayPluginMetadataSchema`, `ZayProviderOptions`, `ProviderRegistryLike` |
+| **Providers** | `ProviderKind`, `ProviderMap`, `ZayProviderBase`, `PaymentProvider`, `FulfillmentProvider`, `TaxProvider`, `StorageProvider`, `NotificationProvider`, `SearchProvider` (+ input/result types) |
+| **Custom Modules** | `ZayModule`, `AnyZayModule`, `ZayModuleEntry`, `ZayModuleDeclaration`, `ModuleManifest`, `moduleManifestSchema`, `ModuleContext`, `ModuleDatabaseDeclaration`, `ModuleDatabaseAccess`, `ModuleDatabaseTransaction`, `ModuleScopedTableAccess`, `ModuleMigrationEntry`, `ModuleMigrationPlan`, `ModuleAdminMetadata`, `LoadedModuleSummary` |
+| **Workflows & Links** | `WorkflowDefinition`, `WorkflowStep`, `StepContext`, `StepResponse`, `WorkflowResult`, `WorkflowEngineLike`, `WorkflowStepTimeoutError`, `WorkflowPersistenceError`, `WorkflowExecutionError`, `ModuleEntityDescriptor`, `ModuleLinkDefinition`, `RemoteQueryEngineLike`, `RemoteQueryGraphRequest` |
+| **RBAC, Events & Runtime** | `PermissionString`, `PermissionDefinition`, `RoleDefinition`, `RbacPrincipal`, `RbacServiceLike`, `ZayEventMap`, `EventBusLike`, `CronSchedulerLike`, `RuntimeAdaptersRegistration`, `OutboxQueueAdapter`, `CronQueueAdapter`, `CacheStore`, `RateLimitStore`, `AdminZoneName`, `AdminExtension` |
+| **Commerce DTOs & Zod Schemas** | Product, Variant, Collection, Category, Pricing, PriceList, Region, SalesChannel, StockLocation, Inventory, Reservation, Customer, Promotion, Campaign, Cart, Payment, Fulfillment, Shipping, Tax, Order, DraftOrder, Exchange, Claim, Return, Webhook, Outbox, Staff, API Key, and Store DTOs + `create*Schema`/`update*Schema` |
+
+## Usage
+
+```ts
+import { defineConfig, definePlugin, type PaymentProvider } from "@zay/types";
+
+export const myConfig = defineConfig({
+  providers: { payment: "manual" },
+  plugins: [],
+  modules: [],
+});
+
+export function myGatewayPlugin(provider: PaymentProvider) {
+  return definePlugin({
+    name: "@acme/payment-gateway",
+    version: "1.0.0",
+    setup(ctx) {
+      ctx.providers.register("payment", provider);
+    },
+  });
+}
+```
+
+## Integration
+
+- **Leaf Package** — `@zay/types` has zero `@zay/*` dependencies (`pnpm check:imports` enforces leaf purity).
+- **Re-exported by `@zay/module-sdk`** — Custom modules import contracts from `@zay/module-sdk` while infrastructure plugins import directly from `@zay/types`.
+
+## Stability
+
+**Public & Extension API (Stable)** — Follows SemVer across DTOs, provider contracts, and plugin/module manifests.
 
 ## Development
 
 ```bash
 pnpm --filter @zay/types build
 pnpm --filter @zay/types typecheck
+pnpm --filter @zay/types test
 ```

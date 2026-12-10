@@ -1,13 +1,13 @@
 ---
-title: Official Plugins
-description: "Understand how ZayCore structures official ZayPlugin infrastructure extensions—including provider registration, Hono routes, event subscribers, cron jobs, and topological boot ordering—and when developers should use @zay/module-sdk and ZayModule instead for business domains."
+title: Build a Plugin
+description: "Author infrastructure provider adapters and runtime extensions with definePlugin from @zay/types, including provider registration, runtime adapter hooks, plugin dependencies, Admin extension discovery, secrets handling, and teardown error recovery."
 ---
 
-<Callout type="info" title="Building a business feature (Restaurant, Booking, Loyalty, Subscription)?">
-  Use `@zay/module-sdk` and `zay module create` to build a [Custom Module](/docs/guides/custom-modules) instead. `ZayPlugin` is ZayCore's infrastructure integration contract.
+<Callout type="info" title="Building a business feature (Restaurant, Booking, Loyalty, Reviews)?">
+  Use `@zay/module-sdk` and `zay module create` to build a [Custom Module](/docs/custom-modules) instead. `ZayPlugin` is strictly for infrastructure and third-party provider integrations.
 </Callout>
 
-Build `@acme/order-sms` to send an SMS on `order.placed` and show status in Admin—with zero edits to core.
+This walkthrough uses a hypothetical `@acme/order-sms` notification plugin to show how a `ZayPlugin` registers an SMS `NotificationProvider`, subscribes to `order.placed`, and surfaces an Admin widget—with zero edits to core.
 
 ## Plugin Layout
 
@@ -123,3 +123,10 @@ plugins: [
 </Step>
 
 </Steps>
+
+## Lifecycle, Discovery & Error Handling
+
+- **Configuration & Secrets** — Validate required `options` (such as `apiKey`) at factory startup before registering providers; read secrets from `process.env` in `zay.config.ts` and never forward secrets into `ctx.registerPublicConfig()`.
+- **Plugin Dependencies** — Declare `dependencies` and `optionalDependencies` on `definePlugin(...)` so `PluginLoader` resolves peer plugins in topological order and validates SemVer constraints.
+- **Admin Extension Discovery** — Exporting `"./admin"` in `package.json` allows `@zay/admin` to discover widgets, routes, and navigation entries at build time and guard them with `requiredPermission`.
+- **Teardown & Rollback** — Implement `async teardown()` to close SDK sockets or flush buffers on `kernel.shutdown()`. If `setup(ctx)` throws, `PluginLoader` rolls back partially registered providers, listeners, and cron jobs.

@@ -1,11 +1,20 @@
 ---
 title: Project Structure
-description: "Navigate the ZayJS pnpm workspace directory layout across the four deployable applications under apps/, eleven foundation, database, kernel, UI, and SDK packages under packages/, official infrastructure plugins under plugins/, and strict acyclic dependency rules."
+description: "Compare the standalone project layout scaffolded by zay new against the full ZayJS contributor monorepo across apps/, packages/, plugins/, and src/modules/, and understand which directories developers own versus framework-managed core packages."
 ---
 
-ZayJS is organized as a **pnpm workspace** monorepo so core commerce logic, persistence, UI components, SDKs, plugins, and applications remain cleanly decoupled.
+ZayJS uses a **pnpm workspace** (or npm workspace when initialized with `zay new --pm npm`) so core commerce logic, persistence, UI primitives, SDKs, plugins, and apps stay decoupled.
 
-## Workspace Layout
+## Standalone Store vs. Framework Monorepo
+
+| Aspect | Standalone Project (`zay new my-store`) | Framework Monorepo (`git clone zayjs`) |
+|---|---|---|
+| **Purpose** | Build and deploy a merchant store | Develop and test ZayJS packages itself |
+| **Developer-Owned Files** | `src/modules/*`, `zay.config.ts`, `.env`, `zay.project.json` | Everything across `packages/*`, `plugins/*`, `apps/*` |
+| **Excluded Folders** | `apps/docs`, `packages/create-module`, `packages/create-plugin` stripped | Full 16-package workspace present |
+| **Where Extensions Live** | Private modules in `src/modules/<slug>` or npm packages in `modules/` | Core domains in `packages/core/src/modules/*` |
+
+## Monorepo Layout
 
 <Files>
   <Folder name="zayjs-framework" defaultOpen>
@@ -44,7 +53,7 @@ ZayJS is organized as a **pnpm workspace** monorepo so core commerce logic, pers
 | `apps/server` | `@zay/server` | Hono HTTP API runtime and static `/uploads` serving |
 | `apps/admin` | `@zay/admin` | Vite + React 19 merchant operations console |
 | `apps/storefront` | `@zay/storefront` | Next.js 15 customer storefront |
-| `apps/docs` | `@zay/docs` | Fumadocs developer documentation site |
+| `apps/docs` | `@zay/docs` | Fumadocs developer documentation site *(monorepo only)* |
 | `packages/config` | `@zay/config` | Environment loading, ports, CORS, and origin helpers |
 | `packages/utils` | `@zay/utils` | Currency, handle, order, locale, error, and SemVer helpers |
 | `packages/types` | `@zay/types` | DTOs, provider contracts, plugin & module types |
@@ -54,15 +63,15 @@ ZayJS is organized as a **pnpm workspace** monorepo so core commerce logic, pers
 | `packages/js-sdk` | `@zay/js-sdk` | Typed HTTP client for web, mobile, and server |
 | `packages/admin-sdk` | `@zay/admin-sdk` | Admin widget/route extension & RBAC helpers |
 | `packages/ui` | `@zay/ui` | Base UI + Tailwind v4 component system (`ZayUI`) |
-| `packages/create-module` | `create-zay-module` | Custom business module scaffolding CLI |
-| `packages/create-plugin` | `create-zay-plugin` | Infrastructure plugin scaffolding CLI |
+| `packages/create-module` | `create-zay-module` | Custom business module scaffolding CLI *(monorepo only)* |
+| `packages/create-plugin` | `create-zay-plugin` | Infrastructure plugin scaffolding CLI *(monorepo only)* |
 | `plugins/queue-bullmq` | `@zay/queue-bullmq` | Redis + BullMQ horizontal scale plugin |
 
 ## Dependency Direction
 
 - **Foundation Contracts** — `@zay/types`, `@zay/config`, and `@zay/utils` sit at the base layer with zero framework coupling so server, browser, and mobile code share identical types and helpers.
 - **Persistence & Kernel** — `@zay/db` owns Drizzle schemas, migrations, and repositories, while `@zay/core` implements domain services, Saga workflows, Better Auth, RBAC, and Hono routers.
-- **Plugins & Custom Modules** — Official infrastructure plugins (`ZayPlugin`) depend only on `@zay/types`, and custom business modules (`ZayModule`) use `@zay/module-sdk` rather than internal `@zay/core` or `@zay/db` internals.
+- **Plugins & Custom Modules** — Official infrastructure plugins (`ZayPlugin`) depend on `@zay/types`, `@zay/module-sdk`, and `@zay/admin-sdk`, and custom business modules (`ZayModule`) use `@zay/module-sdk` rather than `@zay/core/internal` or `@zay/db/internal`.
 - **Applications** — `@zay/admin` and `@zay/storefront` communicate with `@zay/server` strictly through `@zay/js-sdk` and render shared interface primitives from `@zay/ui`.
 
 ## Related Documentation
@@ -70,5 +79,6 @@ ZayJS is organized as a **pnpm workspace** monorepo so core commerce logic, pers
 - [Applications](/docs/applications)
 - [Packages](/docs/packages)
 - [Plugins](/docs/plugins)
+- [Custom Modules](/docs/custom-modules)
 - [Architecture Overview](/docs/concepts/architecture)
 - [ZayJS CLI](/docs/reference/cli)

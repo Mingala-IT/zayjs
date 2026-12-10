@@ -1,0 +1,113 @@
+---
+title: Custom Modules Overview
+description: "Build private project-specific or public reusable custom business modules (such as Restaurant, Booking, Loyalty, or Reviews) using @zay/module-sdk, zay module create, and defineModule without modifying ZayJS core packages or apps."
+---
+
+**Custom Modules** (`ZayModule`) are the primary extension mechanism in ZayJS for building business features—without modifying `@zay/core`, `@zay/db`, `@zay/admin`, or `@zay/storefront`.
+
+## Extension Ownership
+
+- **Core (`@zay/core`)** — Fundamental commerce domains (`products`, `orders`, `carts`, `inventory`, `customers`) maintained by **ZayCore**.
+- **Official Plugins (`ZayPlugin`)** — Infrastructure integrations such as `@zay/queue-bullmq` and storage, payment, or notification adapters.
+- **Custom Modules (`ZayModule`)** — Domain-specific business features (`Loyalty`, `Restaurant`, `Booking`, `Subscriptions`, `Reviews`) built by **ZayJS developers** using `@zay/module-sdk`.
+
+Private project modules (`distribution: "private"`) and shareable npm modules (`distribution: "public"`) use the **exact same runtime contract** (`defineModule`).
+
+## 1. Scaffold a Module
+
+Use the [ZayJS CLI](/docs/reference/cli) or standalone `create-zay-module`:
+
+<Tabs items={["ZayJS CLI", "create-zay-module"]}>
+  <Tab value="ZayJS CLI">
+    ```bash
+    # Private module in ./src/modules/loyalty (auto-registered in zay.config.ts)
+    zay module create loyalty --private
+
+    # Public shareable module in ./modules/loyalty
+    zay module create @acme/zay-module-loyalty --public
+
+    # Validate manifest, contract, and SDK boundaries
+    zay module validate
+    ```
+  </Tab>
+  <Tab value="create-zay-module">
+    ```bash
+    npx create-zay-module loyalty ./src/modules/loyalty --private
+    npx create-zay-module @acme/zay-module-loyalty --public
+    ```
+  </Tab>
+</Tabs>
+
+## 2. Define Manifest & Register in `zay.config.ts`
+
+```ts
+import { z } from "zod";
+import { defineModule } from "@zay/module-sdk";
+
+const configSchema = z.object({
+  pointsPerUnit: z.number().int().positive().default(10),
+});
+
+export default defineModule({
+  manifest: {
+    name: "loyalty",
+    version: "0.1.0",
+    distribution: "private",
+    compatibility: { core: ">=0.1.0 <1.0.0", sdk: "^0.1.0" },
+    tablePrefix: "mod_loyalty_",
+    capabilities: ["loyalty-points"],
+  },
+  configSchema,
+  register(ctx) {
+    // Wire database tables, services, routes, events, and Admin extensions
+  },
+});
+```
+
+Enable the module in `zay.config.ts`:
+
+```ts
+import { defineConfig } from "@zay/types";
+
+export default defineConfig({
+  modules: [
+    {
+      resolve: "./src/modules/loyalty",
+      options: { pointsPerUnit: 10 },
+    },
+  ],
+});
+```
+
+## Module Lifecycle
+
+1. **Discover & Validate** — Imports the module, validates `manifest` with `moduleManifestSchema`, and parses `options` against `configSchema`.
+2. **Compatibility & Dependencies** — Checks `compatibility.core` and `compatibility.sdk` SemVer ranges, detects cycles, and sorts topologically by `dependencies` and `optionalDependencies`.
+3. **Database & Migrations** — Enforces `mod_<slug>_*` table ownership and builds an auditable `ModuleMigrationPlan` (`autoRunAtStartup: false`).
+4. **Register Capabilities** — Mounts `/store/*` and `/admin/*` routers, registers RBAC permissions/roles, links, events, cron jobs, services, and Admin UI metadata.
+5. **Runtime Hooks** — Runs `onStart(ctx)` after boot, `onHealthCheck(ctx)` during readiness checks, and `onShutdown(ctx)` in reverse load order.
+
+## Next Steps
+
+<Cards>
+  <Card
+    title="Database & Migrations"
+    description="Define mod_<slug>_* Drizzle tables, run scoped transactions, write SQL migrations, and link to core entities."
+    href="/docs/custom-modules/database"
+  />
+  <Card
+    title="Services & Events"
+    description="Register domain services in ctx.services, subscribe to commerce events, and schedule cron jobs."
+    href="/docs/custom-modules/services"
+  />
+  <Card
+    title="API Routes"
+    description="Mount /store/* and /admin/* Hono sub-routers using standardized respond.* HTTP envelopes."
+    href="/docs/custom-modules/api"
+  />
+  <Card
+    title="Admin UI & Permissions"
+    description="Declare RBAC permissions and ship Admin routes, navigation links, and slot widgets via @zay/admin-sdk."
+    href="/docs/custom-modules/admin-ui"
+  />
+</Cards>

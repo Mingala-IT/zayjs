@@ -3,43 +3,60 @@ title: "@zay/core"
 description: "Explore the core headless commerce engine (@zay/core), including ServiceContainer kernel bootstrapping via createZayKernel, domain services, Saga WorkflowEngine, Hono HTTP routers, isolated Better Auth, RBAC permissions, single-node queue defaults, and plugin or module loaders."
 ---
 
-`@zay/core` (`packages/core`) coordinates ZayJS domain services, multi-step Saga workflows, HTTP routing, authentication, RBAC, durable event outbox, and plugin loading.
+`@zay/core` (`packages/core`) is the headless commerce runtime coordinating domain services, multi-step Saga workflows, Hono HTTP routing, Better Auth, RBAC, durable event outbox, and plugin/module loaders.
 
-## Responsibilities
+## Overview
 
 - **Kernel Boot & Dependency Injection** — Boots `createZayKernel(config, options)` using `@zay/core`'s `ServiceContainer` to wire repositories, domain services, providers, plugins, and custom business modules.
 - **Saga Workflow Engine** — Executes multi-step commerce mutations (`completeCart`, `createProducts`, `createFulfillment`, `shipFulfillment`, `refundPayment`, `createOrderExchange`, `createOrderClaim`) with durable checkpoints and reverse-order compensation.
 - **Isolated Auth & RBAC** — Separates `/auth/admin/*` and `/auth/store/*` Better Auth instances and protects every Admin endpoint with `requirePermission(...)` role-based scope checks.
 - **Single-Node Defaults** — Provides zero-Redis implementations (`LocalOutboxQueue`, `LocalCronAdapter`, `InMemoryRateLimitStore`, `InMemoryCacheStore`) backed by PostgreSQL or memory so local and small deployments run without Redis.
 
-## Public vs. Internal Entry Points
+## Installation
 
-- **`@zay/core` (Public API)**: Exports `createZayKernel`, `ZayKernel`, `ZayKernelOptions`, `KernelState`, `KernelLifecycleError`, built-in default providers (`ManualPaymentProvider`, `FlatRateFulfillmentProvider`, `FlatRateTaxProvider`, `LocalDiskStorageProvider`, `ConsoleNotificationProvider`), `respond`, `requirePermission`, `verifyWebhookSignature`, `createStep`, `createWorkflow`, and `stepResponse`.
-- **`@zay/core/internal` (Internal API)**: Contains framework internals (`createKernelContainer`, `getKernelInternals`, `ModuleLoader`, `PluginLoader`, `ExtensionLifecycleTracker`, `ModuleDbGuard`, `RbacService`, Better Auth factories, core route factories, and raw domain services). External applications, plugins, and custom modules must never import `@zay/core/internal`.
+```bash
+pnpm add @zay/core @zay/db @zay/types
+```
+
+## Exports
+
+| Entry Point | Exports |
+|---|---|
+| `@zay/core` *(Public API)* | `createZayKernel`, `ZayKernel`, `ZayKernelOptions`, `KernelState`, `ZayCoreWorkflows`, `KernelLifecycleError`, `LoadedPluginSummary`, `ModuleDatabaseIsolationError`, `DuplicateProviderRegistrationError`, `ManualPaymentProvider`, `FlatRateFulfillmentProvider`, `FlatRateTaxProvider`, `LocalDiskStorageProvider`, `ConsoleNotificationProvider`, `respond`, `requirePermission`, `ZayHonoEnv`, `verifyWebhookSignature`, `createStep`, `createWorkflow`, `stepResponse` |
+| `@zay/core/internal` *(Internal API)* | `createKernelContainer`, `getKernelInternals`, `ModuleLoader`, `ModuleRegistry`, `PluginLoader`, `ExtensionLifecycleTracker`, `ModuleDbGuard`, `RbacService`, Better Auth factories, route factories, and raw domain services (reserved for `@zay/core` tests only) |
+
+## API Reference
+
+| Symbol | Purpose |
+|---|---|
+| `createZayKernel(config, options)` | Boots the kernel (`dbClient`, plugins, modules, routes, workflows) and returns `ZayKernel` (`app`, `shutdown()`, `healthCheck()`, `workflows`, `remoteQuery`). |
+| `createStep(name, run, compensate?)` / `createWorkflow(...)` | Defines Saga steps with `stepResponse(output, compensateInput)` and LIFO compensation rollbacks. |
+| `requirePermission(rbac, permission)` | Hono middleware enforcing authenticated `principal` (`401`) and RBAC scope (`403`) on Admin routes. |
+| `respond` | Re-exported `@zay/module-sdk` response helpers (`ok`, `created`, `accepted`, `noContent`, `list`, `error`). |
+| `verifyWebhookSignature(payload, sig, secret)` | Verifies HMAC-SHA256 webhook signatures with timing-safe comparison. |
 
 ## Usage
 
 ```ts
-import { createZayKernel } from "@zay/core";
+import { createZayKernel, respond } from "@zay/core";
 import { createDbClient } from "@zay/db";
 
 const dbClient = createDbClient(process.env.DATABASE_URL!);
 const kernel = await createZayKernel({}, { dbClient });
+
+kernel.app.get("/custom-ping", (c) => respond.ok(c, { status: "ok" }));
 ```
 
-## Standardized HTTP Responses
+## Integration
 
-Use `respond` (exported from both `@zay/core` and `@zay/module-sdk`) to return consistent envelopes across routes, plugins, and custom modules:
+- **Thin HTTP Runtime (`@zay/server`)** — `@zay/server` mounts `kernel.app` into a Node HTTP server with `@zay/config` CORS and static `/uploads/*` serving.
+- **Database Persistence (`@zay/db`)** — `@zay/core` is the sole package permitted to import `@zay/db/internal` repositories and Drizzle schemas (`pnpm check:imports`).
+- **Plugins & Custom Modules** — External plugins and modules never import `@zay/core`; they receive scoped contexts (`ZayPluginContext` / `ModuleContext`) at boot time.
 
-```ts
-import { respond } from "@zay/core";
+## Stability
 
-router.get("/", async (c) => respond.list(c, items, { count, limit, offset }));
-router.post("/", async (c) => respond.created(c, created));
-router.delete("/:id", async (c) => respond.noContent(c));
-```
-
-`respond.error(c, err)` maps `ZodError`, `ZayHttpError`, and unknown exceptions to `{ error: { code, message, details, request_id } }` while redacting SQL errors, stack traces, and internal paths.
+- **`@zay/core`**: **Public API (Stable)** — Follows SemVer.
+- **`@zay/core/internal`**: **Internal API** — May change in any minor or patch release; blocked in `apps/*` and `plugins/*`.
 
 ## Development
 

@@ -1,23 +1,23 @@
 ---
 title: Packages Overview
-description: "Reference all eleven modular TypeScript packages under packages/ powering the ZayJS ecosystem, covering @zay/core, @zay/db, @zay/ui, @zay/js-sdk, @zay/admin-sdk, @zay/module-sdk, @zay/types, @zay/config, @zay/utils, and the create-zay-module and create-zay-plugin CLI scaffolders."
+description: "Reference all eleven modular TypeScript packages under packages/ powering the ZayJS ecosystem, covering @zay/core, @zay/db, @zay/types, @zay/module-sdk, @zay/admin-sdk, @zay/js-sdk, @zay/ui, @zay/config, @zay/utils, create-zay-module, and create-zay-plugin."
 ---
 
-All eleven packages under `packages/` have focused responsibilities and strict dependency boundaries:
+All eleven packages under `packages/` have focused responsibilities, strict dependency boundaries enforced by `pnpm check:imports`, and dedicated package reference pages:
 
-| Package | Responsibility |
-|---|---|
-| [`@zay/core`](/docs/packages/core) | Commerce kernel, domain services, Saga workflows, Hono routers, Better Auth, RBAC |
-| [`@zay/db`](/docs/packages/db) | Drizzle schemas, migrations, PostgreSQL repositories, `defineLink`, `RemoteQueryEngine` |
-| [`@zay/ui`](/docs/packages/ui) | Base UI + Tailwind CSS v4 React 19 component library (ZayUI) |
-| [`@zay/js-sdk`](/docs/packages/js-sdk) | Typed HTTP client for Storefront, Admin, React Native, and server scripts |
-| [`@zay/admin-sdk`](/docs/packages/admin-sdk) | Admin extension registration and RBAC permission helpers |
-| [`@zay/module-sdk`](/docs/guides/custom-modules) | Official SDK (`defineModule`, `ModuleContext`, `respond`) for custom business modules |
-| [`@zay/types`](/docs/packages/types) | Shared DTOs, provider interfaces, plugin contracts, and workflow types |
-| [`@zay/config`](/docs/packages/config) | Centralized env parsing, default ports, CORS, and origin resolution |
-| [`@zay/utils`](/docs/packages/utils) | Currency math, handle slugification, order formatting, and SemVer helpers |
-| [`create-zay-module`](/docs/guides/custom-modules) | CLI scaffolder for private local and public npm business modules |
-| [`create-zay-plugin`](/docs/packages/create-plugin) | CLI scaffolder for standalone ZayJS infrastructure plugins |
+| Package | Responsibility | Stability Tier |
+|---|---|---|
+| [`@zay/core`](/docs/packages/core) | Commerce kernel, domain services, Saga workflows, Hono routers, Better Auth, RBAC | Public / Internal (`./internal`) |
+| [`@zay/db`](/docs/packages/db) | Drizzle schemas, migrations, PostgreSQL repositories, `defineLink`, `RemoteQueryEngine` | Public / Developer / Internal |
+| [`@zay/types`](/docs/packages/types) | Shared DTOs, provider interfaces, plugin/module contracts, Zod schemas | Public / Developer / Extension |
+| [`@zay/module-sdk`](/docs/packages/module-sdk) | Official SDK (`defineModule`, `ModuleContext`, `respond`) for custom business modules | Developer API |
+| [`@zay/admin-sdk`](/docs/packages/admin-sdk) | Admin extension registration (`defineModuleAdminExtension`, `<PluginSlot />`) and RBAC gates | Developer API |
+| [`@zay/js-sdk`](/docs/packages/js-sdk) | Typed HTTP client for Storefront, Admin, React Native, and server scripts | Public API |
+| [`@zay/ui`](/docs/packages/ui) | Base UI + Tailwind CSS v4 React 19 component library (ZayUI) | Public API |
+| [`@zay/config`](/docs/packages/config) | Centralized env parsing, default ports, CORS, and origin resolution | Public API |
+| [`@zay/utils`](/docs/packages/utils) | Currency math, handle slugification, order formatting, and SemVer helpers | Public API |
+| [`create-zay-module`](/docs/packages/create-module) | CLI scaffolder for private local and public npm business modules | Developer Tooling |
+| [`create-zay-plugin`](/docs/packages/create-plugin) | CLI scaffolder for standalone ZayJS infrastructure plugins | Extension Tooling |
 
 <Cards>
   <Card
@@ -31,14 +31,14 @@ All eleven packages under `packages/` have focused responsibilities and strict d
     href="/docs/packages/db"
   />
   <Card
-    title="@zay/ui"
-    description="Build accessible React 19 storefront and admin interfaces with Base UI primitives, Tailwind CSS v4 tokens, overlays, and commerce badges."
-    href="/docs/packages/ui"
+    title="@zay/types"
+    description="Share Zod-compatible DTOs, provider interfaces, Saga workflow contracts, ZayPlugin definitions, and ZayModule contracts across packages."
+    href="/docs/packages/types"
   />
   <Card
-    title="@zay/js-sdk"
-    description="Call Storefront and Admin endpoints with full TypeScript inference across browser cookies, mobile Bearer tokens, and server API keys."
-    href="/docs/packages/js-sdk"
+    title="@zay/module-sdk"
+    description="Build private or public custom business modules with defineModule, scoped ctx.db transactions, RBAC helpers, and respond envelopes."
+    href="/docs/packages/module-sdk"
   />
   <Card
     title="@zay/admin-sdk"
@@ -46,9 +46,14 @@ All eleven packages under `packages/` have focused responsibilities and strict d
     href="/docs/packages/admin-sdk"
   />
   <Card
-    title="@zay/types"
-    description="Share Zod-compatible DTOs, provider interfaces, Saga workflow contracts, ZayPlugin definitions, and ZayModule contracts across packages."
-    href="/docs/packages/types"
+    title="@zay/js-sdk"
+    description="Call Storefront and Admin endpoints with full TypeScript inference across browser cookies, mobile Bearer tokens, and server API keys."
+    href="/docs/packages/js-sdk"
+  />
+  <Card
+    title="@zay/ui"
+    description="Build accessible React 19 storefront and admin interfaces with Base UI primitives, Tailwind CSS v4 tokens, overlays, and commerce badges."
+    href="/docs/packages/ui"
   />
   <Card
     title="@zay/config"
@@ -61,18 +66,13 @@ All eleven packages under `packages/` have focused responsibilities and strict d
     href="/docs/packages/utils"
   />
   <Card
-    title="@zay/module-sdk"
-    description="Build private or public custom business modules with defineModule, scoped ctx.db transactions, RBAC helpers, and respond envelopes."
-    href="/docs/guides/custom-modules"
-  />
-  <Card
     title="create-zay-module"
-    description="Scaffold private or public custom business modules with TypeScript build config, tests, migrations, and module manifests."
-    href="/docs/guides/custom-modules"
+    description="Scaffold private or public custom business modules with TypeScript build config, Vitest suites, migrations, and module manifests."
+    href="/docs/packages/create-module"
   />
   <Card
     title="create-zay-plugin"
-    description="Scaffold standalone, publishable ZayPlugin infrastructure packages with TypeScript build config, tests, and plugin manifests."
+    description="Scaffold standalone, publishable ZayPlugin infrastructure packages with TypeScript build config, Hono stubs, and plugin manifests."
     href="/docs/packages/create-plugin"
   />
 </Cards>

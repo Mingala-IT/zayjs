@@ -1,9 +1,36 @@
 ---
 title: "create-zay-plugin"
-description: "Scaffold standalone, publishable ZayPlugin infrastructure packages using the create-zay-plugin CLI generator, complete with preconfigured tsup TypeScript bundling, Vitest test suites, peer dependency setup on @zay/types, and SemVer compatibility manifest boilerplate."
+description: "Scaffold standalone, publishable ZayPlugin infrastructure packages using the create-zay-plugin CLI generator, producing ESM tsup build configs, TypeScript definitions, Hono backend setup stubs, Admin extensions, and AGENTS.md rules."
 ---
 
-`create-zay-plugin` (`packages/create-plugin`) scaffolds a TypeScript plugin package pre-configured with a Hono backend entrypoint (`src/index.ts`), an Admin UI extension (`src/admin.tsx`), `tsup` build config, and `AGENTS.md` guidelines.
+`create-zay-plugin` (`packages/create-plugin`) scaffolds standalone **Infrastructure Plugin** packages (`ZayPlugin`) targeting `@zay/types`, `@zay/module-sdk`, and `@zay/admin-sdk`.
+
+## Overview
+
+- **Infrastructure Plugin Boilerplate** — Generates a publishable package layout for payment gateways, storage adapters, search engines, or notification channels without coupling to `@zay/core` or `@zay/db/internal`.
+- **Dual Entry Points** — Pre-configures `"."` (`src/index.ts`) for server runtime `setup(ctx)` and `"./admin"` (`src/admin.tsx`) for Admin Console slot discovery.
+
+## Installation
+
+```bash
+npx create-zay-plugin <plugin-name> [target-directory]
+```
+
+## Exports
+
+| Binary / Entry | Purpose |
+|---|---|
+| `create-zay-plugin` (`./dist/cli.js`) | Executable scaffolder CLI accepting `<plugin-name>` and optional `[target-directory]` |
+
+## API Reference
+
+| Argument / Flag | Default | Purpose |
+|---|---|---|
+| `<plugin-name>` | Required | Package name (e.g. `zay-plugin-s3` or `@acme/zay-plugin-stripe`) |
+| `[target-directory]` | `./<slug>` | Output folder path |
+| `-h`, `--help` | Off | Prints usage help and exits |
+
+Generated files include `package.json`, `tsconfig.json`, `tsup.config.ts`, `AGENTS.md`, `src/index.ts`, and `src/admin.tsx`.
 
 ## Usage
 
@@ -12,6 +39,22 @@ npx create-zay-plugin zay-plugin-s3
 cd zay-plugin-s3
 pnpm install && pnpm build
 ```
+
+## Integration
+
+Reference the built package in `zay.config.ts` under `plugins`:
+
+```ts
+import { defineConfig } from "@zay/types";
+
+export default defineConfig({
+  plugins: [{ resolve: "zay-plugin-s3", options: { bucket: process.env.S3_BUCKET } }],
+});
+```
+
+## Stability
+
+**Extension Tooling** — Generated templates target `@zay/types`, `@zay/module-sdk`, and `@zay/admin-sdk` peer dependencies (`^0.1.0`) and compile to ESM via `tsup`.
 
 ## Development
 

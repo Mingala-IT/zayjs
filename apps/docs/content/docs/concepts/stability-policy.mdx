@@ -1,20 +1,71 @@
 ---
 title: Stability Policy
-description: "Review SemVer compatibility guarantees, public versus internal API surfaces across @zay/module-sdk, @zay/types, @zay/admin-sdk, and @zay/core, deprecation warning windows, and supported Node.js >=22 and PostgreSQL >=15 runtime requirements for custom modules."
+description: "Review SemVer compatibility guarantees, authoritative public, developer, extension, and internal API export inventories across @zay/core, @zay/db, @zay/module-sdk, @zay/admin-sdk, @zay/js-sdk, and @zay/types, plus Node.js >=22 and PostgreSQL >=15 runtime requirements."
 ---
 
-This policy defines compatibility guarantees for ZayJS framework packages and custom business modules.
+This policy defines SemVer compatibility guarantees and the authoritative export inventory across all ZayJS framework packages and extension contracts.
 
-## API Classification & Stability Tiers
+## API Classification Overview
 
-ZayJS separates all package exports into four intentional tiers, enforced automatically across `packages/`, `plugins/`, and `apps/` by `pnpm check:imports`:
+ZayJS separates all package exports into four intentional tiers, enforced across `packages/`, `plugins/`, and `apps/` by `pnpm check:imports` and verified against package entry points by `pnpm --filter @zay/docs verify`:
 
-| Tier | Target Audience | Entry Points | Stability Guarantee |
+| Tier | Target Audience | Packages & Entry Points | Stability Guarantee |
 |---|---|---|---|
-| **Public API** | Application developers | `@zay/core` (`createZayKernel`, `ZayKernel`, `KernelLifecycleError`, default providers, `respond`), `@zay/db` (`createDbClient`, `ZayDbClient`, `generateEntityId`), `@zay/js-sdk`, `@zay/config` (`./client`), `@zay/utils`, `@zay/ui`, `@zay/types` | **Stable** — Follows SemVer; breaking changes only on major versions |
-| **Developer API** | Custom business module & plugin authors | `@zay/module-sdk` (`defineModule`, `ModuleContext`, `ModuleManifest`, `requireModulePermission`, `respond`), `@zay/admin-sdk` (`defineModuleAdminExtension`, `defineAdminExtension`, `PluginSlot`, `PermissionGate`), `@zay/db` (`defineLink`) | **Stable** — Follows SemVer; additive changes on minor versions |
-| **Extension API** | Infrastructure & provider adapters | `@zay/types` (`ZayPlugin`, `ZayPluginContext`, `definePlugin`, `PaymentProvider`, `FulfillmentProvider`, `TaxProvider`, `StorageProvider`, `NotificationProvider`, `OutboxQueueAdapter`, `CronQueueAdapter`, `CacheStore`, `RateLimitStore`) | **Stable** — Follows SemVer |
-| **Internal API** | ZayJS framework internals & core tests only | `@zay/core/internal` (`createKernelContainer`, `getKernelInternals`, `ModuleLoader`, `ModuleRegistry`, `PluginLoader`, `ExtensionLifecycleTracker`, raw domain services & route factories), `@zay/db/internal` (Drizzle `pgTable` schemas, `Postgres*Repository` classes, `PostgresLinkStore`, `DrizzleRemoteQueryAdapter`) | **Internal** — May change in any minor/patch release; forbidden in `apps/*` and `plugins/*` |
+| **Public API** | Application developers | `@zay/core`, `@zay/db`, `@zay/js-sdk`, `@zay/config` (`./client`), `@zay/utils`, `@zay/ui`, `@zay/types` | **Stable** — Follows SemVer; breaking changes only on major versions |
+| **Developer API** | Custom business module authors | `@zay/module-sdk`, `@zay/admin-sdk`, `@zay/db` (`defineLink`) | **Stable** — Follows SemVer; additive changes on minor versions |
+| **Extension API** | Infrastructure & provider plugins | `@zay/types` (`ZayPlugin`, `definePlugin`, all 6 provider contracts, runtime adapters), `@zay/queue-bullmq` | **Stable** — Follows SemVer |
+| **Internal API** | Framework internals & core tests only | `@zay/core/internal`, `@zay/db/internal` | **Internal** — May change in any minor/patch release; forbidden in `apps/*` and `plugins/*` |
+
+---
+
+## Tier Inventories
+
+### Public API
+
+Application-facing entry points intended for `@zay/server`, `@zay/admin`, `@zay/storefront`, React Native apps, and custom backend hosts:
+
+| Package | Public Exports |
+|---|---|
+| **`@zay/core`** | `createZayKernel`, `ZayKernel`, `ZayKernelOptions`, `KernelState`, `ZayCoreWorkflows`, `KernelLifecycleError`, `LoadedPluginSummary`, `ModuleDatabaseIsolationError`, `DuplicateProviderRegistrationError`, `ManualPaymentProvider`, `FlatRateFulfillmentProvider`, `FlatRateTaxProvider`, `LocalDiskStorageProvider`, `ConsoleNotificationProvider`, `respond`, `requirePermission`, `ZayHonoEnv`, `verifyWebhookSignature`, `createStep`, `createWorkflow`, `stepResponse` |
+| **`@zay/db`** | `createDbClient`, `ZayDbClient`, `ZayDbPoolOptions`, `ZayQueryClient`, `ZayQueryExecutor`, `generateEntityId`, `defineLink`, `getLinkTableName`, `AmbiguousLinkError`, `DuplicateLinkRegistrationError`, `LinkStore`, `RemoteQueryLimitError`, `InsufficientInventoryError` |
+| **`@zay/js-sdk`** | `createZaySDK`, `ZaySDK`, `ZayHttpClient`, `ZaySDKConfig`, `ZayRequestOptions`, `ZayResponseMeta`, `ZayApiError`, `ZayIdempotencyConfig`, `createMemoryTokenStorage`, `resolveAuthRuntime`, `applyAuthToRequest`, `captureAuthTokenFromResponse`, `buildQueryString`, `createIdempotencyKey`, `withIdempotency`, `createAuthNamespace`, `createStoreNamespace`, `createAdminNamespace`, `PUBLISHABLE_KEY_HEADER`, `SET_AUTH_TOKEN_HEADER`, `IDEMPOTENCY_HEADER`, `IDEMPOTENCY_REPLAYED_HEADER`, `MAX_IDEMPOTENCY_KEY_LENGTH`, plus auth/store/admin DTO types |
+| **`@zay/config`** | `loadEnv`, `ConfigValidationError`, `NodeEnv`, `WorkerMode`, `EnvConfig`, `PORTS`, `DEFAULTS`, `ADMIN_DEFAULTS`, `STOREFRONT_DEFAULTS`, `buildOriginUrl`, `getDefaultCorsOrigins`, `getDefaultTrustedOrigins`, `normalizeOrigin`, `parseOriginList`, `isPrivateLanHostname`, `isPrivateLanOrigin`, `resolveCorsOrigin`, `createTrustedOriginsResolver`, `resolveClientApiUrl` (`./client` exposes `resolveClientApiUrl`, `PORTS`, `STOREFRONT_DEFAULTS`, `ADMIN_DEFAULTS`) |
+| **`@zay/utils`** | `ZERO_DECIMAL_CURRENCIES`, `THREE_DECIMAL_CURRENCIES`, `getCurrencyDecimals`, `toMajorAmount`, `toMinorAmount`, `formatCurrencyAmount`, `FormatCurrencyOptions`, `formatOrderNumber`, `formatDateTime`, `getErrorMessage`, `getUserErrorMessage`, `formatActionError`, `isTechnicalErrorMessage`, `StructuredErrorLike`, `HANDLE_PATTERN`, `isValidHandle`, `slugifyHandle`, `parseSemver`, `compareSemver`, `satisfiesSemverRange`, `ParsedSemver`, `matchPermission`, `hasPermissionMatch`, `COUNTRY_PRESETS`, `COUNTRY_OPTIONS`, `CURRENCY_OPTIONS`, `DEFAULT_COUNTRY_CODE`, `DEFAULT_CURRENCY_CODE`, `DEFAULT_SUPPORTED_CURRENCY_CODES`, `getCountryPreset`, `getSuggestedCurrencyForCountry`, `toRegionCountryInput`, `CountryPreset`, `CountryPresetCode`, `CountryOption`, `CurrencyOption`, `RegionCountryInput` |
+| **`@zay/ui`** | Base UI + Tailwind v4 components exported via root and subpaths (`./primitives`, `./overlays`, `./forms`, `./data-display`, `./layout`, `./feedback`, `./commerce`, `./tokens.css`): `Button`, `IconButton`, `Input`, `Textarea`, `Checkbox`, `RadioGroup`, `Select`, `Switch`, `Label`, `Separator`, `Dialog`, `DialogModal`, `AlertDialog`, `Drawer`, `DropdownMenu`, `ContextMenu`, `Popover`, `Tooltip`, `Form`, `Field`, `Combobox`, `DatePicker`, `DateTimePicker`, `DateRangePicker`, `NumberInput`, `Table`, `DataTable`, `Pagination`, `Badge`, `Avatar`, `Progress`, `Skeleton`, `Card`, `PageHeader`, `Sidebar`, `Breadcrumb`, `Tabs`, `Accordion`, `Collapsible`, `StatCard`, `EmptyState`, `ScrollArea`, `Alert`, `Spinner`, `ToastProvider`, `useToast`, `StatusBadge`, `ZayLogo`, `cn` |
+| **`@zay/types`** | `ZAY_ERROR_CODES`, `ZayErrorCode`, `UNICODE_HANDLE_REGEX`, `defineConfig`, `ZayConfig`, `PaginationParams`, commerce DTO interfaces, and Zod input schemas (`createProductSchema`, `createCartSchema`, `createOrderFulfillmentSchema`, etc.) |
+
+### Developer API
+
+Contracts and helpers for building private and public **Custom Business Modules** (`ZayModule`) and Admin extensions:
+
+| Package | Developer Exports |
+|---|---|
+| **`@zay/module-sdk`** | `defineModule`, `validateModuleManifest`, `validateModuleConfig`, `deriveModuleTablePrefix`, `requireModulePermission`, `ModuleConfigValidationError`, `ModuleRouteContextLike`, `ZAY_MODULE_SDK_VERSION`, `respond`, `buildPaginationMetadata`, `extractRequestId`, `normalizeErrorResponse`, HTTP response types (`ApiSuccessResponse`, `ApiListResponse`, `ApiErrorResponse`, `ApiErrorBody`, `ApiPaginationMetadata`, `HttpErrorStatus`, `HttpSuccessStatus`, `ListMetadataInput`, `RespondErrorInput`, `ResponseContextLike`), plus all re-exported `@zay/types` contracts |
+| **`@zay/admin-sdk`** | `defineModuleAdminExtension`, `defineAdminExtension`, `ModuleRegistryProvider`, `PluginRegistryProvider`, `PluginRegistryContextValue`, `PluginRegistryProviderProps`, `ModuleSlot`, `PluginSlot`, `PluginSlotProps`, `PermissionGate`, `PermissionGateProps`, `RbacProvider`, `RbacProviderProps`, `RbacContextValue`, `useRbac`, `useCanPermission`, `useAdminRoutes`, `collectZoneWidgets`, `collectAdminRoutes`, `hasPermissionMatch`, and extension types (`ReactAdminWidget`, `ReactAdminRoute`, `ReactAdminExtension`, `ReactModuleAdminExtension`) |
+| **`@zay/types` (Modules)** | `ZayModule`, `AnyZayModule`, `ZayModuleEntry`, `ZayModuleDeclaration`, `ModuleManifest`, `moduleManifestSchema`, `ModuleContext`, `ModuleDatabaseDeclaration`, `ModuleDatabaseAccess`, `ModuleDatabaseTransaction`, `ModuleScopedTableAccess`, `ModuleMigrationEntry`, `ModuleMigrationPlan`, `ModuleServiceRegistryLike`, `ModuleAdminMetadata`, `ModuleAdminNavItem`, `LoadedModuleSummary`, `ModuleDistribution`, `ModuleTrustLevel`, `ModuleCompatibility`, `ModuleDependencies` |
+| **`@zay/db` (Links)** | `defineLink`, `getLinkTableName`, `AmbiguousLinkError`, `DuplicateLinkRegistrationError`, `RemoteQueryLimitError` |
+
+### Extension API
+
+Contracts for **Infrastructure Plugins** (`ZayPlugin`), provider adapters, and distributed runtime backends:
+
+| Package | Extension Exports |
+|---|---|
+| **`@zay/types` (Plugins)** | `definePlugin`, `ZayPlugin`, `ZayPluginContext`, `ZayPluginEntry`, `ZayPluginDeclaration`, `ZayPluginCompatibility`, `ZayPluginDependencies`, `zayPluginMetadataSchema`, `ZayProviderOptions`, `ProviderRegistryLike` |
+| **`@zay/types` (Providers)** | `ProviderKind`, `ProviderMap`, `ZayProviderBase`, `PaymentProvider` (`PaymentStatus`, `PaymentAuthorizeInput`, `PaymentOperationResult`, `PaymentSessionInput`, `PaymentSessionResult`, `PaymentWebhookEvent`, `PaymentWebhookResult`), `FulfillmentProvider` (`FulfillmentRateInput`, `FulfillmentRateResult`, `CreateShipmentInput`, `ShipmentResult`), `TaxProvider` (`TaxLineItemInput`, `TaxCalculationInput`, `TaxLineResult`, `TaxCalculationResult`), `StorageProvider` (`StorageUploadInput`, `StorageUploadResult`), `NotificationProvider` (`NotificationInput`, `NotificationResult`), `SearchProvider` (`SearchDocument`, `SearchQuery`, `SearchResult`) |
+| **`@zay/types` (Runtime & Infra)** | `RuntimeAdaptersRegistration`, `OutboxQueueAdapter`, `CronQueueAdapter`, `CacheStore`, `RateLimitStore`, `RateLimitConsumeResult`, `OutboxWebhookJobData`, `QueueStatsDTO`, `DeadLetterJobDTO`, `EventBusLike`, `EventSubscriber`, `ZayEventMap`, `CronSchedulerLike`, `CronJobInfo`, `WorkflowEngineLike`, `RbacServiceLike`, `RemoteQueryEngineLike`, `RemoteQueryAdapter` |
+| **`@zay/queue-bullmq`** | `queueBullMQPlugin` (`default`), `QueueBullMQPluginOptions`, `parseRedisConnectionOptions`, `createRedisClient`, `ZayRedisOptions`, `WEBHOOK_QUEUE_NAME`, `BullMQOutboxQueue`, `BullMQOutboxQueueOptions`, `CRON_QUEUE_NAME`, `BullMQCronAdapter`, `RedisRateLimitStore`, `RedisCacheStore`, `RedisEvalLike`, `RedisLikeClient` |
+
+### Internal API
+
+Strictly reserved for internal framework wiring and core test suites:
+
+| Entry Point | Internal Scope | Access Rule |
+|---|---|---|
+| **`@zay/core/internal`** | `createKernelContainer`, `getKernelInternals`, `ModuleLoader`, `ModuleRegistry`, `PluginLoader`, `ExtensionLifecycleTracker`, `ModuleDbGuard`, `validateModuleSqlScope`, `createScopedTableAccess`, `prepareModuleMigrationPlan`, `applyModuleMigrations`, `RbacService`, `createZayAuth`, `createAdminAuth`, `createCustomerAuth`, `DurableEventBus`, `LocalOutboxQueue`, `LocalCronAdapter`, `InMemoryCacheStore`, `InMemoryRateLimitStore`, `buildOpenApiSpec`, raw domain services, and route factories | Forbidden in `apps/*`, `plugins/*`, and external modules (`@zay/core` tests only) |
+| **`@zay/db/internal`** | Drizzle `pgTable` domain schemas, `Postgres*Repository` and `InMemory*Repository` implementations, `LinkRegistry`, `PostgresLinkStore`, `RemoteQueryEngine`, `DrizzleRemoteQueryAdapter` | Importable by `@zay/core` only |
+
+---
 
 ## Enforced Dependency Direction
 

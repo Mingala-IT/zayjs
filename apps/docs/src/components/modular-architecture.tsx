@@ -46,7 +46,7 @@ const CORE_CAPABILITIES = [
   {
     icon: Box,
     label: "Module Registry",
-    href: "/docs/guides/custom-modules",
+    href: "/docs/custom-modules",
   },
   {
     icon: Layers,
@@ -56,7 +56,7 @@ const CORE_CAPABILITIES = [
   {
     icon: Package,
     label: "Module Loader",
-    href: "/docs/guides/custom-modules",
+    href: "/docs/custom-modules",
   },
   {
     icon: Radio,
@@ -213,7 +213,7 @@ export function ModularArchitecture() {
 
         <div className="mt-3 grid gap-2.5 border-t border-fd-border/70 pt-3 sm:grid-cols-2">
           <Link
-            href="/docs/guides/custom-modules"
+            href="/docs/custom-modules"
             className="flex min-w-0 flex-col items-start gap-2 rounded-lg border border-dashed border-fd-border bg-fd-card/60 px-3.5 py-2.5 transition hover:border-fd-foreground/30 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
           >
             <div className="flex min-w-0 items-center gap-2.5">

@@ -1,0 +1,77 @@
+---
+title: API Routes
+description: "Mount Storefront (/store/<slug>/*) and Admin (/admin/<slug>/*) Hono sub-routers in custom business modules, validate request bodies with Zod, enforce RBAC scopes with requireModulePermission(), and return standardized respond.* JSON envelopes."
+---
+
+Custom modules expose HTTP endpoints by mounting `Hono` sub-routers on `ctx.mountStoreRouter(basePath, router)` and `ctx.mountAdminRouter(basePath, router)`.
+
+## 1. Admin & Storefront Sub-Routers
+
+Always validate inputs with `zod`, protect Admin routes with `requireModulePermission(...)`, and return envelopes with `respond` from `@zay/module-sdk`:
+
+```ts
+// src/routes.ts
+import { Hono } from "hono";
+import { z } from "zod";
+import {
+  requireModulePermission,
+  respond,
+  type ModuleRouteContextLike,
+  type RbacServiceLike,
+} from "@zay/module-sdk";
+import type { LoyaltyService } from "./service.js";
+
+const awardSchema = z.object({
+  customerId: z.string().min(1),
+  points: z.number().int().positive(),
+});
+
+export function createLoyaltyAdminRouter(
+  service: LoyaltyService,
+  rbac: Pick<RbacServiceLike, "hasPermission">,
+) {
+  const router = new Hono<ModuleRouteContextLike & { Variables: { principal: any } }>();
+
+  router.get("/", requireModulePermission(rbac, "loyalty:read"), async (c) => {
+    const items = await service.listAccounts();
+    return respond.list(c, items, { count: items.length, limit: 20, offset: 0 });
+  });
+
+  router.post("/award", requireModulePermission(rbac, "loyalty:write"), async (c) => {
+    const body = awardSchema.safeParse(await c.req.json());
+    if (!body.success) {
+      return respond.error(c, {
+        status: 400,
+        code: "INVALID_ARGUMENT",
+        message: "Invalid loyalty award payload.",
+        details: body.error.flatten(),
+      });
+    }
+    const created = await service.awardPoints(body.data.customerId, body.data.points);
+    return respond.created(c, created);
+  });
+
+  return router;
+}
+```
+
+## 2. Mount in `register(ctx)`
+
+```ts
+register(ctx) {
+  const service = new LoyaltyService(ctx.db);
+  ctx.mountAdminRouter("loyalty", createLoyaltyAdminRouter(service, ctx.rbac));
+  ctx.mountStoreRouter("loyalty", createLoyaltyStoreRouter(service));
+}
+```
+
+- `ctx.mountAdminRouter("loyalty", router)` mounts endpoints under `/admin/loyalty/*`.
+- `ctx.mountStoreRouter("loyalty", router)` mounts endpoints under `/store/loyalty/*`.
+
+## 3. Calling Custom Routes from `@zay/js-sdk`
+
+Client apps never use raw `fetch()`. Call custom module endpoints through `sdk.client.request(...)`:
+
+```ts
+const accounts = await adminSdk.client.request<LoyaltyAccount[]>("/admin/loyalty");
+```

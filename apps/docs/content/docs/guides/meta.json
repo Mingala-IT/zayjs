@@ -1,10 +1,9 @@
 {
   "title": "Guides",
-  "description": "Follow end-to-end implementation guides for building private or public custom business modules with @zay/module-sdk, configuring multi-currency regions, connecting React Native apps via Bearer auth, verifying HMAC webhook signatures, and deploying multi-replica production clusters.",
+  "description": "Follow end-to-end operational and integration guides for configuring multi-currency regions, connecting React Native apps via Bearer auth, verifying HMAC webhook signatures, and deploying multi-replica production clusters.",
   "pages": [
-    "custom-modules",
-    "multi-currency-regions",
     "mobile-react-native",
+    "multi-currency-regions",
     "webhooks-and-events",
     "production-deployment"
   ]

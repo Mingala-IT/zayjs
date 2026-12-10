@@ -1,15 +1,26 @@
 ---
 title: Webhooks & Events
-description: "Subscribe to domain events inside ZayPlugin or ZayModule handlers, verify HMAC-SHA256 X-Zay-Signature webhook headers with timing-safe comparison and delivery ID deduplication, and inspect outbox retries and BullMQ dead-letter queues."
+description: "Subscribe to domain events inside ZayPlugin or ZayModule handlers, understand outbox delivery guarantees, retry backoff, and dead-letter queue recovery, verify HMAC-SHA256 X-Zay-Signature webhook headers, and enforce receiver idempotency."
 ---
 
-Every outbound webhook from ZayJS's BullMQ `zay-webhooks` worker includes:
+ZayJS uses a durable **Transactional Outbox** (`event_outbox`) paired with either single-node `LocalOutboxQueue` or distributed `@zay/queue-bullmq` workers to deliver domain events and outbound webhooks reliably.
 
-- `X-Zay-Event` — Domain event name (for example `order.placed` or `fulfillment.shipped`) so your webhook receiver can route incoming payloads to the right handler.
-- `X-Zay-Delivery-Id` — Unique outbox event ID generated per event emission; store and check this ID in your receiver for idempotent deduplication across retries.
-- `X-Zay-Signature` — Timestamped HMAC-SHA256 signature formatted as `t=<unix_timestamp>,v1=<hmac_sha256_hex>` so receivers can verify payload authenticity and reject stale replay attempts.
+## Delivery Guarantees, Retries & Headers
 
-## Verify Signature
+Every outbound webhook request delivers at-least-once semantics with the following headers:
+
+| Header | Purpose |
+|---|---|
+| `X-Zay-Event` | Domain event name (`order.placed`, `fulfillment.shipped`, etc.) |
+| `X-Zay-Delivery-Id` | Unique outbox event ID — store in your receiver to enforce idempotency across retries |
+| `X-Zay-Signature` | Timestamped HMAC-SHA256 signature (`t=<unix_timestamp>,v1=<hmac_sha256_hex>`) |
+
+- **Retries & Backoff**: With `@zay/queue-bullmq`, failed deliveries retry with exponential backoff (defaults: `attempts: 5`, `backoffDelayMs: 2000`) before moving to the dead-letter queue (DLQ).
+- **Failure Recovery**: Inspect pending/failed outbox entries via `GET /admin/outbox`, re-enqueue pending outbox events via `POST /admin/outbox/flush`, or inspect and replay BullMQ DLQ jobs via `GET /admin/queues/webhooks/failed` and `POST /admin/queues/webhooks/failed/:jobId/retry`.
+
+## Verify Signatures & Enforce Receiver Idempotency
+
+Use `verifyWebhookSignature` from `@zay/core` (or `timingSafeEqual` directly on external receivers) and deduplicate on `X-Zay-Delivery-Id`:
 
 ```ts
 import { createHmac, timingSafeEqual } from "node:crypto";

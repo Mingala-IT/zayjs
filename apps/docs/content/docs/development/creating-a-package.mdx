@@ -1,14 +1,15 @@
 ---
 title: Creating a Package
-description: "Add a new workspace package under packages/ following ZayJS acyclic dependency layer rules, tsup ESM and CJS bundling, shared tsconfig inheritance, Vitest configuration, and strict TypeScript package.json exports for internal or public consumption."
+description: "Add a new workspace package under packages/ following ZayJS acyclic dependency layer rules, explicit package.json exports and subpath imports, tsup ESM bundling, shared tsconfig inheritance, Vitest suites, and documentation verification."
 ---
 
-Internal packages live under `packages/<name>` and share `tsconfig.base.json` and `tsup` build conventions.
+Internal and publishable packages live under `packages/<name>` and share `tsconfig.base.json` and `tsup` build conventions.
 
 ## Checklist
 
-1. Create `packages/<name>/package.json` with `"type": "module"`, explicit `"exports"`, `"build": "tsup"`, `"typecheck": "tsc --noEmit"`, and `"test": "vitest run"`.
-2. Extend `../../tsconfig.base.json` in `tsconfig.json`.
-3. Configure `tsup.config.ts` with `format: ["esm"]`, `dts: true`, and `clean: true`.
-4. Add unit tests (`*.test.ts`) and a concise `README.md`.
-5. Register the package in root `package.json` build/test scripts if it should run in CI.
+1. Create `packages/<name>/package.json` with `"type": "module"`, explicit `"exports"` (never `"./*"` wildcards or `./src/*` leaks), `"build": "tsup"`, `"typecheck": "tsc --noEmit"`, and `"test": "vitest run"`.
+2. Configure package-local `"imports"` (e.g. `#utils`, `#http/*`) if internal directories cross boundaries cleanly without deep `../../` relative imports.
+3. Extend `../../tsconfig.base.json` in `tsconfig.json` and configure `tsup.config.ts` with `format: ["esm"]`, `dts: true`, and `clean: true`.
+4. Add unit tests (`*.test.ts`), a concise `README.md`, and register the package in root `package.json` build/test scripts.
+5. Update `pnpm-lock.yaml` (`pnpm install --no-frozen-lockfile && pnpm install --frozen-lockfile`).
+6. Add a dedicated reference page under `apps/docs/content/docs/packages/<name>.mdx`, update [Stability Policy](/docs/concepts/stability-policy), and verify with `pnpm check:imports` and `pnpm --filter @zay/docs typecheck`.

@@ -1,0 +1,106 @@
+---
+title: Database & Migrations
+description: "Create isolated mod_<slug>_* Drizzle tables in custom business modules, declare explicit SQL migrations, run atomic ctx.db.transaction() units of work, and connect module records to core commerce entities with defineLink() and RemoteQueryEngine."
+---
+
+Custom modules own their own PostgreSQL tables under a strict `mod_<slug>_*` namespace so schema updates never collide with core tables or other modules.
+
+## 1. Define Drizzle Tables
+
+Keep all tables prefixed with `mod_<slug>_` (matching `manifest.tablePrefix`):
+
+```ts
+// src/schema.ts
+import { integer, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+
+export const loyaltyAccountsTable = pgTable("mod_loyalty_accounts", {
+  id: text("id").primaryKey(),
+  customerId: text("customer_id").notNull(),
+  points: integer("points").notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+```
+
+## 2. Declare Explicit SQL Migrations
+
+ZayJS never silently executes arbitrary module DDL during normal HTTP server startup (`ModuleMigrationPlan.autoRunAtStartup` is always `false`). Declare versioned `upSql` and `downSql` entries in `database.migrations`:
+
+```ts
+import type { ModuleMigrationEntry } from "@zay/module-sdk";
+
+export const loyaltyMigrations: ModuleMigrationEntry[] = [
+  {
+    id: "0001_create_loyalty_accounts",
+    description: "Create mod_loyalty_accounts table",
+    upSql: `
+      CREATE TABLE IF NOT EXISTS mod_loyalty_accounts (
+        id TEXT PRIMARY KEY,
+        customer_id TEXT NOT NULL,
+        points INTEGER NOT NULL DEFAULT 0,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+    `,
+    downSql: `DROP TABLE IF EXISTS mod_loyalty_accounts;`,
+  },
+];
+```
+
+Pass tables and migrations to `defineModule(...)`:
+
+```ts
+export default defineModule({
+  manifest: { name: "loyalty", version: "0.1.0", tablePrefix: "mod_loyalty_" },
+  database: {
+    tablePrefix: "mod_loyalty_",
+    tables: { mod_loyalty_accounts: loyaltyAccountsTable },
+    migrations: loyaltyMigrations,
+  },
+});
+```
+
+Run migrations explicitly via `zay db migrate` (or `applyModuleMigrations(...)` in your migration script, which coordinates runs using PostgreSQL `pg_try_advisory_lock`).
+
+## 3. Scoped Database Access & Transactions
+
+At runtime, `ctx.db` operates in `"scoped"` trust mode by default (`manifest.trustLevel: "scoped"`):
+
+- **Table Guardrails** — `ctx.db.table("mod_loyalty_accounts")` and `ctx.db.query(sql, params)` validate SQL table access against `ownedTables` and `tablePrefix`, blocking cross-module writes and undeclared table reads unless listed in `manifest.readAccess`.
+- **Dedicated Connection Transactions** — `ctx.db.transaction(async (tx) => ...)` acquires a single PostgreSQL client connection (`BEGIN` / `COMMIT` / `ROLLBACK`), preventing interleaved queries across concurrent requests:
+
+```ts
+await ctx.db.transaction(async (tx) => {
+  const accounts = tx.table?.("mod_loyalty_accounts");
+  await accounts?.insert({
+    id: "loy_01J...",
+    customerId: "cus_01J...",
+    points: 100,
+  });
+});
+```
+
+## 4. Connect Module Data to Core Entities
+
+Never add SQL `FOREIGN KEY` constraints to core `@zay/db` tables. Instead, declare a `defineLink(...)` pivot with a module-prefixed `tableName` and resolve combined graphs through `ctx.remoteQuery`:
+
+```ts
+import { defineLink } from "@zay/db";
+import { defineModule } from "@zay/module-sdk";
+
+const customerLoyaltyLink = defineLink(
+  { module: "customer", entity: "customer", linkKey: "customer_id" },
+  { module: "loyalty", entity: "account", linkKey: "account_id" },
+  { tableName: "mod_loyalty_customer_links" },
+);
+
+export default defineModule({
+  manifest: { name: "loyalty", version: "0.1.0", tablePrefix: "mod_loyalty_" },
+  database: {
+    tables: { mod_loyalty_accounts: loyaltyAccountsTable },
+    migrations: loyaltyMigrations,
+  },
+  links: [customerLoyaltyLink],
+  async register(ctx) {
+    // Read customer fields alongside linked entities via ctx.remoteQuery.graph(...)
+  },
+});
+```

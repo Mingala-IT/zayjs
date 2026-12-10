@@ -1,93 +1,96 @@
 ---
 title: ZayJS CLI
-description: "Install and run the official ZayJS CLI directly from GitHub without npm publishing, scaffold standalone stores from pinned releases, manage private and public custom modules, execute Drizzle PostgreSQL migrations, and generate services, workflows, subscribers, and routes."
+description: "Install and upgrade the official ZayJS CLI (zay) from GitHub, check Node.js >=22 and pnpm/npm prerequisites, and review exact arguments, flags, exit codes, generated files, and error recovery steps across project, module, database, and generator commands."
 ---
 
-The official **ZayJS CLI** (`zay`) lives in the lightweight [mingalahq/zayjs-cli](https://github.com/mingalahq/zayjs-cli) repository and runs directly from GitHub with zero runtime npm dependencies.
+The official **ZayJS CLI** (`zay` v`0.1.0`) is distributed as a zero-dependency prebuilt ESM binary from GitHub (`mingalahq/zayjs-cli`).
 
-## Install from GitHub
+## Installation, Runtime & Upgrades
 
-Requires **Node.js `22+`** and **pnpm `8+`**. No npm registry publish or account is required.
+- **Supported Runtime**: **Node.js `>=22.0.0`** (enforced on startup; exits with code `1` on older Node versions) and **pnpm `>=8.0.0`** (default) or **npm**.
+- **Global Install or Upgrade**:
 
 ```bash
+# Install or upgrade to the latest CLI commit
 pnpm add -g github:mingalahq/zayjs-cli
-zay version
+
+# Or run one-off without global install
+npx github:mingalahq/zayjs-cli --help
+
+# Verify active version
+zay --version   # or: zay version
 ```
 
-If pnpm global bin is not configured yet, run `pnpm setup` once and reload your shell.
+If `pnpm add -g` reports a missing global bin directory, run `pnpm setup` and reload your shell.
 
-## Create a New Store
+## Project Commands
 
-```bash
-# Default: pnpm workspace pinned to v0.1.0-beta.1
-zay new my-store
+### `zay new <project-name>`
 
-# Pin a specific release tag or commit SHA
-zay new my-store --ref v0.1.0-beta.1
-```
+Scaffolds a standalone ZayJS store from a pinned GitHub release archive (`v0.1.0-beta.1` by default; never unpinned `main`), creates `src/modules/`, copies `.env.example` to `.env`, writes `zay.project.json`, strips contributor-only directories (`apps/docs`, `packages/create-*`), and installs dependencies.
 
-When you run `zay new <name>`, the CLI:
+| Option | Alias | Default | Purpose |
+|---|---|---|---|
+| `--package-manager <pnpm\|npm>` | `--pm` | Auto (`pnpm` first) | Configure pnpm or npm workspaces cleanly without dual lockfiles |
+| `--ref <tag\|sha>` | `--version` | `v0.1.0-beta.1` | Pin a specific framework release tag or commit SHA |
+| `--repo <owner/name>` | — | `Mingala-IT/zayjs` | Override GitHub starter repository |
+| `--from-local <path>` | — | — | Copy starter from a local directory (for offline/CI testing) |
+| `--skip-install` | — | `false` | Skip running `pnpm install` / `npm install` after extraction |
 
-1. Downloads a versioned GitHub archive from `mingalahq/zayjs` (defaults to `--ref v0.1.0-beta.1`, never tracks unpinned `main`).
-2. Extracts the project into `<name>` and generates `zay.config.ts` and `.env.example`.
-3. Configures `pnpm` (default) or `npm` workspaces without generating duplicate lockfiles.
-4. Installs dependencies and prints your next steps (`zay db migrate`, `zay dev`).
+### Runtime & Diagnostic Commands
 
-## Command Reference
+| Command | Behavior |
+|---|---|
+| `zay dev` | Runs root `dev:server` script via detected `pnpm` or `npm` |
+| `zay build` | Runs root `build` script across workspace packages and apps |
+| `zay start` | Runs `@zay/server` `start` script in production |
+| `zay doctor` | Verifies Node.js `>=22`, `pnpm`/`npm` availability, `zay.config.ts`, lockfile hygiene, and `DATABASE_URL` |
+| `zay info` | Prints CLI version, Node/pnpm/npm versions, project root, module counts, and `zay.project.json` source |
 
-### Project Commands
+## Module Commands (`zay module`)
 
-| Command | Purpose |
-| --- | --- |
-| `zay new <name>` | Create a new standalone ZayJS store from a pinned GitHub release |
-| `zay dev` | Start the local ZayJS development server |
-| `zay build` | Build workspace packages and applications |
-| `zay start` | Start the compiled production server |
-| `zay doctor` | Verify Node.js, package manager, `zay.config.ts`, and `DATABASE_URL` |
-| `zay info` | Print CLI version, runtime environment, and project diagnostics |
+| Subcommand | Arguments & Flags | Behavior |
+|---|---|---|
+| `zay module create <name>` | `--private` (default), `--public`, `--dir <path>` (`--target`) | Scaffolds `src/modules/<slug>` (private) or `modules/<slug>` (public) with `src/migrations/0001_init.ts`, `src/service.ts`, `src/routes.ts`, `src/index.ts` (plus `package.json`, `tsconfig.json`, `tsup.config.ts` when `--public`) and auto-registers in `zay.config.ts` |
+| `zay module list` | — | Lists modules registered in `zay.config.ts` and discovered under `src/modules/` and `modules/` |
+| `zay module inspect <name>` | `<name>` | Displays path, distribution (`private`/`public`), `tablePrefix`, and validation status |
+| `zay module validate [name]` | `[name]` (optional) | Verifies `defineModule` usage, valid `tablePrefix`, zero `@zay/core/internal` or `@zay/db/internal` imports, `respond.*` usage, and `package.json` `exports` for public modules |
 
-### Module Commands
-
-| Command | Purpose |
-| --- | --- |
-| `zay module create <name> --private` | Scaffold a project-local module in `src/modules/<slug>` and register it in `zay.config.ts` |
-| `zay module create <name> --public` | Scaffold a shareable package module in `modules/<slug>` with `package.json` exports and `tsup` config |
-| `zay module list` | List registered and local modules in the current project |
-| `zay module inspect <name>` | Inspect a module's manifest, version compatibility, and generated files |
-| `zay module validate [name]` | Validate module contracts, manifest fields, and `@zay/module-sdk` boundaries |
-
-### Database Commands
-
-| Command | Purpose |
-| --- | --- |
-| `zay db migrate` | Run pending Drizzle PostgreSQL migrations explicitly |
-| `zay db status` | Show `DATABASE_URL` configuration and migration files |
-| `zay db seed` | Run the project database seed script |
-
-<Callout type="info" title="Explicit migrations only">
-  ZayJS never auto-executes database migrations during server startup. Always run `zay db migrate` before starting the server after schema changes.
+<Callout type="info" title="Standalone package scaffolders">
+  Inside the framework monorepo (or independently via `npx`), [`create-zay-module`](/docs/packages/create-module) and [`create-zay-plugin`](/docs/packages/create-plugin) scaffold full standalone packages with Vitest and `./admin` entry points.
 </Callout>
 
-### Code Generators
+## Database Commands (`zay db`)
 
-Generate functional boilerplate inside an existing module:
+ZayJS never auto-runs database migrations during server startup.
 
-```bash
-zay generate service loyalty
-zay generate workflow create-order
-zay generate subscriber order-created
-zay generate api loyalty
-zay generate admin-page loyalty
-```
+| Subcommand | Behavior |
+|---|---|
+| `zay db migrate` | Requires `DATABASE_URL` in env or `.env`; executes root `db:migrate` script |
+| `zay db seed` | Requires `DATABASE_URL` in env or `.env`; executes root `db:seed` script |
+| `zay db status` | Prints `DATABASE_URL` status and lists SQL migration files in `packages/db/drizzle/` |
 
-## End-to-End Workflow
+## Code Generators (`zay generate`, alias `zay g`)
 
 ```bash
-pnpm add -g github:mingalahq/zayjs-cli
-zay new my-store
-cd my-store
-zay module create loyalty --private
-zay module validate
-zay db migrate
-zay dev
+zay generate <service|workflow|subscriber|api|admin-page> <name> [--module <slug>]
 ```
+
+- With `--module <slug>`, writes under `src/modules/<slug>/src/`. Without `--module`, writes under `src/generated/`.
+- Output paths: `services/<slug>.service.ts`, `workflows/<slug>.workflow.ts`, `subscribers/<slug>.subscriber.ts`, `routes/<slug>.routes.ts`, and `admin/<slug>.page.tsx`.
+- Refuses to overwrite existing target files (`Target file already exists`).
+
+## Exit Codes & Common Errors
+
+| Exit Code | Meaning | Common Error & Recovery |
+|---|---|---|
+| `0` | Success | Command completed or `--help` / `--version` displayed |
+| `1` | Validation, prerequisite, or runtime failure | See recovery table below |
+
+| Error Message | Recovery Step |
+|---|---|
+| `[zay] Node.js >=22.0.0 is required` | Switch to Node.js `>=22.0.0` before running `zay` |
+| `Not inside a ZayJS project (could not find zay.config.ts)` | `cd` into your project root containing `zay.config.ts` |
+| `DATABASE_URL is not set` | Copy `.env.example` to `.env` and set a valid PostgreSQL connection string |
+| `Target directory already exists` | Choose a new directory name or remove the incomplete folder |
+| `Module validation failed with N error(s)` | Fix reported `@zay/*/internal` imports, invalid `tablePrefix`, or missing `exports` |

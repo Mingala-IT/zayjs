@@ -1,26 +1,77 @@
 ---
 title: "@zay/admin-sdk"
-description: "Register custom Admin Console routes, sidebar navigation entries, and UI slot extensions from ZayPlugin or ZayModule packages using @zay/admin-sdk, and enforce client-side RBAC permission gates cleanly alongside server-side requirePermission checks."
+description: "Register custom Admin Console routes, sidebar navigation entries, and UI slot extensions from custom modules or plugins using @zay/admin-sdk, and enforce client-side RBAC permission gates alongside server-side requirePermission checks."
 ---
 
-`@zay/admin-sdk` (`packages/admin-sdk`) lets plugins declare Admin widgets and routes (`defineAdminExtension`) and filter visibility using wildcard-capable RBAC permissions.
+`@zay/admin-sdk` (`packages/admin-sdk`) enables custom business modules and infrastructure plugins to extend the Vite Admin Console (`@zay/admin`) with isolated slot widgets, custom pages, and RBAC permission guards.
+
+## Overview
+
+- **Extension Registration** — Exports `defineModuleAdminExtension` (for `ZayModule` `"./admin"` entry points) and `defineAdminExtension` (for `ZayPlugin` `"./admin"` entry points).
+- **Error-Isolated Slots** — Renders widgets inside React error boundaries (`<ModuleSlot />` / `<PluginSlot />`) so a crashed widget cannot take down core Admin pages.
+- **Wildcard RBAC Gates** — Evaluates permissions (`*`, `<resource>:*`, `<resource>:<action>`) consistently with server RBAC rules via `<PermissionGate />` and `useCanPermission()`.
+
+## Installation
+
+```bash
+pnpm add @zay/admin-sdk react
+```
+
+## Exports
+
+| Entry Point | Exports |
+|---|---|
+| `@zay/admin-sdk` | `defineModuleAdminExtension`, `defineAdminExtension`, `ModuleRegistryProvider`, `PluginRegistryProvider`, `PluginRegistryContextValue`, `PluginRegistryProviderProps`, `ModuleSlot`, `PluginSlot`, `PluginSlotProps`, `PermissionGate`, `PermissionGateProps`, `RbacProvider`, `RbacProviderProps`, `RbacContextValue`, `useRbac`, `useCanPermission`, `useAdminRoutes`, `collectZoneWidgets`, `collectAdminRoutes`, `hasPermissionMatch`, `ReactAdminWidget`, `ReactAdminRoute`, `ReactAdminExtension`, `ReactModuleAdminExtension` |
+
+## API Reference
+
+| Symbol | Purpose |
+|---|---|
+| `defineModuleAdminExtension(ext)` | Declares `widgets` (targeting `AdminZoneName` slots) and `routes` for a custom business module. |
+| `defineAdminExtension(ext)` | Declares widgets and routes for an infrastructure plugin. |
+| `<ModuleSlot name zone context />` / `<PluginSlot />` | Renders permission-filtered widgets sorted by `order` inside an isolated `WidgetBoundary`. |
+| `<PermissionGate permission fallback>` / `useCanPermission(perm)` | Conditionally shows Admin UI elements based on granted `RbacProvider` permissions. |
+| `useAdminRoutes()` | Returns permission-filtered custom routes collected from registered extensions. |
+
+## Usage
 
 ```tsx
-import { defineAdminExtension } from "@zay/admin-sdk";
+import { PermissionGate, defineModuleAdminExtension } from "@zay/admin-sdk";
 
-export const adminExtension = defineAdminExtension({
-  pluginName: "@acme/order-sms",
+export default defineModuleAdminExtension({
+  pluginName: "loyalty",
+  routes: [
+    {
+      path: "/loyalty",
+      label: "Loyalty",
+      requiredPermission: "loyalty:read",
+      component: () => (
+        <PermissionGate permission="loyalty:read">
+          <div>Loyalty Accounts</div>
+        </PermissionGate>
+      ),
+    },
+  ],
   widgets: [
     {
-      id: "order-sms.status",
-      zone: "order.details.after",
+      id: "loyalty.customer-points",
+      zone: "customer.details.after",
       order: 50,
-      requiredPermission: "orders:read",
-      component: () => <div>SMS Delivery Status</div>,
+      requiredPermission: "loyalty:read",
+      component: ({ context }) => <div>Customer: {String(context?.customerId)}</div>,
     },
   ],
 });
 ```
+
+## Integration
+
+- **Custom Modules & Plugins** — Export `"./admin"` in `package.json` pointing to `dist/admin.js`; `@zay/admin` discovers and mounts extensions without modifying core app pages.
+- **Security** — Client-side `<PermissionGate />` hides UI only; always pair routes with server-side `requireModulePermission(...)` or `requirePermission(...)`.
+
+## Stability
+
+**Developer API (Stable)** — Follows SemVer; depends only on `@zay/types` and React 19 peer dependencies.
 
 ## Development
 

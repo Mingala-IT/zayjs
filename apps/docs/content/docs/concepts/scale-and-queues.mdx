@@ -1,9 +1,31 @@
 ---
 title: Scale & Queues
-description: "Run ZayJS on a single Node.js process backed by PostgreSQL outbox and cron tables with zero Redis dependencies, then scale horizontally across stateless web and dedicated worker pods using @zay/queue-bullmq and Redis 7."
+description: "Compare single-node PostgreSQL outbox deployments against multi-replica Redis 7 and BullMQ clusters enabled by @zay/queue-bullmq, configure WORKER_MODE pod roles (all, web, worker), and replay failed webhook jobs from the dead-letter queue."
 ---
 
 `@zay/core` runs single-node out of the box with **zero Redis or BullMQ dependencies**. When you scale to multiple replicas, enable `@zay/queue-bullmq` in `zay.config.ts`.
+
+## Deployment Topologies
+
+### Single-Node Mode (Default `@zay/core`)
+
+```text
+Client Traffic ──► Single Node (@zay/server, WORKER_MODE=all)
+                      ├── Hono HTTP API
+                      ├── InMemoryCache + InMemoryRateLimit
+                      └── LocalOutboxQueue + LocalCronAdapter
+                            └──► PostgreSQL 15+ (Commerce + Outbox)
+```
+
+### Multi-Node Cluster (`@zay/queue-bullmq` + Redis 7)
+
+```text
+Load Balancer ──┬──► Web Pod 1 (WORKER_MODE=web)  ──┐
+                └──► Web Pod 2 (WORKER_MODE=web)  ──┼──► PostgreSQL 15+
+                                                    │
+                     Worker Pod (WORKER_MODE=worker)┼──► Redis 7 (noeviction)
+                       └─ BullMQ Outbox / Cron / DLQ┘     (Rate Limit + Cache)
+```
 
 ## Queue Modes
 
@@ -35,8 +57,8 @@ Use `WORKER_MODE` to separate HTTP traffic from background workers:
 
 | `WORKER_MODE` | HTTP API | BullMQ Workers | Best For |
 |---|---|---|---|
-| `all` | Running | Running | Local dev and small clusters |
-| `web` | Running | Enqueue only | Auto-scaling HTTP replicas |
+| `all` | Running | Running | Local dev and small single-container hosts |
+| `web` | Running | Enqueue only | Auto-scaling stateless HTTP replicas |
 | `worker` | Health only | Running | Dedicated background worker pods |
 
 ## Retry Webhooks

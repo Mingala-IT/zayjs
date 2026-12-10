@@ -1,16 +1,14 @@
 ---
 title: React Native Guide
-description: "Connect React Native or Expo mobile applications to ZayJS using @zay/js-sdk in Bearer token mode, Expo SecureStore persistence for set-auth-token headers, and publishable API keys for scoped Storefront catalog and checkout endpoints."
+description: "Connect React Native or Expo mobile apps to ZayJS using @zay/js-sdk in Bearer token mode, complete an end-to-end authentication-to-checkout flow with SecureStore persistence, region pricing, shipping selection, and idempotent order completion."
 ---
 
-ZayJS works natively with React Native and Expo — no cookies required.
+ZayJS works natively with React Native and Expo using `@zay/js-sdk` in `bearer` mode—no browser cookies required.
 
 <Steps>
 
 <Step>
-### Shared SDK Client
-
-Use `auth: { mode: "bearer", tokenStorage }` with `expo-secure-store` (or `react-native-keychain` / `AsyncStorage`):
+### 1. Configure `@zay/js-sdk` with `SecureStore`
 
 ```ts
 import * as SecureStore from "expo-secure-store";
@@ -34,7 +32,7 @@ export const zay = createZaySDK({
 </Step>
 
 <Step>
-### Sign In & Profile
+### 2. Sign In & Load Customer Profile
 
 ```ts
 await zay.auth.store.signIn({
@@ -42,28 +40,85 @@ await zay.auth.store.signIn({
   password: "password123",
 });
 
-// Bearer token is stored automatically from `set-auth-token`
+// `set-auth-token` is persisted automatically into SecureStore
 const { customer } = await zay.store.customers.retrieveMe();
-const { orders } = await zay.store.orders.listMine();
 ```
 </Step>
 
 <Step>
-### Retry-Safe Checkout
-
-Mobile networks frequently drop mid-request. Generate one `Idempotency-Key` per checkout screen session and reuse it on retries so the customer is never double-charged:
+### 3. Browse Catalog & Build Cart
 
 ```ts
-import { createIdempotencyKey, withIdempotency } from "@zay/js-sdk";
+const { regions } = await zay.store.regions.list();
+const region = regions[0]!;
+
+const { products } = await zay.store.products.list({
+  currencyCode: region.currencyCode,
+  limit: 20,
+  offset: 0,
+});
+
+const { cart } = await zay.store.carts.create({ regionId: region.id });
+await zay.store.carts.addLineItem(cart.id, {
+  variantId: products[0]!.variants[0]!.id,
+  quantity: 1,
+});
+```
+</Step>
+
+<Step>
+### 4. Set Shipping & Payment Session
+
+```ts
+await zay.store.carts.update(cart.id, {
+  email: customer.email,
+  shippingAddress: {
+    address1: "100 Commerce Way",
+    city: "Yangon",
+    countryCode: "mm",
+  },
+});
+
+const { shipping_options } = await zay.store.shippingOptions.list({
+  regionId: region.id,
+  countryCode: "mm",
+  subtotal: cart.subtotal,
+});
+
+await zay.store.carts.addShippingMethod(cart.id, {
+  shippingOptionId: shipping_options[0]!.id,
+});
+
+const { payment_providers } = await zay.store.payments.listProviders();
+await zay.store.carts.initiatePaymentSession(cart.id, {
+  providerId: payment_providers[0]!.id,
+});
+```
+</Step>
+
+<Step>
+### 5. Complete Checkout Idempotently
+
+Reuse one `Idempotency-Key` per checkout screen attempt so mobile retries never duplicate orders or charges:
+
+```ts
+import { ZayApiError, createIdempotencyKey, withIdempotency } from "@zay/js-sdk";
 
 const checkoutKey = useRef(createIdempotencyKey("rn_checkout_"));
 
 async function onPlaceOrder(cartId: string) {
-  const { order } = await zay.store.carts.complete(
-    cartId,
-    withIdempotency(checkoutKey.current),
-  );
-  return order;
+  try {
+    const { order } = await zay.store.carts.complete(
+      cartId,
+      withIdempotency(checkoutKey.current),
+    );
+    return order;
+  } catch (err) {
+    if (err instanceof ZayApiError && err.isIdempotencyConflict) {
+      // Wait or poll order list if request is already executing
+    }
+    throw err;
+  }
 }
 ```
 </Step>

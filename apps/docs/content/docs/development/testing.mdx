@@ -1,6 +1,6 @@
 ---
 title: Testing Standards
-description: "Write and run Vitest unit tests, isolated PGlite and real PostgreSQL integration suites, and Saga workflow rollback tests across ZayJS packages while enforcing strict directory conventions and zero direct database model calls."
+description: "Write and run Vitest unit tests, PGlite and real PostgreSQL integration suites, database migration verification tests, isolated custom module tests, and Saga workflow rollback tests across ZayJS packages."
 ---
 
 ZayJS uses **Vitest** across all packages and plugins, paired with isolated **PGlite** (`@electric-sql/pglite`) instances running real Drizzle migrations for database and workflow suites.
@@ -13,17 +13,22 @@ ZayJS uses **Vitest** across all packages and plugins, paired with isolated **PG
 | **Integration** | `*.integration.test.ts` | Placed in `packages/*/tests/` to verify real PGlite CRUD, SQL constraints, transactions, concurrency, and Better Auth + RBAC boundaries |
 | **Workflow** | `*.workflow.test.ts` | Placed in `packages/core/tests/workflows/` to verify Saga execution, step failures, LIFO compensation, and HTTP `Idempotency-Key` replay |
 
+## Migration & Custom Module Testing
+
+- **Migration Tests**: Integration suites apply actual Drizzle migrations (`packages/db/drizzle/*.sql`) onto fresh PGlite/PostgreSQL schemas before exercising repositories, verifying foreign keys, unique indexes, and upgrade compatibility.
+- **Independent Custom Module Tests**: Test custom modules using `vitest`, `Hono.request(...)`, and `ModuleMigrationPlan` SQL against PGlite without booting `@zay/server`. See [Testing Modules](/docs/custom-modules/testing).
+
 ## Running Tests
 
 ```bash
 pnpm test:unit
 pnpm test:integration
 pnpm test:workflow
-pnpm test
+pnpm test:all
 ```
 
 ## Regression & Quality Rules
 
-- **Mandatory Regression Tests** — Every bug fix must include a focused regression test reproducing the original failure so fixed behavior cannot silently regress in future releases.
-- **Strict Test Integrity** — Never delete failing tests, relax assertions, or mock database queries in integration suites just to force CI green; fix the underlying code instead.
-- **Enforced Directory Layout** — Every test file in `packages/core/tests/` must live under `tests/unit/`, `*.integration.test.ts`, or `*.workflow.test.ts`, which CI validates automatically.
+- **Mandatory Regression Tests** — Every bug fix must include a focused regression test reproducing the original failure.
+- **Strict Test Integrity** — Never delete failing tests, relax assertions, or mock database queries in integration suites to force CI green.
+- **Enforced Directory Layout** — `pnpm check:tests` verifies every test file is properly classified and wired into CI.

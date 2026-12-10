@@ -1,20 +1,62 @@
 ---
 title: "@zay/js-sdk"
-description: "Integrate the isomorphic typed HTTP client (@zay/js-sdk) across Next.js Storefronts, Vite Admin Consoles, React Native mobile apps, and Node.js server scripts with cookie, Bearer token, and secret API-key authentication plus idempotency key helpers."
+description: "Integrate the isomorphic typed HTTP client (@zay/js-sdk) across Next.js Storefronts, Vite Admin Consoles, React Native mobile apps, and Node.js server scripts with cookie, Bearer token, and secret API-key auth plus idempotency helpers."
 ---
 
-`@zay/js-sdk` (`packages/js-sdk`) provides a typed client (`createZaySDK` / `ZaySDK`) covering `.store`, `.admin`, and `.auth` namespaces with cookie, bearer token, and API-key authentication strategies plus automatic `Idempotency-Key` support.
+`@zay/js-sdk` (`packages/js-sdk`) is the isomorphic TypeScript HTTP client powering all communication between frontend/mobile apps, scripts, and `@zay/server`.
+
+## Overview
+
+- **Typed Resource Namespaces** — Exposes `.auth`, `.store`, and `.admin` namespaces synchronized with `@zay/core` routes and `@zay/types` DTOs.
+- **Transparent Envelope Handling** — Automatically unwraps `{ data }` success payloads, returns `{ data, metadata }` on paginated lists, and throws typed `ZayApiError` instances on `{ error: { code, message, details, request_id } }`.
+- **Multi-Mode Auth** — Supports browser cookies (`mode: "cookie"`), mobile Bearer tokens (`mode: "bearer"` with `TokenStorage`), and server secret API keys (`mode: "api-key"`).
+
+## Installation
+
+```bash
+pnpm add @zay/js-sdk
+```
+
+## Exports
+
+| Entry Point | Exports |
+|---|---|
+| `@zay/js-sdk` | `createZaySDK`, `ZaySDK`, `ZayHttpClient`, `ZaySDKConfig`, `ZayRequestOptions`, `ZayResponseMeta`, `ZayApiError`, `ZayIdempotencyConfig`, `createMemoryTokenStorage`, `resolveAuthRuntime`, `applyAuthToRequest`, `captureAuthTokenFromResponse`, `buildQueryString`, `createIdempotencyKey`, `withIdempotency`, `createAuthNamespace`, `createStoreNamespace`, `createAdminNamespace`, header constants (`PUBLISHABLE_KEY_HEADER`, `SET_AUTH_TOKEN_HEADER`, `IDEMPOTENCY_HEADER`, `IDEMPOTENCY_REPLAYED_HEADER`, `MAX_IDEMPOTENCY_KEY_LENGTH`), and DTO types |
+
+## API Reference
+
+| Symbol | Purpose |
+|---|---|
+| `createZaySDK(config)` / `new ZaySDK(config)` | Instantiates `client`, `auth`, `store`, and `admin` namespaces (`baseUrl`, `auth`, `publishableKey`, `fetch`, `idempotency`, `headers`). |
+| `ZayHttpClient.request(path, options)` | Low-level typed HTTP request helper used by namespaces and custom business module endpoints. |
+| `ZayApiError` | Error class carrying `status`, `code`, `message`, `details`, and `requestId`. |
+| `createIdempotencyKey()` / `withIdempotency()` | Generates or attaches `Idempotency-Key` headers for mutation retries. |
+| `createMemoryTokenStorage()` | Default in-memory `TokenStorage` adapter for tests and SSR helpers. |
+
+## Usage
 
 ```ts
 import { createZaySDK } from "@zay/js-sdk";
 
 const sdk = createZaySDK({
   baseUrl: "http://localhost:9000",
+  publishableKey: process.env.NEXT_PUBLIC_ZAY_PUBLISHABLE_KEY,
   auth: { mode: "cookie" },
 });
+
+const { data: products } = await sdk.store.products.list({ limit: 20, offset: 0 });
 ```
 
-See the dedicated [Client SDK guides](/docs/sdk) for Storefront, Admin, and error-handling examples.
+See the [Client SDK Reference](/docs/sdk) for cookie, Bearer, API key, upload, cancellation, and error-handling guides.
+
+## Integration
+
+- **Apps (`@zay/admin`, `@zay/storefront`)** — Both apps forbid raw `fetch()` inside features and route all traffic through configured `ZaySDK` singletons paired with `resolveClientApiUrl()` from `@zay/config/client`.
+- **Custom Modules** — Call custom module `/store/<slug>/*` or `/admin/<slug>/*` routes cleanly using `sdk.client.request(...)`.
+
+## Stability
+
+**Public API (Stable)** — Follows SemVer; depends only on `@zay/types`.
 
 ## Development
 

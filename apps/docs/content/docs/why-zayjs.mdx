@@ -1,11 +1,19 @@
 ---
 title: Why ZayJS
-description: "Compare ZayJS against hosted SaaS commerce platforms and custom from-scratch builds to understand how its modular TypeScript engine, minor-unit multi-currency math, Saga workflow rollbacks, and isolated module and plugin boundaries prevent long-term vendor lock-in."
+description: "Compare ZayJS against hosted SaaS commerce platforms and custom from-scratch builds to understand how its modular TypeScript engine, minor-unit multi-currency math, Saga workflow rollbacks, and isolated extension boundaries fit your project."
 ---
 
 Hosted SaaS platforms are fast to launch, but they block you the moment you need custom pricing formulas, regional payment wallets, multi-warehouse stock rules, or a native mobile app. On the other hand, building commerce from scratch forces your team to spend months reinventing carts, idempotency, tax rules, RBAC permissions, and webhook retries.
 
-**ZayJS** gives you the middle path: a **production-ready TypeScript commerce foundation** that you completely own, customize, and host anywhere.
+**ZayJS** gives you the middle path: **an open-source, modular TypeScript commerce framework designed to evolve through real-world commerce projects**.
+
+## Development Status & Fit
+
+| Consideration | Use ZayJS If... | Avoid ZayJS (For Now) If... |
+|---|---|---|
+| **Engineering Ownership** | You have TypeScript engineers building custom workflows, regional wallets, or mobile + web storefronts | You want a no-code hosted SaaS storefront with zero Node.js or PostgreSQL operations |
+| **Extension Model** | You need isolated custom business modules (`@zay/module-sdk`) and pluggable providers without forking core | You expect a large pre-built marketplace of turnkey third-party apps out of the box |
+| **Maturity Stage** | You want clean architecture and automated tests (`0.1.0-beta.1`) you can ship and adapt on real projects | You require a battle-tested multi-year legacy ecosystem with zero breaking minor bumps before `1.0` |
 
 ## The Tradeoff
 
@@ -24,18 +32,18 @@ Hosted SaaS platforms are fast to launch, but they block you the moment you need
 ## Built for Engineering Teams
 
 - **Zero Lock-In** — Built on standard TypeScript, Hono, Drizzle ORM, PostgreSQL, and Better Auth so you can self-host on any VPS, container orchestrator, or cloud provider.
-- **Upgrade-Safe Extensions** — Implement custom business capabilities in isolated `ZayModule` packages (`@zay/module-sdk`) or infrastructure adapters in `ZayPlugin` packages instead of forking core files.
+- **Upgrade-Safe Extensions** — Implement custom business capabilities in isolated `ZayModule` packages (`@zay/module-sdk`) or infrastructure adapters in `ZayPlugin` packages instead of modifying core files.
 - **Reliable Operations** — Guard checkout requests with `Idempotency-Key` locks, roll back failed multi-step mutations via Saga workflows, and persist webhook deliveries in an outbox table with optional BullMQ DLQ retries.
 
 <Cards>
   <Card
     title="Installation"
-    description="Provision PostgreSQL, install monorepo dependencies, run Drizzle migrations, and boot the API, Admin, and Storefront locally."
+    description="Provision PostgreSQL, scaffold a standalone store or clone the monorepo, run Drizzle migrations, and boot the apps locally."
     href="/docs/getting-started/installation"
   />
   <Card
     title="Architecture"
-    description="Inspect the 6-layer monorepo boundary rules separating ZayCore, official infrastructure plugins, and custom business modules."
+    description="Inspect the package dependency rules separating ZayCore, official infrastructure plugins, and custom business modules."
     href="/docs/concepts/architecture"
   />
 </Cards>

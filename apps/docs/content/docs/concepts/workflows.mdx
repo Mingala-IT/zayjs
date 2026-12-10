@@ -1,9 +1,18 @@
 ---
 title: Saga Workflows
-description: "Orchestrate multi-step commerce mutations—such as cart completion, product creation, fulfillment, refunds, exchanges, and claims—with WorkflowEngine, durable step checkpoints, retry policies, stale-run recovery, workflow hooks, and automatic reverse-order LIFO compensation on failure."
+description: "Orchestrate multi-step commerce mutations—such as cart completion, product creation, fulfillment, refunds, exchanges, and claims—with WorkflowEngine, durable step checkpoints, retry policies, stale-run recovery, workflow hooks, and LIFO compensation versus database transactions."
 ---
 
-Multi-step operations like checkout must never leave partial state when a downstream call fails. ZayJS orchestrates them with **`WorkflowEngine`**, persisting step checkpoints and running LIFO compensations automatically.
+Multi-step operations like checkout span multiple domains and external side effects (inventory reservations, order creation, payment authorization). ZayJS orchestrates them with **`WorkflowEngine`**, persisting step checkpoints and running LIFO compensations automatically.
+
+## Database Transaction vs. Saga Workflow
+
+| Dimension | Database Transaction (`BEGIN / COMMIT`) | Saga Workflow (`WorkflowEngine`) |
+|---|---|---|
+| **Scope** | Single PostgreSQL unit of work (within one module or repository) | Multi-step business process spanning domains and external gateways |
+| **External APIs** | Never hold DB locks open across HTTP calls (Stripe, carriers, webhooks) | Executes external steps safely; reverses earlier steps with `compensate()` |
+| **Failure Recovery** | Immediate SQL `ROLLBACK` on the open connection | Durable checkpoints in `workflow_step_execution` + reverse-order LIFO compensation |
+| **When to Use** | Atomic row updates (`ctx.db.transaction`, stock deduction, balance insert) | Checkout (`completeCart`), refunds, exchanges, claims, fulfillment shipping |
 
 ## Compensated Steps
 
@@ -25,6 +34,30 @@ const reserveStockStep = createStep(
 );
 ```
 
+## Complete Checkout Sequence (`complete-cart`)
+
+```text
+Client POST /store/carts/:id/complete (Idempotency-Key)
+  │
+  ▼
+1. Acquire cart lock & validate shipping/items
+  │
+  ▼
+2. Allocate stock by SalesChannel <-> StockLocation priority
+  │  (compensate -> release stock reservations)
+  ▼
+3. Create Order ("pending") with server-calculated totals
+  │  (compensate -> cancel pending order)
+  ▼
+4. Authorize PaymentProvider with referenceId = order.id
+  │
+  ├──[Success]──► Mark cart completed, emit "order.placed", return Order
+  │
+  └──[Failure]──► Run LIFO compensations:
+                   cancel pending order -> release stock -> unlock cart
+                   emit "order.payment_failed" -> return 402/400 error
+```
+
 ## Durable Step Checkpoints
 
 `WorkflowEngine` checkpoints every step in `workflow_step_execution` alongside `activeStep` and `lastHeartbeatAt`:
@@ -34,21 +67,13 @@ const reserveStockStep = createStep(
 - **Safe Crash Resume & Version Checks** — Re-run an interrupted workflow via `{ resumeExecutionId }` so `WorkflowEngine` verifies `workflow.version` compatibility, skips already-checkpointed steps, and continues from the exact point of interruption.
 - **Atomic Stale & Failed Compensation Recovery** — A built-in 5-minute cron job (`zay:workflow-recovery`) and `POST /admin/workflows/executions/:id/compensate` use atomic DB claims (`claimForCompensation`) so compensation never runs twice concurrently, while `comp_failed` steps remain retryable until compensated.
 
-## Order-First Checkout
-
-`complete-cart` allocates stock by warehouse priority, creates a `"pending"` order, and authorizes payment with `referenceId: order.id`. Failed payments cancel the order, unlock the cart, release stock, and emit `order.payment_failed`.
-
-## Warehouse Allocation
-
-Checkout ranks linked `SalesChannel <-> StockLocation` warehouses by `priority` metadata and splits across locations when needed. Shipping any fulfillment atomically decrements `stockedQuantity` and consumes active reservations.
-
 ## Exchanges & Claims
 
 `createOrderExchange` reserves replacement items, creates a return, ships replacements, and settles positive charges or negative refunds. `createOrderClaim` handles `refund` or `replace` claims without restocking damaged items.
 
 ## Workflow Hooks
 
-Plugins subscribe to `<workflow>:before`, `<workflow>:after`, and named hooks to extend core flows safely:
+Plugins and custom modules subscribe to `<workflow>:before`, `<workflow>:after`, and named hooks to extend core flows safely:
 
 ```ts
 ctx.workflows.onHook("complete-cart:before", async (payload) => {
