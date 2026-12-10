@@ -9,36 +9,39 @@ Configuration loads through `@zay/config` (`loadEnv()` on server, `@zay/config/c
 
 ### Server (`@zay/server` & `@zay/core`)
 
-| Variable | Default | Required in Prod | Description |
-|---|---|---|---|
-| `NODE_ENV` | `development` | Yes | Runtime mode (`development`, `production`, `test`) |
-| `PORT` | `9000` | No | HTTP port for `@zay/server` |
-| `DATABASE_URL` | `postgres://postgres:password@localhost:5432/zay_dev` | Yes | PostgreSQL 15+ connection string |
-| `REDIS_URL` | *(unset)* | No | Redis 7 URL enabling `@zay/queue-bullmq` |
-| `WORKER_MODE` | `all` | No | Process role (`all`, `web`, or `worker`) |
-| `STORAGE_DIR` | `./uploads` | No | Local directory for `LocalDiskStorageProvider` |
-| `AUTH_URL` | `http://localhost:9000` | Yes | Public server base URL for Better Auth callbacks |
-| `AUTH_SECRET` | dev fallback | Yes | Signing secret (`>= 16` chars in production) |
-| `CORS_ORIGINS` | `localhost:5173,3000` | Yes | Comma-separated allowed browser origins |
-| `ALLOW_LAN_ORIGINS` | `true` (dev) / `false` (prod) | No | Allow private RFC1918 LAN IPs (`192.168.*`, `.local`) |
+| Variable            | Default                                               | Required in Prod | Description                                           |
+| ------------------- | ----------------------------------------------------- | ---------------- | ----------------------------------------------------- |
+| `NODE_ENV`          | `development`                                         | Yes              | Runtime mode (`development`, `production`, `test`)    |
+| `PORT`              | `9000`                                                | No               | HTTP port for `@zay/server`                           |
+| `DATABASE_URL`      | `postgres://postgres:password@localhost:5432/zay_dev` | Yes              | PostgreSQL 15+ connection string                      |
+| `REDIS_URL`         | _(unset)_                                             | No               | Redis 7 URL enabling `@zay/queue-bullmq`              |
+| `WORKER_MODE`       | `all`                                                 | No               | Process role (`all`, `web`, or `worker`)              |
+| `STORAGE_DIR`       | `./uploads`                                           | No               | Local directory for `LocalDiskStorageProvider`        |
+| `AUTH_URL`          | `http://localhost:9000`                               | Yes              | Public server base URL for Better Auth callbacks      |
+| `AUTH_SECRET`       | dev fallback                                          | Yes              | Signing secret (`>= 16` chars in production)          |
+| `CORS_ORIGINS`      | `localhost:5173,3000`                                 | Yes              | Comma-separated allowed browser origins               |
+| `ALLOW_LAN_ORIGINS` | `true` (dev) / `false` (prod)                         | No               | Allow private RFC1918 LAN IPs (`192.168.*`, `.local`) |
 
 ### Admin Console (`@zay/admin`)
 
-| Variable | Default | Description |
-|---|---|---|
-| `ADMIN_PORT` | `5173` | Vite dev server port (used by `loadEnv()` for default CORS) |
-| `VITE_ZAY_SERVER_URL` | Auto-resolved via `resolveClientApiUrl()` | Explicit backend API URL for Vite builds (defaults to port `9000` on the current hostname) |
+| Variable              | Default                                   | Description                                                                                |
+| --------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `ADMIN_PORT`          | `5173`                                    | Vite dev server port (used by `loadEnv()` for default CORS)                                |
+| `ZAY_CONSOLE_API_URL` | Auto-resolved via `resolveClientApiUrl()` | Explicit backend API URL for Vite builds (defaults to port `9000` on the current hostname) |
 
 ### Storefront (`@zay/storefront`)
 
-| Variable | Default | Description |
-|---|---|---|
-| `STOREFRONT_PORT` | `3000` | Next.js dev server port (used by `loadEnv()` for default CORS) |
-| `NEXT_PUBLIC_ZAY_SERVER_URL` | Auto-resolved via `resolveClientApiUrl()` | Explicit backend API URL for SSR and browser `@zay/js-sdk` calls |
-| `NEXT_PUBLIC_ZAY_PUBLISHABLE_KEY` | *(optional)* | Publishable `pk_zay_*` key scoping `/store/*` catalog queries to a sales channel |
+| Variable                          | Default                                   | Description                                                                      |
+| --------------------------------- | ----------------------------------------- | -------------------------------------------------------------------------------- |
+| `STOREFRONT_PORT`                 | `3000`                                    | Next.js dev server port (used by `loadEnv()` for default CORS)                   |
+| `NEXT_PUBLIC_ZAY_SERVER_URL`      | Auto-resolved via `resolveClientApiUrl()` | Explicit backend API URL for SSR and browser `@zay/js-sdk` calls                 |
+| `NEXT_PUBLIC_ZAY_PUBLISHABLE_KEY` | _(optional)_                              | Publishable `pk_zay_*` key scoping `/store/*` catalog queries to a sales channel |
 
 <Callout type="warn" title="Production boot guards">
-  When `NODE_ENV=production`, `loadEnv()` fails fast if `AUTH_SECRET` is unset, equals the dev fallback, or is shorter than `16` characters. When `@zay/queue-bullmq` is active, `@zay/server` also checks Redis reachability before serving traffic.
+  When `NODE_ENV=production`, `loadEnv()` fails fast if `AUTH_SECRET` is unset,
+  equals the dev fallback, or is shorter than `16` characters. When
+  `@zay/queue-bullmq` is active, `@zay/server` also checks Redis reachability
+  before serving traffic.
 </Callout>
 
 ## Config File (`zay.config.ts`)
