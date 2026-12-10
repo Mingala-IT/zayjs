@@ -21,7 +21,7 @@ export const loyaltyAccountsTable = pgTable("mod_loyalty_accounts", {
 });
 ```
 
-## 2. Declare Explicit SQL Migrations
+## 2. SQL Migrations
 
 ZayJS never silently executes arbitrary module DDL during normal HTTP server startup (`ModuleMigrationPlan.autoRunAtStartup` is always `false`). Declare versioned `upSql` and `downSql` entries in `database.migrations`:
 
@@ -60,7 +60,7 @@ export default defineModule({
 
 Run migrations explicitly via `zay db migrate` (or `applyModuleMigrations(...)` in your migration script, which coordinates runs using PostgreSQL `pg_try_advisory_lock`).
 
-## 3. Scoped Database Access & Transactions
+## 3. Database Access
 
 At runtime, `ctx.db` operates in `"scoped"` trust mode by default (`manifest.trustLevel: "scoped"`):
 
@@ -78,7 +78,7 @@ await ctx.db.transaction(async (tx) => {
 });
 ```
 
-## 4. Connect Module Data to Core Entities
+## 4. Entity Relationships
 
 Never add SQL `FOREIGN KEY` constraints to core `@zay/db` tables. Instead, declare a `defineLink(...)` pivot with a module-prefixed `tableName` and resolve combined graphs through `ctx.remoteQuery`:
 

@@ -14,7 +14,7 @@ Plugins hook into ZayJS purely through `zay.config.ts`—never edit `@zay/core`,
 | **Custom Module (Private)** | Project-specific business features (`restaurant`, `booking`, `loyalty`) | Project developer |
 | **Custom Module (Public)** | Reusable business features published as npm/workspace packages | Module author |
 
-## Implemented vs. Custom Plugins
+## Plugins vs. Modules
 
 - **Implemented Official Plugin**: [`@zay/queue-bullmq`](/docs/plugins/queue-bullmq) ships inside `plugins/queue-bullmq` and swaps core's single-node queue, cron, cache, and rate limiter for Redis 7 + BullMQ.
 - **Custom Infrastructure Plugins**: You can build your own `ZayPlugin` adapters (for S3 storage, regional payment wallets, SMS/email providers, or search engines) using `definePlugin` from `@zay/types` and `create-zay-plugin`.

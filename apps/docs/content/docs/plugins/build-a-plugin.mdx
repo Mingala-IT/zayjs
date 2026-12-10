@@ -124,7 +124,7 @@ plugins: [
 
 </Steps>
 
-## Lifecycle, Discovery & Error Handling
+## Plugin Lifecycle
 
 - **Configuration & Secrets** — Validate required `options` (such as `apiKey`) at factory startup before registering providers; read secrets from `process.env` in `zay.config.ts` and never forward secrets into `ctx.registerPublicConfig()`.
 - **Plugin Dependencies** — Declare `dependencies` and `optionalDependencies` on `definePlugin(...)` so `PluginLoader` resolves peer plugins in topological order and validates SemVer constraints.

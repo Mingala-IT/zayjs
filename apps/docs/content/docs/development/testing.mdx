@@ -13,7 +13,7 @@ ZayJS uses **Vitest** across all packages and plugins, paired with isolated **PG
 | **Integration** | `*.integration.test.ts` | Placed in `packages/*/tests/` to verify real PGlite CRUD, SQL constraints, transactions, concurrency, and Better Auth + RBAC boundaries |
 | **Workflow** | `*.workflow.test.ts` | Placed in `packages/core/tests/workflows/` to verify Saga execution, step failures, LIFO compensation, and HTTP `Idempotency-Key` replay |
 
-## Migration & Custom Module Testing
+## Module Testing
 
 - **Migration Tests**: Integration suites apply actual Drizzle migrations (`packages/db/drizzle/*.sql`) onto fresh PGlite/PostgreSQL schemas before exercising repositories, verifying foreign keys, unique indexes, and upgrade compatibility.
 - **Independent Custom Module Tests**: Test custom modules using `vitest`, `Hono.request(...)`, and `ModuleMigrationPlan` SQL against PGlite without booting `@zay/server`. See [Testing Modules](/docs/custom-modules/testing).

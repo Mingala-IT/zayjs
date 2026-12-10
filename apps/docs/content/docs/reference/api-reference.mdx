@@ -5,7 +5,7 @@ description: "Look up verified HTTP methods, routes, RBAC permissions, authentic
 
 `@zay/server` serves an **OpenAPI 3.1** spec at `GET /openapi.json` and health probes at `GET /health` and `GET /health/ready` (`503 SERVICE_UNAVAILABLE` if PostgreSQL fails).
 
-## Request Headers & Auth Rules
+## Request & Authentication
 
 | Header / Auth | Scope | Purpose |
 |---|---|---|
@@ -158,7 +158,7 @@ Every `/admin/*` endpoint requires an authenticated Admin session (`zay_admin` c
 | **Sales Channels** | `GET /`, `GET /:id`, `POST /`, `PATCH /:id`, `POST /:id/products`, `DELETE /:id` under `/admin/sales-channels` | `products:read` | `products:write` |
 | **File Uploads** | `POST /admin/uploads` | — | `products:write` |
 
-### Orders, Draft Orders, Inventory & Customers
+### Commerce Endpoints
 
 | Resource | Exact Endpoints & Methods | Read Permission | Write Permission |
 |---|---|---|---|

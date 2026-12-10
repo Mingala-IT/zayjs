@@ -49,7 +49,7 @@ flowchart LR
 
 `pnpm check:imports` enforces these rules using the TypeScript Compiler AST: leaf packages cannot depend on other `@zay/*` packages, plugins cannot import `@zay/core` or `@zay/db/internal`, and `@zay/core/internal` is blocked outside `@zay/core`.
 
-## Runtime Lifecycle (`createZayKernel`)
+## Kernel Lifecycle
 
 1. **Database & Repositories** — Connects `@zay/db` (`createDbClient`), initializes domain repositories, `LinkRegistry`, and `RemoteQueryEngine`.
 2. **Core Container & Defaults** — Registers core services, Saga `WorkflowEngine`, Better Auth instances, RBAC service, and built-in single-node default providers.

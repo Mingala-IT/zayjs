@@ -10,7 +10,7 @@ Choose the workflow that matches what you are building:
 | **ZayJS CLI (`zay new`)** | `zay new my-store` | Start a **standalone commerce project** with your own `src/modules/*` and `zay.config.ts` |
 | **Clone Monorepo** | `git clone https://github.com/mingalahq/zayjs.git` | **Contribute to or develop ZayJS itself** (`packages/*`, `plugins/*`, `apps/docs`) |
 
-## Prerequisites
+## Requirements
 
 - **Node.js `>=22.0.0` & pnpm `>=8.0.0`** — Required for the TypeScript toolchain, workspace scripts, and Hono server (`zay doctor` verifies these checks).
 - **PostgreSQL `>=15`** — Stores commerce tables, Drizzle migrations, outbox events, and single-node cron jobs (CI validates against PostgreSQL 16).
@@ -19,7 +19,7 @@ Choose the workflow that matches what you are building:
 <Steps>
 
 <Step>
-### Create Project or Clone Framework
+### Create a Project
 
 <Tabs items={["Standalone Store (CLI)", "Framework Contributor (Clone)"]}>
   <Tab value="Standalone Store (CLI)">
@@ -41,7 +41,7 @@ Choose the workflow that matches what you are building:
   </Tab>
 </Tabs>
 
-### Expected Standalone Project Layout (`zay new my-store`)
+### Project Structure
 
 <Files>
   <Folder name="my-store" defaultOpen>
@@ -61,7 +61,7 @@ Keep business customizations inside `src/modules/*` and `zay.config.ts` rather t
 </Step>
 
 <Step>
-### Configure Database
+### Configure the Database
 
 Create an empty PostgreSQL database and ensure `.env` sets `DATABASE_URL`, `AUTH_URL`, and `AUTH_SECRET`:
 
@@ -77,7 +77,7 @@ AUTH_SECRET=change-me-to-a-strong-secret-in-production
 </Step>
 
 <Step>
-### Migrate, Seed & Reset Safely
+### Database Setup & Migrations
 
 ZayJS **never** runs migrations automatically on server startup. Apply pending Drizzle migrations and optional sample data explicitly:
 
@@ -107,7 +107,7 @@ zay db migrate && zay db seed
 </Step>
 
 <Step>
-### Start Apps
+### Start Applications
 
 Run each app in a separate terminal:
 
@@ -126,7 +126,7 @@ curl http://localhost:9000/health
 
 </Steps>
 
-## Common Installation Errors
+## Troubleshooting
 
 | Symptom | Cause | Fix |
 |---|---|---|
