@@ -2,7 +2,8 @@ services:
   - type: web
     name: zay-server
     runtime: node
-    buildCommand: pnpm install --frozen-lockfile && pnpm build:server
+    rootDir: .
+    buildCommand: pnpm install --frozen-lockfile --prod=false && pnpm build:server
     startCommand: pnpm --filter @zay/server start
     healthCheckPath: /health/ready
     envVars:

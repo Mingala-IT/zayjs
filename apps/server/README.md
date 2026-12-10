@@ -39,7 +39,7 @@ pnpm --filter @zay/server typecheck
 
 ### Render
 
-The repository-root [`render.yaml`](../../render.yaml) defines the server Web Service. It builds with `pnpm build:server`, starts with `pnpm --filter @zay/server start`, and uses `/health/ready` as its health check.
+The repository-root [`render.yaml`](../../render.yaml) defines the server Web Service. Set the Render Root Directory to the repository root. The build command installs development dependencies (required for `tsup`) and builds with `pnpm build:server`; the service starts with `pnpm --filter @zay/server start` and uses `/health/ready` as its health check.
 
 Set `DATABASE_URL` to a PostgreSQL connection string, `AUTH_URL` to the service's public HTTPS URL, and `CORS_ORIGINS` to the comma-separated public origins for the Admin and Storefront apps. Render generates `AUTH_SECRET` from the Blueprint. Apply database migrations with `pnpm db:migrate` before serving production traffic.
 
