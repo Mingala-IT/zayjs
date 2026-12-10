@@ -23,6 +23,13 @@ You can also pass a custom target directory:
 npx create-zay-plugin @acme/zay-plugin-loyalty ./plugins/loyalty
 ```
 
+The CLI refuses to write into an existing non-empty directory. Re-run with `--force` to
+overwrite generated files; unrelated files in that directory are left untouched:
+
+```bash
+npx create-zay-plugin zay-plugin-loyalty --force
+```
+
 ## Development
 
 ```bash

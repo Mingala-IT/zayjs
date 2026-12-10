@@ -1,5 +1,3 @@
-import { desc, eq, sql } from "drizzle-orm";
-import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type {
   CampaignBudgetType,
   CampaignDTO,
@@ -8,6 +6,9 @@ import type {
   PromotionRuleAttribute,
   PromotionRuleDTO,
 } from "@zay/types";
+import { desc, eq, sql } from "drizzle-orm";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import { withPersistenceErrors } from "../errors.js";
 import { generateEntityId } from "../id.js";
 import { campaigns, promotionRules } from "../schemas/promotion.js";
 
@@ -53,20 +54,22 @@ export class PostgresCampaignRepository implements CampaignRepository {
   }
 
   async createCampaign(input: CreateCampaignInput): Promise<CampaignDTO> {
-    const [row] = await this.db
-      .insert(campaigns)
-      .values({
-        id: generateEntityId("camp"),
-        name: input.name,
-        campaignIdentifier: input.campaignIdentifier.toLowerCase(),
-        description: input.description ?? null,
-        budgetType: input.budgetType ?? "usage",
-        budgetLimit: input.budgetLimit ?? null,
-        currencyCode: input.currencyCode?.toLowerCase() ?? null,
-        startsAt: input.startsAt ? new Date(input.startsAt) : null,
-        endsAt: input.endsAt ? new Date(input.endsAt) : null,
-      })
-      .returning();
+    const [row] = await withPersistenceErrors(() =>
+      this.db
+        .insert(campaigns)
+        .values({
+          id: generateEntityId("camp"),
+          name: input.name,
+          campaignIdentifier: input.campaignIdentifier.toLowerCase(),
+          description: input.description ?? null,
+          budgetType: input.budgetType ?? "usage",
+          budgetLimit: input.budgetLimit ?? null,
+          currencyCode: input.currencyCode?.toLowerCase() ?? null,
+          startsAt: input.startsAt ? new Date(input.startsAt) : null,
+          endsAt: input.endsAt ? new Date(input.endsAt) : null,
+        })
+        .returning(),
+    );
     return this.toCampaignDTO(row!);
   }
 

@@ -60,6 +60,8 @@ All core routes and custom modules return `{ data }` or `{ data, metadata }` on 
 | `403` | `FORBIDDEN` | Authenticated user lacks required RBAC `<resource>:<action>` scope |
 | `404` | `NOT_FOUND` | Requested entity ID does not exist or belongs to another customer |
 | `409` | `IDEMPOTENCY_CONFLICT` / `IDEMPOTENCY_IN_PROGRESS` | Reused `Idempotency-Key` with mismatched payload or concurrent flight |
+| `409` | `CONFLICT` / `INSUFFICIENT_INVENTORY` | Unique constraint violation or stock shortfall during reservation |
+| `422` | `INVALID_REFERENCE` | Foreign key violation referencing a missing or in-use record |
 | `429` | `RATE_LIMITED` | Exceeded `/auth/*` or `/store/carts/:id/complete` rate limit |
 | `503` | `SERVICE_UNAVAILABLE` | PostgreSQL readiness probe (`/health/ready`) failed |
 

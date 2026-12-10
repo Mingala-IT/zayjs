@@ -1,5 +1,3 @@
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
-import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type {
   CreateInventoryItemInput,
   CreateReservationInput,
@@ -8,6 +6,9 @@ import type {
   ReservationItemDTO,
   UpsertInventoryLevelInput,
 } from "@zay/types";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import { withPersistenceErrors } from "../errors.js";
 import { generateEntityId } from "../id.js";
 import { inventoryItems, inventoryLevels, reservationItems } from "../schemas/inventory.js";
 
@@ -274,20 +275,22 @@ export class PostgresInventoryRepository implements InventoryRepository {
 
   async createItem(input: CreateInventoryItemInput): Promise<InventoryItemDTO> {
     const id = generateEntityId("iitem");
-    const [inserted] = await this.db
-      .insert(inventoryItems)
-      .values({
-        id,
-        sku: input.sku ?? null,
-        title: input.title ?? null,
-        description: input.description ?? null,
-        requiresShipping: input.requiresShipping ?? true,
-        weight: input.weight ?? null,
-        hsCode: input.hsCode ?? null,
-        originCountry: input.originCountry ?? null,
-        metadata: input.metadata ?? null,
-      })
-      .returning();
+    const [inserted] = await withPersistenceErrors(() =>
+      this.db
+        .insert(inventoryItems)
+        .values({
+          id,
+          sku: input.sku ?? null,
+          title: input.title ?? null,
+          description: input.description ?? null,
+          requiresShipping: input.requiresShipping ?? true,
+          weight: input.weight ?? null,
+          hsCode: input.hsCode ?? null,
+          originCountry: input.originCountry ?? null,
+          metadata: input.metadata ?? null,
+        })
+        .returning(),
+    );
     const hydrated = await this.hydrateItems(inserted ? [inserted] : []);
     return hydrated[0]!;
   }
@@ -329,17 +332,19 @@ export class PostgresInventoryRepository implements InventoryRepository {
       return toLevelDTO(updated!);
     }
 
-    const [inserted] = await this.db
-      .insert(inventoryLevels)
-      .values({
-        id: generateEntityId("ilev"),
-        inventoryItemId,
-        locationId: input.locationId,
-        stockedQuantity: input.stockedQuantity ?? 0,
-        reservedQuantity: 0,
-        incomingQuantity: input.incomingQuantity ?? 0,
-      })
-      .returning();
+    const [inserted] = await withPersistenceErrors(() =>
+      this.db
+        .insert(inventoryLevels)
+        .values({
+          id: generateEntityId("ilev"),
+          inventoryItemId,
+          locationId: input.locationId,
+          stockedQuantity: input.stockedQuantity ?? 0,
+          reservedQuantity: 0,
+          incomingQuantity: input.incomingQuantity ?? 0,
+        })
+        .returning(),
+    );
     return toLevelDTO(inserted!);
   }
 

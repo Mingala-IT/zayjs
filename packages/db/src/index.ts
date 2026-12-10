@@ -13,6 +13,21 @@ export {
   type ZayQueryClient,
   type ZayQueryExecutor,
 } from "./client.js";
+export {
+  CheckConstraintViolationError,
+  ConnectionError,
+  ForeignKeyViolationError,
+  isForeignKeyViolation,
+  isPersistenceError,
+  isUniqueConstraintViolation,
+  NotNullViolationError,
+  PersistenceError,
+  type PersistenceErrorOptions,
+  SerializationFailureError,
+  toPersistenceError,
+  UniqueConstraintViolationError,
+  withPersistenceErrors,
+} from "./errors.js";
 export { generateEntityId } from "./id.js";
 export { defineLink, getLinkTableName } from "./links/define-link.js";
 export {

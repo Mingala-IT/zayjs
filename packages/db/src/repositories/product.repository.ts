@@ -1,5 +1,3 @@
-import { and, asc, eq, inArray, isNull, ne } from "drizzle-orm";
-import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type {
   CreateProductCategoryInput,
   CreateProductCollectionInput,
@@ -15,6 +13,9 @@ import type {
   UpdateProductInput,
   UpdateProductVariantInput,
 } from "@zay/types";
+import { and, asc, eq, inArray, isNull, ne } from "drizzle-orm";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import { withPersistenceErrors } from "../errors.js";
 import { generateEntityId } from "../id.js";
 import {
   productCategories,
@@ -214,20 +215,22 @@ export class PostgresProductRepository implements ProductRepository {
 
   async create(input: CreateProductInput & { handle: string }): Promise<ProductDTO> {
     const productId = generateEntityId("prod");
-    const [inserted] = await this.db
-      .insert(products)
-      .values({
-        id: productId,
-        title: input.title,
-        subtitle: input.subtitle ?? null,
-        handle: input.handle,
-        description: input.description ?? null,
-        status: input.status ?? "draft",
-        thumbnail: input.thumbnail ?? null,
-        collectionId: input.collectionId ?? null,
-        metadata: input.metadata ?? null,
-      })
-      .returning();
+    const [inserted] = await withPersistenceErrors(() =>
+      this.db
+        .insert(products)
+        .values({
+          id: productId,
+          title: input.title,
+          subtitle: input.subtitle ?? null,
+          handle: input.handle,
+          description: input.description ?? null,
+          status: input.status ?? "draft",
+          thumbnail: input.thumbnail ?? null,
+          collectionId: input.collectionId ?? null,
+          metadata: input.metadata ?? null,
+        })
+        .returning(),
+    );
 
     for (const opt of input.options ?? []) {
       await this.db.insert(productOptions).values({
@@ -272,11 +275,13 @@ export class PostgresProductRepository implements ProductRepository {
     if (input.collectionId !== undefined) values.collectionId = input.collectionId;
     if (input.metadata !== undefined) values.metadata = input.metadata;
 
-    const rows = await this.db
-      .update(products)
-      .set(values)
-      .where(and(eq(products.id, id), isNull(products.deletedAt)))
-      .returning();
+    const rows = await withPersistenceErrors(() =>
+      this.db
+        .update(products)
+        .set(values)
+        .where(and(eq(products.id, id), isNull(products.deletedAt)))
+        .returning(),
+    );
     const hydrated = await this.hydrateProducts(rows);
     return hydrated[0] ?? null;
   }
@@ -379,15 +384,17 @@ export class PostgresProductRepository implements ProductRepository {
   async createCollection(
     input: CreateProductCollectionInput & { handle: string },
   ): Promise<ProductCollectionDTO> {
-    const [row] = await this.db
-      .insert(productCollections)
-      .values({
-        id: generateEntityId("pcol"),
-        title: input.title,
-        handle: input.handle,
-        metadata: input.metadata ?? null,
-      })
-      .returning();
+    const [row] = await withPersistenceErrors(() =>
+      this.db
+        .insert(productCollections)
+        .values({
+          id: generateEntityId("pcol"),
+          title: input.title,
+          handle: input.handle,
+          metadata: input.metadata ?? null,
+        })
+        .returning(),
+    );
     return {
       id: row!.id,
       title: row!.title,
@@ -406,11 +413,13 @@ export class PostgresProductRepository implements ProductRepository {
     if (input.title !== undefined) values.title = input.title;
     if (input.handle !== undefined) values.handle = input.handle;
     if (input.metadata !== undefined) values.metadata = input.metadata;
-    const rows = await this.db
-      .update(productCollections)
-      .set(values)
-      .where(and(eq(productCollections.id, id), isNull(productCollections.deletedAt)))
-      .returning();
+    const rows = await withPersistenceErrors(() =>
+      this.db
+        .update(productCollections)
+        .set(values)
+        .where(and(eq(productCollections.id, id), isNull(productCollections.deletedAt)))
+        .returning(),
+    );
     return rows[0]
       ? {
           id: rows[0].id,
@@ -451,19 +460,21 @@ export class PostgresProductRepository implements ProductRepository {
   async createCategory(
     input: CreateProductCategoryInput & { handle: string },
   ): Promise<ProductCategoryDTO> {
-    const [row] = await this.db
-      .insert(productCategories)
-      .values({
-        id: generateEntityId("pcat"),
-        name: input.name,
-        handle: input.handle,
-        parentCategoryId: input.parentCategoryId ?? null,
-        rank: input.rank ?? 0,
-        isActive: input.isActive ?? true,
-        isInternal: input.isInternal ?? false,
-        metadata: input.metadata ?? null,
-      })
-      .returning();
+    const [row] = await withPersistenceErrors(() =>
+      this.db
+        .insert(productCategories)
+        .values({
+          id: generateEntityId("pcat"),
+          name: input.name,
+          handle: input.handle,
+          parentCategoryId: input.parentCategoryId ?? null,
+          rank: input.rank ?? 0,
+          isActive: input.isActive ?? true,
+          isInternal: input.isInternal ?? false,
+          metadata: input.metadata ?? null,
+        })
+        .returning(),
+    );
     return {
       id: row!.id,
       name: row!.name,
@@ -493,11 +504,13 @@ export class PostgresProductRepository implements ProductRepository {
     if (input.isInternal !== undefined) values.isInternal = input.isInternal;
     if (input.metadata !== undefined) values.metadata = input.metadata;
 
-    const rows = await this.db
-      .update(productCategories)
-      .set(values)
-      .where(and(eq(productCategories.id, id), isNull(productCategories.deletedAt)))
-      .returning();
+    const rows = await withPersistenceErrors(() =>
+      this.db
+        .update(productCategories)
+        .set(values)
+        .where(and(eq(productCategories.id, id), isNull(productCategories.deletedAt)))
+        .returning(),
+    );
     return rows[0]
       ? {
           id: rows[0].id,

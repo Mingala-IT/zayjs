@@ -5,13 +5,16 @@ import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { ZayDbClient } from "../src/index.js";
+import { UniqueConstraintViolationError } from "../src/index.js";
 import {
   allCoreTables,
   orderEvents,
   orderItems,
   orders,
+  PostgresCustomerRepository,
   PostgresInventoryRepository,
   PostgresOrderRepository,
+  PostgresProductRepository,
   PostgresPromotionRepository,
   PostgresRegionRepository,
   PostgresStockLocationRepository,
@@ -55,7 +58,7 @@ describe("Postgres repositories integration (PGlite)", () => {
     });
     expect(region.currencyCode).toBe("usd");
 
-    // UNIQUE constraint on promotion code
+    // UNIQUE constraint on promotion code maps to a typed persistence error
     await promoRepo.create({
       code: "UNIQUE10",
       type: "standard",
@@ -63,15 +66,23 @@ describe("Postgres repositories integration (PGlite)", () => {
       value: 10,
       status: "active",
     });
-    await expect(
-      promoRepo.create({
+
+    const duplicateError = await promoRepo
+      .create({
         code: "UNIQUE10",
         type: "standard",
         valueType: "percentage",
         value: 20,
         status: "active",
-      }),
-    ).rejects.toThrow();
+      })
+      .catch((error: unknown) => error);
+
+    expect(duplicateError).toBeInstanceOf(UniqueConstraintViolationError);
+    if (!(duplicateError instanceof UniqueConstraintViolationError)) {
+      throw new Error("expected a UniqueConstraintViolationError for a duplicate promotion code");
+    }
+    expect(duplicateError.code).toBe("23505");
+    expect(duplicateError.table).toBe("promotion");
 
     // NOT NULL constraint on orders.currency_code
     await expect(
@@ -119,6 +130,27 @@ describe("Postgres repositories integration (PGlite)", () => {
 
     expect(remainingItems).toHaveLength(0);
     expect(remainingEvents).toHaveLength(0);
+  });
+
+  it("normalises duplicate writes across product, inventory, and customer repositories", async () => {
+    const productRepo = new PostgresProductRepository(db);
+    const inventoryRepo = new PostgresInventoryRepository(db);
+    const customerRepo = new PostgresCustomerRepository(db);
+
+    await productRepo.create({ title: "Classic Tee", handle: "classic-tee" });
+    await expect(
+      productRepo.create({ title: "Duplicate Tee", handle: "classic-tee" }),
+    ).rejects.toBeInstanceOf(UniqueConstraintViolationError);
+
+    await inventoryRepo.createItem({ sku: "DUP-SKU-001", title: "First Item" });
+    await expect(
+      inventoryRepo.createItem({ sku: "DUP-SKU-001", title: "Second Item" }),
+    ).rejects.toMatchObject({ code: "23505" });
+
+    await customerRepo.createGroup({ name: "VIP" });
+    await expect(customerRepo.createGroup({ name: "VIP" })).rejects.toBeInstanceOf(
+      UniqueConstraintViolationError,
+    );
   });
 
   it("rolls back failed transactions and commits successful transactions", async () => {

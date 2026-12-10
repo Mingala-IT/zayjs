@@ -1,5 +1,3 @@
-import { and, eq, inArray, isNull } from "drizzle-orm";
-import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type {
   CreateCustomerAddressInput,
   CreateCustomerGroupInput,
@@ -10,6 +8,9 @@ import type {
   UpdateCustomerAddressInput,
   UpdateCustomerInput,
 } from "@zay/types";
+import { and, eq, inArray, isNull } from "drizzle-orm";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import { withPersistenceErrors } from "../errors.js";
 import { generateEntityId } from "../id.js";
 import {
   customerAddresses,
@@ -346,14 +347,16 @@ export class PostgresCustomerRepository implements CustomerRepository {
   }
 
   async createGroup(input: CreateCustomerGroupInput): Promise<CustomerGroupDTO> {
-    const [inserted] = await this.db
-      .insert(customerGroups)
-      .values({
-        id: generateEntityId("cusgroup"),
-        name: input.name,
-        metadata: input.metadata ?? null,
-      })
-      .returning();
+    const [inserted] = await withPersistenceErrors(() =>
+      this.db
+        .insert(customerGroups)
+        .values({
+          id: generateEntityId("cusgroup"),
+          name: input.name,
+          metadata: input.metadata ?? null,
+        })
+        .returning(),
+    );
     return this.toGroupDTO(inserted!);
   }
 

@@ -1,6 +1,15 @@
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Pool, type PoolConfig } from "pg";
+import { toPersistenceError } from "./errors.js";
 import { allCoreTables } from "./schemas/index.js";
+
+async function runPoolOperation<T>(operation: () => Promise<T>): Promise<T> {
+  try {
+    return await operation();
+  } catch (error) {
+    throw toPersistenceError(error);
+  }
+}
 
 export interface ZayQueryClient {
   query(sql: string, params?: unknown[]): Promise<{ rows: unknown[] }>;
@@ -63,16 +72,17 @@ export function createDbClient<TSchema extends Record<string, unknown> = typeof 
 
   return {
     pool: {
-      query: (sql: string, params?: unknown[]) => pool.query(sql, params),
+      query: (sql: string, params?: unknown[]) => runPoolOperation(() => pool.query(sql, params)),
       async exec(sql: string): Promise<void> {
-        await pool.query(sql);
+        await runPoolOperation(() => pool.query(sql));
       },
       async connect(): Promise<ZayQueryClient> {
-        const client = await pool.connect();
+        const client = await runPoolOperation(() => pool.connect());
         return {
-          query: (sql: string, params?: unknown[]) => client.query(sql, params),
+          query: (sql: string, params?: unknown[]) =>
+            runPoolOperation(() => client.query(sql, params)),
           async exec(sql: string): Promise<void> {
-            await client.query(sql);
+            await runPoolOperation(() => client.query(sql));
           },
           release: () => client.release(),
         };

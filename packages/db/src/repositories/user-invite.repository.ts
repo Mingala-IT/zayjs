@@ -1,7 +1,8 @@
 import { randomBytes } from "node:crypto";
+import type { CreateInviteInput, StaffInviteDTO, StaffUserDTO } from "@zay/types";
 import { desc, eq, inArray, ne } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import type { CreateInviteInput, StaffInviteDTO, StaffUserDTO } from "@zay/types";
+import { withPersistenceErrors } from "../errors.js";
 import { generateEntityId } from "../id.js";
 import { authUsers } from "../schemas/auth.js";
 import { staffInvites } from "../schemas/platform.js";
@@ -131,10 +132,12 @@ export class PostgresUserInviteRepository implements UserInviteRepository {
 
     await this.db.delete(zayUserRoles).where(eq(zayUserRoles.userId, resolvedId));
     if (uniqueRoles.length > 0) {
-      await this.db
-        .insert(zayUserRoles)
-        .values(uniqueRoles.map((roleId) => ({ userId: resolvedId, roleId })))
-        .onConflictDoNothing();
+      await withPersistenceErrors(() =>
+        this.db
+          .insert(zayUserRoles)
+          .values(uniqueRoles.map((roleId) => ({ userId: resolvedId, roleId })))
+          .onConflictDoNothing(),
+      );
     }
 
     return {
@@ -199,18 +202,20 @@ export class PostgresUserInviteRepository implements UserInviteRepository {
 
   async createInvite(input: CreateInviteInput, invitedBy?: string | null): Promise<StaffInviteDTO> {
     const now = new Date();
-    const [row] = await this.db
-      .insert(staffInvites)
-      .values({
-        id: generateEntityId("inv"),
-        email: input.email.toLowerCase(),
-        roleId: input.roleId,
-        token: `inv_${randomBytes(18).toString("hex")}`,
-        invitedBy: invitedBy ?? null,
-        expiresAt: new Date(now.getTime() + INVITE_TTL_MS),
-        createdAt: now,
-      })
-      .returning();
+    const [row] = await withPersistenceErrors(() =>
+      this.db
+        .insert(staffInvites)
+        .values({
+          id: generateEntityId("inv"),
+          email: input.email.toLowerCase(),
+          roleId: input.roleId,
+          token: `inv_${randomBytes(18).toString("hex")}`,
+          invitedBy: invitedBy ?? null,
+          expiresAt: new Date(now.getTime() + INVITE_TTL_MS),
+          createdAt: now,
+        })
+        .returning(),
+    );
     return this.toInviteDTO(row!);
   }
 

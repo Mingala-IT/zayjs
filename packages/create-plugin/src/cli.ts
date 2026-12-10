@@ -1,57 +1,46 @@
-import { mkdir, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
-import { renderPluginFiles } from "./templates.js";
+import { createPlugin, NonEmptyTargetDirectoryError, parsePluginArgs } from "./runner.js";
 
-function toSlug(name: string): string {
-  const unscoped = name.includes("/") ? (name.split("/")[1] ?? name) : name;
-  return unscoped
-    .replace(/^zay-plugin-/, "")
-    .replace(/[^a-zA-Z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .toLowerCase();
-}
+const USAGE = [
+  "Usage: create-zay-plugin <plugin-name> [target-directory] [--force]",
+  "Example: npx create-zay-plugin zay-plugin-loyalty",
+  "Example (overwrite): npx create-zay-plugin zay-plugin-loyalty --force",
+].join("\n");
 
-function toCamel(slug: string): string {
-  return slug
-    .split("-")
-    .filter(Boolean)
-    .map((part, idx) => (idx === 0 ? part : part.charAt(0).toUpperCase() + part.slice(1)))
-    .join("");
-}
+async function main(argv: readonly string[]): Promise<number> {
+  const args = parsePluginArgs(argv);
 
-async function main(): Promise<void> {
-  const rawName = process.argv[2];
-  const targetArg = process.argv[3];
-
-  if (!rawName || rawName === "--help" || rawName === "-h") {
-    console.log("Usage: create-zay-plugin <plugin-name> [target-directory]");
-    console.log("Example: npx create-zay-plugin zay-plugin-loyalty");
-    process.exit(rawName ? 0 : 1);
+  if (!args.name || args.help) {
+    console.log(USAGE);
+    return args.name ? 0 : 1;
   }
 
-  const slug = toSlug(rawName);
-  const camelName = toCamel(slug) || "custom";
-  const targetDir = resolve(targetArg ?? slug);
+  try {
+    const result = await createPlugin({
+      name: args.name,
+      targetDir: args.targetDir,
+      force: args.force,
+    });
 
-  const files = renderPluginFiles({
-    packageName: rawName,
-    slug,
-    camelName,
+    console.log(`Created Zay plugin "${args.name}" at ${result.targetDir}`);
+    console.log("Next steps:");
+    console.log(`  cd ${result.targetDir}`);
+    console.log("  pnpm install && pnpm build");
+    return 0;
+  } catch (error) {
+    if (error instanceof NonEmptyTargetDirectoryError) {
+      console.error(`[create-zay-plugin] ${error.message}`);
+      return 1;
+    }
+    console.error("[create-zay-plugin] Failed:", error);
+    return 1;
+  }
+}
+
+main(process.argv.slice(2))
+  .then((exitCode) => {
+    process.exit(exitCode);
+  })
+  .catch((error: unknown) => {
+    console.error("[create-zay-plugin] Failed:", error);
+    process.exit(1);
   });
-
-  for (const [relPath, content] of Object.entries(files)) {
-    const absPath = join(targetDir, relPath);
-    await mkdir(dirname(absPath), { recursive: true });
-    await writeFile(absPath, content, "utf8");
-  }
-
-  console.log(`Created Zay plugin "${rawName}" at ${targetDir}`);
-  console.log("Next steps:");
-  console.log(`  cd ${targetDir}`);
-  console.log("  pnpm install && pnpm build");
-}
-
-main().catch((err) => {
-  console.error("[create-zay-plugin] Failed:", err);
-  process.exit(1);
-});

@@ -1,5 +1,3 @@
-import { asc, desc, eq, inArray } from "drizzle-orm";
-import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type {
   AddProductImageInput,
   CreateProductTagInput,
@@ -8,6 +6,9 @@ import type {
   ProductTagDTO,
   ProductTypeDTO,
 } from "@zay/types";
+import { asc, desc, eq, inArray } from "drizzle-orm";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import { withPersistenceErrors } from "../errors.js";
 import { generateEntityId } from "../id.js";
 import {
   productImages,
@@ -45,10 +46,12 @@ export class PostgresCatalogExtRepository implements CatalogExtRepository {
   }
 
   async createType(input: CreateProductTypeInput): Promise<ProductTypeDTO> {
-    const [row] = await this.db
-      .insert(productTypes)
-      .values({ id: generateEntityId("ptyp"), value: input.value.trim() })
-      .returning();
+    const [row] = await withPersistenceErrors(() =>
+      this.db
+        .insert(productTypes)
+        .values({ id: generateEntityId("ptyp"), value: input.value.trim() })
+        .returning(),
+    );
     return {
       id: row!.id,
       value: row!.value,
@@ -74,10 +77,12 @@ export class PostgresCatalogExtRepository implements CatalogExtRepository {
   }
 
   async createTag(input: CreateProductTagInput): Promise<ProductTagDTO> {
-    const [row] = await this.db
-      .insert(productTags)
-      .values({ id: generateEntityId("ptag"), value: input.value.trim() })
-      .returning();
+    const [row] = await withPersistenceErrors(() =>
+      this.db
+        .insert(productTags)
+        .values({ id: generateEntityId("ptag"), value: input.value.trim() })
+        .returning(),
+    );
     return {
       id: row!.id,
       value: row!.value,

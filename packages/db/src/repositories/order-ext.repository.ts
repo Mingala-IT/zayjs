@@ -1,5 +1,3 @@
-import { desc, eq } from "drizzle-orm";
-import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type {
   CreateDraftOrderInput,
   CreateRefundReasonInput,
@@ -21,6 +19,9 @@ import type {
   RefundReasonDTO,
   ReturnReasonDTO,
 } from "@zay/types";
+import { desc, eq } from "drizzle-orm";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import { withPersistenceErrors } from "../errors.js";
 import { generateEntityId } from "../id.js";
 import {
   draftOrders,
@@ -157,15 +158,17 @@ export class PostgresOrderExtRepository implements OrderExtRepository {
   }
 
   async createReturnReason(input: CreateReturnReasonInput): Promise<ReturnReasonDTO> {
-    const [row] = await this.db
-      .insert(returnReasons)
-      .values({
-        id: generateEntityId("rr"),
-        value: input.value.toLowerCase(),
-        label: input.label,
-        description: input.description ?? null,
-      })
-      .returning();
+    const [row] = await withPersistenceErrors(() =>
+      this.db
+        .insert(returnReasons)
+        .values({
+          id: generateEntityId("rr"),
+          value: input.value.toLowerCase(),
+          label: input.label,
+          description: input.description ?? null,
+        })
+        .returning(),
+    );
     return {
       id: row!.id,
       value: row!.value,

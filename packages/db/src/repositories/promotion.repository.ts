@@ -8,6 +8,7 @@ import type {
   PromotionValueType,
   UpdatePromotionInput,
 } from "@zay/types";
+import { withPersistenceErrors } from "../errors.js";
 import { generateEntityId } from "../id.js";
 import { promotions } from "../schemas/promotion.js";
 
@@ -78,23 +79,25 @@ export class PostgresPromotionRepository implements PromotionRepository {
 
   async create(input: CreatePromotionInput): Promise<PromotionDTO> {
     const id = generateEntityId("promo");
-    const [inserted] = await this.db
-      .insert(promotions)
-      .values({
-        id,
-        code: input.code.trim().toUpperCase(),
-        type: input.type ?? "standard",
-        valueType: input.valueType,
-        value: input.value,
-        currencyCode: input.currencyCode?.toLowerCase() ?? null,
-        status: input.status ?? "active",
-        usageLimit: input.usageLimit ?? null,
-        startsAt: input.startsAt ? new Date(input.startsAt) : null,
-        endsAt: input.endsAt ? new Date(input.endsAt) : null,
-        metadata: input.metadata ?? null,
-      })
-      .returning();
-    return toDTO(inserted!);
+    return withPersistenceErrors(async () => {
+      const [inserted] = await this.db
+        .insert(promotions)
+        .values({
+          id,
+          code: input.code.trim().toUpperCase(),
+          type: input.type ?? "standard",
+          valueType: input.valueType,
+          value: input.value,
+          currencyCode: input.currencyCode?.toLowerCase() ?? null,
+          status: input.status ?? "active",
+          usageLimit: input.usageLimit ?? null,
+          startsAt: input.startsAt ? new Date(input.startsAt) : null,
+          endsAt: input.endsAt ? new Date(input.endsAt) : null,
+          metadata: input.metadata ?? null,
+        })
+        .returning();
+      return toDTO(inserted!);
+    });
   }
 
   async update(id: string, input: UpdatePromotionInput): Promise<PromotionDTO | null> {
@@ -118,12 +121,14 @@ export class PostgresPromotionRepository implements PromotionRepository {
     }
     if (input.metadata !== undefined) values.metadata = input.metadata;
 
-    const rows = await this.db
-      .update(promotions)
-      .set(values)
-      .where(and(eq(promotions.id, id), isNull(promotions.deletedAt)))
-      .returning();
-    return rows[0] ? toDTO(rows[0]) : null;
+    return withPersistenceErrors(async () => {
+      const rows = await this.db
+        .update(promotions)
+        .set(values)
+        .where(and(eq(promotions.id, id), isNull(promotions.deletedAt)))
+        .returning();
+      return rows[0] ? toDTO(rows[0]) : null;
+    });
   }
 
   async incrementUsage(id: string): Promise<void> {

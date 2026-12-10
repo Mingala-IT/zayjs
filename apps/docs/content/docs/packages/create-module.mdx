@@ -15,14 +15,14 @@ description: "Scaffold private project-local or public npm custom business modul
 Run on demand with `npx` or via the [ZayJS CLI](/docs/reference/cli) (`zay module create`):
 
 ```bash
-npx create-zay-module <module-name> [target-directory] [--private|--public]
+npx create-zay-module <module-name> [target-directory] [--private|--public] [--force]
 ```
 
 ## Exports
 
 | Binary / Entry | Purpose |
 |---|---|
-| `create-zay-module` (`./dist/cli.js`) | Executable scaffolder CLI accepting `<module-name>`, optional `[target-directory]`, and `--private` / `--public` flags |
+| `create-zay-module` (`./dist/cli.js`) | Executable scaffolder CLI accepting `<module-name>`, optional `[target-directory]`, `--private` / `--public`, and `--force` flags |
 
 ## API Reference
 
@@ -34,7 +34,10 @@ npx create-zay-module <module-name> [target-directory] [--private|--public]
 | `[target-directory]` | `./<slug>` | Output folder path (for example `./src/modules/restaurant`) |
 | `--private` | Default | Sets `distribution: "private"` and `"private": true` in `package.json` |
 | `--public` | Off | Sets `distribution: "public"` and `"private": false` for npm publishing |
+| `--force` | Off | Allows scaffolding into a non-empty directory, overwriting generated files while leaving unrelated files untouched |
 | `-h`, `--help` | Off | Prints usage help and exits (`0` when `<module-name>` is given, `1` otherwise) |
+
+The CLI refuses to write into an existing non-empty directory and exits with code `1` plus an actionable message, so accidental overwrites require an explicit `--force`.
 
 ### Generated Files
 

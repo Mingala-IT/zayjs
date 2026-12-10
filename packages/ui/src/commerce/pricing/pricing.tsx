@@ -2,56 +2,47 @@ import { forwardRef, type InputHTMLAttributes } from "react";
 import { Badge } from "#data-display/badge/badge";
 import { CONTROL_BASE_CLASSES } from "#primitives/input/input";
 import { cn } from "#utils";
+import { formatMinorUnits } from "./money.js";
+
+export type { FormatMinorUnitsOptions } from "./money.js";
+export { formatMinorUnits, getCurrencyDecimalDigits } from "./money.js";
 
 export interface PriceDisplayProps {
+  /** Minor-unit amount (e.g. `1999` for `$19.99`, `1500` for `¥1,500`). */
   amount: number;
   currencyCode: string;
   originalAmount?: number | null;
+  /**
+   * Overrides the precision derived from `currencyCode`.
+   * Leave unset so zero-decimal (MMK, JPY) and three-decimal (KWD) currencies format correctly.
+   */
   decimalDigits?: number;
   locale?: string;
   size?: "sm" | "md" | "lg";
   className?: string;
 }
 
-function formatMoney(
-  minorAmount: number,
-  currencyCode: string,
-  decimalDigits: number,
-  locale: string,
-): string {
-  const divisor = 10 ** decimalDigits;
-  try {
-    return new Intl.NumberFormat(locale, {
-      style: "currency",
-      currency: currencyCode.toUpperCase(),
-      minimumFractionDigits: decimalDigits,
-      maximumFractionDigits: decimalDigits,
-    }).format(minorAmount / divisor);
-  } catch {
-    return `${currencyCode.toUpperCase()} ${(minorAmount / divisor).toFixed(decimalDigits)}`;
-  }
-}
-
 export function PriceDisplay({
   amount,
   currencyCode,
   originalAmount,
-  decimalDigits = 2,
+  decimalDigits,
   locale = "en-US",
   size = "md",
   className,
 }: PriceDisplayProps) {
   const hasDiscount = typeof originalAmount === "number" && originalAmount > amount;
   const sizeClass = size === "sm" ? "text-xs" : size === "lg" ? "text-lg" : "text-sm";
+  const formatOptions = { decimalDigits, locale };
 
   return (
     <span className={cn("inline-flex items-baseline gap-2 tabular-nums", sizeClass, className)}>
-      <span className="font-semibold text-slate-900">
-        {formatMoney(amount, currencyCode, decimalDigits, locale)}
+      <span className="font-semibold text-[var(--zay-fg,#0f172a)]">
+        {formatMinorUnits(amount, currencyCode, formatOptions)}
       </span>
       {hasDiscount && (
-        <span className="text-xs text-slate-400 line-through">
-          {formatMoney(originalAmount, currencyCode, decimalDigits, locale)}
+        <span className="text-xs text-[var(--zay-fg-subtle,#94a3b8)] line-through">
+          {formatMinorUnits(originalAmount, currencyCode, formatOptions)}
         </span>
       )}
     </span>
@@ -102,7 +93,7 @@ export const CurrencyInput = forwardRef<HTMLInputElement, CurrencyInputProps>(
       <div className={cn("relative flex w-full items-center", className)}>
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute left-3.5 text-xs font-medium text-slate-500"
+          className="pointer-events-none absolute left-3.5 text-xs font-medium text-[var(--zay-fg-muted,#475569)]"
         >
           {currencySymbol}
         </span>
@@ -120,7 +111,7 @@ export const CurrencyInput = forwardRef<HTMLInputElement, CurrencyInputProps>(
         {currencyCode && (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute right-3 text-[11px] font-semibold text-slate-400 uppercase"
+            className="pointer-events-none absolute right-3 text-[11px] font-semibold text-[var(--zay-fg-subtle,#94a3b8)] uppercase"
           >
             {currencyCode}
           </span>

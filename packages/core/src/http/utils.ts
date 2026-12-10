@@ -1,4 +1,8 @@
-import { InsufficientInventoryError } from "@zay/db";
+import {
+  ForeignKeyViolationError,
+  InsufficientInventoryError,
+  UniqueConstraintViolationError,
+} from "@zay/db";
 import { type PaginationParams, WorkflowExecutionError } from "@zay/types";
 import type { Context } from "hono";
 import { ZodError, type ZodType, type ZodTypeDef } from "zod";
@@ -94,6 +98,20 @@ export function handleKernelError(err: Error, c: Context): Response {
   }
   if (err instanceof ZodError) {
     return respond.error(c, err);
+  }
+  if (err instanceof UniqueConstraintViolationError) {
+    return respond.error(c, {
+      status: 409,
+      code: "CONFLICT",
+      message: "A record with the same unique value already exists.",
+    });
+  }
+  if (err instanceof ForeignKeyViolationError) {
+    return respond.error(c, {
+      status: 422,
+      code: "INVALID_REFERENCE",
+      message: "A referenced record does not exist or is still in use.",
+    });
   }
   if (err instanceof InsufficientInventoryError) {
     return respond.error(c, {

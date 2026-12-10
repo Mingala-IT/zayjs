@@ -16,6 +16,13 @@ Scaffold a public publishable package module:
 npx create-zay-module @acme/zay-module-loyalty --public
 ```
 
+The CLI refuses to write into an existing non-empty directory. Re-run with `--force` to
+overwrite generated files; unrelated files in that directory are left untouched:
+
+```bash
+npx create-zay-module restaurant --force
+```
+
 ## Development
 
 ```bash

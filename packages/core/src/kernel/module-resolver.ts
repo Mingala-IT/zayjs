@@ -1,0 +1,180 @@
+import { existsSync, statSync } from "node:fs";
+import { createRequire } from "node:module";
+import { isAbsolute, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import type {
+  ModuleServiceRegistryLike,
+  ZayModule,
+  ZayModuleDeclaration,
+  ZayModuleEntry,
+} from "@zay/module-sdk";
+import type { Hono } from "hono";
+import type { ZayHonoEnv } from "../rbac/middleware.js";
+import { importPackageFromWorkspace } from "./loader-utils.js";
+
+export class ModuleServiceRegistry implements ModuleServiceRegistryLike {
+  private readonly services = new Map<string, unknown>();
+
+  register<T = unknown>(key: string, service: T): void {
+    const normalized = key.trim();
+    if (!normalized) {
+      throw new Error("Module service key cannot be empty");
+    }
+    if (this.services.has(normalized)) {
+      throw new Error(`Duplicate module service key "${normalized}"`);
+    }
+    this.services.set(normalized, service);
+  }
+
+  unregister(key: string): void {
+    this.services.delete(key);
+  }
+
+  get<T = unknown>(key: string): T {
+    if (!this.services.has(key)) {
+      throw new Error(`Module service "${key}" is not registered`);
+    }
+    return this.services.get(key) as T;
+  }
+
+  has(key: string): boolean {
+    return this.services.has(key);
+  }
+
+  list(): string[] {
+    return Array.from(this.services.keys());
+  }
+}
+
+export function isModuleDeclaration(entry: ZayModuleEntry): entry is ZayModuleDeclaration {
+  return (
+    typeof entry === "object" &&
+    entry !== null &&
+    "resolve" in entry &&
+    typeof (entry as { resolve?: unknown }).resolve === "string"
+  );
+}
+
+export function isZayModuleObject(
+  value: unknown,
+): value is ZayModule<Hono<ZayHonoEnv>, Record<string, unknown>> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "manifest" in value &&
+    typeof (value as { manifest?: unknown }).manifest === "object" &&
+    (value as { manifest?: unknown }).manifest !== null
+  );
+}
+
+function isLocalPathSpecifier(specifier: string): boolean {
+  return (
+    specifier.startsWith("./") ||
+    specifier.startsWith("../") ||
+    specifier.startsWith("file://") ||
+    isAbsolute(specifier)
+  );
+}
+
+async function importLocalModule(
+  specifier: string,
+  baseDir: string,
+): Promise<Record<string, unknown>> {
+  if (specifier.startsWith("file://")) {
+    return (await import(/* @vite-ignore */ specifier)) as Record<string, unknown>;
+  }
+
+  const absBase = isAbsolute(specifier) ? specifier : resolve(baseDir, specifier);
+  const isProd = process.env.NODE_ENV === "production";
+  const jsCandidates = [
+    absBase,
+    resolve(absBase, "dist/index.js"),
+    `${absBase}.js`,
+    `${absBase}.mjs`,
+    `${absBase}.cjs`,
+    resolve(absBase, "index.js"),
+    resolve(absBase, "index.mjs"),
+  ];
+  const tsCandidates = [
+    `${absBase}.ts`,
+    resolve(absBase, "index.ts"),
+    resolve(absBase, "src/index.ts"),
+  ];
+  const candidates = isProd ? jsCandidates : [...jsCandidates, ...tsCandidates];
+
+  const localRequire = createRequire(import.meta.url);
+  let sawTsOnlyError: unknown = null;
+  for (const candidatePath of candidates) {
+    if (existsSync(candidatePath) && statSync(candidatePath).isFile()) {
+      try {
+        return (await import(/* @vite-ignore */ candidatePath)) as Record<string, unknown>;
+      } catch (err) {
+        try {
+          return (await import(/* @vite-ignore */ pathToFileURL(candidatePath).href)) as Record<
+            string,
+            unknown
+          >;
+        } catch {
+          try {
+            return localRequire(candidatePath) as Record<string, unknown>;
+          } catch (requireError) {
+            if (candidatePath.endsWith(".ts")) {
+              sawTsOnlyError = requireError ?? err;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  if (isProd && tsCandidates.some((c) => existsSync(c) && statSync(c).isFile())) {
+    throw new Error(
+      `Local module "${specifier}" only has TypeScript source files and cannot be loaded when NODE_ENV=production. Build it to dist/index.js first.`,
+    );
+  }
+
+  if (sawTsOnlyError) {
+    throw new Error(
+      `Local TypeScript module "${specifier}" could not be executed in the current Node runtime. Build it to dist/index.js for production or run with a TypeScript loader (tsx). Cause: ${
+        sawTsOnlyError instanceof Error ? sawTsOnlyError.message : String(sawTsOnlyError)
+      }`,
+    );
+  }
+
+  return (await import(/* @vite-ignore */ pathToFileURL(absBase).href)) as Record<string, unknown>;
+}
+
+export async function resolveModuleDeclaration(
+  declaration: ZayModuleDeclaration,
+  baseDir: string,
+): Promise<ZayModule<Hono<ZayHonoEnv>, Record<string, unknown>>> {
+  const specifier = declaration.resolve.trim();
+  if (!specifier) {
+    throw new Error("Module declaration `resolve` specifier cannot be empty");
+  }
+
+  let loadedModule: Record<string, unknown>;
+  try {
+    loadedModule = isLocalPathSpecifier(specifier)
+      ? await importLocalModule(specifier, baseDir)
+      : await importPackageFromWorkspace(specifier, baseDir);
+  } catch (err) {
+    throw new Error(
+      `Failed to resolve Zay module "${specifier}": ${
+        err instanceof Error ? err.message : String(err)
+      }`,
+    );
+  }
+
+  const exportedModule = loadedModule.default ?? loadedModule.module ?? loadedModule.createModule;
+  if (typeof exportedModule === "function") {
+    const resolved = await (exportedModule as (opts?: Record<string, unknown>) => unknown)(
+      declaration.options ?? {},
+    );
+    if (isZayModuleObject(resolved)) return resolved;
+  } else if (isZayModuleObject(exportedModule)) {
+    return exportedModule;
+  }
+
+  throw new Error(`Module "${specifier}" does not export a valid ZayModule or module factory`);
+}

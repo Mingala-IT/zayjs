@@ -1,6 +1,4 @@
 import { randomBytes } from "node:crypto";
-import { desc, eq } from "drizzle-orm";
-import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type {
   ApiKeyDTO,
   ApiKeyType,
@@ -8,6 +6,9 @@ import type {
   StoreSettingsDTO,
   UpdateStoreInput,
 } from "@zay/types";
+import { desc, eq } from "drizzle-orm";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import { withPersistenceErrors } from "../errors.js";
 import { generateEntityId } from "../id.js";
 import { apiKeys, stores } from "../schemas/platform.js";
 
@@ -116,17 +117,19 @@ export class PostgresPlatformRepository implements PlatformRepository {
   async createApiKey(input: CreateApiKeyInput, createdBy?: string | null): Promise<ApiKeyDTO> {
     const type = input.type ?? "publishable";
     const { token, redacted } = generateApiToken(type);
-    const [row] = await this.db
-      .insert(apiKeys)
-      .values({
-        id: generateEntityId("apk"),
-        title: input.title,
-        type,
-        token,
-        redacted,
-        createdBy: createdBy ?? null,
-      })
-      .returning();
+    const [row] = await withPersistenceErrors(() =>
+      this.db
+        .insert(apiKeys)
+        .values({
+          id: generateEntityId("apk"),
+          title: input.title,
+          type,
+          token,
+          redacted,
+          createdBy: createdBy ?? null,
+        })
+        .returning(),
+    );
     return this.toKeyDTO(row!);
   }
 

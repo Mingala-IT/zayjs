@@ -21,6 +21,9 @@ export {
   type CurrencyInputProps,
   DiscountBadge,
   type DiscountBadgeProps,
+  type FormatMinorUnitsOptions,
+  formatMinorUnits,
+  getCurrencyDecimalDigits,
   PriceDisplay,
   type PriceDisplayProps,
 } from "./pricing/pricing.js";

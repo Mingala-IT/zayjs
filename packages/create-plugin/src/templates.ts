@@ -53,6 +53,11 @@ pnpm typecheck
           react: ">=19.0.0",
         },
         devDependencies: {
+          "@types/node": "^22.10.5",
+          "@types/react": "^19.0.0",
+          "@types/react-dom": "^19.0.0",
+          react: "^19.0.0",
+          "react-dom": "^19.0.0",
           tsup: "^8.3.5",
           typescript: "^5.7.3",
         },
@@ -64,6 +69,7 @@ pnpm typecheck
       {
         compilerOptions: {
           target: "ES2022",
+          lib: ["ES2022", "DOM", "DOM.Iterable"],
           module: "ESNext",
           moduleResolution: "bundler",
           jsx: "react-jsx",
@@ -105,6 +111,8 @@ export function ${opts.camelName}Plugin(options: ${opts.camelName}Options = {}) 
     name: "${opts.packageName}",
     version: "0.1.0",
     description: "Custom Zay commerce plugin",
+    compatibility: { core: "^0.1.0" },
+    capabilities: ["${opts.slug}"],
     permissions: [
       {
         key: "${opts.slug}:read",
@@ -114,6 +122,9 @@ export function ${opts.camelName}Plugin(options: ${opts.camelName}Options = {}) 
     ],
     setup(ctx) {
       if (options.enabled === false) return;
+
+      // Expose safe, non-secret settings to storefronts via GET /store/store.
+      ctx.registerPublicConfig("${opts.slug}", { enabled: options.enabled ?? true });
 
       const storeRouter = new Hono<PluginHonoEnv>();
       storeRouter.get("/ping", (c) => respond.ok(c, { plugin: "${opts.packageName}", ok: true }));
@@ -139,9 +150,22 @@ import type { AdminWidgetProps } from "@zay/types";
 
 function SampleOrderWidget({ context }: AdminWidgetProps) {
   return (
-    <div style={{ padding: "1rem", borderRadius: "0.75rem", background: "#f8fafc" }}>
+    <div
+      style={{
+        padding: "1rem",
+        borderRadius: "0.75rem",
+        background: "var(--zay-bg-subtle, #f8fafc)",
+        color: "var(--zay-fg, #0f172a)",
+      }}
+    >
       <strong>${opts.packageName}</strong>
-      <p style={{ margin: "0.25rem 0 0", fontSize: "0.875rem", color: "#475569" }}>
+      <p
+        style={{
+          margin: "0.25rem 0 0",
+          fontSize: "0.875rem",
+          color: "var(--zay-fg-muted, #475569)",
+        }}
+      >
         Order context: {String(context?.orderId ?? "preview")}
       </p>
     </div>

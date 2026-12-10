@@ -1,0 +1,270 @@
+import { createHash } from "node:crypto";
+import type { ZayDbClient, ZayQueryExecutor } from "@zay/db";
+import {
+  deriveModuleTablePrefix,
+  type ModuleMigrationEntry,
+  type ModuleMigrationPlan,
+  type ZayModule,
+} from "@zay/module-sdk";
+import { defaultLogger, type ZayLogger } from "./logger.js";
+
+const MIGRATION_ADVISORY_LOCK_ID = 74291834;
+
+export interface AppliedModuleMigrationRecord {
+  moduleName: string;
+  migrationId: string;
+  checksum: string;
+  appliedAt: string;
+}
+
+export function computeMigrationChecksum(upSql: string): string {
+  return createHash("sha256").update(upSql.trim()).digest("hex");
+}
+
+export function validateModuleTableOwnership(
+  moduleName: string,
+  tablePrefix: string,
+  tableKeys: readonly string[],
+): void {
+  for (const tableKey of tableKeys) {
+    if (!tableKey.startsWith(tablePrefix)) {
+      throw new Error(
+        `Module "${moduleName}" declared table "${tableKey}" which does not match its owned tablePrefix "${tablePrefix}"`,
+      );
+    }
+  }
+}
+
+export function prepareModuleMigrationPlan(
+  moduleDefinition: Pick<ZayModule, "manifest" | "database">,
+): ModuleMigrationPlan {
+  const tablePrefix =
+    moduleDefinition.database?.tablePrefix ??
+    moduleDefinition.manifest.tablePrefix ??
+    deriveModuleTablePrefix(moduleDefinition.manifest.name);
+  const ownedTables = Object.keys(moduleDefinition.database?.tables ?? {});
+
+  validateModuleTableOwnership(moduleDefinition.manifest.name, tablePrefix, ownedTables);
+
+  const seenIds = new Set<string>();
+  const migrations = (moduleDefinition.database?.migrations ?? []).map((migration) => {
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(migration.id)) {
+      throw new Error(
+        `Module "${moduleDefinition.manifest.name}" has invalid migration ID "${migration.id}"`,
+      );
+    }
+    if (seenIds.has(migration.id)) {
+      throw new Error(
+        `Module "${moduleDefinition.manifest.name}" has duplicate migration ID "${migration.id}"`,
+      );
+    }
+    seenIds.add(migration.id);
+    if (!migration.upSql?.trim()) {
+      throw new Error(
+        `Module "${moduleDefinition.manifest.name}" migration "${migration.id}" has empty upSql`,
+      );
+    }
+    return {
+      id: migration.id,
+      description: migration.description,
+      hasDownSql: Boolean(migration.downSql && migration.downSql.trim().length > 0),
+    };
+  });
+
+  return {
+    moduleName: moduleDefinition.manifest.name,
+    moduleVersion: moduleDefinition.manifest.version,
+    tablePrefix,
+    ownedTables,
+    migrations,
+    autoRunAtStartup: false,
+  };
+}
+
+export async function withDedicatedConnection<T>(
+  pool: ZayQueryExecutor,
+  fn: (conn: {
+    query(sql: string, params?: unknown[]): Promise<{ rows: unknown[] }>;
+    exec?(sql: string): Promise<void>;
+  }) => Promise<T>,
+): Promise<T> {
+  if (typeof pool.connect === "function") {
+    const client = await pool.connect();
+    try {
+      return await fn(client);
+    } finally {
+      client.release();
+    }
+  }
+  return fn(pool);
+}
+
+/**
+ * Explicit, auditable module migration runner.
+ * - Never invoked automatically during normal server startup.
+ * - Uses a single dedicated database connection for advisory locking and execution.
+ * - Fails closed if the advisory lock cannot be acquired.
+ * - Wraps each migration + tracking insert in a transaction (`BEGIN`/`COMMIT`/`ROLLBACK`).
+ * - Verifies SHA-256 checksums on already-applied migrations to detect tampering.
+ * - Keeps `dryRun: true` strictly non-mutating (zero DDL or DML writes).
+ */
+export async function applyModuleMigrations(
+  dbClient: ZayDbClient<Record<string, unknown>>,
+  modules: ReadonlyArray<{
+    moduleName: string;
+    migrations: ReadonlyArray<ModuleMigrationEntry>;
+  }>,
+  options: { dryRun?: boolean; logger?: ZayLogger } = {},
+): Promise<{
+  dryRun: boolean;
+  applied: AppliedModuleMigrationRecord[];
+  skipped: Array<{ moduleName: string; migrationId: string; checksum: string }>;
+}> {
+  const dryRun = Boolean(options.dryRun);
+  const logger = options.logger ?? defaultLogger;
+  const applied: AppliedModuleMigrationRecord[] = [];
+  const skipped: Array<{ moduleName: string; migrationId: string; checksum: string }> = [];
+
+  for (const moduleEntry of modules) {
+    const seen = new Set<string>();
+    for (const migration of moduleEntry.migrations) {
+      if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(migration.id)) {
+        throw new Error(
+          `Module "${moduleEntry.moduleName}" has invalid migration ID "${migration.id}"`,
+        );
+      }
+      if (seen.has(migration.id)) {
+        throw new Error(
+          `Module "${moduleEntry.moduleName}" has duplicate migration ID "${migration.id}"`,
+        );
+      }
+      seen.add(migration.id);
+      if (!migration.upSql?.trim()) {
+        throw new Error(
+          `Module "${moduleEntry.moduleName}" migration "${migration.id}" has empty upSql`,
+        );
+      }
+    }
+  }
+
+  return withDedicatedConnection(dbClient.pool, async (conn) => {
+    let lockAcquired = false;
+    if (!dryRun) {
+      const lockRes = await conn.query(`SELECT pg_try_advisory_lock($1) AS acquired`, [
+        MIGRATION_ADVISORY_LOCK_ID,
+      ]);
+      const acquired = Boolean((lockRes.rows[0] as { acquired?: boolean } | undefined)?.acquired);
+      if (!acquired) {
+        throw new Error(
+          `Could not acquire module migration advisory lock (${MIGRATION_ADVISORY_LOCK_ID}); another migration is currently running`,
+        );
+      }
+      lockAcquired = true;
+    }
+
+    try {
+      let existingRows: Array<{
+        module_name: string;
+        migration_id: string;
+        checksum?: string;
+      }> = [];
+
+      if (dryRun) {
+        const regRes = await conn.query(`SELECT to_regclass('zay_module_migrations') AS tbl`);
+        const row = regRes.rows[0] as { tbl?: string | null } | undefined;
+        if (row?.tbl) {
+          const existing = await conn.query(
+            `SELECT module_name, migration_id, checksum FROM zay_module_migrations`,
+          );
+          existingRows = existing.rows as typeof existingRows;
+        }
+      } else {
+        await conn.query(`
+          CREATE TABLE IF NOT EXISTS zay_module_migrations (
+            module_name TEXT NOT NULL,
+            migration_id TEXT NOT NULL,
+            checksum TEXT NOT NULL DEFAULT '',
+            applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            PRIMARY KEY (module_name, migration_id)
+          )
+        `);
+        await conn.query(
+          `ALTER TABLE zay_module_migrations ADD COLUMN IF NOT EXISTS checksum TEXT NOT NULL DEFAULT ''`,
+        );
+
+        const existing = await conn.query(
+          `SELECT module_name, migration_id, checksum FROM zay_module_migrations`,
+        );
+        existingRows = existing.rows as typeof existingRows;
+      }
+
+      const existingMap = new Map<string, string>();
+      for (const row of existingRows) {
+        existingMap.set(`${row.module_name}::${row.migration_id}`, row.checksum ?? "");
+      }
+
+      for (const mod of modules) {
+        for (const mig of mod.migrations) {
+          const key = `${mod.moduleName}::${mig.id}`;
+          const checksum = computeMigrationChecksum(mig.upSql);
+
+          if (existingMap.has(key)) {
+            const recordedChecksum = existingMap.get(key) ?? "";
+            if (recordedChecksum && recordedChecksum !== checksum) {
+              throw new Error(
+                `Migration checksum mismatch for "${mod.moduleName}" migration "${mig.id}": historical migration SQL was modified (expected ${recordedChecksum}, got ${checksum})`,
+              );
+            }
+            skipped.push({
+              moduleName: mod.moduleName,
+              migrationId: mig.id,
+              checksum,
+            });
+            continue;
+          }
+
+          if (!dryRun) {
+            await conn.query("BEGIN");
+            try {
+              if (typeof conn.exec === "function") {
+                await conn.exec(mig.upSql);
+              } else {
+                await conn.query(mig.upSql);
+              }
+              await conn.query(
+                `INSERT INTO zay_module_migrations (module_name, migration_id, checksum) VALUES ($1, $2, $3)`,
+                [mod.moduleName, mig.id, checksum],
+              );
+              await conn.query("COMMIT");
+            } catch (err) {
+              await conn.query("ROLLBACK").catch((rollbackErr) => {
+                logger.warn(
+                  "[zay:migrations] Failed to roll back migration transaction:",
+                  rollbackErr,
+                );
+              });
+              throw err;
+            }
+          }
+
+          applied.push({
+            moduleName: mod.moduleName,
+            migrationId: mig.id,
+            checksum,
+            appliedAt: new Date().toISOString(),
+          });
+        }
+      }
+
+      return { dryRun, applied, skipped };
+    } finally {
+      if (lockAcquired) {
+        await conn
+          .query(`SELECT pg_advisory_unlock($1)`, [MIGRATION_ADVISORY_LOCK_ID])
+          .catch((unlockErr) => {
+            logger.warn("[zay:migrations] Failed to release migration advisory lock:", unlockErr);
+          });
+      }
+    }
+  });
+}

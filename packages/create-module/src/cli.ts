@@ -1,77 +1,50 @@
-import { mkdir, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
-import { renderModuleFiles } from "./templates.js";
+import { createModule, NonEmptyTargetDirectoryError, parseModuleArgs } from "./runner.js";
 
-function toSlug(name: string): string {
-  const unscoped = name.includes("/") ? (name.split("/")[1] ?? name) : name;
-  return unscoped
-    .replace(/^zay-module-/, "")
-    .replace(/[^a-zA-Z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .toLowerCase();
-}
+const USAGE = [
+  "Usage: create-zay-module <module-name> [target-directory] [--public|--private] [--force]",
+  "Example (private local): npx create-zay-module restaurant ./src/modules/restaurant",
+  "Example (public package): npx create-zay-module @acme/zay-module-loyalty --public",
+  "Example (overwrite): npx create-zay-module restaurant --force",
+].join("\n");
 
-function toPascal(slug: string): string {
-  return slug
-    .split("-")
-    .filter(Boolean)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join("");
-}
+async function main(argv: readonly string[]): Promise<number> {
+  const args = parseModuleArgs(argv);
 
-function toCamel(slug: string): string {
-  const pascal = toPascal(slug);
-  return pascal.charAt(0).toLowerCase() + pascal.slice(1);
-}
-
-async function main(): Promise<void> {
-  const args = process.argv.slice(2);
-  const flags = new Set(args.filter((a) => a.startsWith("-")));
-  const positional = args.filter((a) => !a.startsWith("-"));
-
-  const rawName = positional[0];
-  const targetArg = positional[1];
-
-  if (!rawName || flags.has("--help") || flags.has("-h")) {
-    console.log("Usage: create-zay-module <module-name> [target-directory] [--public|--private]");
-    console.log(
-      "Example (private local): npx create-zay-module restaurant ./src/modules/restaurant",
-    );
-    console.log(
-      "Example (public package): npx create-zay-module @acme/zay-module-loyalty --public",
-    );
-    process.exit(rawName ? 0 : 1);
+  if (!args.name || args.help) {
+    console.log(USAGE);
+    return args.name ? 0 : 1;
   }
 
-  const distribution = flags.has("--public") ? "public" : "private";
-  const slug = toSlug(rawName) || "custom";
-  const snake = slug.replace(/-/g, "_");
-  const pascalName = toPascal(slug) || "Custom";
-  const camelName = toCamel(slug) || "custom";
-  const targetDir = resolve(targetArg ?? slug);
+  try {
+    const result = await createModule({
+      name: args.name,
+      targetDir: args.targetDir,
+      distribution: args.distribution,
+      force: args.force,
+    });
 
-  const files = renderModuleFiles({
-    packageName: rawName,
-    slug,
-    snake,
-    pascalName,
-    camelName,
-    distribution,
+    console.log(
+      `Created ZayJS ${result.distribution} module "${args.name}" at ${result.targetDir}`,
+    );
+    console.log("Next steps:");
+    console.log(`  cd ${result.targetDir}`);
+    console.log("  pnpm install && pnpm test && pnpm build");
+    return 0;
+  } catch (error) {
+    if (error instanceof NonEmptyTargetDirectoryError) {
+      console.error(`[create-zay-module] ${error.message}`);
+      return 1;
+    }
+    console.error("[create-zay-module] Failed:", error);
+    return 1;
+  }
+}
+
+main(process.argv.slice(2))
+  .then((exitCode) => {
+    process.exit(exitCode);
+  })
+  .catch((error: unknown) => {
+    console.error("[create-zay-module] Failed:", error);
+    process.exit(1);
   });
-
-  for (const [relPath, content] of Object.entries(files)) {
-    const absPath = join(targetDir, relPath);
-    await mkdir(dirname(absPath), { recursive: true });
-    await writeFile(absPath, content, "utf8");
-  }
-
-  console.log(`Created ZayJS ${distribution} module "${rawName}" at ${targetDir}`);
-  console.log("Next steps:");
-  console.log(`  cd ${targetDir}`);
-  console.log("  pnpm install && pnpm test && pnpm build");
-}
-
-main().catch((err) => {
-  console.error("[create-zay-module] Failed:", err);
-  process.exit(1);
-});

@@ -21,7 +21,7 @@ pnpm add @zay/db drizzle-orm
 
 | Entry Point | Exports |
 |---|---|
-| `@zay/db` *(Public & Developer API)* | `createDbClient`, `ZayDbClient`, `ZayDbPoolOptions`, `ZayQueryClient`, `ZayQueryExecutor`, `generateEntityId`, `defineLink`, `getLinkTableName`, `AmbiguousLinkError`, `DuplicateLinkRegistrationError`, `LinkStore`, `RemoteQueryLimitError`, `InsufficientInventoryError` |
+| `@zay/db` *(Public & Developer API)* | `createDbClient`, `ZayDbClient`, `ZayDbPoolOptions`, `ZayQueryClient`, `ZayQueryExecutor`, `generateEntityId`, `defineLink`, `getLinkTableName`, `AmbiguousLinkError`, `DuplicateLinkRegistrationError`, `LinkStore`, `RemoteQueryLimitError`, `InsufficientInventoryError`, `PersistenceError`, `PersistenceErrorOptions`, `UniqueConstraintViolationError`, `ForeignKeyViolationError`, `NotNullViolationError`, `CheckConstraintViolationError`, `SerializationFailureError`, `ConnectionError`, `toPersistenceError`, `withPersistenceErrors`, `isPersistenceError`, `isUniqueConstraintViolation`, `isForeignKeyViolation` |
 | `@zay/db/internal` *(Internal API)* | Drizzle `pgTable` domain schemas, `Postgres*Repository` and `InMemory*Repository` implementations, `PostgresLinkStore`, `DrizzleRemoteQueryAdapter`, `LinkRegistry`, `RemoteQueryEngine` (`@zay/core` and DB tests only) |
 
 ## API Reference
@@ -33,6 +33,11 @@ pnpm add @zay/db drizzle-orm
 | `defineLink(left, right, options?)` | Declares a cross-module Drizzle pivot table (`tableName` defaults to `link_<left>_<right>`, or override with `mod_<slug>_*` in custom modules). |
 | `getLinkTableName(link)` | Extracts the SQL table name string from a `ModuleLinkDefinition`. |
 | `InsufficientInventoryError` / `RemoteQueryLimitError` | Domain persistence errors thrown on stock shortfalls or graph query limit violations. |
+| `PersistenceError` | Base class for normalised driver failures; carries `code`, `constraint`, `table`, `detail`, and `cause`. |
+| `UniqueConstraintViolationError` / `ForeignKeyViolationError` / `NotNullViolationError` / `CheckConstraintViolationError` | Typed SQLSTATE violations (`23505`, `23503`, `23502`, `23514`). |
+| `SerializationFailureError` / `ConnectionError` | Retryable serialization/deadlock failures (`40001`, `40P01`) and connection loss (SQLSTATE class `08`, `57P0x`, network errno). |
+| `toPersistenceError(error)` / `withPersistenceErrors(fn)` | Normalises any thrown driver failure into the typed hierarchy, at a call site or repository write boundary. |
+| `isPersistenceError` / `isUniqueConstraintViolation` / `isForeignKeyViolation` | Type guards for mapping persistence failures to HTTP responses. |
 
 ## Usage
 

@@ -6,6 +6,7 @@
  * `@zay/module-sdk` (`ctx.db`) instead.
  */
 export * from "./schemas/index.js";
+export * from "./errors.js";
 export * from "./links/core-links.js";
 export * from "./links/link-registry.js";
 export * from "./links/postgres-link-store.js";

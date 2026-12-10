@@ -13,14 +13,14 @@ description: "Scaffold standalone, publishable ZayPlugin infrastructure packages
 ## Installation
 
 ```bash
-npx create-zay-plugin <plugin-name> [target-directory]
+npx create-zay-plugin <plugin-name> [target-directory] [--force]
 ```
 
 ## Exports
 
 | Binary / Entry | Purpose |
 |---|---|
-| `create-zay-plugin` (`./dist/cli.js`) | Executable scaffolder CLI accepting `<plugin-name>` and optional `[target-directory]` |
+| `create-zay-plugin` (`./dist/cli.js`) | Executable scaffolder CLI accepting `<plugin-name>`, optional `[target-directory]`, and `--force` |
 
 ## API Reference
 
@@ -28,7 +28,10 @@ npx create-zay-plugin <plugin-name> [target-directory]
 |---|---|---|
 | `<plugin-name>` | Required | Package name (e.g. `zay-plugin-s3` or `@acme/zay-plugin-stripe`) |
 | `[target-directory]` | `./<slug>` | Output folder path |
+| `--force` | Off | Allows scaffolding into a non-empty directory, overwriting generated files while leaving unrelated files untouched |
 | `-h`, `--help` | Off | Prints usage help and exits |
+
+The CLI refuses to write into an existing non-empty directory and exits with code `1` plus an actionable message, so accidental overwrites require an explicit `--force`.
 
 Generated files include `package.json`, `tsconfig.json`, `tsup.config.ts`, `AGENTS.md`, `src/index.ts`, and `src/admin.tsx`.
 

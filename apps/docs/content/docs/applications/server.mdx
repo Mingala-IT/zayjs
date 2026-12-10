@@ -34,7 +34,7 @@ flowchart LR
 2. **Rate Limiting** — Throttles `/auth/*` and `/store/carts/:id/complete` using memory or Redis (`@zay/queue-bullmq`).
 3. **Isolated Session & Key Resolution** — `/admin/*` resolves `zay_admin` cookies or `sk_zay_*` secret keys into `principal`; `/store/*` resolves `zay_store` cookies into `authUser` and `x-publishable-api-key` into scoped sales channels.
 4. **Idempotency & Routing** — Deduplicates requests carrying `Idempotency-Key` before dispatching to core routers or mounted custom module sub-routers.
-5. **Centralized Error Handling** — `handleKernelError` converts uncaught errors into `{ error: { code, message, details, request_id } }` without leaking SQL internals.
+5. **Centralized Error Handling** — `handleKernelError` converts uncaught errors into `{ error: { code, message, details, request_id } }` without leaking SQL internals. Typed `@zay/db` persistence errors map to `409 CONFLICT` (unique violation) and `422 INVALID_REFERENCE` (foreign-key violation).
 
 ## Local Development
 

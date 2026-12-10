@@ -15,6 +15,7 @@ export interface ProductCardProps {
   amount: number;
   originalAmount?: number | null;
   currencyCode: string;
+  /** Overrides currency-derived precision; leave unset so MMK/JPY/KWD format correctly. */
   decimalDigits?: number;
   badge?: string;
   action?: ReactNode;
@@ -32,7 +33,7 @@ export function ProductCard({
   amount,
   originalAmount,
   currencyCode,
-  decimalDigits = 2,
+  decimalDigits,
   badge,
   action,
   loading = false,
@@ -59,7 +60,7 @@ export function ProductCard({
         {imageUrl ? (
           <img src={imageUrl} alt={imageAlt ?? title} className="h-full w-full object-cover" />
         ) : (
-          <div className="flex h-full w-full items-center justify-center text-xs text-slate-400">
+          <div className="flex h-full w-full items-center justify-center text-xs text-[var(--zay-fg-subtle,#94a3b8)]">
             No image
           </div>
         )}
@@ -83,7 +84,9 @@ export function ProductCard({
           ) : (
             <h3 className="text-sm font-semibold text-[var(--zay-fg,#0f172a)]">{title}</h3>
           )}
-          {subtitle && <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>}
+          {subtitle && (
+            <p className="mt-0.5 text-xs text-[var(--zay-fg-muted,#475569)]">{subtitle}</p>
+          )}
         </div>
         <div className="flex items-center justify-between gap-2">
           <PriceDisplay

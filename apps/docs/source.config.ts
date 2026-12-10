@@ -8,5 +8,11 @@ export const docs = defineDocs({
 export default defineConfig({
   mdxOptions: {
     remarkPlugins: [remarkMdxMermaid],
+    rehypeCodeOptions: {
+      themes: {
+        light: "min-light",
+        dark: "one-dark-pro",
+      },
+    },
   },
 });
