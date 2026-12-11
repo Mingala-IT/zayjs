@@ -1,13 +1,19 @@
 ---
 title: Authentication Strategies
-description: "Configure @zay/js-sdk authentication across HTTP-only browser cookies (cookie mode), React Native Bearer tokens with TokenStorage and set-auth-token capture (bearer mode), and server-to-server secret API keys (api-key mode)."
+description: "Configure @zay/js-sdk authentication with browser cookies, React Native bearer tokens, or server-side secret API keys."
 ---
 
-`@zay/js-sdk` supports three isolated authentication modes configured through `auth` in `createZaySDK(config)`.
+`@zay/js-sdk` supports three authentication modes. Set the mode with the `auth` option of `createZaySDK(config)`. If you omit `auth`, the SDK uses cookie mode.
 
-## 1. Cookie Mode (`mode: "cookie"`)
+| Mode | Use it for | Credential |
+| --- | --- | --- |
+| `cookie` | Browser apps such as `@zay/admin`, `@zay/storefront` and Next.js SSR | HTTP-only session cookie |
+| `bearer` | React Native, Expo and other native clients | `Authorization: Bearer <token>` |
+| `api-key` | Trusted Node.js scripts, cron workers and ERP sync jobs | Secret API key (`sk_zay_*`) |
 
-Designed for `@zay/admin`, `@zay/storefront`, and Next.js SSR:
+In every mode, the SDK sends the `x-publishable-api-key` header on `/store/*` requests when you set `publishableKey`.
+
+## Cookie Mode
 
 ```ts
 import { createZaySDK } from "@zay/js-sdk";
@@ -19,12 +25,13 @@ const zay = createZaySDK({
 });
 ```
 
-- Sends `credentials: "include"` on browser requests so HTTP-only `zay_admin` or `zay_store` cookies travel automatically without exposing session tokens to JavaScript.
-- Attaches `x-publishable-api-key: pk_zay_*` on `/store/*` requests when `publishableKey` is set.
+In the browser, the SDK sends requests with `credentials: "include"`. The HTTP-only `zay_admin` or `zay_store` cookie travels with each request, so session tokens are never exposed to JavaScript.
 
-## 2. Bearer Mode (`mode: "bearer"`)
+On the server (for example in Next.js SSR), forward the incoming cookies through the `headers` option. See [SDK Overview](/docs/sdk) for an example.
 
-Designed for React Native, Expo, and native mobile clients where cookies are unavailable:
+## Bearer Mode
+
+Use bearer mode where cookies are unavailable:
 
 ```ts
 import { createMemoryTokenStorage, createZaySDK } from "@zay/js-sdk";
@@ -41,13 +48,17 @@ const zay = createZaySDK({
 await zay.auth.store.signIn({ email: "buyer@example.com", password: "password123" });
 ```
 
-- When `/auth/store/sign-in/email` or `/auth/store/sign-up/email` responds with a `set-auth-token` header, `@zay/js-sdk` automatically persists it via `tokenStorage.setToken(token)`.
-- Subsequent requests automatically attach `Authorization: Bearer <token>`.
-- Manage tokens manually if needed via `zay.client.getToken()`, `zay.client.setToken(token)`, and `zay.client.clearToken()`.
+The SDK manages the token for you:
 
-## 3. Secret API-Key Mode (`mode: "api-key"`)
+- When a response includes a `set-auth-token` header (for example from `/auth/store/sign-in/email` or `/auth/store/sign-up/email`), the SDK saves it with `tokenStorage.setToken(token)`.
+- Later requests attach `Authorization: Bearer <token>` automatically.
+- `zay.auth.store.signOut()` and `zay.auth.admin.signOut()` clear the stored token.
 
-Designed strictly for trusted Node.js backend scripts, cron workers, and ERP sync jobs targeting `/admin/*`:
+If you omit `tokenStorage`, the SDK keeps the token in memory only. To manage the token yourself, use `zay.client.getToken()`, `zay.client.setToken(token)` and `zay.client.clearToken()`.
+
+## Secret API-Key Mode
+
+Use API-key mode only in trusted server-side code that calls `/admin/*`:
 
 ```ts
 import { createZaySDK } from "@zay/js-sdk";
@@ -57,6 +68,8 @@ const zay = createZaySDK({
   auth: { mode: "api-key", secretKey: process.env.ZAY_SECRET_KEY! },
 });
 ```
+
+The SDK sends the key as `Authorization: Bearer sk_zay_...`.
 
 <Callout type="warn" title="Never expose sk_zay_* keys to clients">
   Secret API keys (`sk_zay_*`) grant Admin privileges. Never include `mode: "api-key"` or `ZAY_SECRET_KEY` in browser bundles, `NEXT_PUBLIC_*` variables, or mobile apps.

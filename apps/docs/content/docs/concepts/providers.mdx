@@ -1,35 +1,38 @@
 ---
 title: Providers
-description: "Swap payment gateways, fulfillment calculators, tax engines, file storage, notification channels, and search backends by implementing all six typed provider interfaces from @zay/types and registering them through ProviderRegistry without modifying core code."
+description: "The six provider interfaces for payment, fulfillment, tax, storage, notification, and search, their built-in defaults, and how plugins register replacements."
 ---
 
-ZayJS isolates external service integrations behind six typed provider contracts in `@zay/types` (`ProviderMap`) and resolves them at runtime through `ProviderRegistry` in `@zay/core`.
+ZayJS puts external service integrations behind six typed provider interfaces in `@zay/types` (`ProviderMap`). `ProviderRegistry` in `@zay/core` resolves them at runtime, so you can swap a provider without modifying core code.
 
 ## Built-in Default Providers
 
-Out of the box, `@zay/core` registers single-node defaults so you can develop locally without external SaaS accounts:
+`@zay/core` registers single-node defaults, so you can develop locally without external service accounts. The last column lists services a provider plugin could integrate; these are examples, not shipped plugins.
 
-| Category | Interface | Built-in Default (`id`) | Production Plugin Alternative |
-|---|---|---|---|
-| **Payment** | `PaymentProvider` | `ManualPaymentProvider` (`manual`) | Stripe, KBZPay, WavePay, 2C2P |
-| **Fulfillment** | `FulfillmentProvider` | `FlatRateFulfillmentProvider` (`flat-rate`) | Shippo, EasyPost, DHL, local courier |
-| **Tax** | `TaxProvider` | `FlatRateTaxProvider` (`flat-rate-tax`) | Avalara, TaxJar, Stripe Tax |
-| **Storage** | `StorageProvider` | `LocalDiskStorageProvider` (`local-disk`) | Amazon S3, Cloudflare R2, MinIO |
-| **Notification** | `NotificationProvider` | `ConsoleNotificationProvider` (`console`) | Resend, SendGrid, SMSPoh, FCM |
-| **Search** | `SearchProvider` | `BasicSearchProvider` (`basic-search`) | Meilisearch, Algolia, Typesense |
+| Category | Interface | Built-in default (`id`) | Example integrations |
+| --- | --- | --- | --- |
+| Payment | `PaymentProvider` | `ManualPaymentProvider` (`manual`) | Stripe, KBZPay, WavePay, 2C2P |
+| Fulfillment | `FulfillmentProvider` | `FlatRateFulfillmentProvider` (`flat-rate`) | Shippo, EasyPost, DHL, local courier |
+| Tax | `TaxProvider` | `FlatRateTaxProvider` (`flat-rate-tax`) | Avalara, TaxJar, Stripe Tax |
+| Storage | `StorageProvider` | `LocalDiskStorageProvider` (`local-disk`) | Amazon S3, Cloudflare R2, MinIO |
+| Notification | `NotificationProvider` | `ConsoleNotificationProvider` (`console`) | Resend, SendGrid, SMSPoh, FCM |
+| Search | `SearchProvider` | `BasicSearchProvider` (`basic-search`) | Meilisearch, Algolia, Typesense |
 
-## Provider Lifecycle Contract (`ZayProviderBase`)
+## Provider Lifecycle Contract
 
 Every provider interface extends `ZayProviderBase` from `@zay/types`:
 
 | Member | Type | Purpose |
-|---|---|---|
-| `id` | `readonly string` | Unique provider key within its `ProviderKind` |
-| `capabilities` | `readonly string[]` *(optional)* | Advertised feature tags (e.g. `["3ds", "refunds"]`) |
-| `healthCheck()` | `() => Promise<void> \| void` *(optional)* | Invoked by `ProviderRegistry.healthCheckAll()` and `kernel.healthCheck()` |
-| `shutdown()` | `() => Promise<void> \| void` *(optional)* | Invoked in reverse registration order by `kernel.shutdown()` |
+| --- | --- | --- |
+| `id` | `string` (read-only) | Unique provider key within its `ProviderKind` |
+| `capabilities` | `string[]` (read-only, optional) | Advertised feature tags, such as `["3ds", "refunds"]` |
+| `healthCheck()` | `() => Promise<void> \| void` (optional) | Called by `ProviderRegistry.healthCheckAll()` and `kernel.healthCheck()` |
+| `shutdown()` | `() => Promise<void> \| void` (optional) | Called in reverse registration order by `kernel.shutdown()` |
 
-`ProviderRegistry` also exposes `unregister(kind, id)` (restoring fallback defaults during plugin setup rollback) and `replace(kind, provider)` for intentional overrides.
+`ProviderRegistry` also exposes:
+
+- `unregister(kind, id)`: removes a provider. If it was the default, the next registered provider of that kind becomes the default. The plugin loader uses it to roll back a failed plugin setup.
+- `replace(kind, provider)`: overrides an existing provider intentionally. Registering a duplicate `id` with `register()` throws `DuplicateProviderRegistrationError`.
 
 ## Provider Interface Reference
 
@@ -51,12 +54,12 @@ Every provider interface extends `ZayProviderBase` from `@zay/types`:
     - `calculateRate(input)` — Returns `{ amount, currencyCode, estimatedDays? }` for `destinationCountry`, `itemCount`, and `subtotal`.
     - `createShipment(input)` — Books a carrier shipment for an `orderId`, `items`, and `destinationAddress`.
     - `cancelShipment(shipmentId)` — Cancels a pending shipment.
-    - `getTracking(shipmentId)` — Fetches latest `ShipmentResult` (`"created" | "in_transit" | "delivered" | "canceled"`).
+    - `getTracking(shipmentId)` — Fetches the latest `ShipmentResult` (`"created" | "in_transit" | "delivered" | "canceled"`).
   </Tab>
   <Tab value="Tax">
     `TaxProvider` computes per-line and shipping taxes for carts and orders:
 
-    - `calculateTaxLines(input)` — Evaluates `currencyCode`, `countryCode`, `regionId`, `taxInclusive`, `items`, and `shippingAmount`, returning itemized `TaxLineResult[]`, `shippingTaxAmount`, and `totalTaxAmount`.
+    - `calculateTaxLines(input)` — Evaluates `currencyCode`, `countryCode`, `regionId`, `taxInclusive`, `items`, and `shippingAmount`. Returns itemized `lines` (`TaxLineResult[]`), `shippingTaxAmount`, and `totalTaxAmount`.
   </Tab>
   <Tab value="Storage">
     `StorageProvider` persists binary assets such as product images and exports:
@@ -68,7 +71,7 @@ Every provider interface extends `ZayProviderBase` from `@zay/types`:
   <Tab value="Notification">
     `NotificationProvider` dispatches transactional notifications across channels (`"email"`, `"sms"`, `"push"`, `"webhook"`):
 
-    - `channels?` — Optional channel list (e.g. `["sms"]`) allowing multiple providers to coexist via `ctx.providers.getNotificationByChannel(channel)`.
+    - `channels?` — Optional channel list (such as `["sms"]`), so multiple providers can coexist and be resolved with `ctx.providers.getNotificationByChannel(channel)`.
     - `send(input)` — Sends `{ channel, to, template, subject?, data? }` and returns `{ messageId, channel, delivered }`.
   </Tab>
   <Tab value="Search">
@@ -82,7 +85,7 @@ Every provider interface extends `ZayProviderBase` from `@zay/types`:
 
 ## Registering a Provider in a Plugin
 
-Plugins receive `ctx.providers` during `setup(ctx)` and register implementations and defaults without modifying core:
+A plugin receives `ctx.providers` in `setup(ctx)`. Use it to register an implementation and make it the default for its kind:
 
 ```ts
 import { definePlugin, type SearchProvider } from "@zay/types";

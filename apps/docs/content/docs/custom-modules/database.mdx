@@ -1,13 +1,13 @@
 ---
 title: Database & Migrations
-description: "Create isolated mod_<slug>_* Drizzle tables in custom business modules, declare explicit SQL migrations, run atomic ctx.db.transaction() units of work, and connect module records to core commerce entities with defineLink() and RemoteQueryEngine."
+description: "Create mod_<slug>_* tables in a custom module, declare SQL migrations, use scoped database access and transactions, and link to core entities."
 ---
 
-Custom modules own their own PostgreSQL tables under a strict `mod_<slug>_*` namespace so schema updates never collide with core tables or other modules.
+Custom modules own their PostgreSQL tables under a `mod_<slug>_*` namespace. This keeps module schemas from colliding with core tables or other modules.
 
 ## 1. Define Drizzle Tables
 
-Keep all tables prefixed with `mod_<slug>_` (matching `manifest.tablePrefix`):
+Prefix every table with `mod_<slug>_`, matching `manifest.tablePrefix`:
 
 ```ts
 // src/schema.ts
@@ -21,9 +21,11 @@ export const loyaltyAccountsTable = pgTable("mod_loyalty_accounts", {
 });
 ```
 
-## 2. SQL Migrations
+The prefix must match `^[a-z][a-z0-9_]*_$`. If you omit it, it defaults to `mod_<slug>_`, derived from the module name. Registering a table outside the prefix, or one that already exists, fails module loading.
 
-ZayJS never silently executes arbitrary module DDL during normal HTTP server startup (`ModuleMigrationPlan.autoRunAtStartup` is always `false`). Declare versioned `upSql` and `downSql` entries in `database.migrations`:
+## 2. Declare SQL Migrations
+
+ZayJS never runs module DDL during normal server startup: `ModuleMigrationPlan.autoRunAtStartup` is always `false`. Declare versioned `upSql` and optional `downSql` entries in `database.migrations`:
 
 ```ts
 import type { ModuleMigrationEntry } from "@zay/module-sdk";
@@ -45,6 +47,8 @@ export const loyaltyMigrations: ModuleMigrationEntry[] = [
 ];
 ```
 
+Migration IDs must be unique within the module and `upSql` must not be empty.
+
 Pass tables and migrations to `defineModule(...)`:
 
 ```ts
@@ -58,29 +62,38 @@ export default defineModule({
 });
 ```
 
-Run migrations explicitly via `zay db migrate` (or `applyModuleMigrations(...)` in your migration script, which coordinates runs using PostgreSQL `pg_try_advisory_lock`).
+The loader exposes each module's migration plan in `moduleMigrationPlans` from `GET /admin/kernel/meta`.
 
-## 3. Database Access
+<Callout type="warn">
+`zay db migrate` runs only the core `@zay/db` Drizzle migrations; it does not apply module `database.migrations`. The framework's module migration runner, `applyModuleMigrations`, is exported only from `@zay/core/internal`. It takes a PostgreSQL advisory lock, runs each migration in a transaction, records it in `zay_module_migrations`, and rejects changed SQL for already-applied migrations through SHA-256 checksums.
+</Callout>
 
-At runtime, `ctx.db` operates in `"scoped"` trust mode by default (`manifest.trustLevel: "scoped"`):
+## 3. Access the Database
 
-- **Table Guardrails** — `ctx.db.table("mod_loyalty_accounts")` and `ctx.db.query(sql, params)` validate SQL table access against `ownedTables` and `tablePrefix`, blocking cross-module writes and undeclared table reads unless listed in `manifest.readAccess`.
-- **Dedicated Connection Transactions** — `ctx.db.transaction(async (tx) => ...)` acquires a single PostgreSQL client connection (`BEGIN` / `COMMIT` / `ROLLBACK`), preventing interleaved queries across concurrent requests:
+At runtime, `ctx.db` runs in `"scoped"` trust mode unless the manifest sets `trustLevel: "trusted"`. Every query passes through `validateModuleSqlScope`:
+
+- Writes and DDL (`INSERT`, `UPDATE`, `DELETE`, `TRUNCATE`, `ALTER TABLE`, `DROP TABLE`, `CREATE TABLE`) are allowed only on tables the module owns.
+- In scoped mode, reads (`FROM`, `JOIN`) are allowed only on owned tables and tables listed in `manifest.readAccess`.
+- Multi-statement queries and privileged commands such as `SET ROLE`, `COPY` and `CREATE EXTENSION` are rejected.
+
+`ctx.db.table(name)` returns a scoped accessor (`findById`, `findMany`, `insert`, `updateById`, `deleteById`) for an owned table. Its keys are SQL column names, not Drizzle property names.
+
+`ctx.db.transaction(async (tx) => ...)` runs on a single dedicated PostgreSQL connection with `BEGIN`, `COMMIT` and `ROLLBACK`, so queries from concurrent requests cannot interleave:
 
 ```ts
 await ctx.db.transaction(async (tx) => {
   const accounts = tx.table?.("mod_loyalty_accounts");
   await accounts?.insert({
     id: "loy_01J...",
-    customerId: "cus_01J...",
+    customer_id: "cus_01J...",
     points: 100,
   });
 });
 ```
 
-## 4. Entity Relationships
+## 4. Link to Core Entities
 
-Never add SQL `FOREIGN KEY` constraints to core `@zay/db` tables. Instead, declare a `defineLink(...)` pivot with a module-prefixed `tableName` and resolve combined graphs through `ctx.remoteQuery`:
+Do not add SQL `FOREIGN KEY` constraints to core `@zay/db` tables. Instead, declare a `defineLink(...)` pivot table with a module-prefixed `tableName`, and read combined data through `ctx.remoteQuery`:
 
 ```ts
 import { defineLink } from "@zay/db";
@@ -104,3 +117,5 @@ export default defineModule({
   },
 });
 ```
+
+Link table names must also start with the module's table prefix. See [Module Links & Queries](/docs/concepts/module-links-and-queries) for how links and Remote Query work.

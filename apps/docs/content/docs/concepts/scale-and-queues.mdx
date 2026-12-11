@@ -1,13 +1,13 @@
 ---
 title: Scale & Queues
-description: "Compare single-node PostgreSQL outbox deployments against multi-replica Redis 7 and BullMQ clusters enabled by @zay/queue-bullmq, configure WORKER_MODE pod roles (all, web, worker), and replay failed webhook jobs from the dead-letter queue."
+description: "Run ZayJS on a single node with the PostgreSQL outbox, or scale out with Redis and @zay/queue-bullmq, WORKER_MODE pod roles, and dead-letter retries."
 ---
 
-`@zay/core` runs single-node out of the box with **zero Redis or BullMQ dependencies**. When you scale to multiple replicas, enable `@zay/queue-bullmq` in `zay.config.ts`.
+By default, `@zay/core` runs on a single node with no Redis or BullMQ dependency. Webhooks are delivered through a PostgreSQL outbox, and cron jobs, caching, and rate limiting run in process. When you scale to multiple replicas, enable the `@zay/queue-bullmq` plugin in `zay.config.ts`.
 
 ## Deployment Topologies
 
-### Single-Node Mode (Default `@zay/core`)
+### Single Node (Default)
 
 ```mermaid
 flowchart LR
@@ -50,14 +50,16 @@ flowchart LR
 
 ## Queue Modes
 
-| Mode | Services Needed | Webhooks & Cron | Rate Limit & Cache |
-|---|---|---|---|
-| **Default (`@zay/core`)** | PostgreSQL | In-process + DB outbox | In-memory |
-| **`@zay/queue-bullmq`** | PostgreSQL + Redis 7 | BullMQ workers + DLQ | Redis Lua + Redis cache |
+| Mode | Services needed | Webhooks and cron | Rate limit and cache |
+| --- | --- | --- | --- |
+| Default (`@zay/core`) | PostgreSQL | In-process, with a database outbox | In-memory |
+| `@zay/queue-bullmq` | PostgreSQL and Redis 7 | BullMQ workers with a dead-letter queue (DLQ) | Redis Lua scripts and Redis cache |
 
 ## Enable BullMQ
 
-Add `@zay/queue-bullmq` to `zay.config.ts` and set `REDIS_URL` in `.env` (using `maxmemory-policy noeviction` on Redis):
+1. Configure Redis with `maxmemory-policy noeviction`, so BullMQ jobs are never evicted.
+2. Set `REDIS_URL` in `.env`.
+3. Add `@zay/queue-bullmq` to the `plugins` array in `zay.config.ts`:
 
 ```ts
 export default defineConfig({
@@ -74,15 +76,19 @@ export default defineConfig({
 
 ## Pod Roles
 
-Use `WORKER_MODE` to separate HTTP traffic from background workers:
+Set `WORKER_MODE` on each replica to separate HTTP traffic from background work. It controls whether the replica processes outbox webhooks and cron jobs; the HTTP server starts in every mode. The default is `all`.
 
-| `WORKER_MODE` | HTTP API | BullMQ Workers | Best For |
-|---|---|---|---|
-| `all` | Running | Running | Local dev and small single-container hosts |
-| `web` | Running | Enqueue only | Auto-scaling stateless HTTP replicas |
-| `worker` | Health only | Running | Dedicated background worker pods |
+| `WORKER_MODE` | Background workers and cron | Best for |
+| --- | --- | --- |
+| `all` | Running | Local development and small single-container hosts |
+| `web` | Disabled (enqueue only) | Auto-scaling, stateless HTTP replicas |
+| `worker` | Running | Dedicated background worker pods; keep them out of the load balancer |
 
-## Retry Webhooks
+## Retry Failed Webhooks
+
+Use the Admin API queue methods in `@zay/js-sdk` to inspect queue stats and retry failed webhook jobs. They work with both the default local queue and `@zay/queue-bullmq`. Reading stats and failed jobs requires `settings:read`; retrying requires `settings:manage`.
+
+In this example, `zay` is an SDK instance created with `createZaySDK`:
 
 ```ts
 const { queues } = await zay.admin.queues.stats();

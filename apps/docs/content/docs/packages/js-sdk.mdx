@@ -1,15 +1,15 @@
 ---
 title: "@zay/js-sdk"
-description: "Integrate the isomorphic typed HTTP client (@zay/js-sdk) across Next.js Storefronts, Vite Admin Consoles, React Native mobile apps, and Node.js server scripts with cookie, Bearer token, and secret API-key auth plus idempotency helpers."
+description: "Reference for @zay/js-sdk: the typed HTTP client for storefronts, Admin, React Native, and server scripts, with cookie, Bearer, and API key auth."
 ---
 
-`@zay/js-sdk` (`packages/js-sdk`) is the isomorphic TypeScript HTTP client powering all communication between frontend/mobile apps, scripts, and `@zay/server`.
+`@zay/js-sdk` (`packages/js-sdk`) is the isomorphic TypeScript HTTP client that frontend apps, mobile apps, and scripts use to call `@zay/server`.
 
-## Overview
+## Responsibilities
 
-- **Typed Resource Namespaces** — Exposes `.auth`, `.store`, and `.admin` namespaces synchronized with `@zay/core` routes and `@zay/types` DTOs.
-- **Transparent Envelope Handling** — Automatically unwraps `{ data }` success payloads, returns `{ data, metadata }` on paginated lists, and throws typed `ZayApiError` instances on `{ error: { code, message, details, request_id } }`.
-- **Multi-Mode Auth** — Supports browser cookies (`mode: "cookie"`), mobile Bearer tokens (`mode: "bearer"` with `TokenStorage`), and server secret API keys (`mode: "api-key"`).
+- Typed namespaces: `auth`, `store`, and `admin` match `@zay/core` routes and `@zay/types` DTOs.
+- Envelope handling: unwraps `{ data }` success payloads, keeps `{ data, metadata }` for paginated lists, and throws `ZayApiError` for `{ error: { code, message, details, request_id } }` responses.
+- Auth modes: browser cookies (`mode: "cookie"`), mobile Bearer tokens (`mode: "bearer"` with a `TokenStorage`), and server secret API keys (`mode: "api-key"`).
 
 ## Installation
 
@@ -19,19 +19,26 @@ pnpm add @zay/js-sdk
 
 ## Exports
 
-| Entry Point | Exports |
-|---|---|
-| `@zay/js-sdk` | `createZaySDK`, `ZaySDK`, `ZayHttpClient`, `ZaySDKConfig`, `ZayRequestOptions`, `ZayResponseMeta`, `ZayApiError`, `ZayIdempotencyConfig`, `createMemoryTokenStorage`, `resolveAuthRuntime`, `applyAuthToRequest`, `captureAuthTokenFromResponse`, `buildQueryString`, `createIdempotencyKey`, `withIdempotency`, `createAuthNamespace`, `createStoreNamespace`, `createAdminNamespace`, header constants (`PUBLISHABLE_KEY_HEADER`, `SET_AUTH_TOKEN_HEADER`, `IDEMPOTENCY_HEADER`, `IDEMPOTENCY_REPLAYED_HEADER`, `MAX_IDEMPOTENCY_KEY_LENGTH`), and DTO types |
+All exports come from the `@zay/js-sdk` root entry point.
+
+| Category | Exports |
+| --- | --- |
+| SDK and client | `createZaySDK`, `ZaySDK`, `ZayHttpClient`, `ZaySDKConfig`, `ZayRequestOptions`, `ZayResponseMeta`, `ZayApiError`, `buildQueryString`, `QueryParams`, `QueryParamValue` |
+| Namespaces | `createAuthNamespace`, `createStoreNamespace`, `createAdminNamespace`, `AuthNamespace`, `StoreNamespace`, `AdminNamespace` |
+| Auth | `AuthMode`, `AuthStrategyConfig`, `TokenStorage`, `ResolvedAuthRuntime`, `createMemoryTokenStorage`, `resolveAuthRuntime`, `applyAuthToRequest`, `captureAuthTokenFromResponse` |
+| Idempotency | `ZayIdempotencyConfig`, `createIdempotencyKey`, `withIdempotency` |
+| Header constants | `PUBLISHABLE_KEY_HEADER`, `SET_AUTH_TOKEN_HEADER`, `IDEMPOTENCY_HEADER`, `IDEMPOTENCY_REPLAYED_HEADER`, `MAX_IDEMPOTENCY_KEY_LENGTH` |
+| SDK-specific DTOs | `AdminAuthStatusDTO`, `AdminAuthUser`, `AdminSessionDTO`, `StoreAuthUser`, `ApiKeyWithChannelsDTO`, `DeadLetterWebhookJobDTO`, `InvitePreviewDTO`, `KernelMetaDTO`, `PublicStoreConfigDTO`, `PublicWebhookDTO`, `QueueStatsDTO`, `StorePaymentProviderDTO`, `StoreShippingOptionDTO`, `UploadedFileDTO` |
 
 ## API Reference
 
 | Symbol | Purpose |
-|---|---|
-| `createZaySDK(config)` / `new ZaySDK(config)` | Instantiates `client`, `auth`, `store`, and `admin` namespaces (`baseUrl`, `auth`, `publishableKey`, `fetch`, `idempotency`, `headers`). |
-| `ZayHttpClient.request(path, options)` | Low-level typed HTTP request helper used by namespaces and custom business module endpoints. |
-| `ZayApiError` | Error class carrying `status`, `code`, `message`, `details`, and `requestId`. |
-| `createIdempotencyKey()` / `withIdempotency()` | Generates or attaches `Idempotency-Key` headers for mutation retries. |
-| `createMemoryTokenStorage()` | Default in-memory `TokenStorage` adapter for tests and SSR helpers. |
+| --- | --- |
+| `createZaySDK(config)` / `new ZaySDK(config)` | Creates the `client`, `auth`, `store`, and `admin` namespaces. Config keys: `baseUrl`, `auth`, `publishableKey`, `fetch`, `headers`, `idempotency`. |
+| `ZayHttpClient.request(method, path, body?, options?)` | Low-level typed request used by the namespaces and for custom module endpoints. |
+| `ZayApiError` | Error class with `status`, `code`, `message`, `details`, and `requestId`. |
+| `createIdempotencyKey()` / `withIdempotency()` | Generate or attach `Idempotency-Key` headers for mutation retries. |
+| `createMemoryTokenStorage()` | Default in-memory `TokenStorage` for tests and SSR helpers. |
 
 ## Usage
 
@@ -44,19 +51,19 @@ const sdk = createZaySDK({
   auth: { mode: "cookie" },
 });
 
-const { data: products } = await sdk.store.products.list({ limit: 20, offset: 0 });
+const { products } = await sdk.store.products.list({ limit: 20, offset: 0 });
 ```
 
 See the [Client SDK Reference](/docs/sdk) for cookie, Bearer, API key, upload, cancellation, and error-handling guides.
 
 ## Integration
 
-- **Apps (`@zay/admin`, `@zay/storefront`)** — Both apps forbid raw `fetch()` inside features and route all traffic through configured `ZaySDK` singletons paired with `resolveClientApiUrl()` from `@zay/config/client`.
-- **Custom Modules** — Call custom module `/store/<slug>/*` or `/admin/<slug>/*` routes cleanly using `sdk.client.request(...)`.
+- `@zay/admin` and `@zay/storefront` forbid raw `fetch()` in features. They route all traffic through configured `ZaySDK` instances, using `resolveClientApiUrl()` from `@zay/config/client` for the base URL.
+- Call custom module `/store/<slug>/*` or `/admin/<slug>/*` routes with `sdk.client.request(...)`.
 
 ## Stability
 
-**Public API (Stable)** — Follows SemVer; depends only on `@zay/types`.
+Public API (stable). Follows SemVer; depends on `@zay/types` and `@zay/utils`.
 
 ## Development
 

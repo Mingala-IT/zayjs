@@ -1,14 +1,16 @@
 ---
 title: React Native Guide
-description: "Connect React Native or Expo mobile apps to ZayJS using @zay/js-sdk in Bearer token mode, complete an end-to-end authentication-to-checkout flow with SecureStore persistence, region pricing, shipping selection, and idempotent order completion."
+description: "Connect a React Native or Expo app to ZayJS with @zay/js-sdk in bearer mode, from sign-in to idempotent checkout."
 ---
 
-ZayJS works natively with React Native and Expo using `@zay/js-sdk` in `bearer` mode—no browser cookies required.
+React Native and Expo apps use `@zay/js-sdk` in `bearer` mode, which sends `Authorization: Bearer <token>` instead of relying on browser cookies. The steps below walk through a full flow from sign-in to a completed order.
 
 <Steps>
 
 <Step>
 ### 1. Configure `@zay/js-sdk` with `SecureStore`
+
+Pass a `tokenStorage` adapter so the session token persists across app restarts.
 
 ```ts
 import * as SecureStore from "expo-secure-store";
@@ -32,7 +34,7 @@ export const zay = createZaySDK({
 </Step>
 
 <Step>
-### 2. Sign In & Load Customer Profile
+### 2. Sign In and Load the Customer Profile
 
 ```ts
 await zay.auth.store.signIn({
@@ -46,7 +48,7 @@ const { customer } = await zay.store.customers.retrieveMe();
 </Step>
 
 <Step>
-### 3. Browse Catalog & Build Cart
+### 3. Browse the Catalog and Build a Cart
 
 ```ts
 const { regions } = await zay.store.regions.list();
@@ -67,7 +69,7 @@ await zay.store.carts.addLineItem(cart.id, {
 </Step>
 
 <Step>
-### 4. Set Shipping & Payment Session
+### 4. Set Shipping and Start a Payment Session
 
 ```ts
 await zay.store.carts.update(cart.id, {
@@ -99,7 +101,7 @@ await zay.store.carts.initiatePaymentSession(cart.id, {
 <Step>
 ### 5. Complete Checkout Idempotently
 
-Reuse one `Idempotency-Key` per checkout screen attempt so mobile retries never duplicate orders or charges:
+Reuse one `Idempotency-Key` per checkout attempt so that network retries never create duplicate orders or charges. `err.isIdempotencyConflict` is `true` for `409` idempotency errors, such as a request with the same key that is still running.
 
 ```ts
 import { ZayApiError, createIdempotencyKey, withIdempotency } from "@zay/js-sdk";

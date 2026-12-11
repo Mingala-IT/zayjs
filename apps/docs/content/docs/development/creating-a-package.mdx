@@ -1,15 +1,19 @@
 ---
 title: Creating a Package
-description: "Add a new workspace package under packages/ following ZayJS acyclic dependency layer rules, explicit package.json exports and subpath imports, tsup ESM bundling, shared tsconfig inheritance, Vitest suites, and documentation verification."
+description: "Checklist for adding a new workspace package under packages/, from package.json and build setup to tests and docs."
 ---
 
-Internal and publishable packages live under `packages/<name>` and share `tsconfig.base.json` and `tsup` build conventions.
+Workspace packages live under `packages/<name>` and share `tsconfig.base.json` and the `tsup` build setup.
 
 ## Checklist
 
-1. Create `packages/<name>/package.json` with `"type": "module"`, explicit `"exports"` (never `"./*"` wildcards or `./src/*` leaks), `"build": "tsup"`, `"typecheck": "tsc --noEmit"`, and `"test": "vitest run"`.
-2. Configure package-local `"imports"` (e.g. `#utils`, `#http/*`) if internal directories cross boundaries cleanly without deep `../../` relative imports.
-3. Extend `../../tsconfig.base.json` in `tsconfig.json` and configure `tsup.config.ts` with `format: ["esm"]`, `dts: true`, and `clean: true`.
-4. Add unit tests (`*.test.ts`), a concise `README.md`, and register the package in root `package.json` build/test scripts.
-5. Update `pnpm-lock.yaml` (`pnpm install --no-frozen-lockfile && pnpm install --frozen-lockfile`).
-6. Add a dedicated reference page under `apps/docs/content/docs/packages/<name>.mdx`, update [Stability Policy](/docs/concepts/stability-policy), and verify with `pnpm check:imports` and `pnpm --filter @zay/docs typecheck`.
+1. Create `packages/<name>/package.json` with:
+   - `"type": "module"`
+   - an explicit `"exports"` map (no `"./*"` wildcards and no `./src/*` paths)
+   - the scripts `"build": "tsup"`, `"typecheck": "tsc --noEmit"`, and `"test": "vitest run"`
+2. If internal directories import each other, declare package-local `"imports"` (for example `#utils` or `#http/*`) instead of deep `../../` relative imports.
+3. Extend `../../tsconfig.base.json` in `tsconfig.json`. Configure `tsup.config.ts` with `format: ["esm"]` and `dts: true`.
+4. Add unit tests (`*.test.ts`) and a short `README.md`. Register the package in the root `package.json` `build` and test scripts.
+5. Update `pnpm-lock.yaml`: run `pnpm install --no-frozen-lockfile`, then `pnpm install --frozen-lockfile`.
+6. Add a reference page at `apps/docs/content/docs/packages/<name>.mdx` and update [Stability Policy](/docs/concepts/stability-policy).
+7. Verify with `pnpm check:imports` and `pnpm --filter @zay/docs typecheck`.

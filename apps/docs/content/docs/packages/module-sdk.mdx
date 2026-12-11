@@ -1,15 +1,15 @@
 ---
 title: "@zay/module-sdk"
-description: "Author private project-local and public reusable custom business modules using @zay/module-sdk, including defineModule, manifest and Zod config validation, mod_<slug>_* table prefix helpers, RBAC route guards, and standardized respond HTTP envelopes."
+description: "Reference for @zay/module-sdk: defineModule, manifest and config validation, mod_<slug>_* table prefixes, RBAC route guards, and respond helpers."
 ---
 
-`@zay/module-sdk` (`packages/module-sdk`) is the official SDK for building **Custom Business Modules** (`ZayModule`) without importing `@zay/core`, `@zay/core/internal`, or `@zay/db/internal`.
+`@zay/module-sdk` (`packages/module-sdk`) is the official SDK for building custom business modules (`ZayModule`) without importing `@zay/core`, `@zay/core/internal`, or `@zay/db/internal`.
 
-## Overview
+## Responsibilities
 
-- **Unified Module Contract** — Private project modules (`src/modules/<slug>`) and public reusable packages (`@acme/zay-module-*`) share the exact same `defineModule(...)` runtime contract.
-- **Validation & Isolation** — Validates `ModuleManifest`, optional Zod `configSchema`, and `mod_<slug>_*` table ownership prefixes before `ModuleLoader` boots the module.
-- **Standardized HTTP Responses** — Provides `respond` (`ok`, `created`, `accepted`, `noContent`, `list`, `error`) and `requireModulePermission(...)` so custom module routes match core API envelopes and RBAC semantics.
+- One module contract: private project modules (`src/modules/<slug>`) and public reusable packages (`@acme/zay-module-*`) use the same `defineModule(...)` runtime contract.
+- Validation and isolation: validates the `ModuleManifest`, the optional Zod `configSchema`, and the `mod_<slug>_*` table prefix before `ModuleLoader` boots the module.
+- Standard HTTP responses: `respond` (`ok`, `created`, `accepted`, `noContent`, `list`, `error`) and `requireModulePermission(...)` give custom module routes the same envelopes and RBAC behavior as core routes.
 
 ## Installation
 
@@ -19,14 +19,20 @@ pnpm add @zay/module-sdk hono zod
 
 ## Exports
 
-| Entry Point | Exports |
-|---|---|
-| `@zay/module-sdk` | `defineModule`, `validateModuleManifest`, `validateModuleConfig`, `deriveModuleTablePrefix`, `requireModulePermission`, `ModuleConfigValidationError`, `ZAY_MODULE_SDK_VERSION`, `respond`, `buildPaginationMetadata`, `extractRequestId`, `normalizeErrorResponse`, plus all re-exported `@zay/types` contracts |
+All exports come from the `@zay/module-sdk` root entry point.
+
+| Category | Exports |
+| --- | --- |
+| Module definition | `defineModule`, `validateModuleManifest`, `validateModuleConfig`, `deriveModuleTablePrefix`, `ModuleConfigValidationError`, `ZAY_MODULE_SDK_VERSION` |
+| Route guards | `requireModulePermission`, `ModuleRouteContextLike` |
+| Responses | `respond`, `buildPaginationMetadata`, `extractRequestId`, `normalizeErrorResponse` |
+| Response types | `ApiSuccessResponse`, `ApiListResponse`, `ApiPaginationMetadata`, `ApiErrorResponse`, `ApiErrorBody`, `HttpSuccessStatus`, `HttpErrorStatus`, `ListMetadataInput`, `RespondErrorInput`, `ResponseContextLike` |
+| Contracts | Every `@zay/types` export (re-exported), see [`@zay/types`](/docs/packages/types) |
 
 ## API Reference
 
-| Symbol | Signature / Purpose |
-|---|---|
+| Symbol | Purpose |
+| --- | --- |
 | `defineModule(moduleDef)` | Validates `manifest` with `moduleManifestSchema`, defaults `distribution` (`"private"`) and `tablePrefix` (`mod_<slug>_`), and returns a typed `ZayModule`. |
 | `validateModuleManifest(manifest)` | Parses and normalizes `ModuleManifest` fields and derives deterministic `tablePrefix` values. |
 | `validateModuleConfig(schema, rawConfig, moduleName)` | Validates module `options` against an optional Zod schema; throws `ModuleConfigValidationError` on invalid input. |
@@ -80,13 +86,13 @@ export function createLoyaltyModule(rawOptions?: Record<string, unknown>) {
 
 ## Integration
 
-- **Core Kernel (`@zay/core`)** — `ModuleLoader` invokes `register(ctx)`, enforces `ctx.db` table scope (`mod_<slug>_*`), mounts `/store/*` and `/admin/*` sub-routers, and runs `onStart`, `onHealthCheck`, and `onShutdown`.
-- **Admin Console (`@zay/admin-sdk`)** — Export `"./admin"` using `defineModuleAdminExtension(...)` alongside `@zay/module-sdk` routes so Admin discovers navigation, pages, and slot widgets.
-- **Database Links (`@zay/db`)** — Pair `defineModule` with `defineLink(..., { tableName: "mod_<slug>_..." })` to relate module tables to core entities without foreign keys.
+- In `@zay/core`, `ModuleLoader` invokes `register(ctx)`, enforces `ctx.db` table scope (`mod_<slug>_*`), mounts `/store/*` and `/admin/*` sub-routers, and runs `onStart`, `onHealthCheck`, and `onShutdown`.
+- For the Admin Console, export `"./admin"` with `defineModuleAdminExtension(...)` from `@zay/admin-sdk` so Admin discovers the module's navigation, pages, and slot widgets.
+- For database links, pair `defineModule` with `defineLink(..., { tableName: "mod_<slug>_..." })` from `@zay/db` to relate module tables to core entities without foreign keys.
 
 ## Stability
 
-**Developer API (Stable)** — Follows SemVer; additive improvements ship in minor releases and breaking contract changes are reserved for major releases. Re-exports `@zay/types` contracts for single-import ergonomics.
+Developer API (stable). Follows SemVer: additive changes ship in minor releases, and breaking contract changes only in major releases. The `@zay/types` re-export lets modules import everything from one package.
 
 ## Development
 

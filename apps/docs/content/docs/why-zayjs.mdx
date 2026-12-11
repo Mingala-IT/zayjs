@@ -1,49 +1,51 @@
 ---
 title: Why ZayJS
-description: "Compare ZayJS against hosted SaaS commerce platforms and custom from-scratch builds to understand how its modular TypeScript engine, minor-unit multi-currency math, Saga workflow rollbacks, and isolated extension boundaries fit your project."
+description: "How ZayJS compares with hosted SaaS platforms and from-scratch builds, and when it is a good fit for your project."
 ---
 
-Hosted SaaS platforms are fast to launch, but they block you the moment you need custom pricing formulas, regional payment wallets, multi-warehouse stock rules, or a native mobile app. On the other hand, building commerce from scratch forces your team to spend months reinventing carts, idempotency, tax rules, RBAC permissions, and webhook retries.
+Hosted SaaS platforms are fast to launch, but they get in the way once you need custom pricing formulas, regional payment wallets, multi-warehouse stock rules, or a native mobile app.
 
-**ZayJS** gives you the middle path: **an open-source, modular TypeScript commerce framework designed to evolve through real-world commerce projects**.
+Building commerce from scratch avoids those limits, but your team spends months reinventing carts, idempotency, tax rules, RBAC permissions, and webhook retries.
 
-## Development Status & Fit
+ZayJS sits between the two: an open-source, modular TypeScript commerce framework designed to evolve through real-world commerce projects.
 
-| Consideration | Use ZayJS If... | Avoid ZayJS (For Now) If... |
-|---|---|---|
-| **Engineering Ownership** | You have TypeScript engineers building custom workflows, regional wallets, or mobile + web storefronts | You want a no-code hosted SaaS storefront with zero Node.js or PostgreSQL operations |
-| **Extension Model** | You need isolated custom business modules (`@zay/module-sdk`) and pluggable providers without forking core | You expect a large pre-built marketplace of turnkey third-party apps out of the box |
-| **Maturity Stage** | You want clean architecture and automated tests (`0.1.0-beta.1`) you can ship and adapt on real projects | You require a battle-tested multi-year legacy ecosystem with zero breaking minor bumps before `1.0` |
+## When ZayJS Fits
+
+| Consideration | Use ZayJS if... | Avoid ZayJS (for now) if... |
+| --- | --- | --- |
+| Engineering ownership | You have TypeScript engineers building custom workflows, regional wallets, or web and mobile storefronts | You want a no-code hosted storefront with no Node.js or PostgreSQL operations |
+| Extension model | You need isolated custom modules (`@zay/module-sdk`) and pluggable providers without forking core | You expect a large marketplace of ready-made third-party apps |
+| Maturity | You want clean architecture and automated tests (`0.1.0-beta.1`) that you can adapt on real projects | You need a long-established ecosystem with no breaking changes before `1.0` |
 
 ## The Tradeoff
 
-| Approach | Speed to Launch | Custom Pricing & Wallets | Code Ownership |
-|---|---|---|---|
-| **Hosted SaaS** | Fast | Blocked by platform limits | None (vendor lock-in) |
-| **Build From Scratch** | Months | Full control | Full (high maintenance) |
-| **ZayJS Framework** | Minutes | Pluggable via `zay.config.ts` | 100% open TypeScript |
+| Approach | Speed to launch | Custom pricing and wallets | Code ownership |
+| --- | --- | --- | --- |
+| Hosted SaaS | Fast | Limited by the platform | None (vendor lock-in) |
+| Build from scratch | Months | Full control | Full (high maintenance) |
+| ZayJS | Minutes to scaffold | Pluggable via `zay.config.ts` | Full (open-source TypeScript) |
 
 ## Built for Any Market
 
-- **Any Currency** — Stores amounts as integer minor units and formats 0-, 2-, and 3-decimal currencies (`MMK`, `JPY`, `USD`, `KWD`) accurately via `@zay/utils`.
-- **Local Gateways** — Run Stripe alongside regional payment wallets such as KBZPay, WavePay, or 2C2P by registering custom `PaymentProvider` adapters without modifying core checkout workflows.
-- **Web + Mobile** — Serve your Next.js Storefront, React Native mobile apps, and internal ERP integrations from one typed HTTP API and `@zay/js-sdk` client.
+- Any currency: amounts are stored as integer minor units, and `@zay/utils` formats 0-, 2-, and 3-decimal currencies such as `MMK`, `JPY`, `USD`, and `KWD`.
+- Local payment gateways: write `PaymentProvider` adapters for gateways such as Stripe, KBZPay, WavePay, or 2C2P without changing the core checkout workflows.
+- Web and mobile: serve a Next.js storefront, React Native apps, and internal ERP integrations from one typed HTTP API through the `@zay/js-sdk` client.
 
 ## Built for Engineering Teams
 
-- **Zero Lock-In** — Built on standard TypeScript, Hono, Drizzle ORM, PostgreSQL, and Better Auth so you can self-host on any VPS, container orchestrator, or cloud provider.
-- **Upgrade-Safe Extensions** — Implement custom business capabilities in isolated `ZayModule` packages (`@zay/module-sdk`) or infrastructure adapters in `ZayPlugin` packages instead of modifying core files.
-- **Reliable Operations** — Guard checkout requests with `Idempotency-Key` locks, roll back failed multi-step mutations via Saga workflows, and persist webhook deliveries in an outbox table with optional BullMQ DLQ retries.
+- No lock-in: ZayJS uses standard TypeScript, Hono, Drizzle ORM, PostgreSQL, and Better Auth, so you can self-host on a VPS, a container platform, or any cloud provider.
+- Upgrade-safe extensions: put business features in `ZayModule` packages (`@zay/module-sdk`) and infrastructure adapters in `ZayPlugin` packages instead of editing core files.
+- Reliable operations: `Idempotency-Key` locks guard checkout requests, Saga workflows roll back failed multi-step mutations, and webhook deliveries are persisted in an outbox table with optional BullMQ dead-letter retries.
 
 <Cards>
   <Card
     title="Installation"
-    description="Provision PostgreSQL, scaffold a standalone store or clone the monorepo, run Drizzle migrations, and boot the apps locally."
+    description="Set up PostgreSQL, scaffold a store or clone the monorepo, run migrations, and start the apps."
     href="/docs/getting-started/installation"
   />
   <Card
     title="Architecture"
-    description="Inspect the package dependency rules separating ZayCore, official infrastructure plugins, and custom business modules."
+    description="Package dependency rules separating ZayCore, official plugins, and custom modules."
     href="/docs/concepts/architecture"
   />
 </Cards>

@@ -1,14 +1,14 @@
 ---
 title: "@zay/config"
-description: "Load and validate server environment variables with loadEnv(), resolve default service ports and origin URLs, configure LAN-aware CORS and Better Auth trusted origin matchers, and resolve client API URLs safely across ZayJS apps via @zay/config."
+description: "Reference for @zay/config: environment loading, default ports, CORS and trusted origin matching, and browser-safe API URL resolution."
 ---
 
 `@zay/config` (`packages/config`) centralizes environment validation, default ports, LAN-aware CORS origin matching, Better Auth trusted origins, and browser-safe API URL resolution.
 
-## Overview
+## Responsibilities
 
-- **Single Environment Source** — `loadEnv()` validates `DATABASE_URL`, `AUTH_SECRET`, `PORT`, `NODE_ENV`, `WORKER_MODE`, and Redis/CORS settings in one place instead of scattering `process.env` reads.
-- **Browser-Safe Client Subpath** — `@zay/config/client` exposes `resolveClientApiUrl()` and default ports without bundling Node-only env secrets or `ConfigValidationError` into browser apps.
+- Single environment source: `loadEnv()` reads `DATABASE_URL`, `AUTH_SECRET`, `PORT`, `NODE_ENV`, `WORKER_MODE`, and the Redis and CORS settings in one place, instead of scattered `process.env` reads.
+- Browser-safe subpath: `@zay/config/client` exposes `resolveClientApiUrl()` and default constants without bundling Node-only environment handling or `ConfigValidationError` into browser apps.
 
 ## Installation
 
@@ -18,19 +18,27 @@ pnpm add @zay/config
 
 ## Exports
 
-| Entry Point | Exports |
-|---|---|
-| `@zay/config` | `loadEnv`, `ConfigValidationError`, `NodeEnv`, `WorkerMode`, `EnvConfig`, `PORTS`, `DEFAULTS`, `ADMIN_DEFAULTS`, `STOREFRONT_DEFAULTS`, `buildOriginUrl`, `getDefaultCorsOrigins`, `getDefaultTrustedOrigins`, `normalizeOrigin`, `parseOriginList`, `isPrivateLanHostname`, `isPrivateLanOrigin`, `resolveCorsOrigin`, `createTrustedOriginsResolver`, `resolveClientApiUrl` |
-| `@zay/config/client` | `resolveClientApiUrl`, `PORTS`, `STOREFRONT_DEFAULTS`, `ADMIN_DEFAULTS` |
+### `@zay/config`
+
+| Category | Exports |
+| --- | --- |
+| Environment | `loadEnv`, `ConfigValidationError`, `EnvConfig`, `NodeEnv`, `WorkerMode` |
+| Defaults | `PORTS`, `DEFAULTS`, `ADMIN_DEFAULTS`, `STOREFRONT_DEFAULTS`, `buildOriginUrl`, `getDefaultCorsOrigins`, `getDefaultTrustedOrigins` |
+| Origins | `normalizeOrigin`, `parseOriginList`, `isPrivateLanHostname`, `isPrivateLanOrigin`, `resolveCorsOrigin`, `createTrustedOriginsResolver` |
+| Client URL | `resolveClientApiUrl` |
+
+### `@zay/config/client`
+
+`resolveClientApiUrl`, `PORTS`, `STOREFRONT_DEFAULTS`, `ADMIN_DEFAULTS`.
 
 ## API Reference
 
 | Symbol | Purpose |
-|---|---|
-| `loadEnv(env?)` | Parses and validates server environment variables; throws `ConfigValidationError` on missing required secrets in production. |
-| `PORTS` / `DEFAULTS` | Default port constants (`server: 9000`, `admin: 5173`, `storefront: 3000`, `docs: 3001`) and URLs. |
-| `resolveCorsOrigin(...)` / `createTrustedOriginsResolver(...)` | Matches explicit origins and optional RFC1918 LAN IPs (`ALLOW_LAN_ORIGINS=true`). |
-| `resolveClientApiUrl(configuredUrl?)` | Resolves the API URL for browser and SSR contexts, switching `localhost` to the active LAN hostname when testing on Wi-Fi devices. |
+| --- | --- |
+| `loadEnv(env?)` | Parses server environment variables with defaults. Throws `ConfigValidationError` in production when `AUTH_SECRET` is missing, the default, or shorter than 16 characters. |
+| `PORTS` / `DEFAULTS` | Default ports (`server: 9000`, `admin: 5173`, `storefront: 3000`) plus default host, database, Redis, and storage values. |
+| `resolveCorsOrigin(origin, allowedOrigins, allowLan)` / `createTrustedOriginsResolver(configuredOrigins, allowLan)` | Match explicit origins and, when enabled, private RFC1918 LAN origins (`ALLOW_LAN_ORIGINS`, on by default outside production). |
+| `resolveClientApiUrl(explicitUrl?, defaultPort?)` | Returns the explicit URL when set. Otherwise uses the browser's current hostname (so LAN devices work without config), or `http://localhost:<port>` during SSR. |
 
 ## Usage
 
@@ -39,24 +47,24 @@ pnpm add @zay/config
 import { loadEnv, resolveCorsOrigin } from "@zay/config";
 
 const env = loadEnv();
-const allowedOrigin = resolveCorsOrigin(requestOrigin, env);
+const allowedOrigin = resolveCorsOrigin(requestOrigin, env.corsOrigins, env.allowLanOrigins);
 ```
 
 ```ts
-// Browser client (Admin / Storefront)
+// Browser client (Admin)
 import { resolveClientApiUrl } from "@zay/config/client";
 
-const apiUrl = resolveClientApiUrl(import.meta.env.VITE_API_URL);
+const apiUrl = resolveClientApiUrl(import.meta.env.ZAY_SERVER_URL);
 ```
 
 ## Integration
 
-- **Leaf Purity** — Zero `@zay/*` dependencies (`pnpm check:imports`).
-- **Apps & Server** — `@zay/server` uses `loadEnv()` and `resolveCorsOrigin()`; `@zay/admin` and `@zay/storefront` import only from `@zay/config/client`.
+- `@zay/config` is a leaf package with zero `@zay/*` dependencies (enforced by `pnpm check:imports`).
+- `@zay/server` uses `loadEnv()` and `resolveCorsOrigin()`. `@zay/admin` and `@zay/storefront` import only from `@zay/config/client`.
 
 ## Stability
 
-**Public API (Stable)** — Follows SemVer across server config types and `@zay/config/client`.
+Public API (stable). Follows SemVer for the server config types and `@zay/config/client`.
 
 ## Development
 

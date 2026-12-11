@@ -1,16 +1,18 @@
 ---
 title: Zay Server (@zay/server)
-description: "Run and configure the Hono HTTP server entrypoint (@zay/server), understand its deterministic kernel boot sequence and middleware request lifecycle, load plugins and custom modules from zay.config.ts, and control worker pods via WORKER_MODE."
+description: "How @zay/server boots the kernel, the middleware each request passes through, and how to run it locally."
 ---
 
-`@zay/server` (`apps/server`) is the thin HTTP server runtime that boots `@zay/core`, connects to PostgreSQL via `@zay/db`, loads plugins and custom modules from `zay.config.ts`, and serves Store, Admin, Auth, OpenAPI, and health endpoints.
+`@zay/server` (`apps/server`) is a thin runtime around `@zay/core`. It connects to PostgreSQL through `@zay/db`, loads the plugins and custom modules listed in `zay.config.ts`, and serves the Store, Admin, Auth, OpenAPI, and health endpoints.
 
 ## Boot Sequence
 
-1. **Load Config (`loadEnv()`)** — Validates `DATABASE_URL`, `AUTH_SECRET`, `PORT`, `CORS_ORIGINS`, and `WORKER_MODE`.
-2. **Connect PostgreSQL (`createDbClient()`)** — Opens the `pg.Pool` connection without running auto-migrations (`zay db migrate` is explicit).
-3. **Create Kernel (`createZayKernel()`)** — Wires repositories, core services, Saga workflows, Better Auth, default providers, `PluginLoader`, and `ModuleLoader`.
-4. **Start Workers & Listen** — Starts outbox/cron loops per `WORKER_MODE` (`all`, `web`, or `worker`) and binds `@hono/node-server`.
+1. Load configuration: `loadEnv()` parses the environment, including `DATABASE_URL`, `PORT`, `CORS_ORIGINS`, and `WORKER_MODE`. In production it rejects a missing or weak `AUTH_SECRET`.
+2. Connect to PostgreSQL: `createDbClient()` opens a `pg.Pool`. It does not run migrations; run `zay db migrate` yourself.
+3. Create the kernel: `createZayKernel()` wires repositories, core services, Saga workflows, Better Auth, default providers, `PluginLoader`, and `ModuleLoader`.
+4. Mount routes: the server adds CORS and the `/uploads` static route, then mounts the kernel app.
+5. Run health checks: `kernel.healthCheck()` runs provider, plugin, and custom module health checks, such as the Redis ping in `@zay/queue-bullmq`. Boot stops if a check throws.
+6. Start and listen: the kernel starts the outbox and cron loops according to `WORKER_MODE` (`all`, `web`, or `worker`), then `@hono/node-server` binds the port.
 
 ## Request Lifecycle
 
@@ -30,11 +32,11 @@ flowchart LR
   EDGE --> RATE --> AUTH --> IDEM --> ROUTE
 ```
 
-1. **Global Edge Middleware** — Applies `requestContextMiddleware` (`X-Request-Id`), `securityHeadersMiddleware`, `bodyLimitMiddleware` (`2 MB` default), and CORS rules.
-2. **Rate Limiting** — Throttles `/auth/*` and `/store/carts/:id/complete` using memory or Redis (`@zay/queue-bullmq`).
-3. **Isolated Session & Key Resolution** — `/admin/*` resolves `zay_admin` cookies or `sk_zay_*` secret keys into `principal`; `/store/*` resolves `zay_store` cookies into `authUser` and `x-publishable-api-key` into scoped sales channels.
-4. **Idempotency & Routing** — Deduplicates requests carrying `Idempotency-Key` before dispatching to core routers or mounted custom module sub-routers.
-5. **Centralized Error Handling** — `handleKernelError` converts uncaught errors into `{ error: { code, message, details, request_id } }` without leaking SQL internals. Typed `@zay/db` persistence errors map to `409 CONFLICT` (unique violation) and `422 INVALID_REFERENCE` (foreign-key violation).
+1. Edge middleware: `requestContextMiddleware` sets `X-Request-Id`, `securityHeadersMiddleware` adds security headers, and `bodyLimitMiddleware` caps request bodies (`2 MB` by default). CORS rules from `@zay/server` also apply here.
+2. Rate limiting: requests to `/auth/*` and `/store/carts/:id/complete` are throttled, using an in-memory store or Redis when `@zay/queue-bullmq` is active.
+3. Actor isolation: `/admin/*` resolves the `zay_admin` cookie or an `sk_zay_*` secret key into `principal`. `/store/*` resolves the `zay_store` cookie into `authUser` and the `x-publishable-api-key` header into a sales channel scope.
+4. Idempotency and routing: requests with an `Idempotency-Key` header are deduplicated, then dispatched to the core routers or mounted custom module routers.
+5. Error handling: `handleKernelError` turns uncaught errors into `{ error: { code, message, details, request_id } }` without leaking SQL details. Unique violations from `@zay/db` map to `409 CONFLICT`, and foreign-key violations to `422 INVALID_REFERENCE`.
 
 ## Local Development
 
@@ -44,4 +46,4 @@ zay db seed
 zay dev
 ```
 
-Required in production: `DATABASE_URL`, `AUTH_SECRET` (`>= 16` chars), `AUTH_URL`, and `CORS_ORIGINS`. See [Configuration](/docs/getting-started/configuration) for full env details.
+In production, set `DATABASE_URL`, `AUTH_SECRET` (at least 16 characters), `AUTH_URL`, and `CORS_ORIGINS`. See [Configuration](/docs/getting-started/configuration) for every variable.

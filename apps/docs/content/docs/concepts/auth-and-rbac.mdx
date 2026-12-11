@@ -1,20 +1,22 @@
 ---
 title: Auth & RBAC
-description: "Enforce strict isolation between Admin Staff and Storefront Customer Better Auth instances, trace request principal resolution and RBAC wildcard evaluation, support web cookies, mobile Bearer tokens, and API keys, and guard /admin/* routes."
+description: "How ZayJS isolates staff and customer authentication, resolves principals, evaluates RBAC permissions, and supports cookies, bearer tokens, and API keys."
 ---
 
-ZayJS runs **one real authentication system** across development and production (zero dev-only bypass headers) with **strict actor isolation** between staff and shoppers.
+ZayJS uses the same Better Auth setup in development and production, with no development-only bypass headers. Staff and customers authenticate through two separate Better Auth instances.
 
-## Isolated Auth
+## Actor Isolation
 
-| Actor | Auth Routes | Cookie | Database Tables | Access Scope |
-|---|---|---|---|---|
-| **Admin Staff** | `/auth/admin/*` | `zay_admin` | `auth_*` + `zay_user_role` | `/admin/*` only |
-| **Storefront Customers** | `/auth/store/*` | `zay_store` | `customer_auth_*` (synced to `customers`) | `/store/*` only |
+| Actor | Auth routes | Cookie prefix | Database tables | Access scope |
+| --- | --- | --- | --- | --- |
+| Admin staff | `/auth/admin/*` | `zay_admin` | `auth_*` and `zay_user_role` | `/admin/*` only |
+| Storefront customers | `/auth/store/*` | `zay_store` | `customer_auth_*` (synced to `customers`) | `/store/*` only |
 
-A customer session cookie can **never** authenticate against `/admin/*`, and an admin session can **never** impersonate a storefront customer.
+A customer session can never authenticate against `/admin/*`, and an admin session can never act as a storefront customer.
 
-## Permission Evaluation & Security Boundaries
+## Permission Evaluation
+
+Every `/admin/*` request resolves a staff principal first, then checks the route's required permission:
 
 ```mermaid
 flowchart LR
@@ -35,26 +37,26 @@ flowchart LR
   AUTH -->|"Missing / customer session"| E401
   AUTH -->|"Valid staff principal"| RBAC
   RBAC -->|"Scope mismatch"| E403
-  RBAC -->|"Matches * or resource:action"| PASS
+  RBAC -->|"Matches *, resource:*, or resource:action"| PASS
 ```
 
-## Cookies, Bearer Tokens & API Keys
+## Cookies, Bearer Tokens, and API Keys
 
-Both auth instances enable Better Auth's `bearer()` plugin:
+Both auth instances enable Better Auth's `bearer()` plugin, so clients can choose the mechanism that fits their runtime:
 
-- **Web Browsers (`credentials: "include"`)** — Storefront and Admin web apps authenticate with HTTP-only cookies automatically so session tokens are never exposed to client-side JavaScript.
-- **React Native / Mobile Apps** — Receive a session token in the `set-auth-token` response header on sign-in or sign-up and automatically attach `Authorization: Bearer <token>` via `@zay/js-sdk`.
-- **Server-to-Server Scripts** — Authenticate `/admin/*` requests with `Authorization: Bearer sk_zay_*` secret keys and scope `/store/*` sales channels with `x-publishable-api-key: pk_zay_*`.
+- Web browsers (`credentials: "include"`): the Admin and Storefront web apps authenticate with HTTP-only cookies, so session tokens are never exposed to client-side JavaScript.
+- React Native and other mobile apps: the session token arrives in the `set-auth-token` response header on sign-in or sign-up, and `@zay/js-sdk` attaches it as `Authorization: Bearer <token>`.
+- Server-to-server scripts: authenticate `/admin/*` requests with an `Authorization: Bearer sk_zay_*` secret key. Scope `/store/*` requests to sales channels with an `x-publishable-api-key: pk_zay_*` header.
 
-## Staff & Invites
+## Staff Setup and Invites
 
-- **First-run setup**: `GET /auth/admin/status` detects whether an admin exists; `POST /auth/admin/setup` creates the initial `super_admin` once and locks itself permanently.
-- **Staff invites**: Admins create an invite (`POST /admin/invites`) with an assigned role; staff open `/invite?token=...` to set their password and join immediately.
-- **Password reset**: Both Admin (`/forgot-password`, `/reset-password`) and Storefront (`/account` → Forgot Password → `/account/reset-password`) dispatch reset tokens via `providers.getNotificationByChannel("email")`.
+- First-run setup: `GET /auth/admin/status` reports whether an admin exists. `POST /auth/admin/setup` creates the initial `super_admin`, and returns `403 ADMIN_EXISTS` once any staff account exists.
+- Staff invites: an admin creates an invite with an assigned role (`POST /admin/invites`). The invited staff member opens `/invite?token=...` in Zay Admin, sets a password, and joins immediately.
+- Password reset: Zay Admin (`/forgot-password`, `/reset-password`) and the storefront (`/account` → Forgot Password → `/account/reset-password`) both send reset tokens through `providers.getNotificationByChannel("email")`.
 
 ## Role Permissions
 
-Every `/admin/*` route declares a `<resource>:<action>` permission (such as `products:write`, `orders:manage`, `settings:read`):
+Every protected `/admin/*` route declares a `<resource>:<action>` permission, such as `products:write`, `orders:read`, or `settings:manage`. A role grants a permission when it holds the exact permission, the `<resource>:*` wildcard, or `*`.
 
 ```ts
 // Backend route guard
@@ -65,7 +67,7 @@ adminApp.post(
 );
 ```
 
-In `@zay/admin`, UI controls mirror backend permissions using `@zay/admin-sdk` (note: UI gates hide controls only; authorization is always enforced on the server):
+In `@zay/admin`, UI controls mirror backend permissions with `PermissionGate` from `@zay/admin-sdk`. UI gates only hide controls; the server always enforces authorization.
 
 ```tsx
 <PermissionGate permission="products:write">

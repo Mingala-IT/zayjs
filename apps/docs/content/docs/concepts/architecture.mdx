@@ -1,24 +1,24 @@
 ---
 title: Architecture
-description: "Understand ZayJS package dependency layers, the ServiceContainer kernel lifecycle in @zay/core, clear extension ownership across ZayCore, official infrastructure plugins, and custom business modules (@zay/module-sdk), and frontend feature structure."
+description: "How ZayJS packages depend on each other, how the kernel boots and shuts down, who owns each extension type, and how frontend features are structured."
 ---
 
-ZayJS is a strict pnpm monorepo split into **`packages/*`**, **`plugins/*`**, and **`apps/*`**. Developers extend ZayJS through `zay.config.ts` without modifying core framework packages or application shells.
+ZayJS is a pnpm monorepo split into `packages/*`, `plugins/*`, and `apps/*`. You extend ZayJS through `zay.config.ts` instead of modifying core framework packages or application shells.
 
 ## Extension Ownership Model
 
-| Extension Type | Responsibility | Maintainer | Contract |
-|---|---|---|---|
-| **Core** | Fundamental commerce domains, kernel, auth, RBAC, workflows | ZayCore | `@zay/core`, `@zay/db` |
-| **Official Plugin** | Infrastructure & runtime adapters (queues, storage, gateways) | ZayCore | `definePlugin` (`@zay/types`) |
-| **Custom Module (Private)** | Project-specific business features (`mod_<slug>_*` tables, routes) | Project developer | `defineModule` (`@zay/module-sdk`) |
-| **Custom Module (Public)** | Reusable shareable business features published as packages | Module author | `defineModule` (`@zay/module-sdk`) |
+| Extension type | Responsibility | Maintainer | Contract |
+| --- | --- | --- | --- |
+| Core | Commerce domains, kernel, auth, RBAC, workflows | ZayCore | `@zay/core`, `@zay/db` |
+| Official plugin | Infrastructure and runtime adapters (queues, storage, gateways) | ZayCore | `definePlugin` (`@zay/types`) |
+| Custom module (private) | Project-specific business features (`mod_<slug>_*` tables, routes) | Project developer | `defineModule` (`@zay/module-sdk`) |
+| Custom module (public) | Reusable business features published as packages | Module author | `defineModule` (`@zay/module-sdk`) |
 
 ## Monorepo Layout
 
 See [Project Structure](/docs/getting-started/project-structure) for the full workspace directory tree across `apps/`, `packages/`, and `plugins/`.
 
-## Dependency Graph & Direction
+## Dependency Direction
 
 ```mermaid
 flowchart LR
@@ -47,30 +47,39 @@ flowchart LR
   EXT -.->|"defineLink only"| DB
 ```
 
-`pnpm check:imports` enforces these rules using the TypeScript Compiler AST: leaf packages cannot depend on other `@zay/*` packages, plugins cannot import `@zay/core` or `@zay/db/internal`, and `@zay/core/internal` is blocked outside `@zay/core`.
+`pnpm check:imports` enforces this direction by parsing imports with the TypeScript Compiler API:
+
+- Leaf packages cannot depend on other `@zay/*` packages.
+- Plugins cannot import `@zay/core` or `@zay/db/internal`.
+- `@zay/core/internal` is blocked outside `@zay/core`.
+
+See [Stability Policy](/docs/concepts/stability-policy) for the full rule set.
 
 ## Kernel Lifecycle
 
-1. **Database & Repositories** — Connects `@zay/db` (`createDbClient`), initializes domain repositories, `LinkRegistry`, and `RemoteQueryEngine`.
-2. **Core Container & Defaults** — Registers core services, Saga `WorkflowEngine`, Better Auth instances, RBAC service, and built-in single-node default providers.
-3. **Plugins (`PluginLoader`)** — Validates `compatibility.core` and `dependencies`, sorts plugins topologically, runs `setup(ctx)`, and registers providers or runtime adapters (`@zay/queue-bullmq`).
-4. **Custom Modules (`ModuleLoader`)** — Validates manifests and `configSchema`, enforces `mod_<slug>_*` table scope, prepares auditable `ModuleMigrationPlan` metadata, mounts routes, and runs `onStart(ctx)`.
-5. **Graceful Shutdown** — Runs `onShutdown(ctx)` on modules and `teardown()` on plugins in reverse load order, shuts down providers, and closes database pools.
+The kernel boots in this order:
+
+1. Database and repositories: connects `@zay/db` (`createDbClient`) and initializes domain repositories, `LinkRegistry`, and `RemoteQueryEngine`.
+2. Core container and defaults: registers core services, the saga `WorkflowEngine`, Better Auth instances, the RBAC service, and the built-in single-node default providers.
+3. Plugins (`PluginLoader`): validates `compatibility.core` and `dependencies`, sorts plugins topologically, runs `setup(ctx)`, and registers providers or runtime adapters such as `@zay/queue-bullmq`.
+4. Custom modules (`ModuleLoader`): validates manifests and `configSchema`, enforces the `mod_<slug>_*` table scope, prepares auditable `ModuleMigrationPlan` metadata, mounts routes, and runs `onStart(ctx)`.
+
+On graceful shutdown, the kernel runs `onShutdown(ctx)` on modules and `teardown()` on plugins in reverse load order, shuts down providers, and closes database pools.
 
 ## Package Boundaries
 
 | Package | Owns | Avoids |
-|---|---|---|
+| --- | --- | --- |
 | `@zay/config` | Env parsing, defaults, CORS/LAN helpers | Domain logic, DB clients |
 | `@zay/utils` | Pure currency, date, and error helpers | Node APIs, React, `fetch` |
 | `@zay/types` | DTOs, provider interfaces, Zod schemas | Runtime logic, DB code |
 | `@zay/js-sdk` | Typed client for web, mobile, and server | React hooks, Node APIs |
 | `@zay/db` | Isolated Drizzle schemas, links, repositories | HTTP routes, workflows |
 | `@zay/core` | Kernel, workflows, auth, RBAC, local queues | Vendor SDKs (Stripe, S3, Redis) |
-| `@zay/admin-sdk` | Admin slots, module/plugin extensions, and RBAC gates | App-specific pages |
-| `@zay/module-sdk` | Official SDK (`defineModule`, `ModuleContext`, `respond`) for business modules | Kernel internals |
-| `@zay/ui` | Shared Base UI + Tailwind components | Feature API calls |
-| `create-zay-module` | CLI scaffolder for private and public business modules | Runtime coupling |
+| `@zay/admin-sdk` | Admin slots, module and plugin extensions, RBAC gates | App-specific pages |
+| `@zay/module-sdk` | Custom module SDK (`defineModule`, `ModuleContext`, `respond`) | Kernel internals |
+| `@zay/ui` | Shared Base UI and Tailwind components | Feature API calls |
+| `create-zay-module` | CLI scaffolder for private and public custom modules | Runtime coupling |
 | `create-zay-plugin` | CLI scaffolder for official infrastructure plugins | Runtime coupling |
 | `plugins/*` | Official ZayCore infrastructure plugins (`@zay/queue-bullmq`) | Business domains |
 
@@ -79,8 +88,8 @@ flowchart LR
 Both `@zay/admin` and `@zay/storefront` organize UI inside `features/<domain>/`:
 
 | Layer | Path | Owns |
-|---|---|---|
-| **API** | `api/<domain>.api.ts` | Typed wrappers around `@zay/js-sdk` |
-| **Schemas** | `schemas/<domain>.schema.ts` | Zod schemas and form types |
-| **Hooks** | `hooks/use*.ts` | Queries, mutations, toasts, redirects |
-| **UI** | `components/`, `pages/` | Layout, forms, and hook wiring |
+| --- | --- | --- |
+| API | `api/<domain>.api.ts` | Typed wrappers around `@zay/js-sdk` |
+| Schemas | `schemas/<domain>.schema.ts` | Zod schemas and form types |
+| Hooks | `hooks/use*.ts` | Queries, mutations, toasts, redirects |
+| UI | `components/`, `pages/` | Layout, forms, and hook wiring |

@@ -1,42 +1,43 @@
 ---
 title: Contributing
-description: "Follow ZayJS engineering standards for creating or modifying core commerce domains, introducing or deprecating public APIs, syncing @zay/js-sdk and @zay/docs, enforcing domain isolation and Saga compensations, and passing the Definition of Done."
+description: "Architecture rules, common contributor workflows, and the Definition of Done for changes to the ZayJS framework."
 ---
 
-All contributors and AI coding agents must follow the repository's `AGENTS.md` Engineering Constitution and `docs/CODING_STANDARDS.md`.
+All contributors and AI coding agents must follow the repository's `AGENTS.md` (Engineering Constitution) and `docs/CODING_STANDARDS.md`.
 
-## Architectural Rules
+## Architecture Rules
 
-- **Domain Isolation** — Never import another domain's Drizzle tables or perform cross-module SQL joins; use `defineLink(...)` and `RemoteQueryEngine`.
-- **Extension Ownership** — ZayCore owns core domains and official infrastructure plugins (`ZayPlugin`). Custom business features belong in **custom business modules** (`ZayModule` via `@zay/module-sdk`).
-- **Saga Workflows** — Coordinate multi-step state mutations with `createWorkflow(...)` and `createStep(...)` so partial failures trigger LIFO compensations automatically.
-- **SDK & Response Envelopes** — Core routes use `respond.*` from `@zay/module-sdk`, and Admin/Storefront features route all HTTP traffic through `@zay/js-sdk`.
-- **Auth & RBAC** — Keep `/auth/admin/*` and `/auth/store/*` Better Auth instances isolated and guard every Admin route with `requirePermission(...)`.
+- Domain isolation: never import another domain's Drizzle tables or run cross-module SQL joins. Use `defineLink(...)` and Remote Query (`RemoteQueryEngine`) instead.
+- Extension ownership: ZayCore owns core modules and official infrastructure plugins (`ZayPlugin`). Custom business features belong in custom modules (`ZayModule` via `@zay/module-sdk`).
+- Workflows: coordinate multi-step state changes with `createWorkflow(...)` and `createStep(...)`, so a failed step runs compensations in reverse order.
+- Responses and SDK: core routes use `respond.*` from `@zay/module-sdk`. Admin and Storefront features send all HTTP traffic through `@zay/js-sdk`.
+- Auth and RBAC: keep the `/auth/admin/*` and `/auth/store/*` Better Auth instances isolated, and guard every Admin route with `requirePermission(...)`.
 
 ## Common Contributor Workflows
 
-### Create a New Core Domain
+### Create a Core Module
 
-1. Define isolated Drizzle tables in `packages/db/src/schemas/<domain>.ts` (no cross-domain SQL FKs) and generate additive migrations via `pnpm --filter @zay/db db:generate`.
-2. Add repository interfaces and `InMemory*` + `Postgres*` implementations in `packages/db/src/repositories/`.
+1. Define the module's Drizzle tables in `packages/db/src/schemas/<module>.ts`, without SQL foreign keys to other domains. Generate an additive migration with `pnpm --filter @zay/db db:generate`.
+2. Add a repository interface and its `Postgres*Repository` implementation in `packages/db/src/repositories/`.
 3. Add shared DTOs and Zod schemas in `packages/types/src/`.
-4. Implement the domain service and Hono routers (`respond.*` + `requirePermission`) in `packages/core/src/modules/<domain>/`, and wire them in `ServiceContainer` and `router-bootstrap.ts`.
-5. Expose typed methods in `@zay/js-sdk` and document new routes/types in `apps/docs/content/docs/`.
+4. Implement the service and Hono routers (using `respond.*` and `requirePermission`) in `packages/core/src/modules/<module>/`.
+5. Wire the service in `createKernelContainer` (`packages/core/src/kernel/container.ts`) and mount the routers in `router-bootstrap.ts`.
+6. Add typed methods to `@zay/js-sdk` and document the new routes and types in `apps/docs/content/docs/`.
 
-### Modify an Existing Core Domain
+### Modify a Core Module
 
-- Preserve existing `migrations/` history (add new additive migrations instead of editing released SQL).
-- Update both `InMemory*Repository` and `Postgres*Repository` for dual-persistence parity.
-- Keep `create-kernel.ts` and `router-bootstrap.ts` focused on composition; keep domain logic inside `packages/core/src/modules/<domain>/`.
+- Preserve migration history in `packages/db/drizzle/`. Add a new additive migration instead of editing released SQL.
+- Keep the repository interface and its `Postgres*Repository` implementation in sync.
+- Keep `create-kernel.ts` and `router-bootstrap.ts` limited to composition. Domain logic stays in `packages/core/src/modules/<module>/`.
 
-### Introduce or Deprecate a Public API
+### Add or Deprecate a Public API
 
-- **New Public API**: Export intentionally from the package's root `src/index.ts` (never expose internal helpers through root barrels; keep internals in `@zay/core/internal` or `@zay/db/internal`). Add it to [Stability Policy](/docs/concepts/stability-policy) so `pnpm --filter @zay/docs verify` passes.
-- **Deprecate an API**: Mark the symbol with `@deprecated` JSDoc and emit a runtime deprecation notice where practical for at least one minor release before removing it in a major release.
+- To add a public API, export it from the package's root `src/index.ts`. Keep internal helpers out of root exports; they belong in `@zay/core/internal` or `@zay/db/internal`. Add the symbol to [Stability Policy](/docs/concepts/stability-policy) so `pnpm --filter @zay/docs verify` passes.
+- To deprecate an API, mark it with `@deprecated` JSDoc and, where practical, emit a runtime deprecation notice. Keep it for at least one minor release before removing it in a major release.
 
 ## Definition of Done
 
-- [ ] Architecture, import path (`#...` subpaths), and package boundaries are respected (`pnpm check:imports`).
+- [ ] Architecture, import paths (`#...` subpaths), and package boundaries are respected (`pnpm check:imports`).
 - [ ] Unit, integration, and workflow tests are added or updated (`pnpm test:all`).
 - [ ] `pnpm format:check`, `pnpm lint`, `pnpm check:tests`, `pnpm build`, and `pnpm typecheck` exit `0`.
 - [ ] Relevant `apps/docs` pages and `README.md` files are updated in the same change.

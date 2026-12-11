@@ -1,13 +1,21 @@
 ---
 title: Build a Plugin
-description: "Author infrastructure provider adapters and runtime extensions with definePlugin from @zay/types, including provider registration, runtime adapter hooks, plugin dependencies, Admin extension discovery, secrets handling, and teardown error recovery."
+description: "Build a ZayPlugin with definePlugin from @zay/types that registers a provider, subscribes to events and adds an Admin widget."
 ---
 
 <Callout type="info" title="Building a business feature (Restaurant, Booking, Loyalty, Reviews)?">
   Use `@zay/module-sdk` and `zay module create` to build a [Custom Module](/docs/custom-modules) instead. `ZayPlugin` is strictly for infrastructure and third-party provider integrations.
 </Callout>
 
-This walkthrough uses a hypothetical `@acme/order-sms` notification plugin to show how a `ZayPlugin` registers an SMS `NotificationProvider`, subscribes to `order.placed`, and surfaces an Admin widget—with zero edits to core.
+This walkthrough builds a hypothetical `@acme/order-sms` plugin. The plugin:
+
+- registers an SMS `NotificationProvider`,
+- subscribes to the `order.placed` event,
+- adds a widget to the Admin order details page.
+
+None of these steps require changes to core.
+
+To scaffold a plugin package with `src/index.ts` and `src/admin.tsx`, run `create-zay-plugin <plugin-name>`.
 
 ## Plugin Layout
 
@@ -25,6 +33,8 @@ This walkthrough uses a hypothetical `@acme/order-sms` notification plugin to sh
 
 <Step>
 ### Expose Exports
+
+Export the backend entry (`.`) and the Admin entry (`./admin`) from `package.json`:
 
 ```json
 {
@@ -45,6 +55,8 @@ This walkthrough uses a hypothetical `@acme/order-sms` notification plugin to sh
 
 <Step>
 ### Backend Plugin
+
+Export a default factory that receives the `options` from `zay.config.ts` and returns `definePlugin(...)`. In `setup(ctx)`, register the provider and the event subscriber:
 
 ```ts
 import { definePlugin, type NotificationProvider } from "@zay/types";
@@ -88,6 +100,8 @@ export default function orderSmsPlugin(options: OrderSmsOptions) {
 <Step>
 ### Admin Widget
 
+Export an Admin extension from `src/admin.tsx`. The `requiredPermission` hides the widget from staff without that permission:
+
 ```tsx
 import { defineAdminExtension } from "@zay/admin-sdk";
 
@@ -112,6 +126,8 @@ export default defineAdminExtension({
 <Step>
 ### Enable Plugin
 
+Add the plugin to `plugins` in `zay.config.ts` and read secrets from `process.env`:
+
 ```ts
 plugins: [
   {
@@ -124,9 +140,12 @@ plugins: [
 
 </Steps>
 
-## Plugin Lifecycle
+## Production Checklist
 
-- **Configuration & Secrets** — Validate required `options` (such as `apiKey`) at factory startup before registering providers; read secrets from `process.env` in `zay.config.ts` and never forward secrets into `ctx.registerPublicConfig()`.
-- **Plugin Dependencies** — Declare `dependencies` and `optionalDependencies` on `definePlugin(...)` so `PluginLoader` resolves peer plugins in topological order and validates SemVer constraints.
-- **Admin Extension Discovery** — Exporting `"./admin"` in `package.json` allows `@zay/admin` to discover widgets, routes, and navigation entries at build time and guard them with `requiredPermission`.
-- **Teardown & Rollback** — Implement `async teardown()` to close SDK sockets or flush buffers on `kernel.shutdown()`. If `setup(ctx)` throws, `PluginLoader` rolls back partially registered providers, listeners, and cron jobs.
+- Validate required `options` (such as `apiKey`) in the factory, before `setup` registers anything. `@zay/queue-bullmq` throws early when `redisUrl` is missing.
+- Read secrets from `process.env` in `zay.config.ts`. Never pass secrets to `ctx.registerPublicConfig()`.
+- Declare `dependencies` and `optionalDependencies` in `definePlugin(...)`. `PluginLoader` then loads peer plugins first and checks their SemVer ranges.
+- Export `"./admin"` from `package.json` so `@zay/admin` discovers your widgets and routes at build time. Guard each one with `requiredPermission`.
+- Implement `async teardown()` to close SDK connections or flush buffers on `kernel.shutdown()`.
+
+If `setup(ctx)` throws, `PluginLoader` rolls back the providers, listeners and cron jobs the plugin registered. See [Plugin Lifecycle](/docs/plugins#plugin-lifecycle) for the full load order.

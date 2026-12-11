@@ -1,18 +1,18 @@
 ---
 title: "create-zay-module"
-description: "Scaffold private project-local or public npm custom business modules using create-zay-module, generating TypeScript build config, Drizzle mod_<slug>_* tables, SQL migrations, RBAC-guarded Hono routes, Admin extensions, and Vitest unit tests."
+description: "Reference for create-zay-module: the CLI that scaffolds private or public custom business modules, with its arguments, flags, and generated files."
 ---
 
 `create-zay-module` (`packages/create-module`) is the standalone CLI generator for scaffolding ZayJS custom business modules (`ZayModule`) backed by `@zay/module-sdk`.
 
-## Overview
+## Responsibilities
 
-- **Private or Public Modes** — Generates either a project-local module (`--private`, default) or a shareable npm workspace package (`--public`) using the exact same `defineModule` runtime contract.
-- **Complete Starter Structure** — Outputs Drizzle `mod_<slug>_*` schemas, initial `upSql`/`downSql` migrations, scoped service methods, RBAC-protected Hono routes, `@zay/admin-sdk` extension metadata, and Vitest RBAC tests.
+- Private or public modules: generates a project-local module (`--private`, the default) or a publishable npm package (`--public`). Both use the same `defineModule` runtime contract.
+- Complete starter: outputs a Drizzle `mod_<slug>_*` schema, an initial `upSql`/`downSql` migration, scoped service methods, RBAC-protected Hono routes, an `@zay/admin-sdk` extension, and a Vitest RBAC test suite.
 
 ## Installation
 
-Run on demand with `npx` or via the [ZayJS CLI](/docs/reference/cli) (`zay module create`):
+Run it on demand with `npx`, or through the [ZayJS CLI](/docs/reference/cli) (`zay module create`):
 
 ```bash
 npx create-zay-module <module-name> [target-directory] [--private|--public] [--force]
@@ -20,24 +20,26 @@ npx create-zay-module <module-name> [target-directory] [--private|--public] [--f
 
 ## Exports
 
-| Binary / Entry | Purpose |
-|---|---|
-| `create-zay-module` (`./dist/cli.js`) | Executable scaffolder CLI accepting `<module-name>`, optional `[target-directory]`, `--private` / `--public`, and `--force` flags |
+The package has no library exports. It ships one binary:
+
+| Binary | Entry file | Purpose |
+| --- | --- | --- |
+| `create-zay-module` | `./dist/cli.js` | Scaffolds a custom business module from the arguments and flags below. |
 
 ## API Reference
 
-### Arguments & Flags
+### Arguments and Flags
 
-| Argument / Flag | Default | Purpose |
-|---|---|---|
+| Argument or flag | Default | Purpose |
+| --- | --- | --- |
 | `<module-name>` | Required | Package or slug identifier (e.g. `restaurant` or `@acme/zay-module-loyalty`) |
-| `[target-directory]` | `./<slug>` | Output folder path (for example `./src/modules/restaurant`) |
+| `[target-directory]` | `./<slug>` | Output folder path (for example `./src/modules/restaurant`). The slug drops any npm scope and a `zay-module-` prefix. |
 | `--private` | Default | Sets `distribution: "private"` and `"private": true` in `package.json` |
 | `--public` | Off | Sets `distribution: "public"` and `"private": false` for npm publishing |
-| `--force` | Off | Allows scaffolding into a non-empty directory, overwriting generated files while leaving unrelated files untouched |
+| `--force` | Off | Allows a non-empty target directory; overwrites generated files and leaves other files untouched |
 | `-h`, `--help` | Off | Prints usage help and exits (`0` when `<module-name>` is given, `1` otherwise) |
 
-The CLI refuses to write into an existing non-empty directory and exits with code `1` plus an actionable message, so accidental overwrites require an explicit `--force`.
+Without `--force`, the CLI refuses to write into a non-empty directory and exits with code `1` and an explanatory message.
 
 ### Generated Files
 
@@ -86,7 +88,7 @@ export default defineConfig({
 
 ## Stability
 
-**Developer Tooling** — Generated modules target `@zay/module-sdk` `^0.1.0` and `@zay/admin-sdk` `^0.1.0` with ESM `dist/` output compatible with Node.js `>=22.0.0`.
+Developer tooling. Generated modules depend on `@zay/module-sdk` `^0.1.0`, declare `@zay/admin-sdk` `^0.1.0` as a peer dependency, and build to ESM in `dist/`. The ZayJS workspace requires Node.js `>=22.0.0`.
 
 ## Development
 

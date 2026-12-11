@@ -1,11 +1,15 @@
 ---
 title: SDK Overview
-description: "Initialize and configure @zay/js-sdk across browser, Next.js SSR, React Native, and Node.js server environments, covering .auth, .store, .admin, and .client namespaces, pagination, request cancellation, file uploads, and idempotency options."
+description: "Set up @zay/js-sdk in browsers, Next.js SSR, React Native and Node.js, and learn its namespaces and shared request options."
 ---
 
-`@zay/js-sdk` is an isomorphic TypeScript client (`createZaySDK` / `ZaySDK`) for **browsers**, **Next.js SSR**, **React Native**, and **Node.js**. Every request unwraps `{ data }` envelopes automatically and throws typed `ZayApiError` instances on failure.
+`@zay/js-sdk` is an isomorphic TypeScript client for browsers, Next.js SSR, React Native and Node.js. Create an instance with `createZaySDK(config)`, which returns a `ZaySDK`.
 
-## Environment Initialization
+Every request unwraps the server's `{ data }` envelope automatically. Failed requests throw a typed `ZayApiError` (see [Error Handling & Validation](/docs/sdk/errors)).
+
+## Initialize the SDK
+
+Pick the setup that matches your runtime:
 
 <Tabs items={["Browser / Admin", "Next.js SSR", "React Native", "Node Server Script"]}>
   <Tab value="Browser / Admin">
@@ -72,18 +76,30 @@ description: "Initialize and configure @zay/js-sdk across browser, Next.js SSR, 
   </Tab>
 </Tabs>
 
+See [Authentication Strategies](/docs/sdk/authentication) for details on each `auth` mode.
+
 ## Namespaces
 
 | Namespace | Purpose | Examples |
-|---|---|---|
+| --- | --- | --- |
 | `zay.auth` | Admin staff and customer sessions | `zay.auth.store.signIn(...)`, `zay.auth.admin.me()` |
-| `zay.store` | Customer catalog, carts, checkout, orders, profile | `zay.store.products.list(...)`, `zay.store.carts.complete(...)` |
-| `zay.admin` | Merchant catalog, orders, inventory, RBAC, queues | `zay.admin.products.create(...)`, `zay.admin.orders.refund(...)` |
-| `zay.client` | Low-level HTTP transport (`get`, `post`, `patch`, `delete`, `requestWithMeta`, `requestValidated`) | Custom module endpoints such as `/store/loyalty` |
+| `zay.store` | Customer catalog, carts, checkout, orders and profile | `zay.store.products.list(...)`, `zay.store.carts.complete(...)` |
+| `zay.admin` | Merchant catalog, orders, inventory, RBAC and queues | `zay.admin.products.create(...)`, `zay.admin.orders.refund(...)` |
+| `zay.client` | Low-level HTTP transport | `get`, `post`, `put`, `patch`, `delete`, `requestWithMeta`, `requestValidated` |
 
-## Pagination, Filtering & Cancellation
+Use `zay.client` for custom module endpoints such as `/store/loyalty`.
 
-Every `ZayRequestOptions` object accepts `query`, `headers`, `cache`, `signal`, and `idempotencyKey`:
+## Request Options
+
+Every SDK method accepts an optional `ZayRequestOptions` object as its last argument. It supports these fields:
+
+- `query`: extra query string parameters.
+- `headers`: extra request headers.
+- `cache`: the `fetch` cache mode.
+- `signal`: an `AbortSignal` for cancellation.
+- `idempotencyKey`: an `Idempotency-Key` header for `POST`, `PUT` and `PATCH` requests.
+
+This example paginates, filters and cancels a product search:
 
 ```ts
 const controller = new AbortController();
@@ -102,12 +118,21 @@ const { products, count } = await zay.store.products.list(
 controller.abort();
 ```
 
-## File Uploads & Idempotency
+## File Uploads
 
-- **Uploads (`FormData`)**: `await zay.admin.uploads.upload(file, "products")` posts `multipart/form-data` cleanly without overriding `Content-Type` boundaries.
-- **Idempotency**: Pass `{ idempotencyKey }` or `withIdempotency(createIdempotencyKey("chk_"))` on `POST`/`PUT`/`PATCH` calls, or enable `idempotency: { autoGenerate: true }` globally in `createZaySDK`. Inspect `meta.replayed` via `zay.client.requestWithMeta(...)`.
+`zay.admin.uploads.upload(file, "products")` sends `multipart/form-data`. The SDK does not set `Content-Type` for `FormData` bodies, so the browser adds the correct multipart boundary.
 
-## Next Guides
+## Idempotency
+
+Attach an `Idempotency-Key` to mutating requests in one of these ways:
+
+- Pass `{ idempotencyKey }` in the request options.
+- Pass `withIdempotency(createIdempotencyKey("chk_"))` as the request options.
+- Set `idempotency: { autoGenerate: true }` in `createZaySDK` to generate a key for every `POST`, `PUT` and `PATCH` request that has none.
+
+To check whether the server replayed a stored response, call `zay.client.requestWithMeta(...)` and read `meta.replayed`.
+
+## Next Steps
 
 <Cards>
   <Card
@@ -121,7 +146,7 @@ controller.abort();
     href="/docs/sdk/storefront-guide"
   />
   <Card
-    title="Admin & Uploads"
+    title="Admin & Operations"
     description="Manage products, orders, uploads, outbox queues, workflows, and custom module endpoints."
     href="/docs/sdk/admin-and-errors"
   />

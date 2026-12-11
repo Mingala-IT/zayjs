@@ -1,13 +1,15 @@
 ---
 title: Module Links and Remote Queries
-description: "Define decoupled many-to-many pivot relationships between isolated core commerce modules or custom business modules with defineLink() in @zay/db, and resolve nested cross-domain data in batched queries with operator filters and pagination using RemoteQueryEngine."
+description: "Declare relationships between isolated modules with defineLink, and read related data across modules with Remote Query."
 ---
 
-In ZayJS, commerce modules never import each other's Drizzle tables or execute cross-module SQL `JOIN`s directly. Instead, relationships are declared as link pivots with `defineLink(...)` and queried through `RemoteQueryEngine`.
+ZayJS modules never import each other's Drizzle tables or run cross-module SQL `JOIN`s. Instead, you declare relationships as links with `defineLink(...)` and read them through Remote Query (`RemoteQueryEngine`).
 
 ## Defining Module Links
 
-`defineLink(...)` in `@zay/db` binds two module entities via an independent Drizzle pivot table (for example, `product_variant` to `inventory_item`, or `sales_channel` to `stock_location`).
+`defineLink(...)` in `@zay/db` connects two module entities through an independent Drizzle pivot table, for example `product_variant` to `inventory_item`, or `sales_channel` to `stock_location`.
+
+Each side is a `{ module, entity }` descriptor, with optional `primaryKey` and `linkKey` columns. The optional third argument sets `tableName` (default `link_<left>_<right>`) and `isList` (default `true`).
 
 ```ts
 import { defineLink } from "@zay/db";
@@ -20,7 +22,7 @@ export const productSalesChannelLink = defineLink(
 
 ## Cross-Module Queries
 
-`ctx.remoteQuery.graph(...)` and `graphWithCount(...)` resolve nested entity graphs across module boundaries in batches without coupling domain services:
+`ctx.remoteQuery.graph(...)` and `ctx.remoteQuery.graphWithCount(...)` resolve nested entity graphs across module boundaries in batches, without coupling domain services:
 
 ```ts
 const orders = await ctx.remoteQuery.graph<{
@@ -34,11 +36,12 @@ const orders = await ctx.remoteQuery.graph<{
 });
 ```
 
-## Supported Capabilities
+## Query Features
 
-- **Nested Graph Traversal** — Resolve multi-hop relationships (such as `variants.price_set`) in batched queries so callers fetch related data across domains without N+1 round trips.
-- **Operator Filters** — Filter root and linked records using comparison and search operators including `$in`, `$gt`, and `$contains` directly inside `remoteQuery.graph(...)` and `graphWithCount(...)`.
-- **Projections, Sorting & Pagination** — Select specific dot-path fields, apply multi-key sorting, and return `{ data, count }` pages via `graphWithCount` without leaking SQL internals.
+- Nested traversal: resolve multi-hop relationships (such as `variants.price_set`) in batched queries, without N+1 round trips.
+- Operator filters: filter root and linked records with operators such as `$in`, `$gt`, and `$contains`. See [Domain Isolation](/docs/concepts/domain-isolation#supported-filter-operators) for the full list.
+- Projections and sorting: select dot-path `fields` and sort by multiple keys.
+- Pagination with counts: `graphWithCount` returns `{ data, metadata: { count, limit, offset } }`.
 
 ## Related Documentation
 

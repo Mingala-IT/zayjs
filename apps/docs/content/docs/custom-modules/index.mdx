@@ -1,21 +1,25 @@
 ---
 title: Custom Modules Overview
-description: "Build private project-specific or public reusable custom business modules (such as Restaurant, Booking, Loyalty, or Reviews) using @zay/module-sdk, zay module create, and defineModule without modifying ZayJS core packages or apps."
+description: "Build private or public custom business modules with @zay/module-sdk and defineModule, without modifying ZayJS core packages or apps."
 ---
 
-**Custom Modules** (`ZayModule`) are the primary extension mechanism in ZayJS for building business features—without modifying `@zay/core`, `@zay/db`, `@zay/admin`, or `@zay/storefront`.
+Custom modules (`ZayModule`) are the main way to add business features to ZayJS. You build them without modifying `@zay/core`, `@zay/db`, `@zay/admin` or `@zay/storefront`.
 
 ## Extension Ownership
 
-- **Core (`@zay/core`)** — Fundamental commerce domains (`products`, `orders`, `carts`, `inventory`, `customers`) maintained by **ZayCore**.
-- **Official Plugins (`ZayPlugin`)** — Infrastructure integrations such as `@zay/queue-bullmq` and storage, payment, or notification adapters.
-- **Custom Modules (`ZayModule`)** — Domain-specific business features (`Loyalty`, `Restaurant`, `Booking`, `Subscriptions`, `Reviews`) built by **ZayJS developers** using `@zay/module-sdk`.
+ZayJS separates three kinds of extensions:
 
-Private project modules (`distribution: "private"`) and shareable npm modules (`distribution: "public"`) use the **exact same runtime contract** (`defineModule`).
+| Extension | Owner | Examples |
+| --- | --- | --- |
+| Core modules (`@zay/core`) | ZayCore | `products`, `orders`, `carts`, `inventory`, `customers` |
+| Official plugins (`ZayPlugin`) | ZayCore | `@zay/queue-bullmq`, storage, payment and notification adapters |
+| Custom modules (`ZayModule`) | ZayJS developers | Loyalty, Restaurant, Booking, Subscriptions, Reviews |
+
+Private project modules (`distribution: "private"`) and shareable npm modules (`distribution: "public"`) use the same runtime contract: `defineModule` from `@zay/module-sdk`.
 
 ## 1. Scaffold a Module
 
-Use the [ZayJS CLI](/docs/reference/cli) or standalone `create-zay-module`:
+Use the [ZayJS CLI](/docs/reference/cli) or the standalone `create-zay-module` package:
 
 <Tabs items={["ZayJS CLI", "create-zay-module"]}>
   <Tab value="ZayJS CLI">
@@ -38,7 +42,9 @@ Use the [ZayJS CLI](/docs/reference/cli) or standalone `create-zay-module`:
   </Tab>
 </Tabs>
 
-## 2. Module Setup
+The two scaffolders produce different file sets. `create-zay-module` always generates `package.json`, `tsup.config.ts`, `src/admin.tsx` and a Vitest suite. `zay module create` generates build files only for `--public` modules. See [create-zay-module](/docs/packages/create-module) and the [CLI reference](/docs/reference/cli) for details.
+
+## 2. Define the Module
 
 ```ts
 import { z } from "zod";
@@ -63,6 +69,10 @@ export default defineModule({
   },
 });
 ```
+
+`defineModule` validates the manifest when the module is defined. It defaults `distribution` to `"private"` and `tablePrefix` to `mod_<slug>_`.
+
+The module entry can export the module object as `default`, or a factory function that receives the configured `options` and returns the module.
 
 Enable the module in `zay.config.ts`:
 
@@ -98,11 +108,15 @@ flowchart LR
   DISC --> SORT --> DB --> REG --> HOOKS
 ```
 
-1. **Discover & Validate** — Imports the module, validates `manifest` with `moduleManifestSchema`, and parses `options` against `configSchema`.
-2. **Compatibility & Dependencies** — Checks `compatibility.core` and `compatibility.sdk` SemVer ranges, detects cycles, and sorts topologically by `dependencies` and `optionalDependencies`.
-3. **Database & Migrations** — Enforces `mod_<slug>_*` table ownership and builds an auditable `ModuleMigrationPlan` (`autoRunAtStartup: false`).
-4. **Register Capabilities** — Mounts `/store/*` and `/admin/*` routers, registers RBAC permissions/roles, links, events, cron jobs, services, and Admin UI metadata.
-5. **Runtime Hooks** — Runs `onStart(ctx)` after boot, `onHealthCheck(ctx)` during readiness checks, and `onShutdown(ctx)` in reverse load order.
+`ModuleLoader` processes each module in five stages:
+
+1. Discover and validate: imports the module, validates `manifest` with `moduleManifestSchema`, and parses `options` against `configSchema`.
+2. Check compatibility and dependencies: checks the `compatibility.core` and `compatibility.sdk` SemVer ranges, detects cycles, and sorts modules topologically by `dependencies` and `optionalDependencies`.
+3. Scope the database: enforces `mod_<slug>_*` table ownership and builds an auditable `ModuleMigrationPlan` (`autoRunAtStartup: false`).
+4. Register capabilities: mounts `/store/*` and `/admin/*` routers and registers RBAC permissions and roles, links, events, cron jobs, services and Admin UI metadata.
+5. Run runtime hooks: calls `onStart(ctx)` when the kernel starts, `onHealthCheck(ctx)` when `kernel.healthCheck()` runs, and `onShutdown(ctx)` in reverse load order.
+
+If any module fails to register, the loader rolls back every module loaded in the same batch.
 
 ## Next Steps
 

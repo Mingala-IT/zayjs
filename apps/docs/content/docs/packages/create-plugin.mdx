@@ -1,14 +1,14 @@
 ---
 title: "create-zay-plugin"
-description: "Scaffold standalone, publishable ZayPlugin infrastructure packages using the create-zay-plugin CLI generator, producing ESM tsup build configs, TypeScript definitions, Hono backend setup stubs, Admin extensions, and AGENTS.md rules."
+description: "Reference for create-zay-plugin: the CLI that scaffolds standalone ZayPlugin infrastructure packages, with its arguments, flags, and generated files."
 ---
 
-`create-zay-plugin` (`packages/create-plugin`) scaffolds standalone **Infrastructure Plugin** packages (`ZayPlugin`) targeting `@zay/types`, `@zay/module-sdk`, and `@zay/admin-sdk`.
+`create-zay-plugin` (`packages/create-plugin`) scaffolds standalone infrastructure plugin packages (`ZayPlugin`) targeting `@zay/types`, `@zay/module-sdk`, and `@zay/admin-sdk`.
 
-## Overview
+## Responsibilities
 
-- **Infrastructure Plugin Boilerplate** — Generates a publishable package layout for payment gateways, storage adapters, search engines, or notification channels without coupling to `@zay/core` or `@zay/db/internal`.
-- **Dual Entry Points** — Pre-configures `"."` (`src/index.ts`) for server runtime `setup(ctx)` and `"./admin"` (`src/admin.tsx`) for Admin Console slot discovery.
+- Plugin starter: generates a publishable package layout for payment gateways, storage adapters, search engines, or notification channels, without coupling to `@zay/core` or `@zay/db/internal`.
+- Two entry points: `"."` (`src/index.ts`) for the server-side `setup(ctx)` and `"./admin"` (`src/admin.tsx`) for Admin Console extensions.
 
 ## Installation
 
@@ -18,28 +18,30 @@ npx create-zay-plugin <plugin-name> [target-directory] [--force]
 
 ## Exports
 
-| Binary / Entry | Purpose |
-|---|---|
-| `create-zay-plugin` (`./dist/cli.js`) | Executable scaffolder CLI accepting `<plugin-name>`, optional `[target-directory]`, and `--force` |
+The package has no library exports. It ships one binary:
+
+| Binary | Entry file | Purpose |
+| --- | --- | --- |
+| `create-zay-plugin` | `./dist/cli.js` | Scaffolds an infrastructure plugin package from the arguments and flags below. |
 
 ## API Reference
 
-| Argument / Flag | Default | Purpose |
-|---|---|---|
+| Argument or flag | Default | Purpose |
+| --- | --- | --- |
 | `<plugin-name>` | Required | Package name (e.g. `zay-plugin-s3` or `@acme/zay-plugin-stripe`) |
-| `[target-directory]` | `./<slug>` | Output folder path |
-| `--force` | Off | Allows scaffolding into a non-empty directory, overwriting generated files while leaving unrelated files untouched |
+| `[target-directory]` | `./<slug>` | Output folder path. The slug drops any npm scope and a `zay-plugin-` prefix. |
+| `--force` | Off | Allows a non-empty target directory; overwrites generated files and leaves other files untouched |
 | `-h`, `--help` | Off | Prints usage help and exits |
 
-The CLI refuses to write into an existing non-empty directory and exits with code `1` plus an actionable message, so accidental overwrites require an explicit `--force`.
+Without `--force`, the CLI refuses to write into a non-empty directory and exits with code `1` and an explanatory message.
 
-Generated files include `package.json`, `tsconfig.json`, `tsup.config.ts`, `AGENTS.md`, `src/index.ts`, and `src/admin.tsx`.
+The generated files are `package.json`, `tsconfig.json`, `tsup.config.ts`, `AGENTS.md`, `src/index.ts`, and `src/admin.tsx`.
 
 ## Usage
 
 ```bash
 npx create-zay-plugin zay-plugin-s3
-cd zay-plugin-s3
+cd s3
 pnpm install && pnpm build
 ```
 
@@ -57,7 +59,7 @@ export default defineConfig({
 
 ## Stability
 
-**Extension Tooling** — Generated templates target `@zay/types`, `@zay/module-sdk`, and `@zay/admin-sdk` peer dependencies (`^0.1.0`) and compile to ESM via `tsup`.
+Extension tooling. Generated packages declare `@zay/types`, `@zay/module-sdk`, and `@zay/admin-sdk` (`^0.1.0`) as peer dependencies and build to ESM with `tsup`.
 
 ## Development
 

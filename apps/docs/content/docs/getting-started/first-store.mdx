@@ -1,53 +1,56 @@
 ---
 title: Your First Store
-description: "Bootstrap your initial Super Admin account via the first-run setup flow, configure regional currencies and sales channels, publish catalog products with variants and pricing, and verify an end-to-end Storefront cart and idempotent checkout flow locally."
+description: "Create the Super Admin account, set up regions and shipping, publish a product, and place and fulfill a test order locally."
 ---
 
-Once `dev:server` (`:9000`), `dev:admin` (`:5173`), and `dev:storefront` (`:3000`) are running, walk through this end-to-end flow. You will bootstrap your store, publish a product, place an order as a customer, and capture payment plus inspect outbox events in Admin.
+This walkthrough takes a fresh local install from first login to a fulfilled order. Before you start, make sure the server (`:9000`), Admin (`:5173`), and Storefront (`:3000`) are running. See [Installation](/docs/getting-started/installation) if they are not.
+
+If you ran `zay db seed`, sample regions, a sales channel, a warehouse, and products already exist. You can still follow every step.
 
 <Steps>
 
 <Step>
-### Admin Onboarding
+### Create the Admin Account
 
-1. Open **`http://localhost:5173`** in your browser.
-2. On a fresh database, ZayJS redirects you to **`/onboarding`**.
-3. Create your **`super_admin`** account, store name, and default currency (e.g., `USD` or `MMK`).
-4. You land on the Admin Dashboard checklist.
+1. Open `http://localhost:5173`.
+2. On a fresh database, the sign-in screen asks you to create the first account. Enter your details; this account gets the Super Admin role.
+3. Admin redirects you to `/onboarding`. Name your store and choose a default currency, such as `USD` or `MMK`.
+4. Add or confirm your regions and currencies. Optionally add a first product, or skip it.
+5. You land on the Admin dashboard, which shows a setup checklist.
 </Step>
 
 <Step>
-### Regions & Shipping
+### Set Up Regions and Shipping
 
-1. Open **Settings → Regions** and confirm a currency and country (e.g., `US / USD` or `Myanmar / MMK`).
-2. Open **Settings → Shipping** to inspect or add a **Fulfillment Set**, **Service Zone**, and **Shipping Option**.
+1. Open Settings → Regions and confirm at least one region with a currency and country, such as `US / USD` or `Myanmar / MMK`.
+2. Open Settings → Shipping Zones. Inspect or create a fulfillment set, a service zone, and a shipping option.
 </Step>
 
 <Step>
-### Create Product
+### Create a Product
 
-1. Open **Products → New Product**.
-2. Enter a title, handle, description, and set status to **`Published`**.
-3. Upload a thumbnail (saved to `./uploads` by default, or to your configured `StorageProvider` plugin).
-4. Add a variant with a SKU and price in your region's currency, then save.
+1. Open Products and click Create Product.
+2. Enter a title and description, and set the status to Published.
+3. Upload a thumbnail. By default it is saved to `./uploads`; the configured storage provider decides where it goes.
+4. Add the initial variant with a SKU and a price in your region's currency, then create the product.
 </Step>
 
 <Step>
-### Place Test Order
+### Place a Test Order
 
-1. Open **`http://localhost:3000`**.
-2. Select your product, add it to the bag, and open **Checkout**.
-3. Enter your email and address, pick a **Shipping Option** (totals update live), and click **Place order**.
-4. You reach the order confirmation page with a zero-padded order number (e.g., `#0001`).
+1. Open `http://localhost:3000`.
+2. Open your product, click Add to bag, and choose Proceed to checkout.
+3. Enter your email and address, and pick a shipping option. Totals update as you change options.
+4. Click Place order. The confirmation page shows a zero-padded order number, such as `#0001`.
 </Step>
 
 <Step>
-### Capture & Fulfill
+### Capture and Fulfill the Order
 
-1. Return to Admin (**Orders**) and open `#0001`.
-2. Click **Capture Payment** to record payment capture.
-3. Click **Create Fulfillment**, add a tracking number, ship the items, and mark delivered.
-4. Open **Settings → Webhooks & Outbox** to inspect the recorded `order.placed` and `payment.captured` events.
+1. In Admin, open Orders and select `#0001`.
+2. Click Capture Payment.
+3. Click Create Shipment and choose the items to ship. Then mark the shipment as shipped, adding a tracking number, and click Mark Delivered.
+4. Open Settings → Webhooks to see the recorded `order.placed` and `payment.captured` events in the event outbox.
 </Step>
 
 </Steps>

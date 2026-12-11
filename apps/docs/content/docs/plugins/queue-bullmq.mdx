@@ -1,11 +1,20 @@
 ---
 title: BullMQ Plugin
-description: "Configure the implemented @zay/queue-bullmq official plugin with Redis 7 to scale webhook outbox delivery, dead-letter queue replay, repeatable cron job coordination, response caching, and atomic rate limiting across multi-replica ZayJS deployments."
+description: "Configure the official @zay/queue-bullmq plugin to run webhook delivery, cron, caching and rate limiting on Redis and BullMQ across replicas."
 ---
 
-`@zay/queue-bullmq` swaps ZayJS's single-node local defaults for distributed **Redis 7 + BullMQ** workers across replicas.
+`@zay/queue-bullmq` replaces ZayJS's single-node local defaults with Redis 7 and BullMQ, so several server replicas can share the same work. It registers these runtime adapters:
 
-## Configure Plugin
+- `BullMQOutboxQueue`: delivers outbox webhooks with retries and keeps failed jobs in a dead-letter queue (DLQ) for replay.
+- `BullMQCronAdapter`: runs cron jobs as repeatable BullMQ jobs.
+- `RedisRateLimitStore`: enforces sliding-window rate limits atomically in Redis.
+- `RedisCacheStore`: replaces the default in-memory cache store with Redis.
+
+The plugin throws at startup if `redisUrl` is empty.
+
+## Configure the Plugin
+
+Add the plugin to `zay.config.ts` and set `REDIS_URL`:
 
 <Tabs items={["zay.config.ts", ".env"]}>
   <Tab value="zay.config.ts">
@@ -69,4 +78,6 @@ description: "Configure the implemented @zay/queue-bullmq official plugin with R
 
 ## Worker Pod Modes
 
-Set `WORKER_MODE` (`all`, `web`, or `worker`) per container to scale HTTP traffic and BullMQ workers independently, and configure Redis with `maxmemory-policy noeviction`. See [Scale & Queues](/docs/concepts/scale-and-queues) for the full mode breakdown.
+Set `WORKER_MODE` per container to scale HTTP traffic and BullMQ workers independently. It accepts `all` (the default), `web` or `worker`.
+
+Configure Redis with `maxmemory-policy noeviction` so BullMQ jobs are never evicted. See [Scale & Queues](/docs/concepts/scale-and-queues) for the full mode breakdown.

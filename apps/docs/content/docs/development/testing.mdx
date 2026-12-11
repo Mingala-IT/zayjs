@@ -1,22 +1,26 @@
 ---
 title: Testing Standards
-description: "Write and run Vitest unit tests, PGlite and real PostgreSQL integration suites, database migration verification tests, isolated custom module tests, and Saga workflow rollback tests across ZayJS packages."
+description: "Test categories, naming rules, database setup, and commands for unit, integration, and workflow tests in ZayJS."
 ---
 
-ZayJS uses **Vitest** across all packages and plugins, paired with isolated **PGlite** (`@electric-sql/pglite`) instances running real Drizzle migrations for database and workflow suites.
+ZayJS uses Vitest in every package and plugin. Database and workflow suites run against isolated, in-process PGlite (`@electric-sql/pglite`) databases with the real Drizzle migrations applied.
 
 ## Test Categories
 
-| Category | Naming Convention | Purpose |
-|---|---|---|
-| **Unit** | `*.test.ts` | Colocated with source modules (or `packages/core/tests/unit/`) to verify isolated business logic, utilities, and UI components |
-| **Integration** | `*.integration.test.ts` | Placed in `packages/*/tests/` to verify real PGlite CRUD, SQL constraints, transactions, concurrency, and Better Auth + RBAC boundaries |
-| **Workflow** | `*.workflow.test.ts` | Placed in `packages/core/tests/workflows/` to verify Saga execution, step failures, LIFO compensation, and HTTP `Idempotency-Key` replay |
+| Category | File name | Location | What it verifies |
+| --- | --- | --- | --- |
+| Unit | `*.test.ts` | Next to the source, or `packages/core/tests/unit/` | Isolated business logic, utilities, and UI components. |
+| Integration | `*.integration.test.ts` | `packages/*/tests/` | CRUD, SQL constraints, transactions, concurrency, and Better Auth and RBAC boundaries. |
+| Workflow | `*.workflow.test.ts` | `packages/core/tests/workflows/` | Workflow execution, step failures, reverse-order compensation, and `Idempotency-Key` replay. |
 
-## Module Testing
+## Database Tests
 
-- **Migration Tests**: Integration suites apply actual Drizzle migrations (`packages/db/drizzle/*.sql`) onto fresh PGlite/PostgreSQL schemas before exercising repositories, verifying foreign keys, unique indexes, and upgrade compatibility.
-- **Independent Custom Module Tests**: Test custom modules using `vitest`, `Hono.request(...)`, and `ModuleMigrationPlan` SQL against PGlite without booting `@zay/server`. See [Testing Modules](/docs/custom-modules/testing).
+- Integration suites apply the Drizzle migrations in `packages/db/drizzle/` to a fresh database before exercising repositories. This also checks foreign keys, unique indexes, and migration compatibility.
+- `packages/core/tests/postgres-modules.integration.test.ts` runs against real PostgreSQL through `DATABASE_URL` and is skipped when `DATABASE_URL` is unset. CI runs it in a dedicated PostgreSQL 16 job. Never point `DATABASE_URL` at a production database.
+
+## Custom Module Tests
+
+Test custom modules with Vitest, `Hono.request(...)`, and `ModuleMigrationPlan` SQL against PGlite, without booting `@zay/server`. See [Testing Modules](/docs/custom-modules/testing).
 
 ## Running Tests
 
@@ -27,8 +31,8 @@ pnpm test:workflow
 pnpm test:all
 ```
 
-## Regression & Quality Rules
+## Regression and Quality Rules
 
-- **Mandatory Regression Tests** — Every bug fix must include a focused regression test reproducing the original failure.
-- **Strict Test Integrity** — Never delete failing tests, relax assertions, or mock database queries in integration suites to force CI green.
-- **Enforced Directory Layout** — `pnpm check:tests` verifies every test file is properly classified and wired into CI.
+- Every bug fix must include a regression test that reproduces the original failure.
+- Never delete failing tests, weaken assertions, or mock database calls in integration suites to make CI pass.
+- `pnpm check:tests` verifies that every test file is correctly classified and wired into CI.

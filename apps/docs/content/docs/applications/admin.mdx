@@ -1,22 +1,22 @@
 ---
 title: Zay Admin (@zay/admin)
-description: "Develop and deploy the Vite 6 and React 19 merchant operations dashboard (@zay/admin), including TanStack Query feature modules, automatic custom-module and plugin UI discovery via virtual:zay-admin-extensions, and RBAC permission gating."
+description: "The @zay/admin merchant dashboard: its stack, feature structure, extension discovery, and local development."
 ---
 
-`@zay/admin` (`apps/admin`) is the merchant dashboard for operating stores, managing catalogs, processing orders, and configuring platform settings.
+`@zay/admin` (`apps/admin`) is the merchant dashboard for running a store: managing the catalog, processing orders, and configuring settings.
 
 ## Admin Extensions
 
-Custom modules and plugins extend Admin without modifying `apps/admin` files:
+Custom modules and plugins can add UI to Admin without changing files in `apps/admin`. Three pieces make this work:
 
-1. **Build-Time Discovery (`zay-plugins.vite.ts`)** — Vite scans `zay.config.ts` `resolve` entries for `"./admin"` package exports or local `src/admin.tsx` / `dist/admin.js` files and bundles them into `virtual:zay-admin-extensions`.
-2. **Runtime Kernel Metadata (`GET /admin/kernel/meta`)** — `@zay/server` exposes loaded module `admin` navigation items, routes, and registered RBAC permissions (`ModuleLoader`).
-3. **RBAC Filtering (`@zay/admin-sdk`)** — `<ModuleSlot />` / `<PluginSlot />` and `useAdminRoutes()` filter widgets, navigation links, and routes against the active staff user's granted permissions inside error-isolated boundaries.
+1. Build-time discovery: the Vite plugin in `zay-plugins.vite.ts` reads the `resolve` entries in `zay.config.ts`. For each one it looks for a `./admin` package export or a local admin entry file such as `src/admin.tsx` or `dist/admin.js`, and bundles what it finds into `virtual:zay-admin-extensions`.
+2. Runtime metadata: `GET /admin/kernel/meta` returns the loaded modules' Admin navigation items and routes, plus the registered RBAC permissions.
+3. Permission filtering: `<ModuleSlot />`, `<PluginSlot />`, and `useAdminRoutes()` from `@zay/admin-sdk` show only the widgets, links, and routes the signed-in staff user is allowed to see. Each slot widget renders inside its own error boundary, so one failing widget does not break the page.
 
-## Responsibilities & Stack
+## Stack and Structure
 
-- **Feature Layer Architecture** — Each domain under `src/features/<domain>/` separates `api/`, `schemas/`, `hooks/`, and `components/` / `pages/`, routing all HTTP calls through `@zay/js-sdk`.
-- **Frontend Stack (`Vite 6`, `React 19`, `React Router 7`, `TanStack Query`, `React Hook Form`, `Zod`)** — Combines fast SPA bundling, cached server state, and schema-validated merchant forms styled with `@zay/ui`.
+- Stack: Vite 6, React 19, React Router 7, TanStack Query, React Hook Form, and Zod, styled with `@zay/ui`.
+- Feature structure: each domain under `src/features/<domain>/` has `api/`, `schemas/`, `hooks/`, and `components/` or `pages/` folders. All HTTP calls go through `@zay/js-sdk`.
 
 ## Local Development
 
@@ -24,5 +24,7 @@ Custom modules and plugins extend Admin without modifying `apps/admin` files:
 pnpm --filter @zay/admin dev
 ```
 
-- `ADMIN_PORT` _(optional, default `5173`)_ — Local Vite development server port.
-- `ZAY_SERVER_URL` _(optional)_ — Explicit `@zay/server` base URL override.
+Optional environment variables:
+
+- `ADMIN_PORT`: Vite dev server port. Default `5173`.
+- `ZAY_SERVER_URL`: `@zay/server` base URL. When unset, Admin calls port `9000` on the hostname it was loaded from.

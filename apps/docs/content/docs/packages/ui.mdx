@@ -1,14 +1,14 @@
 ---
 title: "@zay/ui"
-description: "Use the accessible, composable React 19 UI component library (@zay/ui) built on Base UI and Tailwind CSS v4, with CSS custom property theming, primitives, overlays, forms, data tables, layout shells, feedback toasts, and commerce badges."
+description: "Reference for @zay/ui: the React 19 component library built on Base UI and Tailwind CSS v4, with subpath entry points and theme tokens."
 ---
 
 `@zay/ui` (`packages/ui`) is the ZayUI React 19 component library built on `@base-ui/react`, `clsx`, `tailwind-merge` (`cn()`), and Tailwind CSS v4.
 
-## Overview
+## Responsibilities
 
-- **Accessible Primitives** — Wraps `@base-ui/react` primitives with keyboard navigation, focus trapping, ARIA roles, and responsive defaults for `360px` phones through `1280px+` desktops.
-- **Zero App Coupling** — Leaf UI package with zero `@zay/*` dependencies, zero HTTP calls, and zero router dependencies so `@zay/admin`, `@zay/storefront`, and `@zay/docs` share identical visuals.
+- Accessible components: wraps `@base-ui/react` primitives with keyboard navigation, focus trapping, ARIA roles, and responsive defaults from `360px` phones to `1280px+` desktops.
+- No app coupling: a leaf UI package with no `@zay/*` dependencies, HTTP calls, or router dependencies, so `@zay/admin`, `@zay/storefront`, and `@zay/docs` share the same visuals.
 
 ## Installation
 
@@ -26,32 +26,54 @@ Import ZayUI design tokens and declare Tailwind v4 `@source` scanning in your ap
 
 ## Exports
 
-| Import Path | Included Exports |
-|---|---|
-| `@zay/ui` | Root barrel exporting all components, `StatusBadge`, `ZayLogo`, `cn` |
+Import from the root entry point, or from a subpath to load one category.
+
+| Import path | Contents |
+| --- | --- |
+| `@zay/ui` | Every component from the subpaths below except the commerce components, plus `StatusBadge`, `ZayLogo`, and `cn` |
 | `@zay/ui/primitives` | `Button`, `IconButton`, `Input`, `Textarea`, `Label`, `Separator`, `Checkbox`, `RadioGroup`, `Switch`, `Select` |
 | `@zay/ui/overlays` | `Dialog`, `DialogModal`, `AlertDialog`, `Drawer`, `Popover`, `Tooltip`, `DropdownMenu`, `ContextMenu` |
 | `@zay/ui/forms` | `Field`, `Form`, `NumberInput`, `Combobox`, `DatePicker`, `DateTimePicker`, `DateRangePicker` |
 | `@zay/ui/data-display` | `Badge`, `Avatar`, `Table`, `DataTable`, `Pagination`, `Progress`, `Skeleton` |
 | `@zay/ui/layout` | `Card`, `PageHeader`, `EmptyState`, `ScrollArea`, `Breadcrumb`, `StatCard`, `Sidebar`, `Tabs`, `Accordion`, `Collapsible` |
 | `@zay/ui/feedback` | `Alert`, `ToastProvider`, `useToast`, `Spinner` |
-| `@zay/ui/commerce` | `ProductCard`, `ProductSelector`, `ProductVariantSelector`, `WarehouseSelector`, `PriceDisplay`, `DiscountBadge`, `CurrencyInput`, `StatusBadge`, `OrderStatus`, `PaymentStatus`, `InventoryStatus`, `StockIndicator`, `OrderTimeline` |
-| `@zay/ui/tokens.css` | Light (`:root`) and dark (`.dark`, `[data-theme="dark"]`) CSS variables (`--zay-bg`, `--zay-fg`, `--zay-primary`, `--zay-accent`, `--zay-success`, `--zay-warning`, `--zay-danger`, `--zay-border`, `--zay-radius-*`) |
+| `@zay/ui/commerce` | See [Commerce Components](#commerce-components) |
+| `@zay/ui/tokens.css` | Theme CSS variables, see [Theme Tokens](#theme-tokens) |
+
+Compound components also export their parts and prop types (for example `DialogContent`, `DialogTitle`, `SelectItem`, `TableRow`, `ButtonProps`).
+
+### Commerce Components
+
+`@zay/ui/commerce` is not included in the root entry point (except `StatusBadge`).
+
+- Catalog: `ProductCard`, `ProductSelector`, `ProductVariantSelector`, `WarehouseSelector`.
+- Pricing: `PriceDisplay`, `DiscountBadge`, `CurrencyInput`, plus the `formatMinorUnits` and `getCurrencyDecimalDigits` helpers.
+- Status: `StatusBadge`, `OrderStatus`, `PaymentStatus`, `InventoryStatus`, `StockIndicator`, `OrderTimeline`.
+
+### Theme Tokens
+
+`@zay/ui/tokens.css` defines light (`:root`) and dark (`.dark`, `[data-theme="dark"]`) values for these CSS variables:
+
+- Surfaces and text: `--zay-bg`, `--zay-bg-muted`, `--zay-bg-subtle`, `--zay-fg`, `--zay-fg-muted`, `--zay-fg-subtle`.
+- Brand: `--zay-primary`, `--zay-primary-fg`, `--zay-accent`, `--zay-accent-fg`, `--zay-ring`.
+- Status: `--zay-success`, `--zay-success-bg`, `--zay-warning`, `--zay-warning-bg`, `--zay-danger`, `--zay-danger-bg`.
+- Borders, radius, and shadows: `--zay-border`, `--zay-border-subtle`, `--zay-radius-sm`, `--zay-radius-md`, `--zay-radius-lg`, `--zay-shadow-sm`, `--zay-shadow-lg`.
 
 ## API Reference
 
-| Component / Hook | Key Props / Methods |
-|---|---|
-| `Button` / `IconButton` | `variant` (`"primary" \| "secondary" \| "outline" \| "ghost" \| "danger"`), `size`, `loading`, `disabled` |
-| `DialogModal` / `AlertDialog` | Accessible modal dialogs for forms and destructive confirmations (`open`, `onOpenChange`, `title`, `description`) |
+| Component or hook | Key props and methods |
+| --- | --- |
+| `Button` / `IconButton` | `variant` (`"primary" \| "secondary" \| "outline" \| "ghost" \| "danger" \| "link"`), `size` (`"sm" \| "md" \| "lg"`), `loading`, `disabled`; `IconButton` requires `aria-label` |
+| `DialogModal` | Modal wrapper for forms: `open`, `onClose`, `ariaLabel`, `children` |
+| `AlertDialog` | Confirmation dialog for destructive actions: `open`, `defaultOpen`, `onOpenChange`, composed with `AlertDialogContent`, `AlertDialogTitle`, `AlertDialogAction`, and related parts |
 | `Combobox` | Supports `filterMode="client"` or `filterMode="server"` with `onInputValueChange` and `loading` for async pickers |
-| `DataTable` | Typed `columns: DataTableColumn<T>[]`, `data`, `sort`, `onSortChange`, `emptyState` |
-| `ToastProvider` & `useToast()` | `toast.success()`, `toast.error()`, `toast.warning()`, `toast.info()`, `toast.loading()`, `toast.promise()`, `toast.dismiss()` |
-| `StatusBadge` & `ZayLogo` | Semantic status indicator and brand mark component |
+| `DataTable` | Typed `columns: DataTableColumn<T>[]`, `data`, `getRowKey`, `sort`, `onSortChange`, `loading`, `emptyState` |
+| `ToastProvider` / `useToast()` | `toast.success()`, `toast.error()`, `toast.warning()`, `toast.info()`, `toast.loading()`, `toast.promise()`, `toast.dismiss()` |
+| `StatusBadge` / `ZayLogo` | Semantic status indicator and the ZayJS brand mark |
 
 ## Usage
 
-### Toast Notifications & Async Mutations
+### Toast Notifications for Async Mutations
 
 ```tsx
 import { Button, useToast } from "@zay/ui";
@@ -93,12 +115,12 @@ import { Combobox } from "@zay/ui/forms";
 
 ## Integration
 
-- **Theming**: Override `--zay-primary`, `--zay-accent`, or `--zay-radius-*` in your app stylesheet after importing `@zay/ui/tokens.css`; toggle `.dark` or `data-theme="dark"` for dark mode.
-- **Error Formatting**: Pair `useToast()` with `getUserErrorMessage(err)` from `@zay/utils` to surface safe API messages.
+- Theming: override `--zay-primary`, `--zay-accent`, or `--zay-radius-*` in your app stylesheet after importing `@zay/ui/tokens.css`; toggle `.dark` or `data-theme="dark"` for dark mode.
+- Error messages: pair `useToast()` with `getUserErrorMessage(err)` from `@zay/utils` to surface safe API messages.
 
 ## Stability
 
-**Public API (Stable)** — Leaf package with zero `@zay/*` dependencies; follows SemVer for exported components and CSS token names.
+Public API (stable). Follows SemVer for exported components and CSS token names.
 
 ## Development
 

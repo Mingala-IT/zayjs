@@ -1,13 +1,13 @@
 ---
 title: Services & Events
-description: "Implement domain service classes in custom business modules, register them in ctx.services, interact with core services safely, subscribe to ZayEventMap domain events, and schedule recurring tasks with ctx.cron without modifying core."
+description: "Write service classes for custom modules, register them in ctx.services, subscribe to ZayEventMap events and schedule jobs with ctx.cron."
 ---
 
-Keep business rules inside focused TypeScript service classes rather than embedding database queries directly inside HTTP route handlers.
+Keep business rules in focused TypeScript service classes. Route handlers should call services rather than query the database directly.
 
 ## 1. Create a Module Service
 
-Use `ModuleDatabaseAccess` from `@zay/module-sdk` and generate prefixed IDs with `generateEntityId` from `@zay/db`:
+Accept `ModuleDatabaseAccess` from `@zay/module-sdk` in the constructor, and generate prefixed IDs with `generateEntityId` from `@zay/db`:
 
 ```ts
 // src/service.ts
@@ -45,9 +45,11 @@ export class LoyaltyService {
 }
 ```
 
-## 2. Register in `ctx.services`
+See [Database & Migrations](/docs/custom-modules/database) for the table accessor and transaction rules.
 
-Register your service during `register(ctx)` so routes, event subscribers, and dependent modules can resolve it:
+## 2. Register the Service
+
+Register the service in `register(ctx)` so routes, event subscribers and dependent modules can resolve it with `ctx.services.get(...)`:
 
 ```ts
 register(ctx) {
@@ -56,21 +58,20 @@ register(ctx) {
 }
 ```
 
-## 3. Events & Cron Jobs
+Service keys are global across modules. Registering a key that already exists throws an error.
 
-React to core commerce lifecycle events via `ctx.events.subscribe(...)` and schedule background jobs via `ctx.cron.schedule(...)`:
+## 3. Subscribe to Events and Schedule Jobs
+
+Use `ctx.events.subscribe(event, handler)` to react to core events from `ZayEventMap`, and `ctx.cron.schedule(name, expression, handler)` for background jobs:
 
 ```ts
 register(ctx) {
   const loyaltyService = new LoyaltyService(ctx.db);
   ctx.services.register("loyaltyService", loyaltyService);
 
-  ctx.events.subscribe("order.placed", async ({ customerId, total }) => {
-    if (!customerId) return;
-    const points = Math.floor(total / 100);
-    if (points > 0) {
-      await loyaltyService.awardPoints(customerId, points);
-    }
+  ctx.events.subscribe("customer.created", async ({ customerId }) => {
+    // Welcome bonus for new customers
+    await loyaltyService.awardPoints(customerId, 100);
   });
 
   ctx.cron.schedule("loyalty.expire-points", "0 2 * * *", async () => {
@@ -79,4 +80,6 @@ register(ctx) {
 }
 ```
 
-`ModuleLoader` automatically cleans up event subscriptions and scheduled cron jobs if `register(ctx)` fails or when `kernel.shutdown()` runs.
+Each handler receives the typed event payload. For example, `customer.created` carries `{ customerId, email }` and `order.placed` carries `{ orderId, total?, currencyCode? }`.
+
+`ModuleLoader` removes a module's event subscriptions and cron jobs automatically if `register(ctx)` fails or when the kernel shuts down.

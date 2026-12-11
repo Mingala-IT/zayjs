@@ -1,15 +1,15 @@
 ---
 title: "@zay/admin-sdk"
-description: "Register custom Admin Console routes, sidebar navigation entries, and UI slot extensions from custom modules or plugins using @zay/admin-sdk, and enforce client-side RBAC permission gates alongside server-side requirePermission checks."
+description: "Reference for @zay/admin-sdk: registering Admin routes and widgets from custom modules or plugins, and client-side RBAC permission gates."
 ---
 
-`@zay/admin-sdk` (`packages/admin-sdk`) enables custom business modules and infrastructure plugins to extend the Vite Admin Console (`@zay/admin`) with isolated slot widgets, custom pages, and RBAC permission guards.
+`@zay/admin-sdk` (`packages/admin-sdk`) lets custom business modules and infrastructure plugins extend the Admin Console (`@zay/admin`) with slot widgets, custom pages, and RBAC permission gates.
 
-## Overview
+## Responsibilities
 
-- **Extension Registration** — Exports `defineModuleAdminExtension` (for `ZayModule` `"./admin"` entry points) and `defineAdminExtension` (for `ZayPlugin` `"./admin"` entry points).
-- **Error-Isolated Slots** — Renders widgets inside React error boundaries (`<ModuleSlot />` / `<PluginSlot />`) so a crashed widget cannot take down core Admin pages.
-- **Wildcard RBAC Gates** — Evaluates permissions (`*`, `<resource>:*`, `<resource>:<action>`) consistently with server RBAC rules via `<PermissionGate />` and `useCanPermission()`.
+- Extension registration: `defineModuleAdminExtension` (for `ZayModule` `"./admin"` entry points) and `defineAdminExtension` (for `ZayPlugin` `"./admin"` entry points). Both accept the same extension shape.
+- Error-isolated slots: `<ModuleSlot />` and `<PluginSlot />` render each widget inside its own React error boundary, so a crashing widget cannot take down core Admin pages.
+- Wildcard RBAC gates: `<PermissionGate />` and `useCanPermission()` evaluate permissions (`*`, `<resource>:*`, `<resource>:<action>`) with the same rules as server-side RBAC.
 
 ## Installation
 
@@ -19,19 +19,25 @@ pnpm add @zay/admin-sdk react
 
 ## Exports
 
-| Entry Point | Exports |
-|---|---|
-| `@zay/admin-sdk` | `defineModuleAdminExtension`, `defineAdminExtension`, `ModuleRegistryProvider`, `PluginRegistryProvider`, `PluginRegistryContextValue`, `PluginRegistryProviderProps`, `ModuleSlot`, `PluginSlot`, `PluginSlotProps`, `PermissionGate`, `PermissionGateProps`, `RbacProvider`, `RbacProviderProps`, `RbacContextValue`, `useRbac`, `useCanPermission`, `useAdminRoutes`, `collectZoneWidgets`, `collectAdminRoutes`, `hasPermissionMatch`, `ReactAdminWidget`, `ReactAdminRoute`, `ReactAdminExtension`, `ReactModuleAdminExtension` |
+All exports come from the `@zay/admin-sdk` root entry point.
+
+| Category | Exports |
+| --- | --- |
+| Extension definition | `defineModuleAdminExtension`, `defineAdminExtension`, `ReactAdminExtension`, `ReactModuleAdminExtension`, `ReactAdminRoute`, `ReactAdminWidget` |
+| Registry and slots | `ModuleRegistryProvider`, `PluginRegistryProvider`, `PluginRegistryContextValue`, `PluginRegistryProviderProps`, `ModuleSlot`, `PluginSlot`, `PluginSlotProps`, `useAdminRoutes`, `collectZoneWidgets`, `collectAdminRoutes` |
+| RBAC | `RbacProvider`, `RbacProviderProps`, `RbacContextValue`, `useRbac`, `useCanPermission`, `PermissionGate`, `PermissionGateProps`, `hasPermissionMatch` |
+
+The `Module*` names are aliases of their `Plugin*` counterparts (for example, `ModuleSlot` is `PluginSlot`).
 
 ## API Reference
 
 | Symbol | Purpose |
-|---|---|
+| --- | --- |
 | `defineModuleAdminExtension(ext)` | Declares `widgets` (targeting `AdminZoneName` slots) and `routes` for a custom business module. |
 | `defineAdminExtension(ext)` | Declares widgets and routes for an infrastructure plugin. |
-| `<ModuleSlot name zone context />` / `<PluginSlot />` | Renders permission-filtered widgets sorted by `order` inside an isolated `WidgetBoundary`. |
-| `<PermissionGate permission fallback>` / `useCanPermission(perm)` | Conditionally shows Admin UI elements based on granted `RbacProvider` permissions. |
-| `useAdminRoutes()` | Returns permission-filtered custom routes collected from registered extensions. |
+| `<ModuleSlot name context className />` / `<PluginSlot />` | Renders the permission-filtered widgets for zone `name`, sorted by `order`, each inside an error boundary. |
+| `<PermissionGate permission fallback>` / `useCanPermission(perm)` | Shows Admin UI elements only when `RbacProvider` grants the permission. |
+| `useAdminRoutes()` | Returns the permission-filtered custom routes collected from registered extensions. |
 
 ## Usage
 
@@ -66,12 +72,12 @@ export default defineModuleAdminExtension({
 
 ## Integration
 
-- **Custom Modules & Plugins** — Export `"./admin"` in `package.json` pointing to `dist/admin.js`; `@zay/admin` discovers and mounts extensions without modifying core app pages.
-- **Security** — Client-side `<PermissionGate />` hides UI only; always pair routes with server-side `requireModulePermission(...)` or `requirePermission(...)`.
+- Export `"./admin"` in the module or plugin `package.json`, pointing to `dist/admin.js`. `@zay/admin` discovers and mounts the extension without changes to core pages.
+- `<PermissionGate />` only hides UI. Always protect the matching server routes with `requireModulePermission(...)` or `requirePermission(...)`.
 
 ## Stability
 
-**Developer API (Stable)** — Follows SemVer; depends only on `@zay/types` and React 19 peer dependencies.
+Developer API (stable). Follows SemVer; depends only on `@zay/types`, with React 19 as a peer dependency.
 
 ## Development
 

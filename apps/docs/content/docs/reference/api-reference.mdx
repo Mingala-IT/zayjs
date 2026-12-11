@@ -1,23 +1,30 @@
 ---
 title: API Reference
-description: "Look up verified HTTP methods, routes, RBAC permissions, authentication headers (cookies, Bearer tokens, sk_zay_* and pk_zay_* keys), Idempotency-Key replay headers, and OpenAPI 3.1 schema endpoints (/openapi.json) across Auth, Storefront, and Admin APIs."
+description: "HTTP routes, authentication headers, RBAC permissions, response envelopes, and error codes for the Auth, Store, and Admin APIs."
 ---
 
-`@zay/server` serves an **OpenAPI 3.1** spec at `GET /openapi.json` and health probes at `GET /health` and `GET /health/ready` (`503 SERVICE_UNAVAILABLE` if PostgreSQL fails).
+## Server Endpoints
 
-## Request & Authentication
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/health` | Liveness probe. |
+| `GET` | `/health/ready` | Readiness probe. Runs `SELECT 1` and returns `503 SERVICE_UNAVAILABLE` if PostgreSQL fails. |
+| `GET` | `/openapi.json` | OpenAPI 3.1 specification. |
+| `GET` | `/uploads/*` | Files stored by the default `local-disk` storage provider (served by `@zay/server`). |
 
-| Header / Auth | Scope | Purpose |
-|---|---|---|
-| Cookie `zay_admin` / `zay_store` | Web browsers | Isolated HTTP-only session cookies for `/admin/*` vs. `/store/*` |
-| `Authorization: Bearer <token>` | Mobile / Server | Mobile Better Auth session token or secret API key (`sk_zay_*` for `/admin/*`) |
-| `x-publishable-api-key: pk_zay_*` | `/store/*` | Scopes `/store/*` catalog queries to linked sales channels |
-| `Idempotency-Key: <uuid>` | `/store/*`, `/admin/*` | Deduplicates concurrent or retried `POST` / `PUT` / `PATCH` mutations |
-| `X-Request-Id` | All routes | Echoed correlation ID included on error envelopes (`request_id`) |
+## Request Headers and Authentication
 
-## Response & Error Format
+| Header | Applies to | Purpose |
+| --- | --- | --- |
+| Cookie `zay_admin` / `zay_store` | Browsers | HTTP-only session cookies. `zay_admin` is for `/admin/*`; `zay_store` is for `/store/*`. |
+| `Authorization: Bearer <token>` | Mobile and server clients | Better Auth session token, or a secret API key (`sk_zay_*`) for `/admin/*`. |
+| `x-publishable-api-key: pk_zay_*` | `/store/*` | Scopes catalog queries to the key's linked sales channels. |
+| `Idempotency-Key: <key>` | `/store/*`, `/admin/*` | Deduplicates retried `POST`, `PUT`, and `PATCH` requests (max 255 characters). |
+| `X-Request-Id` | All routes | Correlation ID. Echoed in the response and in error envelopes as `request_id`. |
 
-All core routes and custom modules return `{ data }` or `{ data, metadata }` on success, and `{ error }` on failure:
+## Response Format
+
+Core routes and custom modules return `{ data }` or `{ data, metadata }` on success, and `{ error }` on failure.
 
 <Tabs items={["Success (Single)", "Success (List)", "Error"]}>
   <Tab value="Success (Single)">
@@ -42,8 +49,8 @@ All core routes and custom modules return `{ data }` or `{ data, metadata }` on 
     ```json
     {
       "error": {
-        "code": "INVALID_ARGUMENT",
-        "message": "Cart is empty",
+        "code": "NOT_FOUND",
+        "message": "Order not found",
         "request_id": "req_01J..."
       }
     }
@@ -51,140 +58,354 @@ All core routes and custom modules return `{ data }` or `{ data, metadata }` on 
   </Tab>
 </Tabs>
 
-### Standard Error Status Codes
+### Common Error Codes
 
-| Status | Error Code | Trigger |
-|---|---|---|
-| `400` | `INVALID_ARGUMENT` | Malformed JSON or Zod schema validation failure (`details` included) |
-| `401` | `UNAUTHORIZED` | Missing or expired session cookie, Bearer token, or secret API key |
-| `403` | `FORBIDDEN` | Authenticated user lacks required RBAC `<resource>:<action>` scope |
-| `404` | `NOT_FOUND` | Requested entity ID does not exist or belongs to another customer |
-| `409` | `IDEMPOTENCY_CONFLICT` / `IDEMPOTENCY_IN_PROGRESS` | Reused `Idempotency-Key` with mismatched payload or concurrent flight |
-| `409` | `CONFLICT` / `INSUFFICIENT_INVENTORY` | Unique constraint violation or stock shortfall during reservation |
-| `422` | `INVALID_REFERENCE` | Foreign key violation referencing a missing or in-use record |
-| `429` | `RATE_LIMITED` | Exceeded `/auth/*` or `/store/carts/:id/complete` rate limit |
-| `503` | `SERVICE_UNAVAILABLE` | PostgreSQL readiness probe (`/health/ready`) failed |
+| Status | Code | Cause |
+| --- | --- | --- |
+| `400` | `INVALID_JSON` | Empty or malformed JSON body. |
+| `400` | `VALIDATION_ERROR` | Zod schema validation failed (`details` lists the issues). |
+| `400` | `INVALID_IDEMPOTENCY_KEY` | `Idempotency-Key` is longer than 255 characters. |
+| `400` | `WORKFLOW_ERROR` | A workflow step failed (`details` includes the failed step and compensations). |
+| `401` | `UNAUTHORIZED` | Missing or expired session, Bearer token, or secret API key. |
+| `401` | `INVALID_API_KEY` | Unknown or revoked API key. |
+| `401` | `PUBLISHABLE_KEY_REQUIRED` | `server.requirePublishableKey` is on and no publishable key was sent. |
+| `403` | `FORBIDDEN` | The user lacks the required RBAC permission. |
+| `404` | `NOT_FOUND` | The entity does not exist or belongs to another customer. |
+| `409` | `CONFLICT` | Unique constraint violation. |
+| `409` | `INSUFFICIENT_INVENTORY` | Not enough stock to reserve. |
+| `409` | `IDEMPOTENCY_KEY_MISMATCH` | The key was already used with a different request payload. |
+| `409` | `IDEMPOTENCY_IN_PROGRESS` | A request with the same key is still running. |
+| `413` | `PAYLOAD_TOO_LARGE` | The body exceeds `server.maxBodyBytes`. |
+| `422` | `INVALID_REFERENCE` | Foreign key violation: a referenced record is missing or still in use. |
+| `429` | `RATE_LIMIT_EXCEEDED` | Rate limit exceeded on `/auth/*` or `/store/carts/:id/complete`. |
+| `500` | `INTERNAL_ERROR` | Unhandled server error. |
+| `503` | `SERVICE_UNAVAILABLE` | The `/health/ready` database check failed. |
 
-## Auth (`/auth/*`)
+## Auth API (`/auth/*`)
+
+ZayJS defines the setup, status, `me`, and invite routes. All other `GET` and `POST` requests under `/auth/admin/*` and `/auth/store/*` are handled by the matching Better Auth instance.
 
 ### Admin Staff
 
-| Method | Endpoint | Auth | Purpose |
-|---|---|---|---|
-| `GET` | `/auth/admin/status` | Public | Check whether initial Super Admin setup is complete |
-| `POST` | `/auth/admin/setup` | Public *(locked once 1+ staff exists)* | Create initial `super_admin` user |
-| `POST` | `/auth/admin/sign-in/email` | Public | Sign in with email and password (`zay_admin` cookie + `set-auth-token`) |
-| `GET` | `/auth/admin/me` | Admin session | Return current staff user and resolved RBAC roles |
-| `POST` | `/auth/admin/sign-out` | Admin session | End current staff session |
-| `GET` | `/auth/admin/invite/:token` | Public | Validate a staff invite token |
-| `POST` | `/auth/admin/accept-invite` | Public | Accept an invite token and create staff account *(alias: `POST /auth/accept-invite`)* |
-| `POST` | `/auth/admin/request-password-reset` | Public | Request password reset email |
-| `POST` | `/auth/admin/reset-password` | Public | Set a new password using a reset token |
+| Method | Path | Auth | Purpose |
+| --- | --- | --- | --- |
+| `GET` | `/auth/admin/status` | Public | Check whether initial Super Admin setup is complete. |
+| `POST` | `/auth/admin/setup` | Public (locked once a staff user exists) | Create the initial `super_admin` user. |
+| `POST` | `/auth/admin/sign-in/email` | Public | Sign in with email and password. Sets the `zay_admin` cookie and returns `set-auth-token`. |
+| `GET` | `/auth/admin/me` | Admin session | Return the current staff user and resolved RBAC roles. |
+| `POST` | `/auth/admin/sign-out` | Admin session | End the current staff session. |
+| `GET` | `/auth/admin/invite/:token` | Public | Validate a staff invite token. |
+| `POST` | `/auth/admin/accept-invite` | Public | Accept an invite and create a staff account. |
+| `POST` | `/auth/accept-invite` | Public | Alias of `/auth/admin/accept-invite`. |
+| `POST` | `/auth/admin/request-password-reset` | Public | Request a password reset email. |
+| `POST` | `/auth/admin/reset-password` | Public | Set a new password with a reset token. |
 
-### Storefront Customers
+### Store Customers
 
-| Method | Endpoint | Auth | Purpose |
-|---|---|---|---|
-| `GET` | `/auth/store/get-session` | Customer session | Get active customer session (`null` if signed out) |
-| `POST` | `/auth/store/sign-up/email` | Public | Register a new customer account |
-| `POST` | `/auth/store/sign-in/email` | Public | Sign in with email and password (`zay_store` cookie + `set-auth-token`) |
-| `POST` | `/auth/store/sign-out` | Customer session | End customer session |
-| `POST` | `/auth/store/request-password-reset` | Public | Request customer password reset email |
-| `POST` | `/auth/store/reset-password` | Public | Reset customer password with reset token |
+| Method | Path | Auth | Purpose |
+| --- | --- | --- | --- |
+| `GET` | `/auth/store/get-session` | Customer session | Get the active customer session (`null` if signed out). |
+| `POST` | `/auth/store/sign-up/email` | Public | Register a customer account. |
+| `POST` | `/auth/store/sign-in/email` | Public | Sign in with email and password. Sets the `zay_store` cookie and returns `set-auth-token`. |
+| `POST` | `/auth/store/sign-out` | Customer session | End the customer session. |
+| `POST` | `/auth/store/request-password-reset` | Public | Request a password reset email. |
+| `POST` | `/auth/store/reset-password` | Public | Reset the password with a reset token. |
 
-## Storefront (`/store/*`)
+## Store API (`/store/*`)
 
-### Catalog & Discovery
+### Catalog and Discovery
 
-| Method | Endpoint | Auth | Purpose |
-|---|---|---|---|
-| `GET` | `/store/health` | Public | Store router health and active provider IDs |
-| `GET` | `/store/store` | Public | Public store settings and `pluginConfig` |
-| `GET` | `/store/regions` | Public | List active regions and currencies |
-| `GET` | `/store/regions/:id` | Public | Get a single region |
-| `GET` | `/store/collections` | Public | List product collections |
-| `GET` | `/store/collections/:id` | Public | Get a single collection |
-| `GET` | `/store/product-categories` | Public | List product categories |
-| `GET` | `/store/product-categories/:id` | Public | Get a single category |
-| `GET` | `/store/products` | Publishable key optional | List published products (scoped by sales channel when `pk_zay_*` is set) |
-| `GET` | `/store/products/:id` | Publishable key optional | Get a single product with variants and calculated prices |
-| `GET` | `/store/search` | Public | Search products via registered `SearchProvider` |
-| `GET` | `/store/payment-providers` | Public | List enabled payment providers |
-| `GET` | `/store/shipping-options` | Public | List shipping options (`region_id`, `country_code`, `subtotal`) |
+| Method | Path | Auth | Purpose |
+| --- | --- | --- | --- |
+| `GET` | `/store/health` | Public | Store router health and registered providers. |
+| `GET` | `/store/store` | Public | Public store settings and `pluginConfig`. |
+| `GET` | `/store/regions` | Public | List regions. |
+| `GET` | `/store/regions/:id` | Public | Get a region. |
+| `GET` | `/store/collections` | Public | List product collections. |
+| `GET` | `/store/collections/:id` | Public | Get a collection. |
+| `GET` | `/store/product-categories` | Public | List product categories. |
+| `GET` | `/store/product-categories/:id` | Public | Get a category. |
+| `GET` | `/store/products` | Publishable key optional | List published products, scoped by sales channel when a `pk_zay_*` key is sent. |
+| `GET` | `/store/products/:id` | Publishable key optional | Get a product with variants and calculated prices. |
+| `GET` | `/store/search` | Public | Search products with the registered search provider. |
+| `GET` | `/store/payment-providers` | Public | List enabled payment providers. |
+| `GET` | `/store/shipping-options` | Public | List shipping options (query: `region_id`, `country_code`, `subtotal`). |
 
-### Carts, Checkout & Webhooks
+### Carts and Checkout
 
-| Method | Endpoint | Auth | Purpose |
-|---|---|---|---|
-| `POST` | `/store/carts` | Public / Customer | Create a new cart |
-| `GET` | `/store/carts/:id` | Public / Customer | Get cart with server-calculated totals |
-| `PATCH` | `/store/carts/:id` | Public / Customer | Update email, region, or shipping address |
-| `POST` | `/store/carts/:id/line-items` | Public / Customer | Add an item to the cart |
-| `PATCH` | `/store/carts/:id/line-items/:lineId` | Public / Customer | Update line item quantity |
-| `DELETE` | `/store/carts/:id/line-items/:lineId` | Public / Customer | Remove line item from cart |
-| `POST` | `/store/carts/:id/promotions` | Public / Customer | Apply a promotion code |
-| `DELETE` | `/store/carts/:id/promotions/:code` | Public / Customer | Remove an applied promotion code |
-| `POST` | `/store/carts/:id/shipping-methods` | Public / Customer | Select a shipping option |
-| `POST` | `/store/carts/:id/payment-sessions` | Public / Customer | Initiate payment session for a `PaymentProvider` |
-| `POST` | `/store/carts/:id/complete` | Public / Customer | Run `complete-cart` Saga workflow and return created Order |
-| `POST` | `/store/webhooks/payments/:providerId` | Provider HMAC/signature | Reconcile external payment provider webhook |
+All cart routes accept anonymous or signed-in customers.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `POST` | `/store/carts` | Create a cart. |
+| `GET` | `/store/carts/:id` | Get a cart with server-calculated totals. |
+| `PATCH` | `/store/carts/:id` | Update the email, customer, addresses, or metadata. |
+| `POST` | `/store/carts/:id/line-items` | Add a line item. |
+| `PATCH` | `/store/carts/:id/line-items/:lineId` | Update a line item quantity. |
+| `DELETE` | `/store/carts/:id/line-items/:lineId` | Remove a line item. |
+| `POST` | `/store/carts/:id/promotions` | Apply a promotion code. |
+| `DELETE` | `/store/carts/:id/promotions/:code` | Remove a promotion code. |
+| `POST` | `/store/carts/:id/shipping-methods` | Select a shipping option. |
+| `POST` | `/store/carts/:id/payment-sessions` | Start a payment session with a payment provider. |
+| `POST` | `/store/carts/:id/complete` | Run the `complete-cart` workflow and return the created order. |
+
+### Payment Webhooks
+
+| Method | Path | Auth | Purpose |
+| --- | --- | --- | --- |
+| `POST` | `/store/webhooks/payments/:providerId` | Verified by the payment provider | Reconcile an external payment provider webhook. |
 
 ### Customer Account
 
-| Method | Endpoint | Auth | Purpose |
-|---|---|---|---|
-| `GET` | `/store/orders` | Customer session (`401` if unset) | List current customer's orders |
-| `GET` | `/store/orders/:id` | Customer session (`401` / `404`) | Get a single order belonging to the signed-in customer |
-| `GET` | `/store/customers/me` | Customer session | Get current customer profile |
-| `PATCH` | `/store/customers/me` | Customer session | Update current customer profile |
-| `POST` | `/store/customers/me/addresses` | Customer session | Add a saved address |
-| `PATCH` | `/store/customers/me/addresses/:addressId` | Customer session | Update a saved address |
-| `DELETE` | `/store/customers/me/addresses/:addressId` | Customer session | Delete a saved address |
+All routes require a customer session and return `401` without one.
 
-## Admin (`/admin/*`)
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/store/orders` | List the current customer's orders. |
+| `GET` | `/store/orders/:id` | Get one of the current customer's orders (`404` otherwise). |
+| `GET` | `/store/customers/me` | Get the customer profile. |
+| `PATCH` | `/store/customers/me` | Update the customer profile. |
+| `POST` | `/store/customers/me/addresses` | Add a saved address. |
+| `PATCH` | `/store/customers/me/addresses/:addressId` | Update a saved address. |
+| `DELETE` | `/store/customers/me/addresses/:addressId` | Delete a saved address. |
 
-Every `/admin/*` endpoint requires an authenticated Admin session (`zay_admin` cookie or `sk_zay_*` secret key; `401 UNAUTHORIZED` otherwise) and evaluates explicit RBAC scopes (`403 FORBIDDEN` when lacking permission).
+## Admin API (`/admin/*`)
 
-### Catalog, Pricing & Promotions
+Every `/admin/*` route requires an Admin session (`zay_admin` cookie or Bearer token) or a secret API key (`sk_zay_*`). Requests without one return `401 UNAUTHORIZED`. Each route also checks the RBAC permission listed below and returns `403 FORBIDDEN` when it is missing.
 
-| Resource | Exact Endpoints & Methods | Read Permission | Write Permission |
-|---|---|---|---|
-| **Products** | `GET /`, `GET /:id`, `POST /`, `PATCH /:id`, `DELETE /:id`, `POST /:id/sales-channels`, `POST /:id/variants`, `GET /export/csv`, `POST /import/csv`, `GET/POST /:id/images`, `GET/PUT /:id/tags` under `/admin/products` | `products:read` | `products:write` |
-| **Product Types & Tags** | `GET /`, `POST /`, `DELETE /:id` under `/admin/product-types` and `/admin/product-tags` | `products:read` | `products:write` |
-| **Collections & Categories** | `GET /`, `POST /`, `PATCH /:id`, `DELETE /:id` under `/admin/collections` and `/admin/product-categories` | `products:read` | `products:write` |
-| **Price Lists** | `GET /`, `GET /:id`, `POST /`, `PATCH /:id`, `POST /:id/prices`, `DELETE /:id` under `/admin/price-lists` | `products:read` | `products:write` |
-| **Promotions** | `GET /`, `GET /:id`, `POST /`, `PATCH /:id`, `DELETE /:id`, `GET/POST /:id/rules`, `DELETE /:id/rules/:ruleId` under `/admin/promotions` | `products:read` | `products:write` |
-| **Campaigns** | `GET /`, `POST /`, `DELETE /:id` under `/admin/campaigns` | `products:read` | `products:write` |
-| **Sales Channels** | `GET /`, `GET /:id`, `POST /`, `PATCH /:id`, `POST /:id/products`, `DELETE /:id` under `/admin/sales-channels` | `products:read` | `products:write` |
-| **File Uploads** | `POST /admin/uploads` | — | `products:write` |
+### Products
 
-### Commerce Endpoints
+| Method | Path | Permission |
+| --- | --- | --- |
+| `GET` | `/admin/products` | `products:read` |
+| `GET` | `/admin/products/:id` | `products:read` |
+| `POST` | `/admin/products` | `products:write` |
+| `PATCH` | `/admin/products/:id` | `products:write` |
+| `DELETE` | `/admin/products/:id` | `products:write` |
+| `POST` | `/admin/products/:id/sales-channels` | `products:write` |
+| `POST` | `/admin/products/:id/variants` | `products:write` |
+| `PATCH` | `/admin/products/:id/variants/:variantId` | `products:write` |
+| `DELETE` | `/admin/products/:id/variants/:variantId` | `products:write` |
+| `PUT` | `/admin/products/:id/variants/:variantId/prices` | `products:write` |
+| `GET` | `/admin/products/:id/variants/:variantId/inventory-items` | `products:read` |
+| `POST` | `/admin/products/:id/variants/:variantId/inventory-items` | `products:write` |
+| `GET` | `/admin/products/:id/images` | `products:read` |
+| `POST` | `/admin/products/:id/images` | `products:write` |
+| `DELETE` | `/admin/products/:id/images/:imageId` | `products:write` |
+| `GET` | `/admin/products/:id/tags` | `products:read` |
+| `PUT` | `/admin/products/:id/tags` | `products:write` |
+| `GET` | `/admin/products/export/csv` | `products:read` |
+| `POST` | `/admin/products/import/csv` | `products:write` |
+| `POST` | `/admin/uploads` | `products:write` |
 
-| Resource | Exact Endpoints & Methods | Read Permission | Write Permission |
-|---|---|---|---|
-| **Orders** | `GET /`, `GET /:id`, `GET /:id/events`, `POST /:id/notes`, `POST /:id/capture`, `POST /:id/refund`, `POST /:id/returns`, `POST /:id/cancel`, `GET /:id/changes`, `POST /:id/edits` under `/admin/orders` | `orders:read` | `orders:write` |
-| **Order Fulfillments** | `POST /admin/orders/:id/fulfillments`, plus fulfillment shipment/delivery sub-routes | `orders:read` | `fulfillment:write` |
-| **Exchanges & Claims** | `GET /admin/orders/:id/exchanges`, `POST /admin/orders/:id/exchanges`, `POST /admin/orders/:id/exchanges/:exchangeId/cancel`, `GET /admin/orders/:id/claims`, `POST /admin/orders/:id/claims`, `POST /admin/orders/:id/claims/:claimId/resolve` | `orders:read` | `orders:write` |
-| **Draft Orders** | `GET /`, `GET /:id`, `POST /`, `POST /:id/convert`, `POST /:id/cancel`, `DELETE /:id` under `/admin/draft-orders` | `orders:read` | `orders:write` |
-| **Customers** | `GET /`, `GET /:id`, `POST /`, `PATCH /:id`, `POST /:id/addresses`, `DELETE /:id`, `GET /groups`, `POST /groups` under `/admin/customers` | `customers:read` | `customers:write` |
-| **Stock Locations** | `GET /`, `GET /:id`, `POST /`, `PATCH /:id`, `POST /:id/sales-channels`, `DELETE /:id` under `/admin/stock-locations` | `inventory:read` | `inventory:write` |
-| **Inventory Items** | `GET /`, `GET /:id`, `POST /`, `POST /:id/location-levels`, `DELETE /:id` under `/admin/inventory-items` | `inventory:read` | `inventory:write` |
-| **Reservations** | `GET /`, `POST /`, `DELETE /:id` under `/admin/reservations` | `inventory:read` | `inventory:write` |
+### Product Types, Tags, Collections, and Categories
 
-### Platform, Settings & Operations
+| Method | Path | Permission |
+| --- | --- | --- |
+| `GET` | `/admin/product-types` | `products:read` |
+| `POST` | `/admin/product-types` | `products:write` |
+| `DELETE` | `/admin/product-types/:id` | `products:write` |
+| `GET` | `/admin/product-tags` | `products:read` |
+| `POST` | `/admin/product-tags` | `products:write` |
+| `DELETE` | `/admin/product-tags/:id` | `products:write` |
+| `GET` | `/admin/collections` | `products:read` |
+| `POST` | `/admin/collections` | `products:write` |
+| `PATCH` | `/admin/collections/:id` | `products:write` |
+| `DELETE` | `/admin/collections/:id` | `products:write` |
+| `GET` | `/admin/product-categories` | `products:read` |
+| `POST` | `/admin/product-categories` | `products:write` |
+| `PATCH` | `/admin/product-categories/:id` | `products:write` |
+| `DELETE` | `/admin/product-categories/:id` | `products:write` |
 
-| Resource | Exact Endpoints & Methods | Read Permission | Manage Permission |
-|---|---|---|---|
-| **Store Settings** | `GET /admin/store`, `PATCH /admin/store` | `settings:read` | `settings:manage` |
-| **Regions & Currencies** | `GET /`, `GET /currencies`, `GET /:id`, `POST /`, `PATCH /:id`, `DELETE /:id` under `/admin/regions` | `settings:read` | `settings:manage` |
-| **Tax Regions & Rates** | `GET /`, `GET /:id`, `POST /`, `PATCH /:id`, `DELETE /:id`, `POST /:id/rates`, `PATCH/DELETE /:id/rates/:rateId` under `/admin/tax-regions` | `settings:read` | `settings:manage` |
-| **Shipping Profiles** | `GET /`, `POST /`, `DELETE /:id` under `/admin/shipping-profiles` | `settings:read` | `settings:manage` |
-| **Fulfillment Sets** | `GET /`, `POST /`, `DELETE /:id`, `POST /:id/service-zones` under `/admin/fulfillment-sets` | `inventory:read` | `settings:manage` |
-| **Shipping Options** | `GET /`, `POST /`, `PATCH /:id`, `DELETE /:id` under `/admin/shipping-options` | `inventory:read` | `settings:manage` |
-| **Return & Refund Reasons** | `GET /`, `POST /`, `DELETE /:id` under `/admin/return-reasons` and `/admin/refund-reasons` | `settings:read` | `settings:manage` |
-| **Users & Invites** | `GET /`, `PATCH /:id/roles`, `DELETE /:id` under `/admin/users`; `GET /`, `POST /`, `DELETE /:id` under `/admin/invites` | `settings:read` | `settings:manage` |
-| **RBAC** | `GET /me` *(authenticated)*, `GET /permissions`, `GET /roles`, `POST /roles`, `PATCH /roles/:id`, `DELETE /roles/:id` under `/admin/rbac` | `settings:read` | `settings:manage` |
-| **API Keys** | `GET /`, `POST /`, `POST /:id/revoke`, `POST /:id/sales-channels` under `/admin/api-keys` | `settings:read` | `settings:manage` |
-| **Webhooks & Outbox** | `GET /`, `POST /`, `PATCH /:id`, `DELETE /:id` under `/admin/webhooks`; `GET /`, `POST /flush` under `/admin/outbox` | `settings:read` | `settings:manage` |
-| **Queues (BullMQ)** | `GET /stats`, `GET /webhooks/failed`, `POST /webhooks/failed/:jobId/retry`, `DELETE /webhooks/failed/:jobId` under `/admin/queues` | `settings:read` | `settings:manage` |
-| **Workflows & Kernel Meta** | `GET /`, `GET /:id`, `POST /:id/compensate` under `/admin/workflows/executions`; `GET /admin/kernel/meta` | `settings:read` | `settings:manage` |
+### Pricing, Promotions, and Sales Channels
+
+| Method | Path | Permission |
+| --- | --- | --- |
+| `GET` | `/admin/price-lists` | `products:read` |
+| `GET` | `/admin/price-lists/:id` | `products:read` |
+| `POST` | `/admin/price-lists` | `products:write` |
+| `PATCH` | `/admin/price-lists/:id` | `products:write` |
+| `DELETE` | `/admin/price-lists/:id` | `products:write` |
+| `POST` | `/admin/price-lists/:id/prices` | `products:write` |
+| `GET` | `/admin/promotions` | `products:read` |
+| `GET` | `/admin/promotions/:id` | `products:read` |
+| `POST` | `/admin/promotions` | `products:write` |
+| `PATCH` | `/admin/promotions/:id` | `products:write` |
+| `DELETE` | `/admin/promotions/:id` | `products:write` |
+| `GET` | `/admin/promotions/:id/rules` | `products:read` |
+| `POST` | `/admin/promotions/:id/rules` | `products:write` |
+| `DELETE` | `/admin/promotions/:id/rules/:ruleId` | `products:write` |
+| `GET` | `/admin/campaigns` | `products:read` |
+| `POST` | `/admin/campaigns` | `products:write` |
+| `DELETE` | `/admin/campaigns/:id` | `products:write` |
+| `GET` | `/admin/sales-channels` | `products:read` |
+| `GET` | `/admin/sales-channels/:id` | `products:read` |
+| `POST` | `/admin/sales-channels` | `products:write` |
+| `PATCH` | `/admin/sales-channels/:id` | `products:write` |
+| `DELETE` | `/admin/sales-channels/:id` | `products:write` |
+| `POST` | `/admin/sales-channels/:id/products` | `products:write` |
+
+### Orders
+
+| Method | Path | Permission |
+| --- | --- | --- |
+| `GET` | `/admin/orders` | `orders:read` |
+| `GET` | `/admin/orders/:id` | `orders:read` |
+| `GET` | `/admin/orders/:id/events` | `orders:read` |
+| `POST` | `/admin/orders/:id/notes` | `orders:write` |
+| `POST` | `/admin/orders/:id/capture` | `orders:write` |
+| `POST` | `/admin/orders/:id/refund` | `orders:write` |
+| `POST` | `/admin/orders/:id/cancel` | `orders:write` |
+| `POST` | `/admin/orders/:id/returns` | `orders:write` |
+| `POST` | `/admin/orders/:id/returns/:returnId/receive` | `orders:write` |
+| `GET` | `/admin/orders/:id/changes` | `orders:read` |
+| `POST` | `/admin/orders/:id/edits` | `orders:write` |
+| `GET` | `/admin/orders/:id/exchanges` | `orders:read` |
+| `POST` | `/admin/orders/:id/exchanges` | `orders:write` |
+| `POST` | `/admin/orders/:id/exchanges/:exchangeId/cancel` | `orders:write` |
+| `GET` | `/admin/orders/:id/claims` | `orders:read` |
+| `POST` | `/admin/orders/:id/claims` | `orders:write` |
+| `POST` | `/admin/orders/:id/claims/:claimId/resolve` | `orders:write` |
+
+### Order Fulfillments
+
+| Method | Path | Permission |
+| --- | --- | --- |
+| `POST` | `/admin/orders/:id/fulfillments` | `fulfillment:write` |
+| `POST` | `/admin/orders/:id/fulfillments/:fulfillmentId/ship` | `fulfillment:write` |
+| `POST` | `/admin/orders/:id/fulfillments/:fulfillmentId/deliver` | `fulfillment:write` |
+| `POST` | `/admin/orders/:id/fulfillments/:fulfillmentId/cancel` | `fulfillment:write` |
+
+### Draft Orders
+
+| Method | Path | Permission |
+| --- | --- | --- |
+| `GET` | `/admin/draft-orders` | `orders:read` |
+| `GET` | `/admin/draft-orders/:id` | `orders:read` |
+| `POST` | `/admin/draft-orders` | `orders:write` |
+| `POST` | `/admin/draft-orders/:id/convert` | `orders:write` |
+| `POST` | `/admin/draft-orders/:id/cancel` | `orders:write` |
+| `DELETE` | `/admin/draft-orders/:id` | `orders:write` |
+
+### Customers
+
+| Method | Path | Permission |
+| --- | --- | --- |
+| `GET` | `/admin/customers` | `customers:read` |
+| `GET` | `/admin/customers/:id` | `customers:read` |
+| `POST` | `/admin/customers` | `customers:write` |
+| `PATCH` | `/admin/customers/:id` | `customers:write` |
+| `DELETE` | `/admin/customers/:id` | `customers:write` |
+| `POST` | `/admin/customers/:id/addresses` | `customers:write` |
+| `GET` | `/admin/customers/groups` | `customers:read` |
+| `POST` | `/admin/customers/groups` | `customers:write` |
+| `POST` | `/admin/customers/groups/:groupId/customers` | `customers:write` |
+
+### Inventory and Stock Locations
+
+| Method | Path | Permission |
+| --- | --- | --- |
+| `GET` | `/admin/stock-locations` | `inventory:read` |
+| `GET` | `/admin/stock-locations/:id` | `inventory:read` |
+| `POST` | `/admin/stock-locations` | `inventory:write` |
+| `PATCH` | `/admin/stock-locations/:id` | `inventory:write` |
+| `DELETE` | `/admin/stock-locations/:id` | `inventory:write` |
+| `POST` | `/admin/stock-locations/:id/sales-channels` | `inventory:write` |
+| `GET` | `/admin/inventory-items` | `inventory:read` |
+| `GET` | `/admin/inventory-items/:id` | `inventory:read` |
+| `POST` | `/admin/inventory-items` | `inventory:write` |
+| `DELETE` | `/admin/inventory-items/:id` | `inventory:write` |
+| `POST` | `/admin/inventory-items/:id/location-levels` | `inventory:write` |
+| `PATCH` | `/admin/inventory-items/:id/location-levels/:locationId` | `inventory:write` |
+| `GET` | `/admin/reservations` | `inventory:read` |
+| `POST` | `/admin/reservations` | `inventory:write` |
+| `DELETE` | `/admin/reservations/:id` | `inventory:write` |
+
+### Shipping Configuration
+
+| Method | Path | Permission |
+| --- | --- | --- |
+| `GET` | `/admin/shipping-profiles` | `settings:read` |
+| `POST` | `/admin/shipping-profiles` | `settings:manage` |
+| `DELETE` | `/admin/shipping-profiles/:id` | `settings:manage` |
+| `GET` | `/admin/fulfillment-sets` | `inventory:read` |
+| `POST` | `/admin/fulfillment-sets` | `settings:manage` |
+| `DELETE` | `/admin/fulfillment-sets/:id` | `settings:manage` |
+| `POST` | `/admin/fulfillment-sets/:id/service-zones` | `settings:manage` |
+| `DELETE` | `/admin/fulfillment-sets/:id/service-zones/:zoneId` | `settings:manage` |
+| `GET` | `/admin/shipping-options` | `inventory:read` |
+| `POST` | `/admin/shipping-options` | `settings:manage` |
+| `PATCH` | `/admin/shipping-options/:id` | `settings:manage` |
+| `DELETE` | `/admin/shipping-options/:id` | `settings:manage` |
+
+### Store Settings, Regions, and Tax
+
+| Method | Path | Permission |
+| --- | --- | --- |
+| `GET` | `/admin/store` | `settings:read` |
+| `PATCH` | `/admin/store` | `settings:manage` |
+| `GET` | `/admin/regions` | `settings:read` |
+| `GET` | `/admin/regions/currencies` | `settings:read` |
+| `GET` | `/admin/regions/:id` | `settings:read` |
+| `POST` | `/admin/regions` | `settings:manage` |
+| `PATCH` | `/admin/regions/:id` | `settings:manage` |
+| `DELETE` | `/admin/regions/:id` | `settings:manage` |
+| `GET` | `/admin/tax-regions` | `settings:read` |
+| `GET` | `/admin/tax-regions/:id` | `settings:read` |
+| `POST` | `/admin/tax-regions` | `settings:manage` |
+| `PATCH` | `/admin/tax-regions/:id` | `settings:manage` |
+| `DELETE` | `/admin/tax-regions/:id` | `settings:manage` |
+| `POST` | `/admin/tax-regions/:id/rates` | `settings:manage` |
+| `PATCH` | `/admin/tax-regions/:id/rates/:rateId` | `settings:manage` |
+| `DELETE` | `/admin/tax-regions/:id/rates/:rateId` | `settings:manage` |
+| `GET` | `/admin/return-reasons` | `settings:read` |
+| `POST` | `/admin/return-reasons` | `settings:manage` |
+| `DELETE` | `/admin/return-reasons/:id` | `settings:manage` |
+| `GET` | `/admin/refund-reasons` | `settings:read` |
+| `POST` | `/admin/refund-reasons` | `settings:manage` |
+| `DELETE` | `/admin/refund-reasons/:id` | `settings:manage` |
+
+### Users, Roles, and API Keys
+
+| Method | Path | Permission |
+| --- | --- | --- |
+| `GET` | `/admin/users` | `settings:read` |
+| `PATCH` | `/admin/users/:id/roles` | `settings:manage` |
+| `DELETE` | `/admin/users/:id` | `settings:manage` |
+| `GET` | `/admin/invites` | `settings:read` |
+| `POST` | `/admin/invites` | `settings:manage` |
+| `DELETE` | `/admin/invites/:id` | `settings:manage` |
+| `GET` | `/admin/rbac/me` | Admin session only |
+| `GET` | `/admin/rbac/permissions` | `settings:read` |
+| `GET` | `/admin/rbac/roles` | `settings:read` |
+| `POST` | `/admin/rbac/roles` | `settings:manage` |
+| `PATCH` | `/admin/rbac/roles/:id` | `settings:manage` |
+| `DELETE` | `/admin/rbac/roles/:id` | `settings:manage` |
+| `GET` | `/admin/api-keys` | `settings:read` |
+| `POST` | `/admin/api-keys` | `settings:manage` |
+| `POST` | `/admin/api-keys/:id/revoke` | `settings:manage` |
+| `POST` | `/admin/api-keys/:id/sales-channels` | `settings:manage` |
+
+### Webhooks, Outbox, and Queues
+
+| Method | Path | Permission |
+| --- | --- | --- |
+| `GET` | `/admin/webhooks` | `settings:read` |
+| `POST` | `/admin/webhooks` | `settings:manage` |
+| `PATCH` | `/admin/webhooks/:id` | `settings:manage` |
+| `DELETE` | `/admin/webhooks/:id` | `settings:manage` |
+| `GET` | `/admin/outbox` | `settings:read` |
+| `POST` | `/admin/outbox/flush` | `settings:manage` |
+| `GET` | `/admin/queues/stats` | `settings:read` |
+| `GET` | `/admin/queues/webhooks/failed` | `settings:read` |
+| `POST` | `/admin/queues/webhooks/failed/:jobId/retry` | `settings:manage` |
+| `DELETE` | `/admin/queues/webhooks/failed/:jobId` | `settings:manage` |
+
+### Workflows and Kernel
+
+| Method | Path | Permission |
+| --- | --- | --- |
+| `GET` | `/admin/workflows/executions` | `settings:read` |
+| `GET` | `/admin/workflows/executions/:id` | `settings:read` |
+| `POST` | `/admin/workflows/executions/:id/compensate` | `settings:manage` |
+| `GET` | `/admin/kernel/meta` | `settings:read` |

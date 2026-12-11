@@ -1,19 +1,19 @@
 ---
 title: Domain Isolation
-description: "Learn how ZayJS prevents cross-domain foreign-key coupling by isolating built-in core schemas and custom business module tables, disallowing cross-module SQL joins, and connecting independent entities through defineLink pivot tables and remoteQuery graphs."
+description: "How ZayJS keeps core and custom module tables isolated, and connects entities across modules with links and Remote Query instead of SQL joins."
 ---
 
-In a monolithic backend, tables tangle with foreign keys across unrelated domains. ZayJS prevents coupling by enforcing **strict domain isolation** across both built-in commerce domains and custom business modules.
+In a monolithic backend, foreign keys tend to tangle unrelated domains together. ZayJS avoids this coupling by isolating each domain, for both core commerce modules and custom modules.
 
 ## Isolation Rules
 
-- **Built-In Core Domains** — Core commerce tables live under `packages/db/src/schemas/<module>.ts` and are owned exclusively by services in `packages/core/src/modules/<module>/`, keeping catalog, inventory, cart, order, and customer schemas self-contained.
-- **Custom Business Modules** — Developer-built features (`Restaurant`, `Booking`, `Reviews`, `Loyalty`) own their own `mod_<slug>_*` tables declared on `defineModule(...)`, guarded at runtime by `ctx.db` scope enforcement without touching core schemas.
-- **Zero Cross-Module Joins** — Domain services and custom modules never execute cross-module SQL `JOIN`s or add cross-domain `FOREIGN KEY` constraints; instead, relationships route through `defineLink(...)` pivot tables managed by `LinkRegistry`.
+- Core modules: commerce tables live in `packages/db/src/schemas/<module>.ts` and are owned only by the services in `packages/core/src/modules/<module>/`. Catalog, inventory, cart, order, and customer schemas stay self-contained.
+- Custom modules: developer-built features (such as restaurants, bookings, reviews, or loyalty) own their `mod_<slug>_*` tables declared in `defineModule(...)`. Runtime `ctx.db` scope enforcement keeps them away from core schemas.
+- No cross-module joins: domain services and custom modules never run cross-module SQL `JOIN`s or add cross-domain `FOREIGN KEY` constraints. Relationships go through `defineLink(...)` pivot tables managed by `LinkRegistry`.
 
-## RemoteQuery v2 Graphs
+## Querying Across Modules
 
-Query across modules with nested dot paths (`variants.price_set`), operator filters, dot-path projections, sorting, and pagination via `graphWithCount()`:
+Remote Query reads data across modules. It supports nested dot paths (`variants.price_set`), operator filters, dot-path field projections, sorting, and paginated counts with `graphWithCount()`:
 
 ```ts
 const page = await kernel.remoteQuery.graphWithCount({
@@ -36,16 +36,18 @@ const page = await kernel.remoteQuery.graphWithCount({
 
 ## Supported Filter Operators
 
+A plain value (such as `status: "published"`) is an exact match. Use an operator object for anything else:
+
 | Operator | Behavior | Example |
-|---|---|---|
-| `$eq` / `$ne` | Exact equality or inequality | `{ status: { $ne: "rejected" } }` |
-| `$in` / `$nin` | Match any or none in an array | `{ "sales_channel.id": { $in: ["sc_web", "sc_app"] } }` |
-| `$gt` / `$gte` / `$lt` / `$lte` | Numeric, Date, or lexical comparisons | `{ "metadata.rank": { $gte: 10 } }` |
-| `$contains` | Case-insensitive substring or array check | `{ title: { $contains: "coffee" } }` |
+| --- | --- | --- |
+| `$eq`, `$ne` | Exact equality or inequality | `{ status: { $ne: "rejected" } }` |
+| `$in`, `$nin` | Matches any or none of the array values | `{ "sales_channel.id": { $in: ["sc_web", "sc_app"] } }` |
+| `$gt`, `$gte`, `$lt`, `$lte` | Numeric, date, or lexical comparison | `{ "metadata.rank": { $gte: 10 } }` |
+| `$contains` | Case-insensitive substring match, or array membership | `{ title: { $contains: "coffee" } }` |
 
 ## Custom Module Links
 
-Business features such as product reviews belong in a **Custom Business Module** (`defineModule` from `@zay/module-sdk`), never in an infrastructure plugin. Custom modules link their `mod_<slug>_*` tables to core ZayJS entities using `defineLink(...)` with a module-prefixed pivot `tableName`:
+Business features such as product reviews belong in a custom module (`defineModule` from `@zay/module-sdk`), never in an infrastructure plugin. A custom module links its `mod_<slug>_*` tables to core entities with `defineLink(...)` and a module-prefixed pivot `tableName`:
 
 ```ts
 import { defineLink } from "@zay/db";
@@ -74,4 +76,6 @@ export default defineModule({
 });
 ```
 
-Keep infrastructure integrations (such as Redis queues, payment gateways, and S3 storage) inside `ZayPlugin` packages, and keep domain tables and business workflows inside `ZayModule` packages.
+Keep infrastructure integrations, such as Redis queues, payment gateways, and S3 storage, in `ZayPlugin` packages. Keep domain tables and business workflows in `ZayModule` packages.
+
+For more on links and Remote Query, see [Module Links and Remote Queries](/docs/concepts/module-links-and-queries).

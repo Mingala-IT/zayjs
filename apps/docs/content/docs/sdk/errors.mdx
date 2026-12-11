@@ -1,25 +1,29 @@
 ---
 title: Error Handling & Validation
-description: "Catch and inspect typed ZayApiError responses from @zay/js-sdk, check isUnauthorized, isForbidden, isNotFound, and isIdempotencyConflict helpers, pair with getUserErrorMessage() for safe UI toasts, and validate payloads via requestValidated()."
+description: "Handle ZayApiError failures from @zay/js-sdk, show user-safe messages, and validate response payloads at runtime with requestValidated()."
 ---
 
-Every non-2xx HTTP response from `@zay/server` throws a **`ZayApiError`** parsed from `{ error: { code, message, details, request_id } }`.
+When `@zay/server` returns a non-2xx response, the SDK throws a `ZayApiError`. The SDK reads the error fields from the `{ error: { code, message, details, request_id } }` envelope.
 
-## `ZayApiError` Properties & Helpers
+If the response body has no error code, `code` falls back to `HTTP_<status>`. If a successful response contains invalid JSON, the SDK throws a `ZayApiError` with code `INVALID_JSON_RESPONSE`.
 
-| Property / Getter | Type | Purpose |
-|---|---|---|
-| `status` | `number` | HTTP status code (`400`, `401`, `403`, `404`, `409`, `422`, `500`) |
-| `code` | `string` | Machine-readable error code (e.g. `INVALID_ARGUMENT`, `UNAUTHORIZED`, `IDEMPOTENCY_CONFLICT`) |
-| `message` | `string` | Redacted error description safe for logging or display |
-| `requestId` | `string \| undefined` | Server `X-Request-Id` / `request_id` correlation identifier |
-| `details` | `unknown` | Optional structured validation field errors |
+## `ZayApiError` Reference
+
+| Property or getter | Type | Description |
+| --- | --- | --- |
+| `status` | `number` | HTTP status code, such as `400`, `401`, `403`, `404`, `409` or `500` |
+| `code` | `string` | Machine-readable error code, such as `VALIDATION_ERROR`, `UNAUTHORIZED` or `IDEMPOTENCY_CONFLICT` |
+| `message` | `string` | Error message returned by the server |
+| `requestId` | `string \| undefined` | Correlation ID from `request_id` or the `X-Request-Id` header |
+| `details` | `unknown` | Optional structured details, such as validation field errors |
 | `isUnauthorized` | `boolean` | `true` when `status === 401` |
 | `isForbidden` | `boolean` | `true` when `status === 403` |
 | `isNotFound` | `boolean` | `true` when `status === 404` |
-| `isIdempotencyConflict` | `boolean` | `true` when `status === 409` with an idempotency conflict/in-progress code |
+| `isIdempotencyConflict` | `boolean` | `true` when `status === 409` and `code` is `IDEMPOTENCY_CONFLICT`, `IDEMPOTENCY_IN_PROGRESS` or `IDEMPOTENCY_KEY_MISMATCH` |
 
-## Handling Errors in UI & API Code
+## Handle Errors
+
+Check the helper getters for specific cases. Use `getUserErrorMessage()` from `@zay/utils` to turn any error into a message that is safe to show users:
 
 ```ts
 import { ZayApiError } from "@zay/js-sdk";
@@ -38,9 +42,9 @@ try {
 }
 ```
 
-## Runtime Schema Validation (`requestValidated`)
+## Validate Responses at Runtime
 
-Verify custom module or dynamic payloads at runtime with any Zod schema:
+`zay.client.requestValidated(method, path, schema, body?, options?)` parses the unwrapped response with any Zod schema (or any object with a `parse(data)` method). Use it for custom module endpoints or other payloads without SDK types:
 
 ```ts
 import { z } from "zod";
@@ -55,3 +59,5 @@ const balance = await zay.client.requestValidated(
   loyaltyBalanceSchema,
 );
 ```
+
+If the payload does not match, the schema's `parse` call throws its own validation error.

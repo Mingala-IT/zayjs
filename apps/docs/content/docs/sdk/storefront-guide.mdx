@@ -1,14 +1,16 @@
 ---
 title: Storefront SDK
-description: "Implement customer-facing catalog browsing, collection filtering, cart creation, line-item quantity updates, shipping option selection, payment session initialization, and idempotent order completion in web or React Native storefronts using @zay/js-sdk and withIdempotency()."
+description: "Walk through a storefront checkout with @zay/js-sdk, from loading the catalog and building a cart to placing an idempotent order."
 ---
 
-This walkthrough shows the full customer journey from browsing products to placing an idempotent order.
+This walkthrough covers the customer journey from browsing products to placing an order. It works the same in web and React Native storefronts.
 
 <Steps>
 
 <Step>
 ### Load Catalog
+
+Load the store configuration and regions, then list or search products. Pass the region's currency so prices match the cart:
 
 ```ts
 const { store } = await zay.store.config.retrieve();
@@ -38,6 +40,8 @@ const searchResults = await zay.store.search.query({
 <Step>
 ### Manage Cart
 
+Create a cart in the active region, add a variant, and optionally apply a promotion code:
+
 ```ts
 const { cart } = await zay.store.carts.create({
   regionId: activeRegion.id,
@@ -53,6 +57,8 @@ await zay.store.carts.applyPromotion(cart.id, { code: "WELCOME10" });
 
 <Step>
 ### Select Shipping
+
+Set the customer's email and shipping address, then list the shipping options for that region and country and add one to the cart:
 
 ```ts
 await zay.store.carts.update(cart.id, {
@@ -78,6 +84,8 @@ await zay.store.carts.addShippingMethod(cart.id, {
 
 <Step>
 ### Complete Order
+
+Start a payment session with an active payment provider, then complete the cart. Reuse the same idempotency key when you retry, so a flaky network cannot create duplicate orders:
 
 ```ts
 import { createIdempotencyKey, withIdempotency } from "@zay/js-sdk";

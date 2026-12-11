@@ -1,18 +1,18 @@
 ---
 title: Applications Overview
-description: "Overview of the four deployable applications under apps/—Zay Server (@zay/server), Zay Admin (@zay/admin), Zay Storefront (@zay/storefront), and Zay Docs (@zay/docs)—and how they communicate through @zay/js-sdk and @zay/core."
+description: "The four applications under apps/, their stacks and default ports, and how they communicate."
 ---
 
-ZayJS includes four applications under `apps/`:
+ZayJS includes four applications under `apps/`.
 
-| Application | Package | Stack | Default Port |
-|---|---|---|---|
-| **Zay Server** | `@zay/server` | Hono, Node.js, Drizzle ORM | `9000` |
-| **Zay Admin** | `@zay/admin` | Vite, React 19, React Router, TanStack Query | `5173` |
-| **Zay Storefront** | `@zay/storefront` | Next.js 15 App Router, React 19, Tailwind CSS v4 | `3000` |
-| **Zay Docs** | `@zay/docs` | Next.js 15, Fumadocs v15 | `3001` |
+| Application | Package | Stack | Default port |
+| --- | --- | --- | --- |
+| Zay Server | `@zay/server` | Hono, Node.js, Drizzle ORM | `9000` |
+| Zay Admin | `@zay/admin` | Vite, React 19, React Router, TanStack Query | `5173` |
+| Zay Storefront | `@zay/storefront` | Next.js 15 App Router, React 19, Tailwind CSS v4 | `3000` |
+| Zay Docs | `@zay/docs` | Next.js 15, Fumadocs v15 | `3001` |
 
-## Application Interaction Architecture
+## How the Applications Communicate
 
 ```mermaid
 flowchart LR
@@ -37,27 +37,27 @@ flowchart LR
   CORE --> EXT
 ```
 
-Both `@zay/admin` and `@zay/storefront` never import `@zay/core` or `@zay/db` directly—every API interaction crosses the HTTP boundary through `@zay/js-sdk`.
+Neither `@zay/admin` nor `@zay/storefront` imports `@zay/core` or `@zay/db`. Every API call crosses the HTTP boundary through `@zay/js-sdk`.
 
 <Cards>
   <Card
     title="Zay Server"
-    description="Boot the Hono HTTP API, load zay.config.ts plugins and custom modules, run migrations, and execute background workers."
+    description="The Hono HTTP API: boot sequence, request lifecycle, plugins, custom modules, and workers."
     href="/docs/applications/server"
   />
   <Card
     title="Zay Admin"
-    description="Manage products, orders, inventory, promotions, and RBAC settings in a Vite + React 19 + TanStack Query merchant console."
+    description="The Vite and React 19 merchant console for products, orders, inventory, promotions, and settings."
     href="/docs/applications/admin"
   />
   <Card
     title="Zay Storefront"
-    description="Serve a customer-facing Next.js 15 App Router storefront powered by @zay/js-sdk, @zay/ui, and cookie sessions."
+    description="The Next.js 15 customer storefront built on @zay/js-sdk, @zay/ui, and cookie sessions."
     href="/docs/applications/storefront"
   />
   <Card
     title="Zay Docs"
-    description="Browse and maintain the Next.js 15 + Fumadocs v15 developer documentation site with full-text search."
+    description="The Next.js 15 and Fumadocs documentation site, and how to contribute to it."
     href="/docs/applications/docs"
   />
 </Cards>

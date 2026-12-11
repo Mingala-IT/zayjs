@@ -1,13 +1,13 @@
 ---
 title: Permissions & RBAC
-description: "Declare module RBAC permissions and default roles in defineModule(), guard custom Admin API endpoints with requireModulePermission() on the server, and filter Admin Console UI visibility with PermissionGate and useCanPermission()."
+description: "Declare RBAC permissions and roles in a custom module, enforce them on Admin routes, and match them in the Admin UI with @zay/admin-sdk."
 ---
 
-Every custom module Admin endpoint and Admin UI surface must enforce explicit Role-Based Access Control (RBAC) permissions—never rely on frontend permission checks alone.
+Every Admin endpoint and Admin UI surface in a custom module must enforce an explicit RBAC permission. The server is the source of truth; frontend checks only control visibility.
 
-## 1. Declare Permissions & Roles
+## 1. Declare Permissions and Roles
 
-Use `resource:action` keys in `defineModule(...)`:
+Declare permissions as `resource:action` keys in `defineModule(...)`. Each role needs a unique `id`:
 
 ```ts
 import { defineModule } from "@zay/module-sdk";
@@ -20,6 +20,7 @@ export default defineModule({
   ],
   roles: [
     {
+      id: "loyalty_manager",
       name: "Loyalty Manager",
       description: "Full access to loyalty accounts",
       permissions: ["loyalty:read", "loyalty:write"],
@@ -28,21 +29,23 @@ export default defineModule({
 });
 ```
 
-`ModuleLoader` registers these permissions and roles with `@zay/core`'s `RbacService` during boot and rolls them back automatically if module loading fails.
+`ModuleLoader` registers these permissions and roles with the core `RbacService` during boot. If module loading fails, it removes them again and restores any definitions they replaced.
 
-## 2. Enforce on the Server
+## 2. Enforce Permissions on the Server
 
 Protect every `/admin/<slug>/*` route with `requireModulePermission(ctx.rbac, "<resource>:<action>")`:
 
 ```ts
 admin.post("/award", requireModulePermission(ctx.rbac, "loyalty:write"), async (c) => {
-  // Only reached when principal is authenticated (401) and authorized (403)
+  // Reached only when the principal is authenticated (else 401) and authorized (else 403)
 });
 ```
 
+See [API Routes](/docs/custom-modules/api) for a complete router.
+
 ## 3. Gate Admin UI Visibility
 
-Match server permissions in React components using `<PermissionGate />` or `useCanPermission()` from `@zay/admin-sdk`:
+Mirror the server permissions in React with `<PermissionGate />` or `useCanPermission()` from `@zay/admin-sdk`:
 
 ```tsx
 import { PermissionGate, useCanPermission } from "@zay/admin-sdk";

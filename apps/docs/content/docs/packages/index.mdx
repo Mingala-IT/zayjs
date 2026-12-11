@@ -1,20 +1,20 @@
 ---
 title: Packages Overview
-description: "Reference all eleven modular TypeScript packages under packages/ powering the ZayJS ecosystem, covering @zay/core, @zay/db, @zay/types, @zay/module-sdk, @zay/admin-sdk, @zay/js-sdk, @zay/ui, @zay/config, @zay/utils, create-zay-module, and create-zay-plugin."
+description: "Overview of the eleven ZayJS packages under packages/, their responsibilities, and their stability tiers."
 ---
 
-All eleven packages under `packages/` have focused responsibilities, strict dependency boundaries enforced by `pnpm check:imports`, and dedicated package reference pages:
+Each of the eleven packages under `packages/` has a focused responsibility and its own reference page. `pnpm check:imports` enforces the dependency boundaries between them.
 
-| Package | Responsibility | Stability Tier |
-|---|---|---|
-| [`@zay/core`](/docs/packages/core) | Commerce kernel, domain services, Saga workflows, Hono routers, Better Auth, RBAC | Public / Internal (`./internal`) |
-| [`@zay/db`](/docs/packages/db) | Drizzle schemas, migrations, PostgreSQL repositories, `defineLink`, `RemoteQueryEngine` | Public / Developer / Internal |
-| [`@zay/types`](/docs/packages/types) | Shared DTOs, provider interfaces, plugin/module contracts, Zod schemas | Public / Developer / Extension |
+| Package | Responsibility | Stability |
+| --- | --- | --- |
+| [`@zay/core`](/docs/packages/core) | Commerce kernel, domain services, Saga workflows, Hono routers, Better Auth, RBAC | Public (`@zay/core`), Internal (`@zay/core/internal`) |
+| [`@zay/db`](/docs/packages/db) | Drizzle schemas, migrations, PostgreSQL repositories, `defineLink`, `RemoteQueryEngine` | Public and Developer (`@zay/db`), Internal (`@zay/db/internal`) |
+| [`@zay/types`](/docs/packages/types) | Shared DTOs, provider interfaces, plugin and module contracts, Zod schemas | Public, Developer, and Extension API |
 | [`@zay/module-sdk`](/docs/packages/module-sdk) | Official SDK (`defineModule`, `ModuleContext`, `respond`) for custom business modules | Developer API |
 | [`@zay/admin-sdk`](/docs/packages/admin-sdk) | Admin extension registration (`defineModuleAdminExtension`, `<PluginSlot />`) and RBAC gates | Developer API |
 | [`@zay/js-sdk`](/docs/packages/js-sdk) | Typed HTTP client for Storefront, Admin, React Native, and server scripts | Public API |
 | [`@zay/ui`](/docs/packages/ui) | Base UI + Tailwind CSS v4 React 19 component library (ZayUI) | Public API |
-| [`@zay/config`](/docs/packages/config) | Centralized env parsing, default ports, CORS, and origin resolution | Public API |
+| [`@zay/config`](/docs/packages/config) | Environment parsing, default ports, CORS, and origin resolution | Public API |
 | [`@zay/utils`](/docs/packages/utils) | Currency math, handle slugification, order formatting, and SemVer helpers | Public API |
 | [`create-zay-module`](/docs/packages/create-module) | CLI scaffolder for private local and public npm business modules | Developer Tooling |
 | [`create-zay-plugin`](/docs/packages/create-plugin) | CLI scaffolder for standalone ZayJS infrastructure plugins | Extension Tooling |
@@ -22,7 +22,7 @@ All eleven packages under `packages/` have focused responsibilities, strict depe
 <Cards>
   <Card
     title="@zay/core"
-    description="Boot the ServiceContainer commerce kernel, Hono routers, Saga workflow engine, Better Auth instances, RBAC, and plugin/module loaders."
+    description="Boot the commerce kernel with its Hono routers, Saga workflow engine, Better Auth instances, RBAC, and plugin and module loaders."
     href="/docs/packages/core"
   />
   <Card
@@ -32,7 +32,7 @@ All eleven packages under `packages/` have focused responsibilities, strict depe
   />
   <Card
     title="@zay/types"
-    description="Share Zod-compatible DTOs, provider interfaces, Saga workflow contracts, ZayPlugin definitions, and ZayModule contracts across packages."
+    description="Share DTOs, Zod schemas, provider interfaces, Saga workflow contracts, and ZayPlugin and ZayModule contracts across packages."
     href="/docs/packages/types"
   />
   <Card
@@ -62,7 +62,7 @@ All eleven packages under `packages/` have focused responsibilities, strict depe
   />
   <Card
     title="@zay/utils"
-    description="Format 0-, 2-, and 3-decimal currencies, slugify product handles, format order numbers, and evaluate SemVer compatibility ranges."
+    description="Format 0-, 2-, and 3-decimal currency amounts, slugify product handles, format order numbers, and check SemVer ranges."
     href="/docs/packages/utils"
   />
   <Card

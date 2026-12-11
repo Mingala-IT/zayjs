@@ -1,20 +1,20 @@
 ---
 title: Zay Storefront (@zay/storefront)
-description: "Build and customize the customer-facing Next.js 15 App Router storefront (@zay/storefront), balancing Server Component SSR reads with interactive browser @zay/js-sdk cookie mutations, @zay/ui components, and multi-region currency formatting."
+description: "The @zay/storefront Next.js app: server-rendered catalog pages, browser cart and checkout flows, and local development."
 ---
 
-`@zay/storefront` (`apps/storefront`) is the customer-facing Next.js 15 App Router storefront for browsing catalogs, managing shopping carts, completing checkout, and viewing customer order history.
+`@zay/storefront` (`apps/storefront`) is the customer-facing Next.js 15 App Router app. Customers use it to browse the catalog, manage a cart, check out, and view their order history.
 
-## SSR vs. Client-Side `@zay/js-sdk` Usage
+## Server and Browser Data Fetching
 
-- **Server Components (SSR)** — Catalog pages (`/`, `/products/[id]`) fetch initial products, collections, and store settings on the server using `@zay/js-sdk` with `NEXT_PUBLIC_ZAY_SERVER_URL` and `NEXT_PUBLIC_ZAY_PUBLISHABLE_KEY` so HTML renders with full metadata and SEO content.
-- **Client Components (Interactive Flows)** — Cart mutations, promo codes, payment sessions, checkout completion, and `/account` customer profile forms run in the browser via `getStoreSdk()` (`mode: "cookie"`, `credentials: "include"`), sending the HTTP-only `zay_store` session cookie automatically.
-- **Zero Raw `fetch()`** — Feature modules under `src/features/<domain>/` call `storeFetch()` / `getStoreSdk()` rather than direct `fetch()` calls.
+- Server Components: catalog pages (`/` and `/products/[id]`) fetch products, collections, and categories on the server through `@zay/js-sdk`, so the HTML arrives fully rendered for SEO.
+- Client Components: cart changes, promo codes, payment sessions, checkout, and `/account` forms run in the browser through `getStoreSdk()`. It uses cookie mode (`credentials: "include"`), so the HTTP-only `zay_store` session cookie is sent automatically.
+- No raw `fetch()`: feature modules under `src/features/<domain>/` call `getStoreSdk()` instead of `fetch()`.
 
-## Main Features & Stack
+## Features and Styling
 
-- **Catalog, Cart & Account** — Multi-region currency display via `@zay/utils`, slide-over cart drawer, idempotent checkout (`Idempotency-Key`), and customer address/order history management.
-- **Shared ZayUI & Tailwind v4** — Scans `../../../../packages/ui/src` via `@source` in `src/app/globals.css`.
+- Catalog, cart, and account: prices are formatted per region currency with `@zay/utils`. The app includes a slide-over cart drawer, idempotent checkout (`Idempotency-Key`), and customer address and order history pages.
+- Styling: Tailwind CSS v4 with `@zay/ui`. `src/app/globals.css` uses `@source "../../../../packages/ui/src"` so Tailwind picks up the `@zay/ui` classes.
 
 ## Local Development
 
@@ -22,6 +22,8 @@ description: "Build and customize the customer-facing Next.js 15 App Router stor
 pnpm --filter @zay/storefront dev
 ```
 
-- `STOREFRONT_PORT` *(optional, default `3000`)* — Local Next.js dev port.
-- `NEXT_PUBLIC_ZAY_SERVER_URL` *(optional)* — Explicit `@zay/server` base URL override.
-- `NEXT_PUBLIC_ZAY_PUBLISHABLE_KEY` *(optional)* — Publishable `pk_zay_*` sales channel key.
+The app listens on port `3000`, set in its `dev` and `start` scripts.
+
+Optional environment variable:
+
+- `NEXT_PUBLIC_ZAY_SERVER_URL`: `@zay/server` base URL. When unset, the browser calls port `9000` on the current hostname, and server rendering calls `http://localhost:9000`.

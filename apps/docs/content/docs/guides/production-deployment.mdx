@@ -1,11 +1,13 @@
 ---
 title: Production Deployment
-description: "Prepare ZayJS for production across single-node PostgreSQL servers or multi-replica clusters with split web and Redis BullMQ worker pods, automated backups and restores, zero-downtime migrations, structured logging, object storage, and health probes."
+description: "Production checklist for ZayJS: secrets, migrations and backups, multi-replica workers with Redis, logging, and health checks."
 ---
 
-Verify every operational checklist item below before deploying ZayJS to production.
+Work through each section below before deploying ZayJS to production.
 
-## 1. Environment & Secrets
+## 1. Environment and Secrets
+
+Set at least these variables. See [Configuration Reference](/docs/reference/configuration) for the full list.
 
 ```bash
 NODE_ENV=production
@@ -16,14 +18,14 @@ AUTH_SECRET=<32-byte-random-hex>
 CORS_ORIGINS=https://yourstore.com,https://admin.yourstore.com
 ```
 
-<Callout type="info" title="LAN origins in production">
-  `ALLOW_LAN_ORIGINS` defaults to `false` automatically when `NODE_ENV=production`. Generate strong secrets with `openssl rand -hex 32`.
-</Callout>
+- Generate `AUTH_SECRET` with `openssl rand -hex 32`. In production, the server refuses to start unless the secret is at least 16 characters and not the development default.
+- `ALLOW_LAN_ORIGINS` defaults to `false` when `NODE_ENV=production`.
 
-## 2. Database Migrations, Backup & Restore
+## 2. Migrations, Backup and Restore
 
-- **Explicit Zero-Downtime Migrations**: ZayJS never runs migrations during server startup. Execute `zay db migrate` (and custom module migrations) as a pre-deploy job **before** rolling new web/worker containers, using additive schema changes.
-- **Automated Backups & Tested Restores**: Schedule `pg_dump --format=custom` snapshots (plus WAL archiving / point-in-time recovery on managed PostgreSQL) and regularly test restoration in staging:
+ZayJS never runs migrations during server startup. Run `zay db migrate` (and any custom module migrations) as a pre-deploy job, before rolling out new web or worker containers. Keep schema changes additive so old and new containers can run side by side.
+
+Schedule `pg_dump --format=custom` backups, plus WAL archiving or point-in-time recovery on managed PostgreSQL. Test restores regularly in staging:
 
 ```bash
 # Logical backup
@@ -33,21 +35,21 @@ pg_dump --format=custom --file=zay_prod_$(date +%F).dump "$DATABASE_URL"
 pg_restore --clean --if-exists --dbname="$TARGET_DATABASE_URL" zay_prod_2026-12-01.dump
 ```
 
-## 3. Multi-Replica Redis & Worker Deployment
+## 3. Multiple Replicas with Redis Workers
 
-For 2+ API replicas, enable `@zay/queue-bullmq` in `zay.config.ts` and configure Redis with `maxmemory-policy noeviction`:
+For two or more API replicas, enable `@zay/queue-bullmq` in `zay.config.ts` and configure Redis with `maxmemory-policy noeviction`:
 
 ```bash
 REDIS_URL=rediss://user:pass@redis-host:6380
 WORKER_MODE=web   # "web" on HTTP replicas, "worker" on background worker pods, "all" for single-tier
 ```
 
-- **Web Pods (`WORKER_MODE=web`)** — Serve HTTP traffic behind a load balancer without running background consumers.
-- **Worker Pods (`WORKER_MODE=worker`)** — Run BullMQ `zay-webhooks` and `zay-cron` jobs independently so retries never block checkout latency.
-- **Object Storage (`StorageProvider`)** — Register a shared S3/R2 `StorageProvider` plugin instead of `LocalDiskStorageProvider` so media survives container restarts across replicas.
+- Web replicas (`WORKER_MODE=web`) serve HTTP traffic behind a load balancer and run no background consumers.
+- Worker replicas (`WORKER_MODE=worker`) process the BullMQ `zay-webhooks` and `zay-cron` queues, so webhook retries never slow down checkout.
+- Media storage: the default `LocalDiskStorageProvider` writes to the container's local disk. With multiple replicas, register a `StorageProvider` backed by shared object storage (such as S3 or R2) so uploads survive restarts. ZayJS does not ship an official object-storage plugin yet.
 
-## 4. Logging, Monitoring & Health Checks
+## 4. Logging, Monitoring and Health Checks
 
-- **Probes**: Point load balancer and Kubernetes probes to `GET /health` (liveness) and `GET /health/ready` (verifies `SELECT 1` against PostgreSQL and returns `503` if unreachable).
-- **Request Correlation & Logs**: Enable `server.logRequests: true` in `zay.config.ts` and forward stdout JSON logs with `X-Request-Id` correlation headers to your log aggregator.
-- **Queue & Workflow Alerts**: Monitor `GET /admin/queues/stats` for DLQ growth (`failed > 0`) and `GET /admin/workflows/executions?status=failed` for stuck Saga executions.
+- Probes: point load balancer and Kubernetes probes at `GET /health` (liveness) and `GET /health/ready` (readiness). Readiness runs `SELECT 1` against PostgreSQL and returns `503` when it fails.
+- Logs: set `server.logRequests: true` in `zay.config.ts` to write one JSON line per request to stdout, including the `requestId` that is also returned in the `X-Request-Id` header. Forward stdout to your log aggregator.
+- Alerts: watch `GET /admin/queues/stats` for growing failed (dead-letter) job counts, and `GET /admin/workflows/executions` for failed or stuck workflow executions.

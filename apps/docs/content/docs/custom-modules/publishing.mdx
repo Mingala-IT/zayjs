@@ -1,13 +1,13 @@
 ---
 title: Building & Publishing
-description: "Compile custom business modules to ESM dist/index.js and dist/admin.js artifacts with tsup for plain Node.js >=22 production execution, declare SemVer compatibility ranges, and publish reusable public modules to npm or private registries."
+description: "Build custom modules to ESM with tsup for Node.js 22 production runtimes, declare compatibility ranges and publish public modules to a registry."
 ---
 
-Production deployments run on plain **Node.js `>=22.0.0`** without a TypeScript loader (`tsx`), so both private and public custom modules must compile to ESM JavaScript before deployment or publishing.
+Production deployments run on plain Node.js `>=22.0.0` without a TypeScript loader such as `tsx`. Compile both private and public custom modules to ESM JavaScript before you deploy or publish them.
 
-## 1. Bundle to `dist/` with `tsup`
+## 1. Build to `dist/` with `tsup`
 
-Scaffolded modules include a `tsup.config.ts` targeting both server (`.`) and Admin (`./admin`) entry points:
+Modules scaffolded with `create-zay-module` include a `tsup.config.ts` that builds the server (`.`) and Admin (`./admin`) entry points:
 
 ```ts
 import { defineConfig } from "tsup";
@@ -17,29 +17,34 @@ export default defineConfig({
   format: ["esm"],
   dts: true,
   clean: true,
+  external: ["react", "react-dom", "@zay/admin-sdk"],
 });
 ```
 
-Run:
+Public modules created with `zay module create --public` get a server-only config with `entry: ["src/index.ts"]`. Add `src/admin.tsx` to `entry` if the module ships Admin UI.
+
+Build the module:
 
 ```bash
 pnpm build
 ```
 
-When `NODE_ENV=production`, `ModuleLoader` prefers compiled `dist/index.js` entry points over TypeScript source files.
+For local `resolve` paths, `ModuleLoader` tries compiled JavaScript (including `dist/index.js`) before TypeScript sources. With `NODE_ENV=production` it loads only compiled JavaScript and fails if the module has only `.ts` files.
 
-## 2. Publishing Modules
+## 2. Prepare a Public Module
 
-Before publishing a reusable module (`distribution: "public"`):
+Before you publish a reusable module (`distribution: "public"`):
 
 1. Set `"private": false` in `package.json` and keep `"files": ["dist"]`.
 2. Declare accurate `compatibility.core` and `compatibility.sdk` SemVer ranges in `manifest`.
-3. Keep framework packages (`@zay/admin-sdk`, `drizzle-orm`, `react`) as `peerDependencies` where appropriate to avoid duplicate React/Drizzle instances.
+3. Keep shared framework packages such as `@zay/admin-sdk`, `drizzle-orm` and `react` in `peerDependencies` where appropriate, to avoid duplicate React or Drizzle instances.
 4. Run `pnpm typecheck && pnpm test && pnpm build` and `zay module validate`.
+
+The loader rejects a module at boot when the running `@zay/core` or `@zay/module-sdk` version falls outside its declared ranges.
 
 ## 3. Install in Another Store
 
-Merchants install your published package and enable it in `zay.config.ts`:
+Merchants install the published package and enable it in `zay.config.ts`:
 
 ```bash
 pnpm add @acme/zay-module-loyalty

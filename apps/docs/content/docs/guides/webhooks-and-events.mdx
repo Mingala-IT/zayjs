@@ -1,26 +1,31 @@
 ---
 title: Webhooks & Events
-description: "Subscribe to domain events inside ZayPlugin or ZayModule handlers, understand outbox delivery guarantees, retry backoff, and dead-letter queue recovery, verify HMAC-SHA256 X-Zay-Signature webhook headers, and enforce receiver idempotency."
+description: "How ZayJS delivers events and outbound webhooks, how to verify webhook signatures, and which core events are emitted."
 ---
 
-ZayJS uses a durable **Transactional Outbox** (`event_outbox`) paired with either single-node `LocalOutboxQueue` or distributed `@zay/queue-bullmq` workers to deliver domain events and outbound webhooks reliably.
+ZayJS delivers events and outbound webhooks through a transactional outbox (the `event_outbox` table). Delivery runs on the single-node `LocalOutboxQueue` by default, or on distributed `@zay/queue-bullmq` workers.
 
-## Delivery Guarantees, Retries & Headers
+## Delivery, Retries and Headers
 
-Every outbound webhook request delivers at-least-once semantics with the following headers:
+Outbound webhooks are delivered at least once. Each request carries these headers:
 
 | Header | Purpose |
 |---|---|
-| `X-Zay-Event` | Domain event name (`order.placed`, `fulfillment.shipped`, etc.) |
-| `X-Zay-Delivery-Id` | Unique outbox event ID — store in your receiver to enforce idempotency across retries |
-| `X-Zay-Signature` | Timestamped HMAC-SHA256 signature (`t=<unix_timestamp>,v1=<hmac_sha256_hex>`) |
+| `X-Zay-Event` | Event name, such as `order.placed` or `fulfillment.shipped`. |
+| `X-Zay-Delivery-Id` | Unique outbox event ID. Store it in your receiver to ignore retried duplicates. |
+| `X-Zay-Signature` | Timestamped HMAC-SHA256 signature: `t=<unix_timestamp>,v1=<hmac_sha256_hex>`. |
 
-- **Retries & Backoff**: With `@zay/queue-bullmq`, failed deliveries retry with exponential backoff (defaults: `attempts: 5`, `backoffDelayMs: 2000`) before moving to the dead-letter queue (DLQ).
-- **Failure Recovery**: Inspect pending/failed outbox entries via `GET /admin/outbox`, re-enqueue pending outbox events via `POST /admin/outbox/flush`, or inspect and replay BullMQ DLQ jobs via `GET /admin/queues/webhooks/failed` and `POST /admin/queues/webhooks/failed/:jobId/retry`.
+With `@zay/queue-bullmq`, failed deliveries retry with exponential backoff (defaults: `attempts: 5`, `backoffDelayMs: 2000`), then move to the dead-letter queue.
 
-## Verify Signatures & Enforce Receiver Idempotency
+To recover failed deliveries:
 
-Use `verifyWebhookSignature` from `@zay/core` (or `timingSafeEqual` directly on external receivers) and deduplicate on `X-Zay-Delivery-Id`:
+- List outbox entries with `GET /admin/outbox`.
+- Re-enqueue pending outbox events with `POST /admin/outbox/flush`.
+- List dead-letter jobs with `GET /admin/queues/webhooks/failed`, and retry one with `POST /admin/queues/webhooks/failed/:jobId/retry`.
+
+## Verify Signatures
+
+The signed payload is `<t>.<raw request body>`. In Node.js receivers you can import `verifyWebhookSignature` from `@zay/core`. Other receivers can use the equivalent standalone function below. In both cases, also deduplicate on `X-Zay-Delivery-Id`.
 
 ```ts
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -47,26 +52,43 @@ export function verifyZayWebhook(
 
 ## Core Events
 
-| Event | Triggered When |
-|---|---|
-| `product.*` | Product created, updated, or deleted (syncs search) |
-| `customer.created` | New customer registers or is created |
-| `inventory.*` | Stock reserved or released during checkout |
-| `order.placed` | Cart completed into an order |
-| `order.payment_failed` | Payment authorization failed or canceled via webhook |
-| `payment.captured` | Payment captured by admin or webhook |
-| `order.refunded` | Refund issued on an order |
-| `order.exchange_created` | Exchange initiated with replacement shipment or diff |
-| `order.exchange_canceled` | Exchange canceled and replacement stock released |
-| `order.claim_created` | Damage or missing-item claim opened |
-| `order.claim_resolved` | Open claim marked resolved |
-| `fulfillment.*` | Fulfillment created, shipped, or delivered |
-| `order.canceled` | Order canceled and inventory released |
+Event names and payload types are defined in `ZayEventMap` (`@zay/types`).
+
+| Event | Emitted when |
+| --- | --- |
+| `kernel.booted` | The kernel finishes booting. |
+| `region.created` | A region is created. |
+| `sales_channel.created` | A sales channel is created. |
+| `stock_location.created` | A stock location is created. |
+| `product.created`, `product.updated`, `product.deleted` | A product changes. Also keeps the search index in sync. |
+| `customer.created` | A customer registers or is created. |
+| `cart.updated` | A cart is updated. |
+| `inventory.reserved`, `inventory.released` | Stock is reserved or released during checkout. |
+| `order.placed` | A cart is completed into an order. |
+| `order.payment_failed` | Payment authorization fails or is canceled through a webhook. |
+| `payment.captured` | A payment is captured by an admin or a webhook. |
+| `order.refunded` | A refund is issued on an order. |
+| `order.note_added` | A note is added to an order. |
+| `order.exchange_created` | An exchange is created. |
+| `order.exchange_canceled` | An exchange is canceled and replacement stock is released. |
+| `order.claim_created` | A damage or missing-item claim is opened. |
+| `order.claim_resolved` | A claim is resolved. |
+| `fulfillment.created`, `fulfillment.shipped`, `fulfillment.delivered`, `fulfillment.canceled` | A fulfillment changes status. |
+| `order.canceled` | An order is canceled and its inventory is released. |
 
 ## Payment Provider Webhooks
 
-Send external gateway callbacks to `POST /store/webhooks/payments/:providerId`. Providers implementing `handleWebhook()` reconcile payment status, capture/cancel linked orders idempotently, and release reserved inventory on failures.
+Point external payment gateway callbacks at `POST /store/webhooks/payments/:providerId`. Providers that implement `handleWebhook()` reconcile the payment status, capture or cancel the linked order idempotently, and release reserved inventory on failure.
 
-## Transactional Outbox Atomicity
+## Atomic Outbox Writes
 
-To commit a business mutation and its durable outbox event atomically inside a single PostgreSQL transaction, call `events.enqueueTransactional(tx, eventName, payload)` inside `db.transaction(...)`, then call `events.notifyAfterCommit(eventName, payload, record)` after the transaction commits. Enable `strictOutbox: true` on `DurableEventBus` to propagate outbox persistence failures instead of logging them.
+To commit a business change and its outbox event in one PostgreSQL transaction:
+
+1. Inside `db.transaction(...)`, call `events.enqueueTransactional(tx, eventName, payload)`.
+2. After the transaction commits, call `events.notifyAfterCommit(eventName, payload, record)`.
+
+`DurableEventBus` controls what happens when writing to the outbox fails through the `strictOutbox` option:
+
+- Unset (default): failures throw for critical event prefixes (`order.`, `payment.`, `refund.`, `fulfillment.`, `inventory.`, configurable with `strictEventPrefixes`) and are logged for all other events.
+- `true`: every failure throws.
+- `false`: failures are only logged.

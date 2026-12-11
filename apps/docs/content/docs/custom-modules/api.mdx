@@ -1,13 +1,17 @@
 ---
 title: API Routes
-description: "Mount Storefront (/store/<slug>/*) and Admin (/admin/<slug>/*) Hono sub-routers in custom business modules, validate request bodies with Zod, enforce RBAC scopes with requireModulePermission(), and return standardized respond.* JSON envelopes."
+description: "Mount Store and Admin Hono sub-routers from a custom module, validate input with Zod, guard Admin routes with RBAC and return respond.* envelopes."
 ---
 
-Custom modules expose HTTP endpoints by mounting `Hono` sub-routers on `ctx.mountStoreRouter(basePath, router)` and `ctx.mountAdminRouter(basePath, router)`.
+Custom modules expose HTTP endpoints by mounting Hono sub-routers with `ctx.mountStoreRouter(basePath, router)` and `ctx.mountAdminRouter(basePath, router)`.
 
-## 1. Admin & Storefront Sub-Routers
+## 1. Create Admin and Store Routers
 
-Always validate inputs with `zod`, protect Admin routes with `requireModulePermission(...)`, and return envelopes with `respond` from `@zay/module-sdk`:
+Follow three rules in every module router:
+
+- Validate request bodies with `zod`.
+- Protect Admin routes with `requireModulePermission(...)`.
+- Return responses with `respond` from `@zay/module-sdk`.
 
 ```ts
 // src/routes.ts
@@ -42,7 +46,7 @@ export function createLoyaltyAdminRouter(
     if (!body.success) {
       return respond.error(c, {
         status: 400,
-        code: "INVALID_ARGUMENT",
+        code: "VALIDATION_ERROR",
         message: "Invalid loyalty award payload.",
         details: body.error.flatten(),
       });
@@ -55,7 +59,9 @@ export function createLoyaltyAdminRouter(
 }
 ```
 
-## 2. Mount in `register(ctx)`
+`requireModulePermission` returns `401` when no principal is present and `403` when the principal lacks the permission. You can also pass a `ZodError` directly to `respond.error(c, error)`; it is normalized to a `400` response with code `VALIDATION_ERROR`.
+
+## 2. Mount Routers in `register(ctx)`
 
 ```ts
 register(ctx) {
@@ -65,13 +71,20 @@ register(ctx) {
 }
 ```
 
-- `ctx.mountAdminRouter("loyalty", router)` mounts endpoints under `/admin/loyalty/*`.
-- `ctx.mountStoreRouter("loyalty", router)` mounts endpoints under `/store/loyalty/*`.
+- `ctx.mountAdminRouter("loyalty", router)` serves the router under `/admin/loyalty/*`.
+- `ctx.mountStoreRouter("loyalty", router)` serves the router under `/store/loyalty/*`.
 
-## 3. Calling Custom Routes from `@zay/js-sdk`
+Mounting a base path that another module already uses throws an error during loading.
 
-Client apps never use raw `fetch()`. Call custom module endpoints through `sdk.client.request(...)`:
+## 3. Call Module Routes from `@zay/js-sdk`
+
+Client apps call custom module endpoints through the SDK HTTP client instead of raw `fetch()`. Use `client.request(method, path, body?)` or its `get`, `post`, `put`, `patch` and `delete` helpers:
 
 ```ts
-const accounts = await adminSdk.client.request<LoyaltyAccount[]>("/admin/loyalty");
+const { data: accounts } = await adminSdk.client.get<{
+  data: LoyaltyAccount[];
+  metadata: { count: number; limit: number; offset: number };
+}>("/admin/loyalty");
 ```
+
+The client unwraps `{ data }` envelopes only when `data` is the sole key. List responses from `respond.list` also contain `metadata`, so they are returned as-is. To validate a response at runtime, use `client.requestValidated(...)`; see [Errors](/docs/sdk/errors).

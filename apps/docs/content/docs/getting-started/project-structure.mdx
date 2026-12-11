@@ -1,18 +1,18 @@
 ---
 title: Project Structure
-description: "Compare the standalone project layout scaffolded by zay new against the full ZayJS contributor monorepo across apps/, packages/, plugins/, and src/modules/, and understand which directories developers own versus framework-managed core packages."
+description: "How a standalone ZayJS project differs from the contributor monorepo, what each directory contains, and which files you own."
 ---
 
-ZayJS uses a **pnpm workspace** (or npm workspace when initialized with `zay new --pm npm`) so core commerce logic, persistence, UI primitives, SDKs, plugins, and apps stay decoupled.
+ZayJS is a pnpm workspace (or an npm workspace if you ran `zay new --pm npm`). Core commerce logic, persistence, UI primitives, SDKs, plugins, and apps live in separate packages.
 
 ## Standalone Store vs. Framework Monorepo
 
-| Aspect | Standalone Project (`zay new my-store`) | Framework Monorepo (`git clone zayjs`) |
-|---|---|---|
-| **Purpose** | Build and deploy a merchant store | Develop and test ZayJS packages itself |
-| **Developer-Owned Files** | `src/modules/*`, `zay.config.ts`, `.env`, `zay.project.json` | Everything across `packages/*`, `plugins/*`, `apps/*` |
-| **Excluded Folders** | `apps/docs`, `packages/create-module`, `packages/create-plugin` stripped | Full 16-package workspace present |
-| **Where Extensions Live** | Private modules in `src/modules/<slug>` or npm packages in `modules/` | Core domains in `packages/core/src/modules/*` |
+| Aspect | Standalone project (`zay new my-store`) | Framework monorepo (`git clone`) |
+| --- | --- | --- |
+| Purpose | Build and deploy a merchant store | Develop and test ZayJS itself |
+| Files you own | `src/modules/*`, `zay.config.ts`, `.env`, `zay.project.json` | Everything in `packages/*`, `plugins/*`, and `apps/*` |
+| Removed folders | `apps/docs`, `packages/create-module`, `packages/create-plugin` | None; all 16 workspace packages are present |
+| Where extensions live | Private modules in `src/modules/<slug>`, public modules in `modules/<slug>` | Core domains in `packages/core/src/modules/*` |
 
 ## Monorepo Layout
 
@@ -62,17 +62,19 @@ ZayJS uses a **pnpm workspace** (or npm workspace when initialized with `zay new
 | `packages/core` | `@zay/core` | Commerce kernel, domain services, Saga workflows, RBAC |
 | `packages/js-sdk` | `@zay/js-sdk` | Typed HTTP client for web, mobile, and server |
 | `packages/admin-sdk` | `@zay/admin-sdk` | Admin widget/route extension & RBAC helpers |
-| `packages/ui` | `@zay/ui` | Base UI + Tailwind v4 component system (`ZayUI`) |
+| `packages/ui` | `@zay/ui` | Shared UI components built on Tailwind CSS v4 (`ZayUI`) |
 | `packages/create-module` | `create-zay-module` | Custom business module scaffolding CLI *(monorepo only)* |
 | `packages/create-plugin` | `create-zay-plugin` | Infrastructure plugin scaffolding CLI *(monorepo only)* |
 | `plugins/queue-bullmq` | `@zay/queue-bullmq` | Redis + BullMQ horizontal scale plugin |
 
 ## Dependency Direction
 
-- **Foundation Contracts** — `@zay/types`, `@zay/config`, and `@zay/utils` sit at the base layer with zero framework coupling so server, browser, and mobile code share identical types and helpers.
-- **Persistence & Kernel** — `@zay/db` owns Drizzle schemas, migrations, and repositories, while `@zay/core` implements domain services, Saga workflows, Better Auth, RBAC, and Hono routers.
-- **Plugins & Custom Modules** — Official infrastructure plugins (`ZayPlugin`) depend on `@zay/types`, `@zay/module-sdk`, and `@zay/admin-sdk`, and custom business modules (`ZayModule`) use `@zay/module-sdk` rather than `@zay/core/internal` or `@zay/db/internal`.
-- **Applications** — `@zay/admin` and `@zay/storefront` communicate with `@zay/server` strictly through `@zay/js-sdk` and render shared interface primitives from `@zay/ui`.
+Dependencies point from apps down to foundation packages:
+
+1. Foundation: `@zay/types`, `@zay/config`, and `@zay/utils` have no `@zay/*` dependencies, so server, browser, and mobile code share the same types and helpers.
+2. Persistence and kernel: `@zay/db` owns Drizzle schemas, migrations, and repositories. `@zay/core` implements domain services, Saga workflows, Better Auth, RBAC, and the Hono routers.
+3. Extensions: official plugins (`ZayPlugin`) depend only on `@zay/types`, `@zay/module-sdk`, and `@zay/admin-sdk`. Custom modules (`ZayModule`) use `@zay/module-sdk`, never `@zay/core/internal` or `@zay/db/internal`.
+4. Applications: `@zay/admin` and `@zay/storefront` talk to `@zay/server` only through `@zay/js-sdk`, and render shared components from `@zay/ui`.
 
 ## Related Documentation
 

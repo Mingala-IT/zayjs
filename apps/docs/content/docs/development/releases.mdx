@@ -1,22 +1,22 @@
 ---
 title: Releasing ZayJS
-description: "Coordinate ZayJS framework and ZayJS CLI SemVer releases across mingalahq/zayjs and mingalahq/zayjs-cli, keep kernel and template versions aligned, run full frozen-lockfile verification gates, and validate pinned GitHub archive scaffolding."
+description: "How to release the ZayJS framework and the ZayJS CLI together: version alignment, pre-release checks, tagging, and CLI verification."
 ---
 
-ZayJS coordinates releases across the framework monorepo (`mingalahq/zayjs`) and the standalone CLI (`mingalahq/zayjs-cli`).
+A release covers two repositories: the framework monorepo (`mingalahq/zayjs`) and the standalone CLI (`mingalahq/zayjs-cli`).
 
-## 1. Version Alignment
+## 1. Align Versions
 
-Keep these versions synchronized before tagging a release:
+Keep these versions in sync before tagging a release:
 
 - Root `package.json` and workspace package versions
 - `ZAY_KERNEL_VERSION` in `packages/core`
-- `compatibility` / `zayVersion` ranges in plugins and `create-zay-module` / `create-zay-plugin` templates
-- Default `--ref` tag in `mingalahq/zayjs-cli`
+- `compatibility` ranges in plugins and in the `create-zay-module` and `create-zay-plugin` templates
+- The default `--ref` tag in `mingalahq/zayjs-cli`
 
-## 2. Pre-Release Verification
+## 2. Run Pre-Release Checks
 
-Run on a clean `main` branch (every check must exit `0`):
+Run these on a clean `main` branch. Every command must exit `0`:
 
 ```bash
 pnpm install --frozen-lockfile
@@ -29,16 +29,23 @@ pnpm build
 pnpm test:all
 ```
 
-## 3. Tag Framework & Update CLI
+## 3. Tag the Framework
 
-Push an annotated tag to `mingalahq/zayjs` so `zay new <name>` resolves a deterministic archive (never force-move an existing tag):
+Push an annotated tag to `mingalahq/zayjs` so `zay new <name>` downloads a reproducible archive:
 
 ```bash
 git tag -a v0.1.0 -m "Release v0.1.0"
 git push origin v0.1.0
 ```
 
-Then update `mingalahq/zayjs-cli` with the new default framework `--ref`, rebuild `dist/cli.js`, tag the CLI release, and verify outside the monorepo:
+Never force-move an existing tag. For fixes, bump the patch version (for example `v0.1.1`).
+
+## 4. Release the CLI
+
+1. In `mingalahq/zayjs-cli`, bump the `package.json` version and the default framework `--ref`.
+2. Run `npm run build && npm test`.
+3. Commit `dist/cli.js` and `templates/**/*.tmpl`, push `main`, and tag the CLI release.
+4. Verify the published CLI from outside the monorepo:
 
 ```bash
 cd /tmp

@@ -2,21 +2,18 @@
 
 Developer documentation site for ZayJS built with Next.js 15 and Fumadocs.
 
-## Overview
+## What It Contains
 
-`@zay/docs` serves the public ZayJS architecture guides, plugin documentation, API references, and SDK tutorials. It compiles MDX documentation pages statically using `fumadocs-mdx` and shares brand components from `@zay/ui`.
+`@zay/docs` hosts the ZayJS architecture guides, plugin documentation, API reference, and SDK tutorials. Pages are MDX files under `content/docs/`, compiled with `fumadocs-mdx`, and share brand components from `@zay/ui`.
 
-## Responsibilities
-
-- Host guides for core commerce concepts, workflows, RemoteQuery v2, plugins, and deployment.
-- Provide full-text static documentation search via Fumadocs.
-- Render interactive examples using `@zay/ui` and `lucide-react`.
+The site covers core commerce concepts, workflows, Remote Query, plugins, and deployment.
 
 ## Features
 
-- **Static MDX Compilation**: Pre-renders documentation routes with `fumadocs-mdx` and Next.js 15 App Router.
-- **Built-in Search**: Client/server search index generated at build time.
-- **Standalone Deployment**: Configured for independent deployment (`vercel.json`).
+- Static MDX pages pre-rendered with `fumadocs-mdx` and the Next.js 15 App Router.
+- Full-text search through Fumadocs, with the index generated at build time.
+- Examples rendered with `@zay/ui` and `lucide-react`.
+- Independent deployment, configured in `vercel.json`.
 
 ## Development
 
@@ -30,7 +27,7 @@ pnpm --filter @zay/docs build
 # Start production server
 pnpm --filter @zay/docs start
 
-# Type-check
+# Verify docs (links, package names, stability policy), then type-check
 pnpm --filter @zay/docs typecheck
 ```
 

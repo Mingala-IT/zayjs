@@ -1,30 +1,92 @@
 ---
 title: Configuration Reference
-description: "Quick reference for all zay.config.ts properties (server, database, providers, providerOptions, plugins, modules) and @zay/config environment variables across Zay Server, Zay Admin, and Zay Storefront."
+description: "Reference for every zay.config.ts property and the environment variables read by Zay Server, Zay Admin, and Zay Storefront."
 ---
 
-This reference summarizes `ZayConfig` (`defineConfig` in `@zay/types`) and runtime environment variables (`loadEnv()` in `@zay/config`). For step-by-step setup examples, see [Configuration](/docs/getting-started/configuration).
+This page lists the `ZayConfig` options (`defineConfig` from `@zay/types`) and the runtime environment variables parsed by `loadEnv()` in `@zay/config`. For step-by-step setup, see [Configuration](/docs/getting-started/configuration).
 
-## `zay.config.ts` Schema (`ZayConfig`)
+## `zay.config.ts` Options
 
-| Section           | Key                                                                  | Type / Default                | Description                                                                                                        |
-| ----------------- | -------------------------------------------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `server`          | `port`                                                               | `number` (`9000`)             | HTTP listen port                                                                                                   |
-| `server`          | `corsOrigins`                                                        | `string[]`                    | Explicit browser CORS origin allowlist                                                                             |
-| `server`          | `requirePublishableKey`                                              | `boolean` (`false`)           | Require `x-publishable-api-key` on all `/store/*` routes                                                           |
-| `server`          | `rateLimit`                                                          | `{ windowMs?, maxRequests? }` | Rate-limit window and request cap for `/auth/*` and checkout                                                       |
-| `server`          | `maxBodyBytes`                                                       | `number` (`2097152`)          | Global HTTP request body size cap (2 MB default)                                                                   |
-| `server`          | `logRequests`                                                        | `boolean` (`false`)           | Enable structured request logging middleware                                                                       |
-| `database`        | `url`                                                                | `string`                      | PostgreSQL 15+ connection string                                                                                   |
-| `providers`       | `payment \| fulfillment \| tax \| storage \| notification \| search` | `string`                      | Default provider ID per category (`manual`, `flat-rate`, `flat-rate-tax`, `local-disk`, `console`, `basic-search`) |
-| `providerOptions` | `flatRateShippingAmount`, `flatRateTaxRate`, `localStorageDir`       | `number \| string`            | Built-in default provider tuning options                                                                           |
-| `plugins`         | `ZayPluginEntry[]`                                                   | `[]`                          | `{ resolve, options }` entries or inline `ZayPlugin` objects                                                       |
-| `modules`         | `ZayModuleEntry[]`                                                   | `[]`                          | `{ resolve, options }` entries or inline `ZayModule` objects                                                       |
+Values in `zay.config.ts` take precedence over the matching environment variables (for example, `server.port` over `PORT` and `database.url` over `DATABASE_URL`).
+
+### `server`
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `port` | `number` | `PORT`, else `9000` | HTTP listen port. |
+| `corsOrigins` | `string[]` | `CORS_ORIGINS` | Explicit browser CORS origin allowlist. |
+| `requirePublishableKey` | `boolean` | `false` | Require `x-publishable-api-key` on all `/store/*` routes. |
+| `rateLimit.windowMs` | `number` | `60000` | Rate-limit window for `/auth/*` and `/store/carts/:id/complete`. |
+| `rateLimit.maxRequests` | `number` | `120` | Maximum requests per window for the same routes. |
+| `maxBodyBytes` | `number` | `2097152` (2 MB) | Global request body size cap. |
+| `logRequests` | `boolean` | `false` | Write one structured JSON log line per request. |
+
+### `database`
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `url` | `string` | `DATABASE_URL` | PostgreSQL connection string. |
+
+### `providers`
+
+Sets the default provider ID per category. Each key is a provider kind; each value must be the ID of a registered provider.
+
+| Kind | Built-in ID |
+| --- | --- |
+| `payment` | `manual` |
+| `fulfillment` | `flat-rate` |
+| `tax` | `tax-region` (default; falls back to `flat-rate-tax`), `flat-rate-tax` |
+| `storage` | `local-disk` |
+| `notification` | `console` |
+| `search` | `basic-search` |
+
+### `providerOptions`
+
+| Key | Type | Description |
+| --- | --- | --- |
+| `flatRateShippingAmount` | `number` | Amount charged by the `flat-rate` fulfillment provider. |
+| `flatRateTaxRate` | `number` | Rate used by the `flat-rate-tax` provider. |
+| `localStorageDir` | `string` | Upload directory for `local-disk` storage (falls back to `STORAGE_DIR`). |
+
+### `plugins` and `modules`
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `plugins` | `ZayPluginEntry[]` | `[]` | `{ resolve, options }` entries or inline `ZayPlugin` objects. |
+| `modules` | `ZayModuleEntry[]` | `[]` | `{ resolve, options }` entries or inline `ZayModule` objects. |
 
 ## Environment Variables
 
-| Scope                              | Variables                                                                                                                                     |
-| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Server (`@zay/server`)**         | `NODE_ENV`, `PORT`, `DATABASE_URL`, `REDIS_URL`, `WORKER_MODE`, `STORAGE_DIR`, `AUTH_URL`, `AUTH_SECRET`, `CORS_ORIGINS`, `ALLOW_LAN_ORIGINS` |
-| **Admin (`@zay/admin`)**           | `ADMIN_PORT`, `ZAY_SERVER_URL`                                                                                                                |
-| **Storefront (`@zay/storefront`)** | `STOREFRONT_PORT`, `NEXT_PUBLIC_ZAY_SERVER_URL`, `NEXT_PUBLIC_ZAY_PUBLISHABLE_KEY`                                                            |
+### Zay Server
+
+Read by `loadEnv()` in `@zay/config`.
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `NODE_ENV` | `development` | `development`, `production`, or `test`. |
+| `PORT` | `9000` | Server listen port. |
+| `DATABASE_URL` | `postgres://postgres:password@localhost:5432/zay_dev` | PostgreSQL connection string. |
+| `REDIS_URL` | Unset | Redis connection used by `@zay/queue-bullmq`. |
+| `WORKER_MODE` | `all` | Replica role: `all`, `web`, or `worker`. |
+| `STORAGE_DIR` | `./uploads` | Local upload directory. |
+| `AUTH_URL` | `http://localhost:<PORT>` | Better Auth base URL. |
+| `AUTH_SECRET` | Development-only secret | Required in production; must be at least 16 characters and not the development default. |
+| `CORS_ORIGINS` | Admin and Storefront `localhost` origins | Comma-separated origin allowlist. |
+| `ALLOW_LAN_ORIGINS` | `true` outside production, `false` in production | Allow private LAN IP origins. |
+| `ADMIN_PORT` | `5173` | Used to build default CORS and trusted origins. |
+| `STOREFRONT_PORT` | `3000` | Used to build default CORS and trusted origins. |
+
+### Zay Admin
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `ADMIN_PORT` | `5173` | Vite dev server port. |
+| `ZAY_SERVER_URL` | Derived from the browser hostname and port `9000` | Zay Server base URL. |
+
+### Zay Storefront
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `NEXT_PUBLIC_ZAY_SERVER_URL` | Derived from the browser hostname and port `9000` | Zay Server base URL. |
+
+The Storefront `dev` and `start` scripts listen on port `3000`.

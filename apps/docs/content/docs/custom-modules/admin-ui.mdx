@@ -1,11 +1,22 @@
 ---
 title: Admin UI Extensions
-description: "Add sidebar navigation items, full Admin Console pages, and embedded slot widgets from custom business modules using @zay/admin-sdk, package.json ./admin exports, and ModuleAdminMetadata without editing @zay/admin."
+description: "Add Admin pages, navigation items and slot widgets from a custom module with @zay/admin-sdk, without editing @zay/admin."
 ---
 
-Custom modules extend `@zay/admin` without modifying core Admin source files by exporting a `"./admin"` entry point powered by `@zay/admin-sdk` and registering metadata on `defineModule`.
+Custom modules extend `@zay/admin` without modifying its source. A module provides an Admin entry file built with `@zay/admin-sdk` and declares matching metadata in `defineModule`.
+
+## How Admin Finds Module Extensions
+
+At build time, the Admin Vite plugin reads the `resolve` entries in `zay.config.ts`:
+
+- Local modules (`./...` paths): Admin loads the first file found among `src/admin.tsx`, `src/admin.ts`, `admin.tsx`, `admin.ts` and `dist/admin.js`.
+- Package modules: Admin loads `<package>/admin`, so the package must export a `"./admin"` entry.
+
+The entry file must export the extension as `default`, or as a named `adminExtension` or `moduleAdminExtension` export.
 
 ## 1. Export `"./admin"` in `package.json`
+
+Package modules need this export so Admin can import the extension:
 
 ```json
 {
@@ -22,9 +33,9 @@ Custom modules extend `@zay/admin` without modifying core Admin source files by 
 }
 ```
 
-## 2. Declare Pages & Slot Widgets (`src/admin.tsx`)
+## 2. Declare Pages and Widgets in `src/admin.tsx`
 
-Use `defineModuleAdminExtension(...)` from `@zay/admin-sdk` and build UI with `@zay/ui` primitives:
+Use `defineModuleAdminExtension(...)` from `@zay/admin-sdk` and build the UI with `@zay/ui` primitives:
 
 ```tsx
 // src/admin.tsx
@@ -73,7 +84,7 @@ export default defineModuleAdminExtension({
 
 ## 3. Register Admin Metadata
 
-Mirror navigation, route, and widget metadata on `defineModule({ admin })` (or `ctx.registerAdminExtension(...)`) so `GET /admin/kernel/meta` advertises module extensions to Admin:
+Mirror the navigation, route and widget metadata in `defineModule({ admin })`, or call `ctx.registerAdminExtension(...)` in `register(ctx)`. The server then lists it under `adminExtensions` in `GET /admin/kernel/meta`:
 
 ```ts
 admin: {
@@ -89,6 +100,17 @@ admin: {
 }
 ```
 
-## Supported Widget Zones
+## Widget Zones
 
-`AdminZoneName` supports `dashboard.{before,after}`, `order.list.{before,after}`, `order.details.{before,after,side.before,side.after}`, `product.list.{before,after}`, `product.details.{before,after,side.before,side.after}`, `customer.list.{before,after}`, `customer.details.{before,after}`, and `settings.details.{before,after}`.
+`AdminZoneName` defines these zones:
+
+| Area | Zones |
+| --- | --- |
+| Dashboard | `dashboard.before`, `dashboard.after` |
+| Order list | `order.list.before`, `order.list.after` |
+| Order details | `order.details.before`, `order.details.after`, `order.details.side.before`, `order.details.side.after` |
+| Product list | `product.list.before`, `product.list.after` |
+| Product details | `product.details.before`, `product.details.after`, `product.details.side.before`, `product.details.side.after` |
+| Customer list | `customer.list.before`, `customer.list.after` |
+| Customer details | `customer.details.before`, `customer.details.after` |
+| Settings | `settings.details.before`, `settings.details.after` |

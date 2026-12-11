@@ -1,11 +1,11 @@
 ---
 title: Admin & Operations SDK
-description: "Execute Admin API operations with @zay/js-sdk including product CRUD, order captures and exchanges, multipart media uploads, outbox and BullMQ dead-letter queue inspection, Saga workflow compensation, and custom module HTTP requests."
+description: "Call Admin API operations with @zay/js-sdk, including products, uploads, outbox and queues, workflows, exchanges and custom module endpoints."
 ---
 
-Use `zay.admin.*` for core merchant operations and `zay.client.*` for custom business module endpoints.
+Use `zay.admin.*` for core merchant operations and `zay.client.*` for custom business module endpoints. The examples assume an SDK instance with Admin credentials (see [Authentication Strategies](/docs/sdk/authentication)).
 
-## Catalog, Orders & Inventory
+## Products
 
 ```ts
 // List products with pagination and search
@@ -25,12 +25,18 @@ const { product } = await zay.admin.products.create({
 
 ## File Uploads
 
+`zay.admin.uploads.upload(file, folder)` posts the file to `/admin/uploads`. The `folder` argument defaults to `"products"`.
+
 ```ts
 const { file } = await zay.admin.uploads.upload(selectedFile, "products");
 console.log(file.url); // Local /uploads/... or S3/R2 CDN URL
 ```
 
-## Outbox & Queues
+The returned URL comes from the active storage provider. The default `local-disk` provider returns a relative `/uploads/...` path.
+
+## Outbox and Queues
+
+`zay.admin.outbox` lists outbox events. `zay.admin.queues` reports queue statistics and manages failed webhook jobs in the dead-letter queue (DLQ):
 
 ```ts
 // Paginated outbox filtered by status
@@ -48,17 +54,26 @@ if (jobs[0]) {
 }
 ```
 
-## Workflows, Warehouses & Exchanges
+Outbox `status` accepts `"pending"`, `"delivered"` or `"failed"`. To delete a failed job instead of retrying it, call `zay.admin.queues.removeFailedWebhook(jobId)`.
+
+## Workflows, Warehouses and Exchanges
 
 <Tabs items={["Workflows", "Warehouses", "Exchanges"]}>
   <Tab value="Workflows">
+    List recent workflow executions, inspect one, and run its compensation:
+
     ```ts
-    const { executions } = await zay.admin.workflows.listExecutions({ status: "failed" });
-    const { execution } = await zay.admin.workflows.retrieveExecution(executions[0]!.id);
-    await zay.admin.workflows.compensateExecution(execution.id);
+    const { executions } = await zay.admin.workflows.listExecutions({ limit: 20 });
+    const failed = executions.find((e) => e.status === "failed");
+    if (failed) {
+      const { execution } = await zay.admin.workflows.retrieveExecution(failed.id);
+      await zay.admin.workflows.compensateExecution(execution.id);
+    }
     ```
   </Tab>
   <Tab value="Warehouses">
+    Link a stock location to a sales channel. The optional `priority` sets the allocation order (lower values are used first):
+
     ```ts
     await zay.admin.inventory.updateLocationSalesChannels(locationId, {
       add: [{ salesChannelId: webChannelId, priority: 1 }],
@@ -66,6 +81,8 @@ if (jobs[0]) {
     ```
   </Tab>
   <Tab value="Exchanges">
+    Create an exchange or a claim for an existing order:
+
     ```ts
     await zay.admin.orders.createExchange(orderId, {
       returnItems: [{ orderItemId, quantity: 1 }],
@@ -82,7 +99,7 @@ if (jobs[0]) {
 
 ## Custom Module Endpoints
 
-When a custom business module mounts routes under `/store/<slug>/*` or `/admin/<slug>/*`, call them via `zay.client` so auth, `publishableKey`, `Idempotency-Key`, and `ZayApiError` handling remain consistent:
+A custom business module can mount routes under `/store/<slug>/*` or `/admin/<slug>/*`. Call them through `zay.client` so they get the same authentication, `publishableKey`, `Idempotency-Key` and `ZayApiError` handling as built-in methods:
 
 ```ts
 const accounts = await zay.client.get<{ id: string; points: number }[]>(
@@ -97,4 +114,4 @@ await zay.client.post(
 );
 ```
 
-See [Error Handling & Validation](/docs/sdk/errors) for full `ZayApiError` handling patterns.
+See [Error Handling & Validation](/docs/sdk/errors) for `ZayApiError` handling patterns.

@@ -1,21 +1,22 @@
 ---
 title: Zay Docs (@zay/docs)
-description: "Run, author, and validate the Fumadocs v15 and Next.js 15 developer documentation portal (@zay/docs), including MDX content conventions, meta.json navigation, automated export/link verification scripts, and production build checks."
+description: "How to run the @zay/docs site locally, add or edit pages, and run the documentation checks."
 ---
 
-`@zay/docs` (`apps/docs`) powers the ZayJS documentation site using Fumadocs v15 and Next.js 15 App Router.
+`@zay/docs` (`apps/docs`) is the ZayJS documentation site, built with Fumadocs v15 and the Next.js 15 App Router.
 
 ## Contributing Documentation
 
-1. **Edit or Add MDX Pages** — Author documentation under `apps/docs/content/docs/<section>/<page>.mdx` and register new pages in that folder's `meta.json`.
-2. **Follow Accuracy & Style Standards** — Verify every package name, CLI flag, env var, and HTTP route against actual workspace source code (`packages/*`, `plugins/*`, `apps/*`). Include a concise 36–38 word `description` in frontmatter.
-3. **Sync Docs with Code Changes** — Update relevant `.mdx` pages in the same pull request whenever modifying public APIs, routes, SDK methods, config keys, or package exports.
-4. **Run Automated Gates**:
+1. Add or edit pages under `apps/docs/content/docs/<section>/<page>.mdx`. Register new pages in that folder's `meta.json`.
+2. Check every package name, CLI flag, environment variable, and HTTP route against the source in `packages/*`, `plugins/*`, and `apps/*`.
+3. Give each page a front matter `description`: one plain sentence, ideally under 160 characters.
+4. Update the affected pages in the same pull request whenever you change public APIs, routes, SDK methods, config keys, or package exports.
+5. Run the documentation checks:
 
 ```bash
-pnpm --filter @zay/docs verify     # Validates meta.json, /docs/* links, @zay/* packages & Stability Policy exports
+pnpm --filter @zay/docs verify     # Checks meta.json entries, /docs/* links, @zay/* package names, and Stability Policy exports
 pnpm --filter @zay/docs typecheck  # Runs verify-docs.mjs, fumadocs-mdx, and tsc --noEmit
-pnpm --filter @zay/docs build      # Full Next.js static + search index production build
+pnpm --filter @zay/docs build      # Production Next.js build, including the search index
 ```
 
 ## Local Development
@@ -23,3 +24,5 @@ pnpm --filter @zay/docs build      # Full Next.js static + search index producti
 ```bash
 pnpm --filter @zay/docs dev
 ```
+
+The site runs at `http://localhost:3001`.

@@ -1,11 +1,11 @@
 ---
 title: Troubleshooting
-description: "Resolve common ZayJS setup and runtime issues involving Redis BullMQ noeviction policies, production AUTH_SECRET length checks, LAN CORS origin mismatches, Drizzle database migrations, and topological monorepo build order across packages and apps."
+description: "Fixes for common ZayJS setup and runtime errors: Redis, AUTH_SECRET, LAN CORS, stale Vite caches, migrations, and Node.js versions."
 ---
 
 <Accordions>
   <Accordion title="Redis connection error with @zay/queue-bullmq">
-    Redis is optional by default. When `@zay/queue-bullmq` is enabled, verify Redis is reachable and uses `noeviction`:
+    Redis is optional. When `@zay/queue-bullmq` is enabled, check that Redis is reachable and uses the `noeviction` policy:
 
     ```bash
     docker exec redis-main redis-cli ping
@@ -14,7 +14,7 @@ description: "Resolve common ZayJS setup and runtime issues involving Redis Bull
   </Accordion>
 
   <Accordion title="Production boot error on AUTH_SECRET">
-    In `NODE_ENV=production`, `@zay/config` refuses weak secrets. Generate a 32-byte key:
+    With `NODE_ENV=production`, `@zay/config` throws unless `AUTH_SECRET` is set, is at least 16 characters long, and is not the development default. Generate a strong secret:
 
     ```bash
     openssl rand -hex 32
@@ -22,9 +22,9 @@ description: "Resolve common ZayJS setup and runtime issues involving Redis Bull
   </Accordion>
 
   <Accordion title="Mobile device on Wi-Fi gets CORS errors">
-    1. Keep `ALLOW_LAN_ORIGINS=true` in `.env` during development.
-    2. Open Admin or Storefront on your machine's LAN IP (`http://192.168.x.x:3000`).
-    3. Use `auth: { mode: "bearer", tokenStorage }` in `@zay/js-sdk` for React Native.
+    1. Set `ALLOW_LAN_ORIGINS=true` in `.env` during development. It defaults to `true` outside production when unset, but `.env.example` sets it to `false`.
+    2. Open Admin or Storefront on your machine's LAN IP (for example, `http://192.168.x.x:3000`).
+    3. For React Native, use `auth: { mode: "bearer", tokenStorage }` in `@zay/js-sdk`.
   </Accordion>
 
   <Accordion title="Admin Console shows stale workspace package">
@@ -32,10 +32,12 @@ description: "Resolve common ZayJS setup and runtime issues involving Redis Bull
   </Accordion>
 
   <Accordion title="Missing tables or migration errors on startup">
-    ZayJS never auto-executes database migrations during HTTP server startup. Run `zay db migrate` (or `pnpm db:migrate`) after verifying `DATABASE_URL` in `.env`, and run `zay doctor` to inspect prerequisites.
+    ZayJS never runs database migrations during server startup. Check `DATABASE_URL` in `.env`, then run `zay db migrate` (or `pnpm db:migrate`). Run `zay doctor` to check other prerequisites.
   </Accordion>
 
   <Accordion title="Node.js version or dual lockfile errors">
-    ZayJS requires Node.js `>=22.0.0`. Do not mix `pnpm-lock.yaml` and `package-lock.json` in the same project root; remove the unused lockfile or select one explicitly with `zay new my-store --pm pnpm`.
+    ZayJS requires Node.js `>=22.0.0`.
+
+    Keep only one lockfile in the project root. If both `pnpm-lock.yaml` and `package-lock.json` exist, remove the unused one. For new projects, choose the package manager explicitly, for example `zay new my-store --pm pnpm`.
   </Accordion>
 </Accordions>

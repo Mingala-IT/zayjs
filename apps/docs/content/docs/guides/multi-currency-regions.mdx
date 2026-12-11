@@ -1,13 +1,13 @@
 ---
 title: Currency & Regions
-description: "Configure regional tax rates, shipping zones, and 0-, 2-, or 3-decimal currencies (such as MMK, JPY, USD, and KWD) across Storefront and Admin using minor-unit integer storage and @zay/utils currency conversion and formatting helpers."
+description: "How ZayJS stores amounts in minor units, how to format them with @zay/utils, and how regions, prices, and shipping zones interact."
 ---
 
-ZayJS stores monetary amounts in **minor units** (e.g., cents for `USD`, whole units for `MMK`/`JPY`, fils for `KWD`) and formats them consistently everywhere via `@zay/utils`.
+ZayJS stores monetary amounts as integers in minor units: cents for `USD`, whole units for zero-decimal currencies such as `MMK` and `JPY`, and thousandths (fils) for three-decimal currencies such as `KWD`.
 
 ## Format Amounts
 
-Never hardcode `/ 100` or `$` in your UI. Always use `@zay/utils`:
+Don't hardcode `/ 100` or `$` in your UI. Use the helpers from `@zay/utils`, which look up each currency's number of decimals:
 
 ```ts
 import {
@@ -18,7 +18,7 @@ import {
 } from "@zay/utils";
 
 formatCurrencyAmount(1999, "usd");   // "$19.99"
-formatCurrencyAmount(15000, "mmk");  // "MMK 15,000" (0 decimals)
+formatCurrencyAmount(15000, "mmk");  // "15,000 MMK" (0 decimals)
 formatCurrencyAmount(2500, "jpy");   // "¥2,500" (0 decimals)
 formatCurrencyAmount(1250, "kwd");   // "KWD 1.250" (3 decimals)
 
@@ -27,8 +27,9 @@ toMinorAmount(19.99, "usd");         // 1999
 toMajorAmount(1999, "usd");          // 19.99
 ```
 
-## Regional Rules
+## Regions, Prices, and Shipping Zones
 
-1. **Regions** define a `currencyCode`, a list of ISO-2 `countries` (e.g. `mm`, `sg`, `us`), and default tax behavior.
-2. **Product Variants** store separate prices per currency (`usd`, `mmk`, `thb`, etc.), and **Price Lists** can override prices for VIP customer groups or seasonal sales.
-3. **Shipping Options** are scoped to **Service Zones** (`country_code` geo-zones), so `GET /store/shipping-options?region_id=...&country_code=mm` returns only valid rates for the shopper's destination.
+- Regions define a `currencyCode`, a list of countries (ISO-2 codes such as `mm`, `sg`, `us`), and tax behavior (`taxInclusive`, `automaticTaxes`).
+- Product variants store a separate price per currency (`usd`, `mmk`, `thb`, and so on).
+- Price lists of type `sale` or `override` can replace variant prices, optionally within a `startsAt`/`endsAt` window.
+- Shipping options belong to service zones, which list geo zones by country. `GET /store/shipping-options?region_id=...&country_code=mm` returns only the options available for that destination. Without `country_code`, the region's first country is used.

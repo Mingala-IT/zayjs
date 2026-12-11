@@ -1,13 +1,13 @@
 ---
 title: Testing Modules
-description: "Write fast isolated Vitest unit tests, RBAC 401/403/200 route tests, PGlite database integration tests for mod_<slug>_* migrations, and run zay module validate to verify contract compliance without booting the full monorepo."
+description: "Test custom modules with Vitest unit and RBAC route tests and database migration tests, then check the module contract with zay module validate."
 ---
 
-Custom modules ship with isolated test suites so you can verify business logic, migrations, and RBAC rules independently of `@zay/server`.
+Custom modules can be tested in isolation, so you can verify business logic, migrations and RBAC rules without booting `@zay/server`.
 
-## 1. Unit & RBAC Route Tests
+## 1. Unit and RBAC Route Tests
 
-Test manifest metadata, config validation, service methods, and `requireModulePermission` status codes (`401`, `403`, `200`) using `Hono.request(...)` and `vitest`:
+Test manifest metadata, config validation and service methods with `vitest`. For Admin routes, use `Hono.request(...)` to assert the `401`, `403` and `200` responses from `requireModulePermission`:
 
 ```ts
 import { Hono } from "hono";
@@ -26,7 +26,7 @@ describe("loyalty admin routes", () => {
 
     const fakeService = { listAccounts: async () => [] };
     const fakeRbac: Pick<RbacServiceLike, "hasPermission"> = {
-      hasPermission: (principal) => Boolean(principal.roles?.includes("admin")),
+      hasPermission: (principal) => Boolean(principal?.roles.includes("admin")),
     };
     app.route("/", createLoyaltyAdminRouter(fakeService as never, fakeRbac));
 
@@ -37,11 +37,17 @@ describe("loyalty admin routes", () => {
 });
 ```
 
-## 2. Database & Integration Tests
+Modules scaffolded with `create-zay-module` include a test like this in `tests/<slug>.test.ts`.
 
-Run your `database.migrations` `upSql` and `downSql` scripts against PGlite or a test PostgreSQL database to verify idempotency (`IF NOT EXISTS`), column constraints, and transaction rollbacks.
+## 2. Database and Integration Tests
 
-## 3. Validate Contract & Boundaries
+Run your `database.migrations` `upSql` and `downSql` scripts against PGlite or a test PostgreSQL database. Check that:
+
+- Migrations are idempotent (`IF NOT EXISTS`).
+- Column constraints behave as expected.
+- Failed transactions roll back.
+
+## 3. Validate the Module
 
 ```bash
 pnpm test
@@ -50,4 +56,12 @@ pnpm build
 zay module validate
 ```
 
-`zay module validate` verifies that the module builds cleanly, exposes valid manifest metadata, and avoids importing `@zay/core/internal` or `@zay/db/internal`.
+`zay module validate` performs static checks on each module directory:
+
+- An entry point exists (`src/index.ts` or `dist/index.js`).
+- `src/index.ts` calls `defineModule`.
+- The module does not import `@zay/core/internal` or `@zay/db/internal`.
+- `tablePrefix`, if set, matches `^[a-z][a-z0-9_]*_$`.
+- Public modules have a `package.json` with an `exports` map.
+
+It also warns when `src/routes.ts` uses raw `c.json(...)` instead of `respond.*`. It does not build or type-check the module, so run `pnpm typecheck` and `pnpm build` as well.

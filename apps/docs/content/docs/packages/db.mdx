@@ -1,15 +1,15 @@
 ---
 title: "@zay/db"
-description: "Manage isolated PostgreSQL domain schemas, Drizzle ORM SQL migrations, and transactional repositories with FOR UPDATE row locking in @zay/db, and define decoupled cross-module relationships using defineLink pivot tables and RemoteQueryEngine graph queries."
+description: "Reference for @zay/db: PostgreSQL client, Drizzle schemas and migrations, repositories, defineLink, and typed persistence errors."
 ---
 
-`@zay/db` (`packages/db`) owns all PostgreSQL persistence, isolated domain tables, Drizzle migrations, repositories, `defineLink(...)` pivots, and `RemoteQueryEngine`.
+`@zay/db` (`packages/db`) owns all PostgreSQL persistence: isolated domain tables, Drizzle migrations, repositories, `defineLink(...)` link tables, and the Remote Query engine.
 
-## Overview
+## Responsibilities
 
-- **Isolated Schemas & Migrations** — Maintains domain-specific Drizzle schemas (`src/schemas/*.ts`) and generated SQL migrations (`drizzle/`) without cross-domain foreign-key coupling so modules evolve independently.
-- **Transactional Repositories** — Implements `Postgres*Repository` and parity `InMemory*Repository` classes with explicit transaction boundaries and row-level `FOR UPDATE` locking to keep concurrent inventory, reservation, and cart mutations safe.
-- **Module Links & Remote Queries** — Manages decoupled cross-domain pivot tables through `LinkRegistry` and `PostgresLinkStore`, and resolves nested entity graphs in batches via `RemoteQueryEngine`.
+- Schemas and migrations: keeps one Drizzle schema per domain (`src/schemas/*.ts`) and generated SQL migrations (`drizzle/`), without cross-domain foreign keys, so modules evolve independently.
+- Transactional repositories: implements `Postgres*Repository` classes with explicit transaction boundaries. Inventory reservations lock rows with `SELECT ... FOR UPDATE` to keep concurrent stock changes safe.
+- Links and Remote Query: stores cross-domain link tables through `LinkRegistry` and `PostgresLinkStore`, and resolves nested entity graphs in batches with `RemoteQueryEngine`.
 
 ## Installation
 
@@ -19,24 +19,38 @@ pnpm add @zay/db drizzle-orm
 
 ## Exports
 
-| Entry Point | Exports |
-|---|---|
-| `@zay/db` *(Public & Developer API)* | `createDbClient`, `ZayDbClient`, `ZayDbPoolOptions`, `ZayQueryClient`, `ZayQueryExecutor`, `generateEntityId`, `defineLink`, `getLinkTableName`, `AmbiguousLinkError`, `DuplicateLinkRegistrationError`, `LinkStore`, `RemoteQueryLimitError`, `InsufficientInventoryError`, `PersistenceError`, `PersistenceErrorOptions`, `UniqueConstraintViolationError`, `ForeignKeyViolationError`, `NotNullViolationError`, `CheckConstraintViolationError`, `SerializationFailureError`, `ConnectionError`, `toPersistenceError`, `withPersistenceErrors`, `isPersistenceError`, `isUniqueConstraintViolation`, `isForeignKeyViolation` |
-| `@zay/db/internal` *(Internal API)* | Drizzle `pgTable` domain schemas, `Postgres*Repository` and `InMemory*Repository` implementations, `PostgresLinkStore`, `DrizzleRemoteQueryAdapter`, `LinkRegistry`, `RemoteQueryEngine` (`@zay/core` and DB tests only) |
+### `@zay/db` (Public and Developer API)
+
+| Category | Exports |
+| --- | --- |
+| Client | `createDbClient`, `ZayDbClient`, `ZayDbPoolOptions`, `ZayQueryClient`, `ZayQueryExecutor` |
+| IDs | `generateEntityId` |
+| Links | `defineLink`, `getLinkTableName`, `LinkStore`, `AmbiguousLinkError`, `DuplicateLinkRegistrationError`, `RemoteQueryLimitError` |
+| Domain errors | `InsufficientInventoryError` |
+| Persistence errors | `PersistenceError`, `PersistenceErrorOptions`, `UniqueConstraintViolationError`, `ForeignKeyViolationError`, `NotNullViolationError`, `CheckConstraintViolationError`, `SerializationFailureError`, `ConnectionError` |
+| Error helpers | `toPersistenceError`, `withPersistenceErrors`, `isPersistenceError`, `isUniqueConstraintViolation`, `isForeignKeyViolation` |
+
+### `@zay/db/internal` (Internal API)
+
+Reserved for `@zay/core` and database tests. It exports:
+
+- Drizzle `pgTable` domain schemas, `allCoreTables`, and the core link definitions (`coreLinks`, `coreLinkTables`).
+- `Postgres*Repository` implementations and their repository interfaces.
+- Link and query infrastructure: `LinkRegistry`, `PostgresLinkStore`, `RemoteQueryEngine`, `createRemoteQuery`, `createDrizzleRemoteQueryAdapter`.
 
 ## API Reference
 
 | Symbol | Purpose |
-|---|---|
-| `createDbClient(url, poolOptions?)` | Creates a `pg.Pool`-backed Drizzle client (`ZayDbClient`) with `db`, `pool`, and `close()`. |
-| `generateEntityId(prefix)` | Generates prefixed unique IDs (e.g. `prod_01...`, `ord_01...`). |
-| `defineLink(left, right, options?)` | Declares a cross-module Drizzle pivot table (`tableName` defaults to `link_<left>_<right>`, or override with `mod_<slug>_*` in custom modules). |
-| `getLinkTableName(link)` | Extracts the SQL table name string from a `ModuleLinkDefinition`. |
-| `InsufficientInventoryError` / `RemoteQueryLimitError` | Domain persistence errors thrown on stock shortfalls or graph query limit violations. |
-| `PersistenceError` | Base class for normalised driver failures; carries `code`, `constraint`, `table`, `detail`, and `cause`. |
+| --- | --- |
+| `createDbClient(url, schema?, poolOptions?)` | Creates a `pg`-backed Drizzle client (`ZayDbClient`) with `db`, `pool`, and `close()`. |
+| `generateEntityId(prefix)` | Generates sortable, prefixed IDs (for example `prod_01...` or `ord_01...`). |
+| `defineLink(left, right, options?)` | Declares a cross-module Drizzle link table. `tableName` defaults to `link_<left>_<right>`; custom modules override it with a `mod_<slug>_*` name. |
+| `getLinkTableName(link)` | Returns the SQL table name of a `ModuleLinkDefinition`. |
+| `InsufficientInventoryError` / `RemoteQueryLimitError` | Thrown on stock shortfalls and on graph query limit violations. |
+| `PersistenceError` | Base class for normalized driver failures; carries `code`, `constraint`, `table`, `detail`, and `cause`. |
 | `UniqueConstraintViolationError` / `ForeignKeyViolationError` / `NotNullViolationError` / `CheckConstraintViolationError` | Typed SQLSTATE violations (`23505`, `23503`, `23502`, `23514`). |
-| `SerializationFailureError` / `ConnectionError` | Retryable serialization/deadlock failures (`40001`, `40P01`) and connection loss (SQLSTATE class `08`, `57P0x`, network errno). |
-| `toPersistenceError(error)` / `withPersistenceErrors(fn)` | Normalises any thrown driver failure into the typed hierarchy, at a call site or repository write boundary. |
+| `SerializationFailureError` / `ConnectionError` | Retryable serialization or deadlock failures (`40001`, `40P01`) and connection loss (SQLSTATE class `08`, `57P0x`, network errno). |
+| `toPersistenceError(error)` / `withPersistenceErrors(fn)` | Normalize a thrown driver failure into the typed hierarchy, at a call site or a repository write boundary. |
 | `isPersistenceError` / `isUniqueConstraintViolation` / `isForeignKeyViolation` | Type guards for mapping persistence failures to HTTP responses. |
 
 ## Usage
@@ -56,13 +70,15 @@ export const productReviewLink = defineLink(
 
 ## Integration
 
-- **Core Kernel (`@zay/core`)** — Pass `dbClient` into `createZayKernel({}, { dbClient })`. Only `@zay/core` may import `@zay/db/internal`.
-- **Custom Business Modules** — Use `defineLink` from `@zay/db` and register links on `defineModule({ links: [...] })` or `ctx.registerLinks(...)`, then query across domains via `ctx.remoteQuery.graph(...)`.
+- Pass `dbClient` into `createZayKernel({}, { dbClient })`. Only `@zay/core` may import `@zay/db/internal`.
+- In custom business modules, declare links with `defineLink` and register them through `defineModule({ links: [...] })` or `ctx.registerLinks(...)`. Query across domains with `ctx.remoteQuery.graph(...)`.
 
 ## Stability
 
-- **`@zay/db`**: **Public & Developer API (Stable)** — Follows SemVer.
-- **`@zay/db/internal`**: **Internal API** — Restricted to `@zay/core` by `pnpm check:imports`.
+| Entry point | Tier | Policy |
+| --- | --- | --- |
+| `@zay/db` | Public and Developer API (stable) | Follows SemVer. |
+| `@zay/db/internal` | Internal API | Restricted to `@zay/core` by `pnpm check:imports`. |
 
 ## Development
 

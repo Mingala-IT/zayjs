@@ -1,15 +1,15 @@
 ---
 title: Introduction
-description: "Overview of the ZayJS open-source modular TypeScript commerce framework, covering the Hono HTTP API, PostgreSQL and Drizzle ORM persistence layer, Vite Admin Console, Next.js Storefront, official BullMQ plugin, typed client SDK, and custom modules."
+description: "What ZayJS is, how its server, apps, SDK, and extensions fit together, and how to start a store."
 ---
 
-**ZayJS** is an open-source, modular **TypeScript** commerce framework designed to evolve through real-world commerce projects—powered by Hono, PostgreSQL + Drizzle ORM, React 19, and Next.js 15.
+ZayJS is an open-source, modular TypeScript commerce framework built with Hono, PostgreSQL, Drizzle ORM, React 19, and Next.js 15. It is designed to evolve through real-world commerce projects.
 
 <Callout type="info" title="Current Development Status">
-  ZayJS is actively developed in `0.1.0-beta.1`. Core commerce domains, Saga workflows, RBAC, and the `@zay/module-sdk` contract are covered by automated unit, integration, and workflow suites, while real-world merchant deployments continue validating edge cases.
+  ZayJS is in active development at `0.1.0-beta.1`. Core commerce domains, Saga workflows, RBAC, and the `@zay/module-sdk` contract are covered by automated unit, integration, and workflow tests. Real-world merchant deployments are still validating edge cases.
 </Callout>
 
-## Ecosystem Architecture
+## Architecture at a Glance
 
 ```mermaid
 flowchart LR
@@ -32,7 +32,7 @@ flowchart LR
   end
 
   PG[("<b>PostgreSQL 15+</b><br/>@zay/db · Drizzle")]:::db
-  PLUGINS["<b>Plugins & Providers</b><br/>@zay/queue-bullmq · S3 · Pay"]:::async
+  PLUGINS["<b>Plugins & Providers</b><br/>@zay/queue-bullmq · Providers"]:::async
 
   ADMIN --> SDK
   STORE --> SDK
@@ -45,7 +45,7 @@ flowchart LR
 
 ## Quick Start
 
-Create and run a standalone store using the GitHub-installable **ZayJS CLI** (no npm publish required):
+Install the ZayJS CLI from GitHub, then create and run a standalone store:
 
 ```bash
 pnpm add -g github:mingalahq/zayjs-cli
@@ -55,37 +55,37 @@ createdb zay_dev
 zay db migrate && zay db seed && zay dev
 ```
 
-See [Installation](/docs/getting-started/installation) for standalone store vs. monorepo contributor setup, or the [ZayJS CLI Reference](/docs/reference/cli) for `zay module` and `zay generate` commands.
+The default `.env` expects a local PostgreSQL database named `zay_dev`. For the full setup, including the contributor monorepo, see [Installation](/docs/getting-started/installation). For `zay module` and `zay generate`, see the [ZayJS CLI Reference](/docs/reference/cli).
 
 ## What You Get
 
-- **Modular Database** — Core commerce schemas stay isolated inside `@zay/db` without cross-domain foreign keys, while custom business modules own their own `mod_<slug>_*` tables and auditable SQL migrations.
-- **Custom Modules** — Build domain features such as Restaurant, Booking, Loyalty, or Subscriptions using `@zay/module-sdk` and `zay module create` without altering core framework files.
-- **Official Infrastructure Plugins** — Swap distributed Redis queues (`@zay/queue-bullmq`) or custom storage, payment, and notification providers (`ZayPlugin`) directly from `zay.config.ts`.
-- **Safe Checkouts** — Multi-step Saga workflows in `@zay/core` persist step checkpoints and automatically run compensating rollbacks in reverse order if payment, inventory, or fulfillment fails.
-- **Web & Mobile Ready** — Separate Better Auth instances isolate Admin and Customer sessions while supporting HTTP-only web cookies, mobile Bearer tokens, and server API keys.
+- Modular database: core commerce schemas live in `@zay/db` without cross-domain foreign keys. Custom modules own their own `mod_<slug>_*` tables and auditable SQL migrations.
+- Custom modules: build features such as restaurants, bookings, loyalty, or subscriptions with `@zay/module-sdk` and `zay module create`, without editing framework files.
+- Plugins and providers: enable the official `@zay/queue-bullmq` plugin and choose payment, storage, notification, and other providers in `zay.config.ts`.
+- Safe checkouts: multi-step Saga workflows in `@zay/core` persist step checkpoints and run compensations in reverse order when payment, inventory, or fulfillment fails.
+- Web and mobile clients: separate Better Auth instances isolate Admin and customer sessions. Clients can use HTTP-only cookies (web), Bearer tokens (mobile), or secret API keys (server scripts).
 
-## Explore the Ecosystem
+## Next Steps
 
 <Cards>
   <Card
     title="Installation"
-    description="Scaffold a standalone store with ZayJS CLI or clone the monorepo, configure PostgreSQL, migrate, seed, and start local apps."
+    description="Scaffold a store or clone the monorepo, then migrate, seed, and start the apps."
     href="/docs/getting-started/installation"
   />
   <Card
     title="ZayJS CLI"
-    description="Install zay directly from GitHub to scaffold stores, manage private or public modules, run migrations, and generate code."
+    description="Scaffold stores, manage modules, run migrations, and generate code with zay."
     href="/docs/reference/cli"
   />
   <Card
     title="Custom Modules"
-    description="Build domain features like Loyalty, Booking, or Restaurant with @zay/module-sdk without modifying core framework packages."
+    description="Add business features with @zay/module-sdk without modifying core packages."
     href="/docs/custom-modules"
   />
   <Card
     title="API Reference"
-    description="Explore Storefront (/store/*), Admin (/admin/*), Auth, OpenAPI 3.1, response envelopes, and idempotency headers."
+    description="Store, Admin, and Auth routes, OpenAPI 3.1, response envelopes, and idempotency."
     href="/docs/reference/api-reference"
   />
 </Cards>

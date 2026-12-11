@@ -1,14 +1,14 @@
 ---
 title: "@zay/utils"
-description: "Use zero-dependency isomorphic helpers in @zay/utils for 0-, 2-, and 3-decimal minor-unit currency conversion and formatting, Unicode and Myanmar-safe handle slugification, order formatting, user-safe error extraction, SemVer matching, and country/currency presets."
+description: "Reference for @zay/utils: dependency-free helpers for currency amounts, handles, errors, SemVer, permissions, and country presets."
 ---
 
-`@zay/utils` (`packages/utils`) provides zero-dependency, 100% isomorphic pure TypeScript helpers shared across `@zay/core`, `@zay/db`, `@zay/admin`, `@zay/storefront`, and mobile apps.
+`@zay/utils` (`packages/utils`) provides zero-dependency, isomorphic TypeScript helpers. `@zay/core`, `@zay/db`, `@zay/js-sdk`, `@zay/admin`, and `@zay/storefront` use them.
 
-## Overview
+## Responsibilities
 
-- **Multi-Currency Accuracy** — Converts and formats minor integer units across 0-decimal (`MMK`, `JPY`, `KRW`, `VND`), 2-decimal (`USD`, `EUR`, `THB`), and 3-decimal (`KWD`, `BHD`) currencies.
-- **Unicode & Safe Error Helpers** — Includes Myanmar-compatible handle slugification, wildcard permission matching, SemVer compatibility evaluation, and technical-error sanitization for UI toasts.
+- Currency amounts: converts and formats integer minor units for 0-decimal (`MMK`, `JPY`, `KRW`, `VND`), 2-decimal (`USD`, `EUR`, `THB`), and 3-decimal (`KWD`, `BHD`) currencies.
+- Shared helpers: Unicode-safe handle slugification (including Myanmar script), wildcard permission matching, SemVer range checks, and sanitizing technical errors for UI toasts.
 
 ## Installation
 
@@ -18,19 +18,29 @@ pnpm add @zay/utils
 
 ## Exports
 
-| Entry Point | Exports |
-|---|---|
-| `@zay/utils` | Currency helpers (`ZERO_DECIMAL_CURRENCIES`, `THREE_DECIMAL_CURRENCIES`, `getCurrencyDecimals`, `toMajorAmount`, `toMinorAmount`, `formatCurrencyAmount`, `FormatCurrencyOptions`), formatting (`formatOrderNumber`, `formatDateTime`), errors (`getErrorMessage`, `getUserErrorMessage`, `formatActionError`, `isTechnicalErrorMessage`, `StructuredErrorLike`), slugs (`HANDLE_PATTERN`, `isValidHandle`, `slugifyHandle`), SemVer (`parseSemver`, `compareSemver`, `satisfiesSemverRange`, `ParsedSemver`), RBAC (`matchPermission`, `hasPermissionMatch`), and locale presets (`COUNTRY_PRESETS`, `COUNTRY_OPTIONS`, `CURRENCY_OPTIONS`, `DEFAULT_COUNTRY_CODE`, `DEFAULT_CURRENCY_CODE`, `DEFAULT_SUPPORTED_CURRENCY_CODES`, `getCountryPreset`, `getSuggestedCurrencyForCountry`, `toRegionCountryInput`, plus preset types) |
+All helpers are exported from the `@zay/utils` root entry point.
+
+| Category | Exports |
+| --- | --- |
+| Currency | `ZERO_DECIMAL_CURRENCIES`, `THREE_DECIMAL_CURRENCIES`, `getCurrencyDecimals`, `toMajorAmount`, `toMinorAmount`, `formatCurrencyAmount`, `FormatCurrencyOptions` |
+| Formatting | `formatOrderNumber`, `formatDateTime` |
+| Errors | `getErrorMessage`, `getUserErrorMessage`, `formatActionError`, `isTechnicalErrorMessage`, `StructuredErrorLike` |
+| Handles | `HANDLE_PATTERN`, `isValidHandle`, `slugifyHandle` |
+| SemVer | `parseSemver`, `compareSemver`, `satisfiesSemverRange`, `ParsedSemver` |
+| Permissions | `matchPermission`, `hasPermissionMatch` |
+| Locale preset values | `COUNTRY_PRESETS`, `COUNTRY_OPTIONS`, `CURRENCY_OPTIONS`, `DEFAULT_COUNTRY_CODE`, `DEFAULT_CURRENCY_CODE`, `DEFAULT_SUPPORTED_CURRENCY_CODES` |
+| Locale preset functions | `getCountryPreset`, `getSuggestedCurrencyForCountry`, `toRegionCountryInput` |
+| Locale preset types | `CountryPreset`, `CountryPresetCode`, `CountryOption`, `CurrencyOption`, `RegionCountryInput` |
 
 ## API Reference
 
-| Category | Key Functions |
-|---|---|
-| **Currency** | `getCurrencyDecimals(code)`, `toMinorAmount(major, code)`, `toMajorAmount(minor, code)`, `formatCurrencyAmount(minor, code, options?)` |
-| **Slugs & Orders** | `slugifyHandle(text)`, `isValidHandle(handle)`, `formatOrderNumber(displayId)` |
-| **Errors** | `getErrorMessage(err)`, `getUserErrorMessage(err)`, `formatActionError(action, err)`, `isTechnicalErrorMessage(msg)` |
-| **SemVer & RBAC** | `parseSemver(v)`, `compareSemver(a, b)`, `satisfiesSemverRange(version, range)`, `matchPermission(granted, required)`, `hasPermissionMatch(list, required)` |
-| **Locale Presets** | `getCountryPreset(code)`, `getSuggestedCurrencyForCountry(code)`, `toRegionCountryInput(code)` |
+| Category | Key functions |
+| --- | --- |
+| Currency | `getCurrencyDecimals(code)`, `toMinorAmount(major, code)`, `toMajorAmount(minor, code)`, `formatCurrencyAmount(minor, code, options?)` |
+| Handles and orders | `slugifyHandle(text)`, `isValidHandle(handle)`, `formatOrderNumber(displayId)` |
+| Errors | `getErrorMessage(err)`, `getUserErrorMessage(err)`, `formatActionError(action, err)`, `isTechnicalErrorMessage(msg)` |
+| SemVer and permissions | `parseSemver(v)`, `compareSemver(a, b)`, `satisfiesSemverRange(version, range)`, `matchPermission(granted, required)`, `hasPermissionMatch(list, required)` |
+| Locale presets | `getCountryPreset(code)`, `getSuggestedCurrencyForCountry(code)`, `toRegionCountryInput(code)` |
 
 ## Usage
 
@@ -45,12 +55,13 @@ satisfiesSemverRange("0.1.0", ">=0.1.0 <1.0.0"); // true
 
 ## Integration
 
-- **Leaf Purity** — Zero `@zay/*`, Node.js (`fs`, `crypto`), or DOM dependencies (`pnpm check:imports`).
-- **UI & Loaders** — `@zay/core` uses `satisfiesSemverRange` for plugin/module compatibility checks; `@zay/admin` and `@zay/storefront` pair `getUserErrorMessage` with `@zay/ui` `useToast()`.
+- `@zay/utils` is a leaf package with no `@zay/*`, Node.js built-in (`fs`, `crypto`), or DOM dependencies (enforced by `pnpm check:imports`).
+- `@zay/core` uses `satisfiesSemverRange` for plugin and module compatibility checks.
+- `@zay/admin` and `@zay/storefront` pair `getUserErrorMessage` with the `@zay/ui` `useToast()` hook.
 
 ## Stability
 
-**Public API (Stable)** — Follows SemVer across all exported utilities and presets.
+Public API (stable). Follows SemVer for all exported utilities and presets.
 
 ## Development
 

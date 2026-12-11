@@ -1,14 +1,14 @@
 ---
 title: "@zay/types"
-description: "Reference shared TypeScript contracts in @zay/types for commerce DTOs, all six provider interfaces, Saga workflow definitions, RBAC permissions, ZayPlugin infrastructure manifests, ZayModule contracts, and Zod input validation schemas."
+description: "Reference for @zay/types: shared DTOs, provider interfaces, workflow and RBAC contracts, plugin and module contracts, and Zod schemas."
 ---
 
-`@zay/types` (`packages/types`) is a zero-dependency leaf contract package shared across `@zay/db`, `@zay/core`, `@zay/js-sdk`, `@zay/admin-sdk`, `@zay/module-sdk`, plugins, and apps.
+`@zay/types` (`packages/types`) is the shared contract package. `@zay/db`, `@zay/core`, `@zay/js-sdk`, `@zay/admin-sdk`, `@zay/module-sdk`, plugins, and apps all depend on it.
 
-## Overview
+## Responsibilities
 
-- **Zero Runtime Coupling** — Depends only on `zod`, ensuring browser storefronts, React Native clients, Node servers, and external modules share identical DTOs and schemas without pulling in server or React dependencies.
-- **Authoritative Extension Contracts** — Defines `ZayPlugin`, `ZayModule`, all six `ProviderMap` interfaces, `WorkflowStep`/`WorkflowDefinition`, and `ZayConfig` (`defineConfig`, `definePlugin`).
+- No runtime coupling: depends only on `zod`, so browser storefronts, React Native clients, Node.js servers, and external modules share the same DTOs and schemas without server or React dependencies.
+- Extension contracts: defines `ZayPlugin`, `ZayModule`, the six provider interfaces in `ProviderMap`, `WorkflowStep` and `WorkflowDefinition`, and `ZayConfig` (with `defineConfig` and `definePlugin`).
 
 ## Installation
 
@@ -16,25 +16,38 @@ description: "Reference shared TypeScript contracts in @zay/types for commerce D
 pnpm add @zay/types zod
 ```
 
-*(Custom business modules receive all `@zay/types` exports automatically through `@zay/module-sdk`.)*
+Custom business modules get every `@zay/types` export through `@zay/module-sdk`, so they don't need to install it separately.
 
 ## Exports
 
-| Entry Point | Exports |
-|---|---|
-| `@zay/types` | Single root barrel combining `errors`, `providers`, `workflow`, `rbac`, `links`, `events`, `runtime`, `admin`, `plugin`, `module`, and domain DTO/Zod schema modules |
+`@zay/types` has a single root entry point. It re-exports the `errors`, `providers`, `workflow`, `rbac`, `links`, `events`, `runtime`, `admin`, `plugin`, and `module` contract files plus the domain DTO and Zod schema files.
 
 ## API Reference
 
-| Contract Group | Key Exports |
-|---|---|
-| **Errors & Handles** | `ZAY_ERROR_CODES`, `ZayErrorCode`, `UNICODE_HANDLE_REGEX`, `PaginationParams` |
-| **Config & Plugins** | `defineConfig`, `definePlugin`, `ZayConfig`, `ZayPlugin`, `ZayPluginContext`, `ZayPluginEntry`, `ZayPluginDeclaration`, `ZayPluginCompatibility`, `zayPluginMetadataSchema`, `ZayProviderOptions`, `ProviderRegistryLike` |
-| **Providers** | `ProviderKind`, `ProviderMap`, `ZayProviderBase`, `PaymentProvider`, `FulfillmentProvider`, `TaxProvider`, `StorageProvider`, `NotificationProvider`, `SearchProvider` (+ input/result types) |
-| **Custom Modules** | `ZayModule`, `AnyZayModule`, `ZayModuleEntry`, `ZayModuleDeclaration`, `ModuleManifest`, `moduleManifestSchema`, `ModuleContext`, `ModuleDatabaseDeclaration`, `ModuleDatabaseAccess`, `ModuleDatabaseTransaction`, `ModuleScopedTableAccess`, `ModuleMigrationEntry`, `ModuleMigrationPlan`, `ModuleAdminMetadata`, `LoadedModuleSummary` |
-| **Workflows & Links** | `WorkflowDefinition`, `WorkflowStep`, `StepContext`, `StepResponse`, `WorkflowResult`, `WorkflowEngineLike`, `WorkflowStepTimeoutError`, `WorkflowPersistenceError`, `WorkflowExecutionError`, `ModuleEntityDescriptor`, `ModuleLinkDefinition`, `RemoteQueryEngineLike`, `RemoteQueryGraphRequest` |
-| **RBAC, Events & Runtime** | `PermissionString`, `PermissionDefinition`, `RoleDefinition`, `RbacPrincipal`, `RbacServiceLike`, `ZayEventMap`, `EventBusLike`, `CronSchedulerLike`, `RuntimeAdaptersRegistration`, `OutboxQueueAdapter`, `CronQueueAdapter`, `CacheStore`, `RateLimitStore`, `AdminZoneName`, `AdminExtension` |
-| **Commerce DTOs & Zod Schemas** | Product, Variant, Collection, Category, Pricing, PriceList, Region, SalesChannel, StockLocation, Inventory, Reservation, Customer, Promotion, Campaign, Cart, Payment, Fulfillment, Shipping, Tax, Order, DraftOrder, Exchange, Claim, Return, Webhook, Outbox, Staff, API Key, and Store DTOs + `create*Schema`/`update*Schema` |
+| Contract group | Key exports |
+| --- | --- |
+| Errors and handles | `ZAY_ERROR_CODES`, `ZayErrorCode`, `UNICODE_HANDLE_REGEX`, `PaginationParams` |
+| Config | `defineConfig`, `ZayConfig` |
+| Plugins | `definePlugin`, `ZayPlugin`, `ZayPluginContext`, `ZayPluginEntry`, `ZayPluginDeclaration`, `ZayPluginCompatibility`, `zayPluginMetadataSchema`, `ZayProviderOptions`, `ProviderRegistryLike` |
+| Providers | `ProviderKind`, `ProviderMap`, `ZayProviderBase`, `PaymentProvider`, `FulfillmentProvider`, `TaxProvider`, `StorageProvider`, `NotificationProvider`, `SearchProvider`, plus their input and result types |
+| Module definition | `ZayModule`, `AnyZayModule`, `ZayModuleEntry`, `ZayModuleDeclaration`, `ModuleManifest`, `moduleManifestSchema`, `ModuleContext`, `ModuleAdminMetadata`, `LoadedModuleSummary` |
+| Module database | `ModuleDatabaseDeclaration`, `ModuleDatabaseAccess`, `ModuleDatabaseTransaction`, `ModuleScopedTableAccess`, `ModuleMigrationEntry`, `ModuleMigrationPlan` |
+| Workflows | `WorkflowDefinition`, `WorkflowStep`, `StepContext`, `StepResponse`, `WorkflowResult`, `WorkflowEngineLike`, `WorkflowStepTimeoutError`, `WorkflowPersistenceError`, `WorkflowExecutionError` |
+| Links and Remote Query | `ModuleEntityDescriptor`, `ModuleLinkDefinition`, `RemoteQueryEngineLike`, `RemoteQueryGraphRequest` |
+| RBAC | `PermissionString`, `PermissionDefinition`, `RoleDefinition`, `RbacPrincipal`, `RbacServiceLike` |
+| Events and runtime adapters | `ZayEventMap`, `EventBusLike`, `CronSchedulerLike`, `RuntimeAdaptersRegistration`, `OutboxQueueAdapter`, `CronQueueAdapter`, `CacheStore`, `RateLimitStore` |
+| Admin extensions | `AdminZoneName`, `AdminExtension` |
+
+### Commerce DTOs and Zod Schemas
+
+Each commerce domain exports `*DTO` types and, where input is accepted, `create*Schema` and `update*Schema` Zod schemas. Covered domains:
+
+- Catalog: product, variant, collection, category, pricing, price list.
+- Regions and channels: region, sales channel, store.
+- Inventory: stock location, inventory, reservation.
+- Customers and marketing: customer, promotion, campaign.
+- Checkout and orders: cart, payment, fulfillment, shipping, tax, order, draft order, exchange, claim, return.
+- Platform: webhook, outbox, staff, API key.
 
 ## Usage
 
@@ -60,12 +73,12 @@ export function myGatewayPlugin(provider: PaymentProvider) {
 
 ## Integration
 
-- **Leaf Package** — `@zay/types` has zero `@zay/*` dependencies (`pnpm check:imports` enforces leaf purity).
-- **Re-exported by `@zay/module-sdk`** — Custom modules import contracts from `@zay/module-sdk` while infrastructure plugins import directly from `@zay/types`.
+- `@zay/types` is a leaf package with zero `@zay/*` dependencies (enforced by `pnpm check:imports`).
+- Custom modules import contracts from `@zay/module-sdk`, which re-exports `@zay/types`. Infrastructure plugins import from `@zay/types` directly.
 
 ## Stability
 
-**Public & Extension API (Stable)** — Follows SemVer across DTOs, provider contracts, and plugin/module manifests.
+Public and Extension API (stable). Follows SemVer for DTOs, provider contracts, and plugin and module manifests.
 
 ## Development
 
