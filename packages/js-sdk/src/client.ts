@@ -130,9 +130,9 @@ export class ZayHttpClient {
   private readonly idempotencyConfig: ZayIdempotencyConfig;
 
   constructor(config: ZaySDKConfig) {
-    this.baseUrl = config.baseUrl.replace(/\/+$/, "");
+    this.baseUrl = config.baseUrl.trim().replace(/\/+$/, "");
     this.authRuntime = resolveAuthRuntime(config.auth, config.publishableKey);
-    this.fetchImpl = config.fetch ?? globalThis.fetch.bind(globalThis);
+    this.fetchImpl = config.fetch ?? ((input, init) => globalThis.fetch(input, init));
     this.defaultHeaders = { ...(config.headers ?? {}) };
     this.idempotencyConfig = config.idempotency ?? {};
   }
@@ -160,7 +160,11 @@ export class ZayHttpClient {
     options: ZayRequestOptions = {},
   ): Promise<{ data: T; meta: ZayResponseMeta }> {
     const normalizedPath = path.startsWith("/") ? path : `/${path}`;
-    const url = `${this.baseUrl}${normalizedPath}${buildQueryString(options.query)}`;
+    const queryString = buildQueryString(options.query);
+    let url = `${this.baseUrl}${normalizedPath}`;
+    if (queryString) {
+      url += normalizedPath.includes("?") ? `&${queryString.slice(1)}` : queryString;
+    }
 
     const headers = new Headers(this.defaultHeaders);
     if (options.headers) {

@@ -178,6 +178,7 @@ describe("@zay/js-sdk", () => {
 
       await sdk.store.products.list({ currencyCode: "mmk", q: "shirt" });
       await sdk.admin.products.list({ status: "published", limit: 10 });
+      await sdk.client.get("/storefront/health");
 
       expect(calls[0]).toEqual({
         url: "https://api.zay.dev/store/products?currency_code=mmk&q=shirt",
@@ -189,6 +190,28 @@ describe("@zay/js-sdk", () => {
         auth: "Bearer sk_zay_live_secret",
         pubKey: null,
       });
+      expect(calls[2]).toEqual({
+        url: "https://api.zay.dev/storefront/health",
+        auth: "Bearer sk_zay_live_secret",
+        pubKey: null,
+      });
+    });
+
+    it("appends query params with & when path already has a query string and trims baseUrl", async () => {
+      const urls: string[] = [];
+      const mockFetch = vi.fn(async (url: RequestInfo | URL) => {
+        urls.push(String(url));
+        return jsonResponse({ ok: true });
+      }) as unknown as typeof fetch;
+
+      const sdk = createZaySDK({
+        baseUrl: "  https://api.zay.dev///  ",
+        fetch: mockFetch,
+      });
+
+      await sdk.client.get("/store/products?currency_code=mmk", { query: { limit: 10 } });
+
+      expect(urls).toEqual(["https://api.zay.dev/store/products?currency_code=mmk&limit=10"]);
     });
 
     it("exposes in-memory token storage helper", async () => {

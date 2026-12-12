@@ -58,6 +58,10 @@ export function resolveAuthRuntime(
   };
 }
 
+function isStorePath(path: string): boolean {
+  return path === "/store" || path.startsWith("/store/") || path.startsWith("/store?");
+}
+
 /**
  * Applies auth headers and fetch `credentials` according to the active strategy
  * and target path (`/store/*` vs `/admin/*` vs `/auth/*`).
@@ -67,7 +71,7 @@ export async function applyAuthToRequest(
   headers: Headers,
   runtime: ResolvedAuthRuntime,
 ): Promise<{ credentials?: RequestCredentials }> {
-  if (runtime.publishableKey && path.startsWith("/store") && !headers.has(PUBLISHABLE_KEY_HEADER)) {
+  if (runtime.publishableKey && isStorePath(path) && !headers.has(PUBLISHABLE_KEY_HEADER)) {
     headers.set(PUBLISHABLE_KEY_HEADER, runtime.publishableKey);
   }
 
