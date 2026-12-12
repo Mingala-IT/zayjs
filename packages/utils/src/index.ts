@@ -10,7 +10,7 @@ export {
 export {
   formatActionError,
   getUserErrorMessage,
-  isTechnicalErrorMessage,
+  isInternalErrorMessage,
   type StructuredErrorLike,
 } from "./errors.js";
 

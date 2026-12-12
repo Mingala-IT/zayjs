@@ -379,6 +379,9 @@ importers:
       '@zay/types':
         specifier: workspace:*
         version: link:../types
+      '@zay/utils':
+        specifier: workspace:*
+        version: link:../utils
       zod:
         specifier: ^3.24.2
         version: 3.25.76

@@ -24,7 +24,7 @@ All helpers are exported from the `@zay/utils` root entry point.
 | --- | --- |
 | Currency | `ZERO_DECIMAL_CURRENCIES`, `THREE_DECIMAL_CURRENCIES`, `getCurrencyDecimals`, `toMajorAmount`, `toMinorAmount`, `formatCurrencyAmount`, `FormatCurrencyOptions` |
 | Formatting | `formatOrderNumber`, `formatDateTime` |
-| Errors | `getErrorMessage`, `getUserErrorMessage`, `formatActionError`, `isTechnicalErrorMessage`, `StructuredErrorLike` |
+| Errors | `getErrorMessage`, `getUserErrorMessage`, `formatActionError`, `isInternalErrorMessage`, `StructuredErrorLike` |
 | Handles | `HANDLE_PATTERN`, `isValidHandle`, `slugifyHandle` |
 | SemVer | `parseSemver`, `compareSemver`, `satisfiesSemverRange`, `ParsedSemver` |
 | Permissions | `matchPermission`, `hasPermissionMatch` |
@@ -38,7 +38,7 @@ All helpers are exported from the `@zay/utils` root entry point.
 | --- | --- |
 | Currency | `getCurrencyDecimals(code)`, `toMinorAmount(major, code)`, `toMajorAmount(minor, code)`, `formatCurrencyAmount(minor, code, options?)` |
 | Handles and orders | `slugifyHandle(text)`, `isValidHandle(handle)`, `formatOrderNumber(displayId)` |
-| Errors | `getErrorMessage(err)`, `getUserErrorMessage(err)`, `formatActionError(action, err)`, `isTechnicalErrorMessage(msg)` |
+| Errors | `getErrorMessage(err)`, `getUserErrorMessage(err)`, `formatActionError(action, err)`, `isInternalErrorMessage(msg)` |
 | SemVer and permissions | `parseSemver(v)`, `compareSemver(a, b)`, `satisfiesSemverRange(version, range)`, `matchPermission(granted, required)`, `hasPermissionMatch(list, required)` |
 | Locale presets | `getCountryPreset(code)`, `getSuggestedCurrencyForCountry(code)`, `toRegionCountryInput(code)` |
 

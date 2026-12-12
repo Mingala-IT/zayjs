@@ -9,7 +9,7 @@ Isomorphic zero-dependency runtime utilities shared across ZayJS server, SDK, an
 ## Responsibilities
 
 - **Currency Math & Formatting**: `getCurrencyDecimals`, `toMajorAmount`, `toMinorAmount`, `formatCurrencyAmount`, and `ReadonlySet` definitions for zero-decimal (`MMK`, `JPY`, `VND`, `KRW`) and three-decimal (`BHD`, `KWD`) currencies.
-- **Error Sanitization**: `getUserErrorMessage`, `formatActionError`, and `isTechnicalErrorMessage` to map structured `ZAY_ERROR_CODES` while redacting SQL/stack traces.
+- **Error Sanitization**: `getUserErrorMessage`, `formatActionError`, and `isInternalErrorMessage` to map structured `ZAY_ERROR_CODES` while redacting SQL/stack traces.
 - **RBAC Permissions**: `matchPermission` and `hasPermissionMatch` wildcard permission matching (`*`, `resource:*`, exact).
 - **Handles & SemVer**: `slugifyHandle`, `isValidHandle`, `parseSemver`, `compareSemver`, and `satisfiesSemverRange`.
 - **Locale Presets**: `COUNTRY_PRESETS`, `COUNTRY_OPTIONS`, `CURRENCY_OPTIONS`, and `getCountryPreset`.

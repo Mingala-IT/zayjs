@@ -63,7 +63,7 @@ export function validateModuleManifest(manifest: ModuleManifest): ModuleManifest
  * Produces actionable error messages naming the failing module and field paths.
  */
 export function validateModuleConfig<TConfig>(
-  schema: z.ZodType<TConfig> | undefined,
+  schema: z.ZodType<TConfig, z.ZodTypeDef, unknown> | undefined,
   rawConfig: unknown,
   moduleName: string,
 ): TConfig {

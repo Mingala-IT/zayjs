@@ -58,6 +58,16 @@ describe("@zay/module-sdk", () => {
       expect(validationErr.issues).toHaveLength(1);
       expect(validationErr.message).toMatch(/restaurant.*maxPartySize/);
     }
+
+    const transformSchema = z.object({
+      retries: z
+        .union([z.number(), z.string()])
+        .transform((val) => Number(val))
+        .pipe(z.number().int().nonnegative()),
+    });
+    expect(validateModuleConfig(transformSchema, { retries: "3" }, "restaurant")).toEqual({
+      retries: 3,
+    });
   });
 
   it("enforces 401/403 and allows authorized principals via requireModulePermission", async () => {

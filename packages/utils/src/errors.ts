@@ -48,12 +48,12 @@ const HTTP_STATUS_MESSAGES: Record<number, string> = {
   429: "Too many requests. Please wait a moment and try again.",
 };
 
-const TECHNICAL_ERROR_PATTERNS: readonly RegExp[] = [
+const INTERNAL_ERROR_PATTERNS: readonly RegExp[] = [
   /violates (foreign key|unique|not-null|check) constraint/i,
   /syntax error at or near/i,
   /relation "[^"]+" does not exist/i,
   /column "[^"]+" does not exist/i,
-  /\b(SELECT|INSERT INTO|UPDATE|DELETE FROM|DROP TABLE|ALTER TABLE)\b/i,
+  /\b(SELECT\s+.+\s+FROM|INSERT\s+INTO|UPDATE\s+["`\w.]+\s+SET|DELETE\s+FROM|DROP\s+TABLE|ALTER\s+TABLE)\b/i,
   /\b(ECONNREFUSED|ENOTFOUND|ETIMEDOUT|ECONNRESET|EPIPE)\b/i,
   /\b(TypeError|ReferenceError|SyntaxError|RangeError):/,
   /\bat\s+[\w.$<>]+\s+\([^)]+:\d+:\d+\)/,
@@ -72,8 +72,8 @@ const NETWORK_ERROR_PATTERNS: readonly RegExp[] = [
  * Returns `true` when a raw message contains SQL, stack traces, file paths, or
  * low-level runtime details that must not be shown directly to end users.
  */
-export function isTechnicalErrorMessage(message: string): boolean {
-  return TECHNICAL_ERROR_PATTERNS.some((pattern) => pattern.test(message));
+export function isInternalErrorMessage(message: string): boolean {
+  return INTERNAL_ERROR_PATTERNS.some((pattern) => pattern.test(message));
 }
 
 function isNetworkErrorMessage(message: string): boolean {
@@ -96,12 +96,12 @@ function extractRawErrorDetails(error: unknown): {
 
   if (typeof error === "object" && error !== null) {
     const record = error as StructuredErrorLike;
-    const code =
-      typeof record.code === "string"
-        ? record.code
-        : typeof record.error === "string"
-          ? record.error
-          : undefined;
+    let code: string | undefined;
+    if (typeof record.code === "string") {
+      code = record.code;
+    } else if (typeof record.error === "string") {
+      code = record.error;
+    }
     const status = typeof record.status === "number" ? record.status : undefined;
     const message = typeof record.message === "string" ? record.message : undefined;
     return { code, status, message };
@@ -138,7 +138,7 @@ export function getUserErrorMessage(
           normalizedCode === "INVALID_INPUT" ||
           normalizedCode === "CONFLICT") &&
         message &&
-        !isTechnicalErrorMessage(message)
+        !isInternalErrorMessage(message)
       ) {
         return message;
       }
@@ -150,7 +150,7 @@ export function getUserErrorMessage(
     if (status >= 500) {
       return "Something went wrong on our side. Please try again.";
     }
-    if (message && !isTechnicalErrorMessage(message)) {
+    if (message && !isInternalErrorMessage(message)) {
       return message;
     }
     const mappedByStatus = HTTP_STATUS_MESSAGES[status];
@@ -158,7 +158,7 @@ export function getUserErrorMessage(
   }
 
   if (message) {
-    if (isTechnicalErrorMessage(message)) {
+    if (isInternalErrorMessage(message)) {
       return fallback;
     }
     return message;
