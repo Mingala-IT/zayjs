@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
 import { ZAY_ERROR_CODES } from "@zay/types";
+import { describe, expect, it } from "vitest";
 import { createZaySDK, ZayApiError } from "../src/index.js";
 
 describe("@zay/js-sdk client error handling & namespace contracts", () => {

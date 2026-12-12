@@ -1,9 +1,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect } from "react";
-import { useForm } from "react-hook-form";
 import type { FulfillmentDTO } from "@zay/types";
 import { Button, DialogModal, Field, Input } from "@zay/ui";
-import { shipFulfillmentFormSchema, type ShipFulfillmentFormValues } from "../schemas/order.schema";
+import { useEffect } from "react";
+import { useForm } from "react-hook-form";
+import { type ShipFulfillmentFormValues, shipFulfillmentFormSchema } from "../schemas/order.schema";
 
 export function ShipFulfillmentModal({
   fulfillment,

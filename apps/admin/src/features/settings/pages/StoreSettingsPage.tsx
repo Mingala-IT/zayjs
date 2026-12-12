@@ -1,10 +1,10 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { PermissionGate, PluginSlot } from "@zay/admin-sdk";
+import { Button, Card, Field, Input, PageHeader, Select, Skeleton } from "@zay/ui";
+import { DEFAULT_CURRENCY_CODE, DEFAULT_SUPPORTED_CURRENCY_CODES } from "@zay/utils";
 import { Store } from "lucide-react";
 import { useEffect } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { PermissionGate, PluginSlot } from "@zay/admin-sdk";
-import { DEFAULT_CURRENCY_CODE, DEFAULT_SUPPORTED_CURRENCY_CODES } from "@zay/utils";
-import { Button, Card, Field, Input, PageHeader, Select, Skeleton } from "@zay/ui";
 import { CurrencyChipSelect, CurrencyCombobox } from "@/shared/components/CurrencyCountryPickers";
 import { QueryErrorCard } from "@/shared/components/QueryState";
 import {
@@ -14,7 +14,7 @@ import {
   useStoreSettings,
   useUpdateStoreSettings,
 } from "../hooks/useSettings";
-import { storeFormSchema, type StoreFormValues } from "../schemas/settings.schema";
+import { type StoreFormValues, storeFormSchema } from "../schemas/settings.schema";
 
 export function StoreSettingsPage() {
   const storeQuery = useStoreSettings();

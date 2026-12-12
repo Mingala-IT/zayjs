@@ -1,5 +1,5 @@
-import { createContext, useContext, useMemo, type ReactNode } from "react";
 import type { PermissionString } from "@zay/types";
+import { createContext, type ReactNode, useContext, useMemo } from "react";
 
 export function hasPermissionMatch(
   grantedList: readonly PermissionString[],

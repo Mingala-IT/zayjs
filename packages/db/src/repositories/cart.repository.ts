@@ -1,5 +1,3 @@
-import { and, eq, isNull } from "drizzle-orm";
-import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type {
   CartDTO,
   CartLineItemDTO,
@@ -7,8 +5,10 @@ import type {
   CheckoutAddressDTO,
   UpdateCartInput,
 } from "@zay/types";
+import { and, eq, isNull } from "drizzle-orm";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { generateEntityId } from "../id.js";
-import { cartLineItems, carts, cartShippingMethods } from "../schemas/cart.js";
+import { cartLineItems, cartShippingMethods, carts } from "../schemas/cart.js";
 
 export type RawCartRecord = Omit<
   CartDTO,

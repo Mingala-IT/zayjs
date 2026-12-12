@@ -1,7 +1,7 @@
+import { DialogModal } from "@zay/ui";
 import { Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { DialogModal } from "@zay/ui";
 import { COMMAND_PALETTE_ITEMS } from "./layout/navigation";
 
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {

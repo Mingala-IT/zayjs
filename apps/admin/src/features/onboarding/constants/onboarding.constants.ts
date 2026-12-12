@@ -1,7 +1,7 @@
 import type { StoreSettingsDTO } from "@zay/types";
 import {
-  COUNTRY_OPTIONS as SHARED_COUNTRY_OPTIONS,
   COUNTRY_PRESETS,
+  COUNTRY_OPTIONS as SHARED_COUNTRY_OPTIONS,
   CURRENCY_OPTIONS as SHARED_CURRENCY_OPTIONS,
 } from "@zay/utils";
 

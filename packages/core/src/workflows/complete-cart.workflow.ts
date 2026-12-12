@@ -12,6 +12,7 @@ import type {
   ProviderRegistryLike,
 } from "@zay/types";
 import { formatOrderNumber } from "@zay/utils";
+import { logNonCriticalError } from "#kernel/logger";
 import type { CartService } from "../modules/cart/service.js";
 import {
   buildAtomicAllocationRequests,
@@ -121,7 +122,7 @@ export function buildCompleteCartWorkflow(deps: CompleteCartWorkflowDeps) {
           type: "order.payment_failed",
           message: "Order canceled after checkout rollback",
         })
-        .catch(() => {});
+        .catch((err) => logNonCriticalError("workflow:complete-cart", err));
     },
   );
 
@@ -157,10 +158,10 @@ export function buildCompleteCartWorkflow(deps: CompleteCartWorkflowDeps) {
     async (comp) => {
       await deps.linkRegistry
         .dismissLink(orderPaymentCollectionLink, comp.orderId, comp.collectionId)
-        .catch(() => {});
+        .catch((err) => logNonCriticalError("workflow:complete-cart", err));
       await deps.linkRegistry
         .dismissLink(cartPaymentCollectionLink, comp.cartId, comp.collectionId)
-        .catch(() => {});
+        .catch((err) => logNonCriticalError("workflow:complete-cart", err));
       await deps.paymentService.cancelCollection(
         comp.collectionId,
         comp.providerId,
@@ -248,7 +249,7 @@ export function buildCompleteCartWorkflow(deps: CompleteCartWorkflowDeps) {
               currencyCode: authResult.order.currencyCode,
             },
           })
-          .catch(() => {});
+          .catch((err) => logNonCriticalError("workflow:complete-cart", err));
       }
 
       return {

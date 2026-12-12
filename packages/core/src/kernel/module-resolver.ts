@@ -8,6 +8,7 @@ import type {
   ZayModuleDeclaration,
   ZayModuleEntry,
 } from "@zay/module-sdk";
+import { getErrorMessage } from "@zay/utils";
 import type { Hono } from "hono";
 import type { ZayHonoEnv } from "../rbac/middleware.js";
 import { importPackageFromWorkspace } from "./loader-utils.js";
@@ -134,10 +135,9 @@ async function importLocalModule(
   }
 
   if (sawTsOnlyError) {
+    const reason = getErrorMessage(sawTsOnlyError);
     throw new Error(
-      `Local TypeScript module "${specifier}" could not be executed in the current Node runtime. Build it to dist/index.js for production or run with a TypeScript loader (tsx). Cause: ${
-        sawTsOnlyError instanceof Error ? sawTsOnlyError.message : String(sawTsOnlyError)
-      }`,
+      `Local TypeScript module "${specifier}" could not be executed in the current Node runtime. Build it to dist/index.js for production or run with a TypeScript loader (tsx). Cause: ${reason}`,
     );
   }
 
@@ -159,11 +159,8 @@ export async function resolveModuleDeclaration(
       ? await importLocalModule(specifier, baseDir)
       : await importPackageFromWorkspace(specifier, baseDir);
   } catch (err) {
-    throw new Error(
-      `Failed to resolve Zay module "${specifier}": ${
-        err instanceof Error ? err.message : String(err)
-      }`,
-    );
+    const reason = getErrorMessage(err);
+    throw new Error(`Failed to resolve Zay module "${specifier}": ${reason}`);
   }
 
   const exportedModule = loadedModule.default ?? loadedModule.module ?? loadedModule.createModule;

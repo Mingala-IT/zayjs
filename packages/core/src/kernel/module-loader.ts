@@ -277,26 +277,26 @@ export class ModuleLoader {
     const resolvedList: ResolvedModuleEntry[] = [];
 
     for (const entry of entries) {
-      const mod = isModuleDeclaration(entry)
+      const moduleDefinition = isModuleDeclaration(entry)
         ? await resolveModuleDeclaration(entry, baseDir)
         : (entry as ZayModule<Hono<ZayHonoEnv>, Record<string, unknown>>);
 
-      const normalizedManifest = validateModuleManifest(mod.manifest);
-      const normalizedMod: ZayModule<Hono<ZayHonoEnv>, Record<string, unknown>> = {
-        ...mod,
+      const normalizedManifest = validateModuleManifest(moduleDefinition.manifest);
+      const normalizedModule: ZayModule<Hono<ZayHonoEnv>, Record<string, unknown>> = {
+        ...moduleDefinition,
         manifest: normalizedManifest,
       };
 
-      this.validateCompatibility(normalizedMod);
+      this.validateCompatibility(normalizedModule);
       const rawOptions = isModuleDeclaration(entry) ? (entry.options ?? {}) : {};
       const validatedConfig = validateModuleConfig(
-        normalizedMod.configSchema,
+        normalizedModule.configSchema,
         rawOptions,
         normalizedManifest.name,
       );
 
       resolvedList.push({
-        module: normalizedMod,
+        module: normalizedModule,
         rawOptions,
         validatedConfig,
       });

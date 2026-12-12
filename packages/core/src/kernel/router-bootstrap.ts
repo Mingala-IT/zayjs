@@ -5,12 +5,12 @@ import { Hono, type MiddlewareHandler } from "hono";
 import type { ZayAuthInstance } from "../auth/better-auth.js";
 import { createAuthRouter, resolveAdminRoles } from "../auth/routes.js";
 import {
-  bodyLimitMiddleware,
+  createBodyLimitMiddleware,
   createIdempotencyMiddleware,
   createPublishableKeyMiddleware,
   createRateLimitMiddleware,
+  createRequestContextMiddleware,
   createSecretKeyAuthMiddleware,
-  requestContextMiddleware,
   securityHeadersMiddleware,
 } from "../http/middleware/index.js";
 import { buildOpenApiSpec } from "../http/openapi.js";
@@ -34,7 +34,7 @@ import {
   createOrderAdvancedRouter,
   createRefundReasonsAdminRouter,
   createReturnReasonsAdminRouter,
-} from "../modules/order/order-ext-routes.js";
+} from "../modules/order/lifecycle-routes.js";
 import { createOrderAdminRouter, createOrderStoreRouter } from "../modules/order/routes.js";
 import { createPaymentStoreRouter } from "../modules/payment/routes.js";
 import {
@@ -50,7 +50,7 @@ import {
   createProductExtensionsRouter,
   createProductTagsAdminRouter,
   createProductTypesAdminRouter,
-} from "../modules/product/catalog-ext-routes.js";
+} from "../modules/product/taxonomy-routes.js";
 import {
   createCategoriesAdminRouter,
   createCategoriesStoreRouter,
@@ -106,9 +106,12 @@ export function createKernelApps(opts: RouterBootstrapOptions): {
   adminApp.onError(handleKernelError);
 
   // Global edge middleware: request context, structured logging, security headers, body limit
-  app.use("*", requestContextMiddleware({ logRequests: config.server?.logRequests ?? false }));
+  app.use(
+    "*",
+    createRequestContextMiddleware({ logRequests: config.server?.logRequests ?? false }),
+  );
   app.use("*", securityHeadersMiddleware);
-  app.use("*", bodyLimitMiddleware(config.server?.maxBodyBytes ?? 2 * 1024 * 1024));
+  app.use("*", createBodyLimitMiddleware(config.server?.maxBodyBytes ?? 2 * 1024 * 1024));
 
   // Rate limit authentication & checkout endpoints
   const rateLimitCfg = config.server?.rateLimit;
@@ -317,7 +320,7 @@ export function createKernelApps(opts: RouterBootstrapOptions): {
   adminApp.route(
     "/products",
     createProductExtensionsRouter({
-      catalogExtRepo: container.catalogExtRepo,
+      catalogTaxonomyRepo: container.catalogTaxonomyRepo,
       productService: modules.product,
       linkRegistry,
       workflows,
@@ -325,8 +328,14 @@ export function createKernelApps(opts: RouterBootstrapOptions): {
       rbac,
     }),
   );
-  adminApp.route("/product-types", createProductTypesAdminRouter(container.catalogExtRepo, rbac));
-  adminApp.route("/product-tags", createProductTagsAdminRouter(container.catalogExtRepo, rbac));
+  adminApp.route(
+    "/product-types",
+    createProductTypesAdminRouter(container.catalogTaxonomyRepo, rbac),
+  );
+  adminApp.route(
+    "/product-tags",
+    createProductTagsAdminRouter(container.catalogTaxonomyRepo, rbac),
+  );
   adminApp.route("/collections", createCollectionsAdminRouter(modules.product, rbac));
   adminApp.route("/product-categories", createCategoriesAdminRouter(modules.product, rbac));
   adminApp.route("/price-lists", createPriceListAdminRouter(modules.pricing, rbac));
@@ -347,7 +356,7 @@ export function createKernelApps(opts: RouterBootstrapOptions): {
   adminApp.route(
     "/orders",
     createOrderAdvancedRouter({
-      orderExtRepo: container.orderExtRepo,
+      orderLifecycleRepo: container.orderLifecycleRepo,
       orderService: modules.order,
       inventoryService: modules.inventory,
       fulfillmentService: modules.fulfillment,
@@ -361,7 +370,7 @@ export function createKernelApps(opts: RouterBootstrapOptions): {
   adminApp.route(
     "/draft-orders",
     createDraftOrdersAdminRouter({
-      orderExtRepo: container.orderExtRepo,
+      orderLifecycleRepo: container.orderLifecycleRepo,
       orderService: modules.order,
       paymentService: modules.payment,
       linkRegistry,
@@ -369,8 +378,14 @@ export function createKernelApps(opts: RouterBootstrapOptions): {
       rbac,
     }),
   );
-  adminApp.route("/return-reasons", createReturnReasonsAdminRouter(container.orderExtRepo, rbac));
-  adminApp.route("/refund-reasons", createRefundReasonsAdminRouter(container.orderExtRepo, rbac));
+  adminApp.route(
+    "/return-reasons",
+    createReturnReasonsAdminRouter(container.orderLifecycleRepo, rbac),
+  );
+  adminApp.route(
+    "/refund-reasons",
+    createRefundReasonsAdminRouter(container.orderLifecycleRepo, rbac),
+  );
   adminApp.route("/store", createStoreSettingsAdminRouter(modules.platform, rbac));
   adminApp.route("/api-keys", createApiKeysAdminRouter(modules.platform, rbac, linkRegistry));
   adminApp.route("/uploads", createUploadsAdminRouter(providers, rbac));

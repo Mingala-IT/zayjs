@@ -1,7 +1,7 @@
 import { z } from "zod";
-import type { ZayModuleEntry } from "./module.js";
 import type { CronSchedulerLike, EventBusLike } from "./events.js";
 import type { ModuleLinkDefinition, RemoteQueryEngineLike } from "./links.js";
+import type { ZayModuleEntry } from "./module.js";
 import type { ProviderKind, ProviderMap } from "./providers.js";
 import type { PermissionDefinition, RbacServiceLike, RoleDefinition } from "./rbac.js";
 import type { RuntimeAdaptersRegistration } from "./runtime.js";

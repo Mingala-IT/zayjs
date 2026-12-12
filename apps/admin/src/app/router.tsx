@@ -1,6 +1,6 @@
-import { Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { useAdminRoutes } from "@zay/admin-sdk";
 import { ZayLogo } from "@zay/ui";
+import { Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { useAuth } from "@/features/auth/context/AuthProvider";
 import { AcceptInvitePage } from "@/features/auth/pages/AcceptInvitePage";
 import { ForgotPasswordPage } from "@/features/auth/pages/ForgotPasswordPage";
@@ -15,7 +15,6 @@ import { DashboardPage } from "@/features/dashboard/pages/DashboardPage";
 import { InventoryPage, ReservationsPage } from "@/features/inventory/pages/InventoryPages";
 import { isStoreOnboardingCompleted } from "@/features/onboarding/constants/onboarding.constants";
 import { OnboardingPage } from "@/features/onboarding/pages/OnboardingPage";
-import { useStoreSettings } from "@/features/settings/hooks/useSettings";
 import { DraftOrdersPage } from "@/features/orders/pages/DraftOrdersPage";
 import { OrderDetailPage } from "@/features/orders/pages/OrderDetailPage";
 import { OrdersPage } from "@/features/orders/pages/OrdersPage";
@@ -27,6 +26,7 @@ import {
 import { ProductDetailPage } from "@/features/products/pages/ProductDetailPage";
 import { ProductsPage } from "@/features/products/pages/ProductsPage";
 import { PromotionsPage } from "@/features/promotions/pages/PromotionsPage";
+import { useStoreSettings } from "@/features/settings/hooks/useSettings";
 import {
   CampaignsPage,
   CatalogTaxonomySettingsPage,

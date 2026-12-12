@@ -20,6 +20,7 @@ import {
   type WorkflowStepOptions,
   WorkflowStepTimeoutError,
 } from "@zay/types";
+import { logNonCriticalError } from "#kernel/logger";
 
 export function stepResponse<TOutput, TCompensate = TOutput>(
   output: TOutput,
@@ -437,16 +438,16 @@ export class WorkflowEngine implements WorkflowEngineLike {
         executedSteps,
       };
     } catch (causeError) {
-      await this.executionRepo?.markExecutionStatus(runId, "compensating").catch(() => {});
+      await this.executionRepo
+        ?.markExecutionStatus(runId, "compensating")
+        .catch((err) => logNonCriticalError("workflow", err));
 
       const compensations = await this.runCompensations(completedStack, stepCtx);
 
-      const ledgerStatus =
-        compensations.length > 0 && compensations.every((c) => c.status === "compensated")
-          ? "compensated"
-          : compensations.length === 0
-            ? "failed"
-            : "failed";
+      let ledgerStatus: "compensated" | "failed" = "failed";
+      if (compensations.length > 0 && compensations.every((c) => c.status === "compensated")) {
+        ledgerStatus = "compensated";
+      }
 
       await this.executionRepo
         ?.recordFinish(runId, {
@@ -484,11 +485,15 @@ export class WorkflowEngine implements WorkflowEngineLike {
       const entry = completedStack[i]!;
       if (!entry.step.compensate) continue;
 
-      await this.executionRepo?.updateStepStatus(entry.stepId, "compensating").catch(() => {});
+      await this.executionRepo
+        ?.updateStepStatus(entry.stepId, "compensating")
+        .catch((err) => logNonCriticalError("workflow", err));
 
       try {
         await entry.step.compensate(entry.compensateInput, stepCtx);
-        await this.executionRepo?.updateStepStatus(entry.stepId, "compensated").catch(() => {});
+        await this.executionRepo
+          ?.updateStepStatus(entry.stepId, "compensated")
+          .catch((err) => logNonCriticalError("workflow", err));
         compensations.push({
           stepName: entry.step.name,
           status: "compensated",
@@ -496,7 +501,7 @@ export class WorkflowEngine implements WorkflowEngineLike {
       } catch (compError) {
         await this.executionRepo
           ?.updateStepStatus(entry.stepId, "comp_failed", formatError(compError))
-          .catch(() => {});
+          .catch((err) => logNonCriticalError("workflow", err));
         compensations.push({
           stepName: entry.step.name,
           status: "failed",

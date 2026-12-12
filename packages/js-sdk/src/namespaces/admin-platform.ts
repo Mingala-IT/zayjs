@@ -14,10 +14,10 @@ import type {
 import type { ZayHttpClient, ZayRequestOptions } from "../client.js";
 import type {
   ApiKeyWithChannelsDTO,
-  PublicWebhookDTO,
-  KernelMetaDTO,
-  QueueStatsDTO,
   DeadLetterWebhookJobDTO,
+  KernelMetaDTO,
+  PublicWebhookDTO,
+  QueueStatsDTO,
 } from "./admin-types.js";
 
 export function createAdminPlatformNamespace(client: ZayHttpClient) {

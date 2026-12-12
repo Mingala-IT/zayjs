@@ -1,4 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import type { OrderEventDTO, OrderEventType } from "@zay/types";
+import { Button, Card, Skeleton, Textarea } from "@zay/ui";
 import {
   CheckCircle2,
   Clock,
@@ -9,10 +11,8 @@ import {
   XCircle,
 } from "lucide-react";
 import { useForm } from "react-hook-form";
-import type { OrderEventDTO, OrderEventType } from "@zay/types";
-import { Button, Card, Skeleton, Textarea } from "@zay/ui";
 import { formatDateTime } from "@/shared/lib/format";
-import { orderNoteFormSchema, type OrderNoteFormValues } from "../schemas/order.schema";
+import { type OrderNoteFormValues, orderNoteFormSchema } from "../schemas/order.schema";
 
 function eventIcon(type: OrderEventType) {
   switch (type) {

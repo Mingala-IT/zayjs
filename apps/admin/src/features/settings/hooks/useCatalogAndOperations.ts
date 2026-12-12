@@ -8,16 +8,16 @@ import type {
 import { useToast } from "@zay/ui";
 import { queryKeys } from "@/shared/api/query-keys";
 import { getErrorMessage } from "@/shared/lib/format";
-import { catalogExtApi } from "../api/parity.api";
+import { catalogAndOperationsApi } from "../api/catalog-and-operations.api";
 
 export function useProductTypesAndTags() {
   const typesQuery = useQuery({
     queryKey: queryKeys.settings.productTypes(),
-    queryFn: catalogExtApi.listProductTypes,
+    queryFn: catalogAndOperationsApi.listProductTypes,
   });
   const tagsQuery = useQuery({
     queryKey: queryKeys.settings.productTags(),
-    queryFn: catalogExtApi.listProductTags,
+    queryFn: catalogAndOperationsApi.listProductTags,
   });
   return { typesQuery, tagsQuery };
 }
@@ -27,7 +27,7 @@ export function useCatalogTaxonomyMutations() {
   const { toast } = useToast();
 
   const createType = useMutation({
-    mutationFn: catalogExtApi.createProductType,
+    mutationFn: catalogAndOperationsApi.createProductType,
     onSuccess: () => {
       toast.success("Product type added successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings.productTypes() });
@@ -37,7 +37,7 @@ export function useCatalogTaxonomyMutations() {
   });
 
   const deleteType = useMutation({
-    mutationFn: catalogExtApi.deleteProductType,
+    mutationFn: catalogAndOperationsApi.deleteProductType,
     onSuccess: () => {
       toast.success("Product type removed successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings.productTypes() });
@@ -47,7 +47,7 @@ export function useCatalogTaxonomyMutations() {
   });
 
   const createTag = useMutation({
-    mutationFn: catalogExtApi.createProductTag,
+    mutationFn: catalogAndOperationsApi.createProductTag,
     onSuccess: () => {
       toast.success("Product tag added successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings.productTags() });
@@ -57,7 +57,7 @@ export function useCatalogTaxonomyMutations() {
   });
 
   const deleteTag = useMutation({
-    mutationFn: catalogExtApi.deleteProductTag,
+    mutationFn: catalogAndOperationsApi.deleteProductTag,
     onSuccess: () => {
       toast.success("Product tag removed successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings.productTags() });
@@ -72,7 +72,7 @@ export function useCatalogTaxonomyMutations() {
 export function useCampaigns() {
   return useQuery({
     queryKey: queryKeys.settings.campaigns(),
-    queryFn: catalogExtApi.listCampaigns,
+    queryFn: catalogAndOperationsApi.listCampaigns,
   });
 }
 
@@ -81,7 +81,7 @@ export function useCampaignMutations() {
   const { toast } = useToast();
 
   const createMutation = useMutation({
-    mutationFn: (payload: CreateCampaignInput) => catalogExtApi.createCampaign(payload),
+    mutationFn: (payload: CreateCampaignInput) => catalogAndOperationsApi.createCampaign(payload),
     onSuccess: () => {
       toast.success("Campaign created successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings.campaigns() });
@@ -91,7 +91,7 @@ export function useCampaignMutations() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: catalogExtApi.deleteCampaign,
+    mutationFn: catalogAndOperationsApi.deleteCampaign,
     onSuccess: () => {
       toast.success("Campaign deleted successfully.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings.campaigns() });
@@ -106,7 +106,7 @@ export function useCampaignMutations() {
 export function useDraftOrders() {
   return useQuery({
     queryKey: queryKeys.settings.draftOrders(),
-    queryFn: catalogExtApi.listDraftOrders,
+    queryFn: catalogAndOperationsApi.listDraftOrders,
   });
 }
 
@@ -120,7 +120,8 @@ export function useDraftOrderMutations() {
   };
 
   const createMutation = useMutation({
-    mutationFn: (payload: CreateDraftOrderInput) => catalogExtApi.createDraftOrder(payload),
+    mutationFn: (payload: CreateDraftOrderInput) =>
+      catalogAndOperationsApi.createDraftOrder(payload),
     onSuccess: () => {
       invalidate();
       toast.success("Draft order created successfully.");
@@ -130,7 +131,7 @@ export function useDraftOrderMutations() {
   });
 
   const convertMutation = useMutation({
-    mutationFn: catalogExtApi.convertDraftOrder,
+    mutationFn: catalogAndOperationsApi.convertDraftOrder,
     onSuccess: () => {
       invalidate();
       toast.success("Draft order converted successfully.");
@@ -140,7 +141,7 @@ export function useDraftOrderMutations() {
   });
 
   const cancelMutation = useMutation({
-    mutationFn: catalogExtApi.cancelDraftOrder,
+    mutationFn: catalogAndOperationsApi.cancelDraftOrder,
     onSuccess: () => {
       invalidate();
       toast.info("Draft order canceled.");
@@ -155,11 +156,11 @@ export function useDraftOrderMutations() {
 export function useReturnAndRefundReasons() {
   const returnQuery = useQuery({
     queryKey: queryKeys.settings.returnReasons(),
-    queryFn: catalogExtApi.listReturnReasons,
+    queryFn: catalogAndOperationsApi.listReturnReasons,
   });
   const refundQuery = useQuery({
     queryKey: queryKeys.settings.refundReasons(),
-    queryFn: catalogExtApi.listRefundReasons,
+    queryFn: catalogAndOperationsApi.listRefundReasons,
   });
   return { returnQuery, refundQuery };
 }
@@ -169,7 +170,8 @@ export function useReasonMutations() {
   const { toast } = useToast();
 
   const createReturnReason = useMutation({
-    mutationFn: (payload: CreateReturnReasonInput) => catalogExtApi.createReturnReason(payload),
+    mutationFn: (payload: CreateReturnReasonInput) =>
+      catalogAndOperationsApi.createReturnReason(payload),
     onSuccess: () => {
       toast.success("Return reason added successfully.");
       void queryClient.invalidateQueries({
@@ -181,7 +183,7 @@ export function useReasonMutations() {
   });
 
   const deleteReturnReason = useMutation({
-    mutationFn: catalogExtApi.deleteReturnReason,
+    mutationFn: catalogAndOperationsApi.deleteReturnReason,
     onSuccess: () => {
       toast.success("Return reason removed successfully.");
       void queryClient.invalidateQueries({
@@ -193,7 +195,8 @@ export function useReasonMutations() {
   });
 
   const createRefundReason = useMutation({
-    mutationFn: (payload: CreateRefundReasonInput) => catalogExtApi.createRefundReason(payload),
+    mutationFn: (payload: CreateRefundReasonInput) =>
+      catalogAndOperationsApi.createRefundReason(payload),
     onSuccess: () => {
       toast.success("Refund reason added successfully.");
       void queryClient.invalidateQueries({
@@ -205,7 +208,7 @@ export function useReasonMutations() {
   });
 
   const deleteRefundReason = useMutation({
-    mutationFn: catalogExtApi.deleteRefundReason,
+    mutationFn: catalogAndOperationsApi.deleteRefundReason,
     onSuccess: () => {
       toast.success("Refund reason removed successfully.");
       void queryClient.invalidateQueries({

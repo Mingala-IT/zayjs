@@ -16,6 +16,13 @@ export interface CreatePluginResult {
   files: string[];
 }
 
+export class InvalidPluginArgumentsError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "InvalidPluginArgumentsError";
+  }
+}
+
 export class NonEmptyTargetDirectoryError extends Error {
   readonly targetDir: string;
 
@@ -39,12 +46,16 @@ export function toSlug(name: string): string {
 }
 
 export function toCamel(slug: string): string {
-  return slug
+  const joined = slug
     .split("-")
     .filter(Boolean)
     .map((part, index) => (index === 0 ? part : part.charAt(0).toUpperCase() + part.slice(1)))
     .join("");
+  if (!joined) return "custom";
+  return /^[0-9]/.test(joined) ? `plugin${joined}` : joined;
 }
+
+const KNOWN_FLAGS = new Set(["--force", "--help", "-h"]);
 
 export interface ParsedPluginArgs {
   name?: string;
@@ -55,8 +66,25 @@ export interface ParsedPluginArgs {
 
 /** Parses raw CLI arguments without touching the filesystem. */
 export function parsePluginArgs(argv: readonly string[]): ParsedPluginArgs {
-  const flags = new Set(argv.filter((arg) => arg.startsWith("-")));
-  const positional = argv.filter((arg) => !arg.startsWith("-"));
+  const flags = new Set<string>();
+  const positional: string[] = [];
+
+  for (const arg of argv) {
+    if (arg.startsWith("-")) {
+      if (!KNOWN_FLAGS.has(arg)) {
+        throw new InvalidPluginArgumentsError(`Unknown flag "${arg}".`);
+      }
+      flags.add(arg);
+    } else {
+      positional.push(arg);
+    }
+  }
+
+  if (positional.length > 2) {
+    throw new InvalidPluginArgumentsError(
+      `Unexpected extra positional argument "${positional[2]}".`,
+    );
+  }
 
   return {
     name: positional[0],
@@ -80,7 +108,13 @@ async function isDirectoryNonEmpty(targetDir: string): Promise<boolean> {
 
 /** Scaffolds a ZayJS infrastructure plugin package on disk. */
 export async function createPlugin(options: CreatePluginOptions): Promise<CreatePluginResult> {
-  const slug = toSlug(options.name) || "custom";
+  const trimmedName = options.name.trim();
+  const slug = toSlug(trimmedName);
+  if (!trimmedName || !slug) {
+    throw new InvalidPluginArgumentsError(
+      `Invalid plugin name "${options.name}". Provide an alphanumeric plugin package name.`,
+    );
+  }
   const targetDir = resolve(options.targetDir ?? slug);
 
   if (!options.force && (await isDirectoryNonEmpty(targetDir))) {
@@ -88,9 +122,9 @@ export async function createPlugin(options: CreatePluginOptions): Promise<Create
   }
 
   const files = renderPluginFiles({
-    packageName: options.name,
+    packageName: trimmedName,
     slug,
-    camelName: toCamel(slug) || "custom",
+    camelName: toCamel(slug),
   });
 
   for (const [relativePath, content] of Object.entries(files)) {

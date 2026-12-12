@@ -1,3 +1,7 @@
+import { PluginSlot, useCanPermission } from "@zay/admin-sdk";
+import type { FulfillmentDTO } from "@zay/types";
+import { Badge, Button, Card, StatusBadge } from "@zay/ui";
+import { formatOrderNumber } from "@zay/utils";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -9,10 +13,6 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { PluginSlot, useCanPermission } from "@zay/admin-sdk";
-import type { FulfillmentDTO } from "@zay/types";
-import { formatOrderNumber } from "@zay/utils";
-import { Badge, Button, Card, StatusBadge } from "@zay/ui";
 import {
   DetailLoadingSkeleton,
   NotFoundCard,

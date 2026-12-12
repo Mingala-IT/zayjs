@@ -8,8 +8,8 @@ import { respond } from "@zay/module-sdk";
 import {
   type ProductDTO,
   type ProductStatus,
-  priceInputSchema,
   type ProviderRegistryLike,
+  priceInputSchema,
   type RbacServiceLike,
   replaceVariantPricesSchema,
   type WorkflowDefinition,

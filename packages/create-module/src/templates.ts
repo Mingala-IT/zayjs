@@ -145,15 +145,7 @@ export class ${pascalName}Service {
     }>(
       \`SELECT id, name, status, created_at FROM ${tableName} ORDER BY created_at DESC\`,
     );
-    return res.rows.map((row) => ({
-      id: row.id,
-      name: row.name,
-      status: row.status,
-      createdAt:
-        row.created_at instanceof Date
-          ? row.created_at.toISOString()
-          : String(row.created_at),
-    }));
+    return res.rows.map((row) => this.mapRecord(row));
   }
 
   async create(input: { name: string }): Promise<${pascalName}Record> {
@@ -168,17 +160,25 @@ export class ${pascalName}Service {
         \`INSERT INTO ${tableName} (id, name, status) VALUES ($1, $2, $3) RETURNING id, name, status, created_at\`,
         [id, input.name.trim(), this.defaultStatus],
       );
-      const row = res.rows[0]!;
-      return {
-        id: row.id,
-        name: row.name,
-        status: row.status,
-        createdAt:
-          row.created_at instanceof Date
-            ? row.created_at.toISOString()
-            : String(row.created_at),
-      };
+      return this.mapRecord(res.rows[0]!);
     });
+  }
+
+  private mapRecord(row: {
+    id: string;
+    name: string;
+    status: string;
+    created_at: Date | string;
+  }): ${pascalName}Record {
+    return {
+      id: row.id,
+      name: row.name,
+      status: row.status,
+      createdAt:
+        row.created_at instanceof Date
+          ? row.created_at.toISOString()
+          : String(row.created_at),
+    };
   }
 }
 `,
@@ -250,7 +250,14 @@ export function create${pascalName}AdminRouter(
  */
 function ${pascalName}OverviewWidget() {
   return (
-    <div style={{ padding: "0.75rem 1rem", borderRadius: "0.5rem" }}>
+    <div
+      style={{
+        padding: "0.75rem 1rem",
+        borderRadius: "0.5rem",
+        background: "var(--zay-bg-subtle, #f8fafc)",
+        color: "var(--zay-fg, #0f172a)",
+      }}
+    >
       <strong>${pascalName}</strong> module active.
     </div>
   );

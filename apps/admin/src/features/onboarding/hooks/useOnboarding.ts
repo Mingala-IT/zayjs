@@ -1,7 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ADMIN_DEFAULTS } from "@zay/config/client";
-import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useToast } from "@zay/ui";
 import {
   DEFAULT_COUNTRY_CODE,
   DEFAULT_CURRENCY_CODE,
@@ -11,7 +10,8 @@ import {
   toMinorAmount,
   toRegionCountryInput,
 } from "@zay/utils";
-import { useToast } from "@zay/ui";
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { productsApi } from "@/features/products/api/products.api";
 import {
   useRegionMutations,

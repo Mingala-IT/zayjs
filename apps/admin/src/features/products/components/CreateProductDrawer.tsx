@@ -1,13 +1,13 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Button, Checkbox, Drawer, Field, Input, Select, Textarea, useToast } from "@zay/ui";
 import { Upload } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { Button, Checkbox, Drawer, Field, Input, Select, Textarea, useToast } from "@zay/ui";
 import { uploadAdminFile } from "@/shared/api/client";
 import { getErrorMessage } from "@/shared/lib/format";
 import { buildPricesPayload, useActiveCurrencies } from "../hooks/useActiveCurrencies";
 import { useCreateProduct, useProductFormOptions } from "../hooks/useProducts";
-import { createProductFormSchema, type CreateProductFormValues } from "../schemas/product.schema";
+import { type CreateProductFormValues, createProductFormSchema } from "../schemas/product.schema";
 import { CurrencyPriceFields } from "./CurrencyPriceFields";
 
 const STATUS_OPTIONS = [

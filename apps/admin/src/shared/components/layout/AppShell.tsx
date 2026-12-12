@@ -1,3 +1,5 @@
+import { useAdminRoutes, useCanPermission } from "@zay/admin-sdk";
+import { Badge, Button, cn, DialogModal, ZayLogo } from "@zay/ui";
 import {
   ArrowLeft,
   Blocks,
@@ -11,8 +13,6 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { useAdminRoutes, useCanPermission } from "@zay/admin-sdk";
-import { Badge, Button, cn, DialogModal, ZayLogo } from "@zay/ui";
 import { useAuth } from "@/features/auth/context/AuthProvider";
 import { CommandPalette } from "@/shared/components/CommandPalette";
 import { ErrorBoundary } from "@/shared/components/ErrorBoundary";

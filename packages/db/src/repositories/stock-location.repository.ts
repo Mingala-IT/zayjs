@@ -1,10 +1,10 @@
-import { and, eq, inArray, isNull } from "drizzle-orm";
-import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type {
   CreateStockLocationInput,
   StockLocationDTO,
   UpdateStockLocationInput,
 } from "@zay/types";
+import { and, eq, inArray, isNull } from "drizzle-orm";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { generateEntityId } from "../id.js";
 import { stockLocations } from "../schemas/stock-location.js";
 

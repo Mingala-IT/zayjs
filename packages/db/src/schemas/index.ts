@@ -1,39 +1,32 @@
+export {
+  linkApiKeySalesChannel,
+  linkCartPaymentCollection,
+  linkOrderFulfillment,
+  linkOrderPaymentCollection,
+  linkProductSalesChannel,
+  linkProductVariantInventoryItem,
+  linkProductVariantPriceSet,
+  linkSalesChannelStockLocation,
+  linkStockLocationFulfillmentSet,
+} from "../links/core-links";
+export * from "./auth";
+export * from "./cart";
+export * from "./customer";
+export * from "./fulfillment";
+export * from "./inventory";
+export * from "./order";
+export * from "./payment";
+export * from "./platform";
+export * from "./pricing";
+export * from "./product";
+export * from "./promotion";
 export * from "./rbac";
 export * from "./region";
 export * from "./sales-channel";
-export * from "./product";
-export * from "./pricing";
 export * from "./stock-location";
-export * from "./inventory";
-export * from "./customer";
-export * from "./auth";
-export * from "./promotion";
-export * from "./cart";
-export * from "./payment";
-export * from "./fulfillment";
 export * from "./tax";
-export * from "./order";
-export * from "./platform";
-export {
-  linkProductSalesChannel,
-  linkProductVariantPriceSet,
-  linkSalesChannelStockLocation,
-  linkProductVariantInventoryItem,
-  linkCartPaymentCollection,
-  linkOrderPaymentCollection,
-  linkOrderFulfillment,
-  linkApiKeySalesChannel,
-  linkStockLocationFulfillmentSet,
-} from "../links/core-links";
 
-import { rbacTables } from "./rbac";
-import { regionTables } from "./region";
-import { salesChannelTables } from "./sales-channel";
-import { productTables } from "./product";
-import { pricingTables } from "./pricing";
-import { stockLocationTables } from "./stock-location";
-import { inventoryTables } from "./inventory";
-import { customerTables } from "./customer";
+import { coreLinkTables } from "../links/core-links";
 import {
   authTables,
   customerAuthAccounts,
@@ -41,14 +34,21 @@ import {
   customerAuthUsers,
   customerAuthVerifications,
 } from "./auth";
-import { promotionTables } from "./promotion";
 import { cartTables } from "./cart";
-import { paymentTables } from "./payment";
+import { customerTables } from "./customer";
 import { fulfillmentTables } from "./fulfillment";
-import { taxTables } from "./tax";
+import { inventoryTables } from "./inventory";
 import { orderTables } from "./order";
+import { paymentTables } from "./payment";
 import { platformTables } from "./platform";
-import { coreLinkTables } from "../links/core-links";
+import { pricingTables } from "./pricing";
+import { productTables } from "./product";
+import { promotionTables } from "./promotion";
+import { rbacTables } from "./rbac";
+import { regionTables } from "./region";
+import { salesChannelTables } from "./sales-channel";
+import { stockLocationTables } from "./stock-location";
+import { taxTables } from "./tax";
 
 export const allCoreTables = {
   ...rbacTables,

@@ -203,21 +203,21 @@ export async function applyModuleMigrations(
         existingMap.set(`${row.module_name}::${row.migration_id}`, row.checksum ?? "");
       }
 
-      for (const mod of modules) {
-        for (const mig of mod.migrations) {
-          const key = `${mod.moduleName}::${mig.id}`;
-          const checksum = computeMigrationChecksum(mig.upSql);
+      for (const moduleEntry of modules) {
+        for (const migration of moduleEntry.migrations) {
+          const key = `${moduleEntry.moduleName}::${migration.id}`;
+          const checksum = computeMigrationChecksum(migration.upSql);
 
           if (existingMap.has(key)) {
             const recordedChecksum = existingMap.get(key) ?? "";
             if (recordedChecksum && recordedChecksum !== checksum) {
               throw new Error(
-                `Migration checksum mismatch for "${mod.moduleName}" migration "${mig.id}": historical migration SQL was modified (expected ${recordedChecksum}, got ${checksum})`,
+                `Migration checksum mismatch for "${moduleEntry.moduleName}" migration "${migration.id}": historical migration SQL was modified (expected ${recordedChecksum}, got ${checksum})`,
               );
             }
             skipped.push({
-              moduleName: mod.moduleName,
-              migrationId: mig.id,
+              moduleName: moduleEntry.moduleName,
+              migrationId: migration.id,
               checksum,
             });
             continue;
@@ -227,13 +227,13 @@ export async function applyModuleMigrations(
             await conn.query("BEGIN");
             try {
               if (typeof conn.exec === "function") {
-                await conn.exec(mig.upSql);
+                await conn.exec(migration.upSql);
               } else {
-                await conn.query(mig.upSql);
+                await conn.query(migration.upSql);
               }
               await conn.query(
                 `INSERT INTO zay_module_migrations (module_name, migration_id, checksum) VALUES ($1, $2, $3)`,
-                [mod.moduleName, mig.id, checksum],
+                [moduleEntry.moduleName, migration.id, checksum],
               );
               await conn.query("COMMIT");
             } catch (err) {
@@ -248,8 +248,8 @@ export async function applyModuleMigrations(
           }
 
           applied.push({
-            moduleName: mod.moduleName,
-            migrationId: mig.id,
+            moduleName: moduleEntry.moduleName,
+            migrationId: migration.id,
             checksum,
             appliedAt: new Date().toISOString(),
           });

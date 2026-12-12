@@ -1,6 +1,6 @@
-import { ArrowLeft, ArrowRight, Check, Globe, Package, Sparkles, Store } from "lucide-react";
-import { getCurrencyDecimals } from "@zay/utils";
 import { Badge, Button, Card, Field, Input, Select, ZayLogo } from "@zay/ui";
+import { getCurrencyDecimals } from "@zay/utils";
+import { ArrowLeft, ArrowRight, Check, Globe, Package, Sparkles, Store } from "lucide-react";
 import { COUNTRY_OPTIONS, CURRENCY_OPTIONS } from "../constants/onboarding.constants";
 import { useOnboarding } from "../hooks/useOnboarding";
 

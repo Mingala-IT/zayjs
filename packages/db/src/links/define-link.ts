@@ -1,14 +1,14 @@
+import type { ModuleEntityDescriptor, ModuleLinkDefinition, ModuleLinkOptions } from "@zay/types";
 import { getTableName, sql } from "drizzle-orm";
 import {
   index,
   jsonb,
+  type PgTable,
   pgTable,
   text,
   timestamp,
   uniqueIndex,
-  type PgTable,
 } from "drizzle-orm/pg-core";
-import type { ModuleEntityDescriptor, ModuleLinkDefinition, ModuleLinkOptions } from "@zay/types";
 
 function sanitizeIdentifier(value: string): string {
   return value

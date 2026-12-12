@@ -1,11 +1,11 @@
 import { ZAY_ERROR_CODES } from "@zay/types";
 import { getErrorMessage } from "@zay/utils";
 import {
+  type AuthStrategyConfig,
   applyAuthToRequest,
   captureAuthTokenFromResponse,
-  resolveAuthRuntime,
-  type AuthStrategyConfig,
   type ResolvedAuthRuntime,
+  resolveAuthRuntime,
   type TokenStorage,
 } from "./auth-strategy.js";
 import {
@@ -89,6 +89,16 @@ export class ZayApiError extends Error {
         this.code === ZAY_ERROR_CODES.IDEMPOTENCY_KEY_MISMATCH)
     );
   }
+}
+
+function extractResponsePayload(parsed: unknown): unknown {
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return parsed;
+  }
+  if ("data" in parsed && Object.keys(parsed).length === 1) {
+    return (parsed as { data: unknown }).data;
+  }
+  return parsed;
 }
 
 export function buildQueryString(params?: QueryParams): string {
@@ -256,15 +266,8 @@ export class ZayHttpClient {
         });
       }
     }
-    const unwrapped =
-      parsed !== null &&
-      typeof parsed === "object" &&
-      !Array.isArray(parsed) &&
-      "data" in parsed &&
-      Object.keys(parsed).length === 1
-        ? (parsed as { data: unknown }).data
-        : parsed;
-    return { data: unwrapped as T, meta };
+    const extractedPayload = extractResponsePayload(parsed);
+    return { data: extractedPayload as T, meta };
   }
 
   async request<T>(
@@ -278,7 +281,7 @@ export class ZayHttpClient {
   }
 
   /**
-   * Executes a request and validates the unwrapped response payload at runtime
+   * Executes a request and validates the extracted response payload at runtime
    * against any Zod-compatible `{ parse(data: unknown): T }` schema.
    */
   async requestValidated<T>(

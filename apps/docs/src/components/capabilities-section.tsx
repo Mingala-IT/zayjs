@@ -5,13 +5,13 @@ const CAPABILITIES = [
     icon: Layers,
     title: "Modular Commerce",
     description:
-      "Independent commerce domains connected through defineLink pivots and RemoteQueryEngine. Access related data across modules without tightly coupling their database schemas or introducing cross-module foreign keys.",
+      "Independent commerce domains connected through defineLink pivots and RemoteQueryEngine. Access related data across modules over explicit package boundaries without tightly coupling schemas or cross-module foreign keys.",
   },
   {
     icon: Blocks,
-    title: "Extensible Plugin Architecture",
+    title: "Extensible Modules & Plugins",
     description:
-      "Configure providers, official plugins, and custom business modules through zay.config.ts. Extend payment, fulfillment, tax, storage, and notification capabilities without modifying ZayJS Core.",
+      "Build custom business domains with @zay/module-sdk (defineModule) and @zay/admin-sdk, and wire providers or plugins through zay.config.ts. Extend commerce logic, payment, fulfillment, tax, storage, and notifications without modifying Core.",
   },
   {
     icon: Cpu,
@@ -23,19 +23,19 @@ const CAPABILITIES = [
     icon: ShieldCheck,
     title: "Authentication & API Security",
     description:
-      "Separate Admin and Customer authentication boundaries with Better Auth, role-based access control, API key authentication, rate limiting, and Idempotency-Key support for safer request retries.",
+      "Separate Admin and Customer authentication boundaries with Better Auth, role-based access control, scoped API keys, rate limiting, and Idempotency-Key enforcement for safe request retries.",
   },
   {
     icon: Globe,
     title: "Multi-Currency, Tax & Shipping",
     description:
-      "Handle zero-, two-, and three-decimal currencies including MMK, JPY, USD, and KWD. Configure regional currencies, tax providers, shipping options, and destination-based service zones.",
+      "Handle zero-, two-, and three-decimal currencies including MMK, JPY, USD, and KWD. Configure store-wide currencies, regional tax rules, shipping options, stock locations, and destination-based service zones.",
   },
   {
     icon: Smartphone,
-    title: "Typed SDK & OpenAPI 3.1",
+    title: "Typed SDK & Live OpenAPI 3.1",
     description:
-      "Integrate commerce functionality through the typed @zay/js-sdk, with dedicated Store, Admin, and Auth namespaces. Generate an OpenAPI 3.1 specification for API discovery and integration.",
+      "Integrate commerce functionality through the typed @zay/js-sdk (store, admin, and auth namespaces) or inspect the live OpenAPI 3.1 contract served directly at /openapi.json.",
   },
 ];
 

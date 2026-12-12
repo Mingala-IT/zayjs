@@ -1,10 +1,10 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Button, Card, Field, Input, ZayLogo } from "@zay/ui";
 import { ArrowLeft, CheckCircle2 } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { Link } from "react-router-dom";
-import { Button, Card, Field, Input, ZayLogo } from "@zay/ui";
 import { useForgotPassword } from "../hooks/useAuthMutations";
-import { forgotPasswordSchema, type ForgotPasswordFormValues } from "../schemas/auth.schema";
+import { type ForgotPasswordFormValues, forgotPasswordSchema } from "../schemas/auth.schema";
 
 export function ForgotPasswordPage() {
   const { submittedEmail, onSubmit } = useForgotPassword();

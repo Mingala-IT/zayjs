@@ -1,6 +1,6 @@
 import {
-  DEFAULTS,
   buildOriginUrl,
+  DEFAULTS,
   getDefaultCorsOrigins,
   getDefaultTrustedOrigins,
 } from "./defaults.js";

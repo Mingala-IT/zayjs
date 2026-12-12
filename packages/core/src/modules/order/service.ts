@@ -14,6 +14,7 @@ import type {
   PaymentCollectionStatus,
 } from "@zay/types";
 import { formatOrderNumber } from "@zay/utils";
+import { logNonCriticalError } from "#kernel/logger";
 
 export class OrderService {
   constructor(
@@ -48,7 +49,7 @@ export class OrderService {
         message: `Order ${formatOrderNumber(order.displayId)} placed`,
         metadata: { total: order.total, currencyCode: order.currencyCode },
       })
-      .catch(() => {});
+      .catch((err) => logNonCriticalError("order:service", err));
     return order;
   }
 
@@ -105,7 +106,7 @@ export class OrderService {
         message: input.reason ? `Return requested: ${input.reason}` : "Return requested",
         metadata: { returnId: orderReturn.id, refundAmount },
       })
-      .catch(() => {});
+      .catch((err) => logNonCriticalError("order:service", err));
 
     return orderReturn;
   }
@@ -127,7 +128,7 @@ export class OrderService {
           message: reason ? `Order canceled: ${reason}` : "Order canceled",
           metadata: reason ? { reason } : undefined,
         })
-        .catch(() => {});
+        .catch((err) => logNonCriticalError("order:service", err));
       await this.events?.emit("order.canceled", { orderId, reason });
     }
     return updated;

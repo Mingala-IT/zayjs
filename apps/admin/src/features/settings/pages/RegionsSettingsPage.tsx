@@ -1,15 +1,15 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { PermissionGate } from "@zay/admin-sdk";
+import type { RegionDTO } from "@zay/types";
+import { Badge, Button, Checkbox, Drawer, Field, Input, PageHeader } from "@zay/ui";
+import { DEFAULT_COUNTRY_CODE, DEFAULT_CURRENCY_CODE, getCountryPreset } from "@zay/utils";
 import { Globe, Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { PermissionGate } from "@zay/admin-sdk";
-import type { RegionDTO } from "@zay/types";
-import { DEFAULT_COUNTRY_CODE, DEFAULT_CURRENCY_CODE, getCountryPreset } from "@zay/utils";
-import { Badge, Button, Checkbox, Drawer, Field, Input, PageHeader } from "@zay/ui";
 import { CountryChipSelect, CurrencyCombobox } from "@/shared/components/CurrencyCountryPickers";
 import { DataTable, type DataTableColumn } from "@/shared/components/DataTable";
 import { useRegionMutations, useRegionsList } from "../hooks/useSettings";
-import { regionFormSchema, type RegionFormValues } from "../schemas/settings.schema";
+import { type RegionFormValues, regionFormSchema } from "../schemas/settings.schema";
 
 function buildRegionCountries(iso2Codes: string[]) {
   return iso2Codes

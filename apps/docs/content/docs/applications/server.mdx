@@ -32,7 +32,7 @@ flowchart LR
   EDGE --> RATE --> AUTH --> IDEM --> ROUTE
 ```
 
-1. Edge middleware: `requestContextMiddleware` sets `X-Request-Id`, `securityHeadersMiddleware` adds security headers, and `bodyLimitMiddleware` caps request bodies (`2 MB` by default). CORS rules from `@zay/server` also apply here.
+1. Edge middleware: `createRequestContextMiddleware` sets `X-Request-Id`, `securityHeadersMiddleware` adds security headers, and `createBodyLimitMiddleware` caps request bodies (`2 MB` by default). CORS rules from `@zay/server` also apply here.
 2. Rate limiting: requests to `/auth/*` and `/store/carts/:id/complete` are throttled, using an in-memory store or Redis when `@zay/queue-bullmq` is active.
 3. Actor isolation: `/admin/*` resolves the `zay_admin` cookie or an `sk_zay_*` secret key into `principal`. `/store/*` resolves the `zay_store` cookie into `authUser` and the `x-publishable-api-key` header into a sales channel scope.
 4. Idempotency and routing: requests with an `Idempotency-Key` header are deduplicated, then dispatched to the core routers or mounted custom module routers.

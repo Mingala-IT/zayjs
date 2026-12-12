@@ -35,10 +35,10 @@ export function ProfileTab({
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="First name" error={profileForm.formState.errors.firstName?.message}>
-              <Input {...profileForm.register("firstName")} placeholder="Jane" />
+              <Input {...profileForm.register("firstName")} placeholder="Kyaw" />
             </Field>
             <Field label="Last name" error={profileForm.formState.errors.lastName?.message}>
-              <Input {...profileForm.register("lastName")} placeholder="Doe" />
+              <Input {...profileForm.register("lastName")} placeholder="Kyaw" />
             </Field>
           </div>
 

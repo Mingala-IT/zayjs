@@ -1,5 +1,3 @@
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
-import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type {
   CreatePromotionInput,
   PromotionDTO,
@@ -8,6 +6,8 @@ import type {
   PromotionValueType,
   UpdatePromotionInput,
 } from "@zay/types";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { withPersistenceErrors } from "../errors.js";
 import { generateEntityId } from "../id.js";
 import { promotions } from "../schemas/promotion.js";

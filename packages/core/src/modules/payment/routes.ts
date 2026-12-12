@@ -3,6 +3,7 @@ import { respond } from "@zay/module-sdk";
 import type { EventBusLike, ProviderRegistryLike } from "@zay/types";
 import { Hono } from "hono";
 import { ZayHttpError } from "#http/utils";
+import { logNonCriticalError } from "#kernel/logger";
 import type { CartService } from "#modules/cart/service";
 import type { InventoryService } from "#modules/inventory/service";
 import type { OrderService } from "#modules/order/service";
@@ -113,7 +114,7 @@ export function createPaymentStoreRouter(deps: PaymentStoreRouterDeps): Hono<Zay
                 message: `Payment ${result.event} via ${providerId} webhook`,
                 metadata: { paymentId: result.paymentId },
               })
-              .catch(() => {});
+              .catch((err) => logNonCriticalError("payment:routes", err));
 
             const resIds = Array.isArray(order.metadata?.reservationIds)
               ? (order.metadata.reservationIds as string[])
@@ -144,7 +145,7 @@ export function createPaymentStoreRouter(deps: PaymentStoreRouterDeps): Hono<Zay
                 message: `Payment captured via ${providerId} webhook`,
                 metadata: { paymentId: result.paymentId },
               })
-              .catch(() => {});
+              .catch((err) => logNonCriticalError("payment:routes", err));
           }
         }
       }

@@ -1,5 +1,5 @@
-import { jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 import type { StockLocationAddressDTO } from "@zay/types";
+import { jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
 export const stockLocations = pgTable("stock_location", {
   id: text("id").primaryKey(),

@@ -63,10 +63,13 @@ export function DataTable<T>({
     });
   }, [data, columns, activeSort, onSortChange]);
 
-  const totalPages = pageSize ? Math.max(1, Math.ceil(sortedData.length / pageSize)) : 1;
+  const activePageSize = typeof pageSize === "number" && pageSize > 0 ? pageSize : null;
+  const totalPages = activePageSize
+    ? Math.max(1, Math.ceil(sortedData.length / activePageSize))
+    : 1;
   const safePage = Math.min(page, totalPages);
-  const pagedData = pageSize
-    ? sortedData.slice((safePage - 1) * pageSize, safePage * pageSize)
+  const pagedData = activePageSize
+    ? sortedData.slice((safePage - 1) * activePageSize, safePage * activePageSize)
     : sortedData;
 
   if (loading) {
@@ -163,7 +166,9 @@ export function DataTable<T>({
           ))}
         </TableBody>
       </Table>
-      {pageSize && <Pagination page={safePage} totalPages={totalPages} onPageChange={setPage} />}
+      {activePageSize !== null && (
+        <Pagination page={safePage} totalPages={totalPages} onPageChange={setPage} />
+      )}
     </div>
   );
 }

@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
   ConfigValidationError,
-  DEFAULTS,
   createTrustedOriginsResolver,
+  DEFAULTS,
   isPrivateLanOrigin,
   loadEnv,
   resolveClientApiUrl,

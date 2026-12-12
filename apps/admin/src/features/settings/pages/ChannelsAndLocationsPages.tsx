@@ -1,7 +1,4 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Link2, MapPin, Plus, ShoppingBag, Trash2, Unlink } from "lucide-react";
-import { useEffect, useState } from "react";
-import { Controller, useForm } from "react-hook-form";
 import { PermissionGate } from "@zay/admin-sdk";
 import type { SalesChannelDTO, StockLocationDTO } from "@zay/types";
 import {
@@ -17,6 +14,9 @@ import {
   StatusBadge,
   Textarea,
 } from "@zay/ui";
+import { Link2, MapPin, Plus, ShoppingBag, Trash2, Unlink } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Controller, useForm } from "react-hook-form";
 import { useProductsList } from "@/features/products/hooks/useProducts";
 import { DataTable, type DataTableColumn } from "@/shared/components/DataTable";
 import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
@@ -27,10 +27,10 @@ import {
   useStockLocationsList,
 } from "../hooks/useSettings";
 import {
-  salesChannelFormSchema,
-  stockLocationFormSchema,
   type SalesChannelFormValues,
   type StockLocationFormValues,
+  salesChannelFormSchema,
+  stockLocationFormSchema,
 } from "../schemas/settings.schema";
 
 export function SalesChannelsSettingsPage() {

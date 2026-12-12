@@ -1,6 +1,6 @@
 import { ZayHttpClient, type ZaySDKConfig } from "./client.js";
-import { createAdminNamespace, type AdminNamespace } from "./namespaces/admin.js";
-import { createAuthNamespace, type AuthNamespace } from "./namespaces/auth.js";
+import { type AdminNamespace, createAdminNamespace } from "./namespaces/admin.js";
+import { type AuthNamespace, createAuthNamespace } from "./namespaces/auth.js";
 import { createStoreNamespace, type StoreNamespace } from "./namespaces/store.js";
 
 export * from "./auth-strategy.js";

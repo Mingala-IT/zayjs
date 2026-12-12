@@ -1,6 +1,6 @@
+import { useToast } from "@zay/ui";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useToast } from "@zay/ui";
 import { getErrorMessage } from "@/shared/lib/format";
 import { authApi, type InvitePreviewDTO } from "../api/auth.api";
 import { useAuth } from "../context/AuthProvider";

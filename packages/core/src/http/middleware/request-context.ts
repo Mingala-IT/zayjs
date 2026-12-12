@@ -6,7 +6,17 @@ export interface RequestContextOptions {
   logRequests?: boolean;
 }
 
-export function requestContextMiddleware(
+function resolveHttpLogLevel(status: number): "error" | "warn" | "info" {
+  if (status >= 500) {
+    return "error";
+  }
+  if (status >= 400) {
+    return "warn";
+  }
+  return "info";
+}
+
+export function createRequestContextMiddleware(
   options: RequestContextOptions = {},
 ): MiddlewareHandler<ZayHonoEnv> {
   const shouldLog = options.logRequests ?? false;
@@ -33,7 +43,7 @@ export function requestContextMiddleware(
       const durationMs = Date.now() - startedAt;
       const status = c.res.status;
       const entry = {
-        level: status >= 500 ? "error" : status >= 400 ? "warn" : "info",
+        level: resolveHttpLogLevel(status),
         requestId,
         method: c.req.method,
         path: c.req.path,

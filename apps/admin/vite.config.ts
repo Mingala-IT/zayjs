@@ -1,7 +1,7 @@
 import path from "node:path";
-import { PORTS } from "@zay/config";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
+import { PORTS } from "@zay/config";
 import { defineConfig } from "vite";
 import { zayAdminPlugins } from "./zay-plugins.vite";
 
@@ -17,7 +17,6 @@ export default defineConfig({
   },
   server: {
     host: true,
-    port:
-      Number.isInteger(adminPort) && adminPort > 0 ? adminPort : PORTS.admin,
+    port: Number.isInteger(adminPort) && adminPort > 0 ? adminPort : PORTS.admin,
   },
 });

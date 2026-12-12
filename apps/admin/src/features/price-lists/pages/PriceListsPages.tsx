@@ -1,8 +1,4 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, Percent, Plus, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
-import { Controller, useForm } from "react-hook-form";
-import { Link, useNavigate, useParams } from "react-router-dom";
 import { PermissionGate } from "@zay/admin-sdk";
 import { ADMIN_DEFAULTS } from "@zay/config/client";
 import type { PriceListDTO } from "@zay/types";
@@ -21,15 +17,19 @@ import {
   StatusBadge,
   Textarea,
 } from "@zay/ui";
+import { ArrowLeft, Percent, Plus, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Controller, useForm } from "react-hook-form";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { useProductDetail, useProductsList } from "@/features/products/hooks/useProducts";
 import { CurrencyCombobox } from "@/shared/components/CurrencyCountryPickers";
 import { DataTable, type DataTableColumn } from "@/shared/components/DataTable";
-import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
 import {
   DetailLoadingSkeleton,
   NotFoundCard,
   QueryErrorCard,
 } from "@/shared/components/QueryState";
+import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
 import { formatDateTime, formatMinorAmount } from "@/shared/lib/format";
 import {
   useCreatePriceList,
@@ -38,10 +38,10 @@ import {
   usePriceLists,
 } from "../hooks/usePriceLists";
 import {
-  addPriceOverrideFormSchema,
-  createPriceListFormSchema,
   type AddPriceOverrideFormValues,
+  addPriceOverrideFormSchema,
   type CreatePriceListFormValues,
+  createPriceListFormSchema,
 } from "../schemas/price-list.schema";
 
 const TYPE_OPTIONS = [

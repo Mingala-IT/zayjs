@@ -4,8 +4,11 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   createModule,
+  InvalidModuleArgumentsError,
   NonEmptyTargetDirectoryError,
   parseModuleArgs,
+  toCamel,
+  toPascal,
   toSlug,
 } from "../src/runner.js";
 import { renderModuleFiles } from "../src/templates.js";
@@ -142,5 +145,36 @@ describe("createModule", () => {
     expect(manifest.name).toBe("@acme/zay-module-loyalty");
     expect(manifest.private).toBe(false);
     expect(await readFile(join(targetDir, "keep.txt"), "utf8")).toBe("user content");
+  });
+
+  it("prefixes numeric-leading identifiers so generated TypeScript compiles cleanly", () => {
+    expect(toPascal("2fa")).toBe("Mod2fa");
+    expect(toCamel("2fa")).toBe("mod2fa");
+
+    const files = renderModuleFiles({
+      packageName: "2fa",
+      slug: "2fa",
+      snake: "2fa",
+      pascalName: toPascal("2fa"),
+      camelName: toCamel("2fa"),
+      distribution: "private",
+    });
+
+    expect(files["src/schema.ts"]).toContain("export const mod2faRecords");
+    expect(files["src/service.ts"]).toContain("export class Mod2faService");
+    expect(files["src/index.ts"]).toContain("export function createMod2faModule");
+  });
+
+  it("rejects conflicting distribution flags, unknown flags, and invalid module names", async () => {
+    expect(() => parseModuleArgs(["loyalty", "--public", "--private"])).toThrow(
+      InvalidModuleArgumentsError,
+    );
+    expect(() => parseModuleArgs(["loyalty", "--unknown"])).toThrow(InvalidModuleArgumentsError);
+    expect(() => parseModuleArgs(["loyalty", "dir", "extra"])).toThrow(InvalidModuleArgumentsError);
+
+    const root = await makeTempDir();
+    await expect(createModule({ name: "---", targetDir: join(root, "bad") })).rejects.toThrow(
+      InvalidModuleArgumentsError,
+    );
   });
 });

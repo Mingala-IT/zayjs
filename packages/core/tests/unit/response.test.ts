@@ -2,13 +2,13 @@ import { respond } from "@zay/module-sdk";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { requestContextMiddleware } from "#http/middleware/request-context";
+import { createRequestContextMiddleware } from "#http/middleware/request-context";
 import { ZayHttpError } from "#http/utils";
 import type { ZayHonoEnv } from "#rbac/middleware";
 
 describe("respond Hono HTTP integration", () => {
   const app = new Hono<ZayHonoEnv>();
-  app.use("*", requestContextMiddleware());
+  app.use("*", createRequestContextMiddleware());
 
   app.get("/items", (c) =>
     respond.list(c, [{ id: "inv_1", title: "Cotton Tee" }], {

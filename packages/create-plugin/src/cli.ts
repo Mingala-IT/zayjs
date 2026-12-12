@@ -1,4 +1,9 @@
-import { createPlugin, NonEmptyTargetDirectoryError, parsePluginArgs } from "./runner.js";
+import {
+  createPlugin,
+  InvalidPluginArgumentsError,
+  NonEmptyTargetDirectoryError,
+  parsePluginArgs,
+} from "./runner.js";
 
 const USAGE = [
   "Usage: create-zay-plugin <plugin-name> [target-directory] [--force]",
@@ -7,14 +12,14 @@ const USAGE = [
 ].join("\n");
 
 async function main(argv: readonly string[]): Promise<number> {
-  const args = parsePluginArgs(argv);
-
-  if (!args.name || args.help) {
-    console.log(USAGE);
-    return args.name ? 0 : 1;
-  }
-
   try {
+    const args = parsePluginArgs(argv);
+
+    if (!args.name || args.help) {
+      console.log(USAGE);
+      return args.name ? 0 : 1;
+    }
+
     const result = await createPlugin({
       name: args.name,
       targetDir: args.targetDir,
@@ -27,6 +32,10 @@ async function main(argv: readonly string[]): Promise<number> {
     console.log("  pnpm install && pnpm build");
     return 0;
   } catch (error) {
+    if (error instanceof InvalidPluginArgumentsError) {
+      console.error(`[create-zay-plugin] ${error.message}\n\n${USAGE}`);
+      return 1;
+    }
     if (error instanceof NonEmptyTargetDirectoryError) {
       console.error(`[create-zay-plugin] ${error.message}`);
       return 1;

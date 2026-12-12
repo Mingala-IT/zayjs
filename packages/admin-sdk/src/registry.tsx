@@ -1,12 +1,3 @@
-import {
-  Component,
-  createContext,
-  useContext,
-  useMemo,
-  type ComponentType,
-  type ErrorInfo,
-  type ReactNode,
-} from "react";
 import type {
   AdminExtension,
   AdminRouteDefinition,
@@ -15,6 +6,15 @@ import type {
   AdminZoneName,
   PermissionString,
 } from "@zay/types";
+import {
+  Component,
+  type ComponentType,
+  createContext,
+  type ErrorInfo,
+  type ReactNode,
+  useContext,
+  useMemo,
+} from "react";
 import { hasPermissionMatch, useRbac } from "./rbac.js";
 
 export type ReactAdminWidget = AdminWidgetDefinition<ComponentType<AdminWidgetProps>>;

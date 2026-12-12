@@ -1,9 +1,9 @@
-import { ArrowLeft, DollarSign, Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
 import { PluginSlot, useCanPermission } from "@zay/admin-sdk";
 import type { ProductVariantDTO } from "@zay/types";
 import { Badge, Button, Card, StatusBadge } from "@zay/ui";
+import { ArrowLeft, DollarSign, Plus, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   DetailLoadingSkeleton,
   NotFoundCard,

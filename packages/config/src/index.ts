@@ -1,26 +1,24 @@
+export { ADMIN_DEFAULTS, resolveClientApiUrl, STOREFRONT_DEFAULTS } from "./client.js";
 export {
-  PORTS,
-  DEFAULTS,
   buildOriginUrl,
+  DEFAULTS,
   getDefaultCorsOrigins,
   getDefaultTrustedOrigins,
+  PORTS,
 } from "./defaults.js";
 
 export {
-  normalizeOrigin,
-  parseOriginList,
-  isPrivateLanHostname,
-  isPrivateLanOrigin,
-  resolveCorsOrigin,
-  createTrustedOriginsResolver,
-} from "./origins.js";
-
-export {
   ConfigValidationError,
+  type EnvConfig,
   loadEnv,
   type NodeEnv,
   type WorkerMode,
-  type EnvConfig,
 } from "./env.js";
-
-export { ADMIN_DEFAULTS, resolveClientApiUrl, STOREFRONT_DEFAULTS } from "./client.js";
+export {
+  createTrustedOriginsResolver,
+  isPrivateLanHostname,
+  isPrivateLanOrigin,
+  normalizeOrigin,
+  parseOriginList,
+  resolveCorsOrigin,
+} from "./origins.js";

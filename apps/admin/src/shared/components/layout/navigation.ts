@@ -1,3 +1,4 @@
+import type { PermissionString } from "@zay/types";
 import {
   Activity,
   Blocks,
@@ -5,6 +6,7 @@ import {
   Globe,
   KeyRound,
   LayoutDashboard,
+  type LucideIcon,
   MapPin,
   Package,
   Percent,
@@ -15,9 +17,7 @@ import {
   Truck,
   Users,
   Webhook,
-  type LucideIcon,
 } from "lucide-react";
-import type { PermissionString } from "@zay/types";
 
 export interface NavItemConfig {
   to: string;

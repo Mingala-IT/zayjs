@@ -1,5 +1,5 @@
 import {
-  PostgresOrderExtRepository,
+  PostgresOrderLifecycleRepository,
   salesChannelStockLocationLink,
   variantInventoryItemLink,
 } from "@zay/db/internal";
@@ -144,8 +144,8 @@ describe("exchange & claim Saga workflows", () => {
       }),
     ).rejects.toThrow();
 
-    const orderExtRepo = new PostgresOrderExtRepository(dbClient.db);
-    const exchanges = await orderExtRepo.listExchanges(order.id);
+    const orderLifecycleRepo = new PostgresOrderLifecycleRepository(dbClient.db);
+    const exchanges = await orderLifecycleRepo.listExchanges(order.id);
     expect(exchanges).toHaveLength(0);
   });
 

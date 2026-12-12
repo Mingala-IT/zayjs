@@ -1,6 +1,6 @@
+import type { CheckoutAddressDTO, FulfillmentDTO, FulfillmentItemSnapshot } from "@zay/types";
 import { eq, inArray } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import type { CheckoutAddressDTO, FulfillmentDTO, FulfillmentItemSnapshot } from "@zay/types";
 import { generateEntityId } from "../id.js";
 import { fulfillments } from "../schemas/fulfillment.js";
 

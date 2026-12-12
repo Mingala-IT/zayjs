@@ -1,17 +1,17 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Percent, Plus, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
-import { Controller, useForm } from "react-hook-form";
 import { PermissionGate } from "@zay/admin-sdk";
 import type { TaxRegionDTO } from "@zay/types";
 import { Badge, Button, Checkbox, Drawer, Field, Input, PageHeader, Select } from "@zay/ui";
+import { Percent, Plus, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Controller, useForm } from "react-hook-form";
 import { DataTable, type DataTableColumn } from "@/shared/components/DataTable";
 import { useTaxMutations, useTaxRegions } from "../hooks/useOperations";
 import {
-  taxRegionFormSchema,
+  type TaxRateFormValues,
   type TaxRegionFormValues,
   taxRateFormSchema,
-  type TaxRateFormValues,
+  taxRegionFormSchema,
 } from "../schemas/settings.schema";
 
 export function TaxSettingsPage() {

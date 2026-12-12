@@ -1,5 +1,3 @@
-import { and, eq, inArray, isNull } from "drizzle-orm";
-import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type {
   CreatePriceListInput,
   PriceDTO,
@@ -10,8 +8,10 @@ import type {
   PriceSetDTO,
   UpdatePriceListInput,
 } from "@zay/types";
+import { and, eq, inArray, isNull } from "drizzle-orm";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { generateEntityId } from "../id.js";
-import { priceLists, prices, priceSets } from "../schemas/pricing.js";
+import { priceLists, priceSets, prices } from "../schemas/pricing.js";
 
 export interface PricingRepository {
   createPriceSet(initialPrices: PriceInput[]): Promise<PriceSetDTO>;

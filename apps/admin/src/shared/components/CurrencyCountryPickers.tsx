@@ -1,7 +1,7 @@
-import { X } from "lucide-react";
-import { useMemo, useState } from "react";
 import { Combobox, type ComboboxOption } from "@zay/ui";
 import { COUNTRY_OPTIONS, CURRENCY_OPTIONS } from "@zay/utils";
+import { X } from "lucide-react";
+import { useMemo, useState } from "react";
 import { useActiveCurrencies } from "@/features/products/hooks/useActiveCurrencies";
 
 const ALL_CURRENCY_LABEL_MAP = new Map<string, string>(

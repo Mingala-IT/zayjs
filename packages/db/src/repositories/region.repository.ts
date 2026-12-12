@@ -1,5 +1,3 @@
-import { and, eq, inArray, isNull } from "drizzle-orm";
-import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type {
   CreateRegionInput,
   CurrencyDTO,
@@ -7,6 +5,8 @@ import type {
   RegionDTO,
   UpdateRegionInput,
 } from "@zay/types";
+import { and, eq, inArray, isNull } from "drizzle-orm";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { generateEntityId } from "../id.js";
 import { currencies, regionCountries, regions } from "../schemas/region.js";
 

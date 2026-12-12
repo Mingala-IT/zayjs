@@ -1,6 +1,6 @@
+import type { PermissionDefinition, PermissionString, RoleDefinition } from "@zay/types";
 import { eq, inArray } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import type { PermissionDefinition, PermissionString, RoleDefinition } from "@zay/types";
 import { zayPermissions, zayRolePermissions, zayRoles, zayUserRoles } from "../schemas/rbac.js";
 
 export interface RbacRepository {

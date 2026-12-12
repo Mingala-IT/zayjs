@@ -43,7 +43,7 @@ const CALENDAR_CELL_COUNT = 42;
 
 const ISO_VALUE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})(?:[T\s](\d{2}):(\d{2}))?/;
 
-export function pad2(value: number): string {
+export function padTwoDigits(value: number): string {
   return String(value).padStart(2, "0");
 }
 
@@ -74,14 +74,14 @@ export function parseDateValue(raw: string | undefined): ParsedDateTime | null {
 
 /** Serializes parts back into the picker's controlled value format. */
 export function formatDateValue(parsed: ParsedDateTime, mode: DatePickerMode): string {
-  const datePart = `${parsed.year}-${pad2(parsed.month + 1)}-${pad2(parsed.day)}`;
+  const datePart = `${parsed.year}-${padTwoDigits(parsed.month + 1)}-${padTwoDigits(parsed.day)}`;
   if (mode === "date") return datePart;
-  return `${datePart}T${pad2(parsed.hours)}:${pad2(parsed.minutes)}`;
+  return `${datePart}T${padTwoDigits(parsed.hours)}:${padTwoDigits(parsed.minutes)}`;
 }
 
 /** Stable `YYYY-MM-DD` key used for selection, min/max comparisons, and React keys. */
 export function toDayKey(year: number, month: number, day: number): string {
-  return `${year}-${pad2(month + 1)}-${pad2(day)}`;
+  return `${year}-${padTwoDigits(month + 1)}-${padTwoDigits(day)}`;
 }
 
 /** Builds a 6x7 grid covering the view month plus leading/trailing adjacent days. */

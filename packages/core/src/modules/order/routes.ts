@@ -16,6 +16,7 @@ import {
 } from "@zay/types";
 import { Hono } from "hono";
 import { parseJsonBody, parsePagination, ZayHttpError } from "#http/utils";
+import { logNonCriticalError } from "#kernel/logger";
 import { requirePermission, type ZayHonoEnv } from "#rbac/middleware";
 import type { WorkflowEngine } from "#workflow/engine";
 import type {
@@ -193,7 +194,7 @@ export function createOrderAdminRouter(deps: OrderRouteDeps): Hono<ZayHonoEnv> {
           amount: body.amount ?? collection.capturedAmount,
         },
       })
-      .catch(() => {});
+      .catch((err) => logNonCriticalError("order:routes", err));
 
     return respond.ok(c, {
       order: await hydrateOrder(updated, deps),
@@ -220,7 +221,7 @@ export function createOrderAdminRouter(deps: OrderRouteDeps): Hono<ZayHonoEnv> {
           message: body.reason ? `Payment refunded: ${body.reason}` : "Payment refunded",
           metadata: { refundId: res.output.refund.id, amount: body.amount },
         })
-        .catch(() => {});
+        .catch((err) => logNonCriticalError("order:routes", err));
 
       return respond.ok(c, {
         order: await hydrateOrder(res.output.order, deps),
@@ -259,7 +260,7 @@ export function createOrderAdminRouter(deps: OrderRouteDeps): Hono<ZayHonoEnv> {
             trackingNumber: res.output.fulfillment.trackingNumber,
           },
         })
-        .catch(() => {});
+        .catch((err) => logNonCriticalError("order:routes", err));
 
       return respond.created(c, {
         order: await hydrateOrder(res.output.order, deps),
@@ -324,7 +325,7 @@ export function createOrderAdminRouter(deps: OrderRouteDeps): Hono<ZayHonoEnv> {
             trackingNumber: fulfillment.trackingNumber,
           },
         })
-        .catch(() => {});
+        .catch((err) => logNonCriticalError("order:routes", err));
 
       const order = await deps.orderService.retrieve(orderId);
       return respond.ok(c, {
@@ -364,7 +365,7 @@ export function createOrderAdminRouter(deps: OrderRouteDeps): Hono<ZayHonoEnv> {
           message: `Shipment ${fulfillment.id} delivered`,
           metadata: { fulfillmentId: fulfillment.id },
         })
-        .catch(() => {});
+        .catch((err) => logNonCriticalError("order:routes", err));
 
       const order = await deps.orderService.retrieve(orderId);
       return respond.ok(c, {
@@ -407,7 +408,7 @@ export function createOrderAdminRouter(deps: OrderRouteDeps): Hono<ZayHonoEnv> {
           message: `Fulfillment ${fulfillmentId} canceled`,
           metadata: { fulfillmentId },
         })
-        .catch(() => {});
+        .catch((err) => logNonCriticalError("order:routes", err));
 
       return respond.ok(c, {
         order: updatedOrder ? await hydrateOrder(updatedOrder, deps) : null,

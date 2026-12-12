@@ -7,6 +7,7 @@ import type {
   PaymentWebhookEvent,
   ProviderRegistryLike,
 } from "@zay/types";
+import { logNonCriticalError } from "#kernel/logger";
 
 export interface WebhookReconcileResult {
   handled: boolean;
@@ -80,7 +81,9 @@ export class PaymentService {
     externalTransactionId: string,
   ): Promise<void> {
     const provider = this.providers.get("payment", providerId);
-    await provider.cancel(externalTransactionId).catch(() => {});
+    await provider
+      .cancel(externalTransactionId)
+      .catch((err) => logNonCriticalError("payment", err));
     await this.repo.markCollectionCanceled(collectionId);
   }
 

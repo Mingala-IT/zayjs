@@ -1,7 +1,3 @@
-import { existsSync } from "node:fs";
-import { createRequire } from "node:module";
-import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 import type { LinkRegistry, RemoteQueryEngine } from "@zay/db/internal";
 import {
   type CronSchedulerLike,
@@ -19,7 +15,7 @@ import {
   type ZayPluginEntry,
   zayPluginMetadataSchema,
 } from "@zay/types";
-import { satisfiesSemverRange } from "@zay/utils";
+import { getErrorMessage, satisfiesSemverRange } from "@zay/utils";
 import type { Hono } from "hono";
 import type { InMemoryEventBus } from "../events/event-bus.js";
 import type { ProviderRegistry } from "../providers/registry.js";
@@ -27,7 +23,13 @@ import type { ZayHonoEnv } from "../rbac/middleware.js";
 import type { RbacService } from "../rbac/rbac-service.js";
 import type { WorkflowEngine } from "../workflow/engine.js";
 import type { ExtensionLifecycleTracker } from "./lifecycle.js";
-import { normalizeDependencies, normalizeRoutePath } from "./loader-utils.js";
+import {
+  importPackageFromWorkspace,
+  normalizeDependencies,
+  normalizeRoutePath,
+  sortByManifestDependencies,
+} from "./loader-utils.js";
+import { defaultLogger, type ZayLogger } from "./logger.js";
 
 const DEFAULT_CORE_VERSION = "0.1.0";
 
@@ -58,6 +60,7 @@ export interface PluginLoaderDeps {
   publicPluginConfig: Record<string, Record<string, unknown>>;
   registerRuntimeAdapters?: (adapters: RuntimeAdaptersRegistration) => void;
   lifecycleTracker?: ExtensionLifecycleTracker;
+  logger?: ZayLogger;
 }
 
 function isPluginDeclaration(entry: ZayPluginEntry): entry is ZayPluginDeclaration {
@@ -79,26 +82,6 @@ function isZayPluginObject(value: unknown): value is ZayPlugin<Hono<ZayHonoEnv>>
   );
 }
 
-async function importFromWorkspace(specifier: string): Promise<Record<string, unknown>> {
-  const candidates = [
-    resolve(process.cwd(), "package.json"),
-    resolve(process.cwd(), "../../package.json"),
-  ];
-
-  for (const pkgPath of candidates) {
-    if (!existsSync(pkgPath)) continue;
-    try {
-      const workspaceRequire = createRequire(pkgPath);
-      const resolvedPath = workspaceRequire.resolve(specifier);
-      return (await import(pathToFileURL(resolvedPath).href)) as Record<string, unknown>;
-    } catch {
-      // Try next workspace candidate before falling back to direct ESM import
-    }
-  }
-
-  return (await import(specifier)) as Record<string, unknown>;
-}
-
 async function resolvePluginDeclaration(
   declaration: ZayPluginDeclaration,
 ): Promise<ZayPlugin<Hono<ZayHonoEnv>>> {
@@ -109,13 +92,10 @@ async function resolvePluginDeclaration(
 
   let loadedModule: Record<string, unknown>;
   try {
-    loadedModule = await importFromWorkspace(specifier);
+    loadedModule = await importPackageFromWorkspace(specifier);
   } catch (err) {
-    throw new Error(
-      `Failed to resolve Zay plugin "${specifier}": ${
-        err instanceof Error ? err.message : String(err)
-      }`,
-    );
+    const reason = getErrorMessage(err);
+    throw new Error(`Failed to resolve Zay plugin "${specifier}": ${reason}`);
   }
 
   const exportedPlugin = loadedModule.default ?? loadedModule.plugin ?? loadedModule.createPlugin;
@@ -133,92 +113,11 @@ async function resolvePluginDeclaration(
   );
 }
 
-function orderPluginsByDependencies(
-  plugins: ZayPlugin<Hono<ZayHonoEnv>>[],
-  alreadyLoaded: Map<string, ZayPlugin<Hono<ZayHonoEnv>>>,
-): ZayPlugin<Hono<ZayHonoEnv>>[] {
-  const batchByName = new Map<string, ZayPlugin<Hono<ZayHonoEnv>>>();
-  for (const plugin of plugins) {
-    if (batchByName.has(plugin.name) || alreadyLoaded.has(plugin.name)) {
-      throw new Error(`Duplicate Zay plugin detected: "${plugin.name}"`);
-    }
-    batchByName.set(plugin.name, plugin);
-  }
-
-  const availableVersions = new Map<string, string>();
-  for (const [name, loadedPlugin] of alreadyLoaded.entries()) {
-    availableVersions.set(name, loadedPlugin.version);
-  }
-  for (const [name, batchPlugin] of batchByName.entries()) {
-    availableVersions.set(name, batchPlugin.version);
-  }
-
-  for (const plugin of plugins) {
-    const requiredDependencies = normalizeDependencies(plugin.dependencies);
-    for (const [depName, range] of Object.entries(requiredDependencies)) {
-      const actualVersion = availableVersions.get(depName);
-      if (actualVersion === undefined) {
-        throw new Error(`Plugin "${plugin.name}" requires missing plugin dependency "${depName}"`);
-      }
-      if (range !== "*" && !satisfiesSemverRange(actualVersion, range)) {
-        throw new Error(
-          `Plugin "${plugin.name}" requires dependency "${depName}" (${range}), found "${actualVersion}"`,
-        );
-      }
-    }
-  }
-
-  const visited = new Set<string>();
-  const stack: string[] = [];
-  const visiting = new Set<string>();
-  const ordered: ZayPlugin<Hono<ZayHonoEnv>>[] = [];
-
-  const visit = (plugin: ZayPlugin<Hono<ZayHonoEnv>>): void => {
-    if (visited.has(plugin.name)) return;
-    if (visiting.has(plugin.name)) {
-      const cycleStart = stack.indexOf(plugin.name);
-      const cycle = [...stack.slice(cycleStart), plugin.name];
-      throw new Error(`Circular plugin dependency detected: ${cycle.join(" -> ")}`);
-    }
-
-    visiting.add(plugin.name);
-    stack.push(plugin.name);
-
-    const depNames = [
-      ...Object.keys(normalizeDependencies(plugin.dependencies)),
-      ...(plugin.optionalDependencies ?? []),
-    ];
-    for (const depName of depNames) {
-      const batchDep = batchByName.get(depName);
-      if (batchDep) {
-        visit(batchDep);
-      }
-    }
-
-    stack.pop();
-    visiting.delete(plugin.name);
-    visited.add(plugin.name);
-    ordered.push(plugin);
-  };
-
-  for (const plugin of plugins) {
-    visit(plugin);
-  }
-
-  return ordered;
-}
-
 interface PluginRollbackRecord {
   tables: Array<{ key: string; existed: boolean; previous: unknown }>;
   links: string[];
   permissions: PermissionString[];
-  providers: Array<{
-    kind: ProviderKind;
-    id: string;
-    existed: boolean;
-    previous?: ProviderMap[ProviderKind];
-    previousDefault?: string;
-  }>;
+  providers: Array<() => void>;
   eventUnsubscribers: Array<() => void>;
   cronJobs: string[];
   publicConfig: Array<{
@@ -232,8 +131,11 @@ export class PluginLoader {
   private readonly loaded = new Map<string, ZayPlugin<Hono<ZayHonoEnv>>>();
   private readonly summaries: LoadedPluginSummary[] = [];
   private readonly rollbackRecords = new Map<string, PluginRollbackRecord>();
+  private readonly logger: ZayLogger;
 
-  constructor(private readonly deps: PluginLoaderDeps) {}
+  constructor(private readonly deps: PluginLoaderDeps) {
+    this.logger = deps.logger ?? defaultLogger;
+  }
 
   private validatePluginContract(plugin: ZayPlugin<Hono<ZayHonoEnv>>): void {
     zayPluginMetadataSchema.parse({
@@ -267,7 +169,20 @@ export class PluginLoader {
       resolvedPlugins.push(resolved);
     }
 
-    const ordered = orderPluginsByDependencies(resolvedPlugins, this.loaded);
+    const alreadyLoadedVersions = new Map<string, string>();
+    for (const [name, plugin] of this.loaded.entries()) {
+      alreadyLoadedVersions.set(name, plugin.version);
+    }
+
+    const ordered = sortByManifestDependencies({
+      kindLabel: "plugin",
+      entries: resolvedPlugins,
+      alreadyLoadedVersions,
+      getName: (p) => p.name,
+      getVersion: (p) => p.version,
+      getDependencies: (p) => p.dependencies,
+      getOptionalDependencies: (p) => p.optionalDependencies,
+    });
     const batchLoaded: string[] = [];
     try {
       for (const plugin of ordered) {
@@ -280,12 +195,18 @@ export class PluginLoader {
         const name = batchLoaded[i]!;
         const loadedPlugin = this.loaded.get(name);
         if (loadedPlugin?.teardown) {
-          await Promise.resolve(loadedPlugin.teardown()).catch(() => {});
+          try {
+            await loadedPlugin.teardown();
+          } catch (teardownErr) {
+            this.logger.warn(`[zay:plugin] Failed to tear down plugin "${name}" during rollback`, {
+              error: getErrorMessage(teardownErr),
+            });
+          }
         }
         this.rollbackPluginResources(name);
         this.loaded.delete(name);
-        const idx = this.summaries.findIndex((s) => s.name === name);
-        if (idx >= 0) this.summaries.splice(idx, 1);
+        const summaryIndex = this.summaries.findIndex((s) => s.name === name);
+        if (summaryIndex >= 0) this.summaries.splice(summaryIndex, 1);
       }
       throw err;
     }
@@ -304,8 +225,11 @@ export class PluginLoader {
     for (let i = record.eventUnsubscribers.length - 1; i >= 0; i--) {
       try {
         record.eventUnsubscribers[i]!();
-      } catch {
-        // Best-effort unsubscribe
+      } catch (err) {
+        this.logger.warn(
+          `[zay:plugin] Event unsubscribe failed during rollback for "${pluginName}"`,
+          { error: getErrorMessage(err) },
+        );
       }
     }
 
@@ -319,18 +243,7 @@ export class PluginLoader {
     }
 
     for (let i = record.providers.length - 1; i >= 0; i--) {
-      const providerRecord = record.providers[i]!;
-      if (providerRecord.existed && providerRecord.previous) {
-        this.deps.providers.replace(providerRecord.kind, providerRecord.previous as never);
-      } else {
-        this.deps.providers.unregister(providerRecord.kind, providerRecord.id);
-      }
-      if (
-        providerRecord.previousDefault &&
-        this.deps.providers.has(providerRecord.kind, providerRecord.previousDefault)
-      ) {
-        this.deps.providers.setDefault(providerRecord.kind, providerRecord.previousDefault);
-      }
+      record.providers[i]!();
     }
 
     for (let i = record.permissions.length - 1; i >= 0; i--) {
@@ -426,24 +339,26 @@ export class PluginLoader {
       register: <K extends ProviderKind>(kind: K, provider: ProviderMap[K]) => {
         const previousDefault = this.deps.providers.getDefaultId(kind);
         this.deps.providers.register(kind, provider);
-        rollback.providers.push({
-          kind,
-          id: provider.id,
-          existed: false,
-          previous: undefined,
-          previousDefault,
+        rollback.providers.push(() => {
+          this.deps.providers.unregister(kind, provider.id);
+          if (previousDefault && this.deps.providers.has(kind, previousDefault)) {
+            this.deps.providers.setDefault(kind, previousDefault);
+          }
         });
       },
       replace: <K extends ProviderKind>(kind: K, provider: ProviderMap[K]) => {
         const existed = this.deps.providers.has(kind, provider.id);
         const previousDefault = this.deps.providers.getDefaultId(kind);
         const previous = this.deps.providers.replace(kind, provider);
-        rollback.providers.push({
-          kind,
-          id: provider.id,
-          existed,
-          previous,
-          previousDefault,
+        rollback.providers.push(() => {
+          if (existed && previous) {
+            this.deps.providers.replace(kind, previous);
+          } else {
+            this.deps.providers.unregister(kind, provider.id);
+          }
+          if (previousDefault && this.deps.providers.has(kind, previousDefault)) {
+            this.deps.providers.setDefault(kind, previousDefault);
+          }
         });
         return previous;
       },
@@ -561,7 +476,7 @@ export class PluginLoader {
         try {
           await plugin.teardown();
         } catch (err) {
-          errors.push(`${plugin.name}: ${err instanceof Error ? err.message : String(err)}`);
+          errors.push(`${plugin.name}: ${getErrorMessage(err)}`);
         }
       }
       this.rollbackPluginResources(plugin.name);

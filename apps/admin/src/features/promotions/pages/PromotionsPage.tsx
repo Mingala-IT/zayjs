@@ -1,16 +1,16 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Plus, Tag, Trash2 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
-import { Controller, useForm } from "react-hook-form";
 import { PermissionGate } from "@zay/admin-sdk";
 import { ADMIN_DEFAULTS } from "@zay/config/client";
 import type { PromotionDTO } from "@zay/types";
 import { Badge, Button, Drawer, Field, Input, PageHeader, Select, StatusBadge } from "@zay/ui";
+import { Plus, Tag, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Controller, useForm } from "react-hook-form";
 import { CurrencyCombobox } from "@/shared/components/CurrencyCountryPickers";
 import { DataTable, type DataTableColumn } from "@/shared/components/DataTable";
 import { formatMinorAmount } from "@/shared/lib/format";
 import { usePromotionMutations, usePromotionsList } from "../hooks/usePromotions";
-import { promotionFormSchema, type PromotionFormValues } from "../schemas/promotion.schema";
+import { type PromotionFormValues, promotionFormSchema } from "../schemas/promotion.schema";
 
 const VALUE_TYPE_OPTIONS = [
   { value: "percentage", label: "Percentage (%)" },

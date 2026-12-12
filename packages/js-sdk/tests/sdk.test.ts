@@ -7,9 +7,9 @@ import {
   IDEMPOTENCY_REPLAYED_HEADER,
   PUBLISHABLE_KEY_HEADER,
   SET_AUTH_TOKEN_HEADER,
+  type TokenStorage,
   withIdempotency,
   ZayApiError,
-  type TokenStorage,
 } from "../src/index.js";
 
 function jsonResponse(

@@ -1,11 +1,11 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Button, Card, Field, Input, ZayLogo } from "@zay/ui";
 import { Sparkles } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { Link } from "react-router-dom";
-import { Button, Card, Field, Input, ZayLogo } from "@zay/ui";
 import { useAuth } from "../context/AuthProvider";
 import { useLoginSubmit } from "../hooks/useAuthMutations";
-import { signInSchema, signUpSchema, type SignUpFormValues } from "../schemas/auth.schema";
+import { type SignUpFormValues, signInSchema, signUpSchema } from "../schemas/auth.schema";
 
 export function LoginPage() {
   const { hasAdmin } = useAuth();
@@ -51,7 +51,7 @@ export function LoginPage() {
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
           {isInitialSetup && (
             <Field label="Full Name" required error={errors.name?.message}>
-              <Input {...register("name")} placeholder="Jane Doe" autoComplete="name" />
+              <Input {...register("name")} placeholder="Kyaw Kyaw" autoComplete="name" />
             </Field>
           )}
           <Field label="Email" required error={errors.email?.message}>

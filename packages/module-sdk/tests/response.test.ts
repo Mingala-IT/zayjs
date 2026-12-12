@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { respond, type ResponseContextLike } from "../src/response/index.js";
+import { type ResponseContextLike, respond } from "../src/response/index.js";
 
 function createMockContext(requestId?: string): {
   context: ResponseContextLike;

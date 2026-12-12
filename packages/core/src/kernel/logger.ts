@@ -1,3 +1,5 @@
+import { getErrorMessage } from "@zay/utils";
+
 /**
  * Pluggable structured logger contract for `@zay/core` lifecycle, loaders, and
  * background runners. Defaults to standard `console` output when omitted.
@@ -31,3 +33,17 @@ export const defaultLogger: ZayLogger = {
     }
   },
 };
+
+/**
+ * Logs non-fatal failures from non-critical side effects (audit trail notes,
+ * compensation cleanups, secondary event emissions) without rethrowing.
+ */
+export function logNonCriticalError(
+  scope: string,
+  error: unknown,
+  logger: ZayLogger = defaultLogger,
+): void {
+  logger.warn(`[zay:${scope}] Non-critical operation failed`, {
+    error: getErrorMessage(error),
+  });
+}

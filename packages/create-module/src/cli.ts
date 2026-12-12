@@ -1,4 +1,9 @@
-import { createModule, NonEmptyTargetDirectoryError, parseModuleArgs } from "./runner.js";
+import {
+  createModule,
+  InvalidModuleArgumentsError,
+  NonEmptyTargetDirectoryError,
+  parseModuleArgs,
+} from "./runner.js";
 
 const USAGE = [
   "Usage: create-zay-module <module-name> [target-directory] [--public|--private] [--force]",
@@ -8,14 +13,14 @@ const USAGE = [
 ].join("\n");
 
 async function main(argv: readonly string[]): Promise<number> {
-  const args = parseModuleArgs(argv);
-
-  if (!args.name || args.help) {
-    console.log(USAGE);
-    return args.name ? 0 : 1;
-  }
-
   try {
+    const args = parseModuleArgs(argv);
+
+    if (!args.name || args.help) {
+      console.log(USAGE);
+      return args.name ? 0 : 1;
+    }
+
     const result = await createModule({
       name: args.name,
       targetDir: args.targetDir,
@@ -31,6 +36,10 @@ async function main(argv: readonly string[]): Promise<number> {
     console.log("  pnpm install && pnpm test && pnpm build");
     return 0;
   } catch (error) {
+    if (error instanceof InvalidModuleArgumentsError) {
+      console.error(`[create-zay-module] ${error.message}\n\n${USAGE}`);
+      return 1;
+    }
     if (error instanceof NonEmptyTargetDirectoryError) {
       console.error(`[create-zay-module] ${error.message}`);
       return 1;

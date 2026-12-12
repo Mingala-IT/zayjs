@@ -1,5 +1,5 @@
 import {
-  type CatalogExtRepository,
+  type CatalogTaxonomyRepository,
   type LinkRegistry,
   variantInventoryItemLink,
 } from "@zay/db/internal";
@@ -41,7 +41,7 @@ function escapeCsvCell(val: string | number | null | undefined): string {
 }
 
 export function createProductTypesAdminRouter(
-  repo: CatalogExtRepository,
+  repo: CatalogTaxonomyRepository,
   rbac: RbacServiceLike,
 ): Hono<ZayHonoEnv> {
   const router = new Hono<ZayHonoEnv>();
@@ -68,7 +68,7 @@ export function createProductTypesAdminRouter(
 }
 
 export function createProductTagsAdminRouter(
-  repo: CatalogExtRepository,
+  repo: CatalogTaxonomyRepository,
   rbac: RbacServiceLike,
 ): Hono<ZayHonoEnv> {
   const router = new Hono<ZayHonoEnv>();
@@ -95,7 +95,7 @@ export function createProductTagsAdminRouter(
 }
 
 export function createProductExtensionsRouter(deps: {
-  catalogExtRepo: CatalogExtRepository;
+  catalogTaxonomyRepo: CatalogTaxonomyRepository;
   productService: ProductService;
   linkRegistry: LinkRegistry;
   workflows: WorkflowEngine;
@@ -209,13 +209,13 @@ export function createProductExtensionsRouter(deps: {
 
   // Multi-image gallery
   router.get("/:id/images", requirePermission(deps.rbac, "products:read"), async (c) => {
-    const images = await deps.catalogExtRepo.listImages(c.req.param("id"));
+    const images = await deps.catalogTaxonomyRepo.listImages(c.req.param("id"));
     return respond.ok(c, { images, count: images.length });
   });
 
   router.post("/:id/images", requirePermission(deps.rbac, "products:write"), async (c) => {
     const body = await parseJsonBody(c, addProductImageSchema);
-    const image = await deps.catalogExtRepo.addImage(c.req.param("id"), body);
+    const image = await deps.catalogTaxonomyRepo.addImage(c.req.param("id"), body);
     return respond.created(c, { image });
   });
 
@@ -224,7 +224,7 @@ export function createProductExtensionsRouter(deps: {
     requirePermission(deps.rbac, "products:write"),
     async (c) => {
       const imageId = c.req.param("imageId");
-      const deleted = await deps.catalogExtRepo.deleteImage(imageId);
+      const deleted = await deps.catalogTaxonomyRepo.deleteImage(imageId);
       if (!deleted) throw new ZayHttpError(404, "NOT_FOUND", "Image not found");
       return respond.ok(c, { id: imageId, deleted: true });
     },
@@ -232,13 +232,13 @@ export function createProductExtensionsRouter(deps: {
 
   // Product tags assignment
   router.get("/:id/tags", requirePermission(deps.rbac, "products:read"), async (c) => {
-    const tags = await deps.catalogExtRepo.listProductTags(c.req.param("id"));
+    const tags = await deps.catalogTaxonomyRepo.listProductTags(c.req.param("id"));
     return respond.ok(c, { tags, count: tags.length });
   });
 
   router.put("/:id/tags", requirePermission(deps.rbac, "products:write"), async (c) => {
     const body = await parseJsonBody(c, setTagsSchema);
-    const tags = await deps.catalogExtRepo.setProductTags(c.req.param("id"), body.tagIds);
+    const tags = await deps.catalogTaxonomyRepo.setProductTags(c.req.param("id"), body.tagIds);
     return respond.ok(c, { tags });
   });
 

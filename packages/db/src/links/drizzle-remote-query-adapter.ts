@@ -1,3 +1,4 @@
+import type { RemoteQueryAdapter, RemoteQueryAdapterQueryOptions } from "@zay/types";
 import {
   and,
   asc,
@@ -14,9 +15,8 @@ import {
   notInArray,
   type SQL,
 } from "drizzle-orm";
-import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import type { RemoteQueryAdapter, RemoteQueryAdapterQueryOptions } from "@zay/types";
+import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 
 export interface DrizzleRemoteQueryAdapterOptions<
   TRecord extends Record<string, unknown> = Record<string, unknown>,

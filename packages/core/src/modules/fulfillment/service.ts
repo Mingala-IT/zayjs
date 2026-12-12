@@ -4,6 +4,7 @@ import type {
   LinkRegistry,
 } from "@zay/db/internal";
 import type { EventBusLike, FulfillmentDTO, ProviderRegistryLike } from "@zay/types";
+import { logNonCriticalError } from "#kernel/logger";
 import type { InventoryService } from "../inventory/service.js";
 
 export interface ShipmentStockCommitmentRecord {
@@ -185,7 +186,7 @@ export class FulfillmentService {
           quantity: rec.quantity,
           restoreReservationQuantity: rec.consumedFromReservation,
         })
-        .catch(() => {});
+        .catch((err) => logNonCriticalError("fulfillment", err));
     }
   }
 
@@ -251,7 +252,9 @@ export class FulfillmentService {
     if (existing.status === "canceled") return existing;
     if (existing.externalShipmentId) {
       const provider = this.providers.get("fulfillment", existing.providerId);
-      await provider.cancelShipment(existing.externalShipmentId).catch(() => {});
+      await provider
+        .cancelShipment(existing.externalShipmentId)
+        .catch((err) => logNonCriticalError("fulfillment", err));
     }
     const canceled = await this.repo.cancel(id);
     if (canceled) {

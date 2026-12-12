@@ -201,4 +201,19 @@ describe("ZayUI Phase 3 Forms & Data Display", () => {
     await user.click(option);
     expect(onValueChange).toHaveBeenCalledWith("var_1");
   });
+
+  it("does not render stray text or pagination when DataTable receives pageSize={0}", () => {
+    const { container } = render(
+      <DataTable
+        data={[{ id: "1", name: "Item One" }]}
+        columns={[{ id: "name", header: "Name", cell: (row) => row.name }]}
+        getRowKey={(row) => row.id}
+        pageSize={0}
+      />,
+    );
+
+    expect(screen.getByText("Item One")).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Pagination" })).not.toBeInTheDocument();
+    expect(container.textContent).not.toContain("0");
+  });
 });

@@ -4,12 +4,12 @@ import {
   defineModule,
   deriveModuleTablePrefix,
   ModuleConfigValidationError,
-  requireModulePermission,
-  validateModuleConfig,
-  validateModuleManifest,
   type ModuleRouteContextLike,
   type PermissionString,
   type RbacPrincipal,
+  requireModulePermission,
+  validateModuleConfig,
+  validateModuleManifest,
 } from "../src/index.js";
 
 describe("@zay/module-sdk", () => {

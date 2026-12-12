@@ -1,6 +1,6 @@
+import type { CreateSalesChannelInput, SalesChannelDTO, UpdateSalesChannelInput } from "@zay/types";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import type { CreateSalesChannelInput, SalesChannelDTO, UpdateSalesChannelInput } from "@zay/types";
 import { generateEntityId } from "../id.js";
 import { salesChannels } from "../schemas/sales-channel.js";
 

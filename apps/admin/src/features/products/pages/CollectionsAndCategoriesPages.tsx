@@ -1,7 +1,4 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { FolderOpen, Layers, Plus, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
-import { Controller, useForm } from "react-hook-form";
 import { PermissionGate } from "@zay/admin-sdk";
 import type { ProductCategoryDTO, ProductCollectionDTO } from "@zay/types";
 import {
@@ -15,6 +12,9 @@ import {
   Select,
   StatusBadge,
 } from "@zay/ui";
+import { FolderOpen, Layers, Plus, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Controller, useForm } from "react-hook-form";
 import { DataTable, type DataTableColumn } from "@/shared/components/DataTable";
 import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
 import {
@@ -24,10 +24,10 @@ import {
   useCollectionsList,
 } from "../hooks/useProducts";
 import {
-  categoryFormSchema,
-  collectionFormSchema,
   type CategoryFormValues,
   type CollectionFormValues,
+  categoryFormSchema,
+  collectionFormSchema,
 } from "../schemas/product.schema";
 
 export function CollectionsPage() {

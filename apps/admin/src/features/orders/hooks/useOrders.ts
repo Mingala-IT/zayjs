@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@zay/ui";
 import { queryKeys } from "@/shared/api/query-keys";
 import { getErrorMessage } from "@/shared/lib/format";
-import { ordersApi, type OrdersListParams } from "../api/orders.api";
+import { type OrdersListParams, ordersApi } from "../api/orders.api";
 
 export function useOrdersList(params: OrdersListParams, enabled = true) {
   return useQuery({

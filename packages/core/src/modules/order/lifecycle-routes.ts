@@ -1,6 +1,6 @@
 import {
   type LinkRegistry,
-  type OrderExtRepository,
+  type OrderLifecycleRepository,
   orderPaymentCollectionLink,
 } from "@zay/db/internal";
 import { respond } from "@zay/module-sdk";
@@ -20,6 +20,7 @@ import {
 import { Hono } from "hono";
 import { parseJsonBody, ZayHttpError } from "#http/utils";
 import type { ZayCoreWorkflows } from "#kernel/container";
+import { logNonCriticalError } from "#kernel/logger";
 import { requirePermission, type ZayHonoEnv } from "#rbac/middleware";
 import type { WorkflowEngine } from "#workflow/engine";
 import type { FulfillmentService } from "../fulfillment/service.js";
@@ -28,7 +29,7 @@ import type { PaymentService } from "../payment/service.js";
 import type { OrderService } from "./service.js";
 
 export function createReturnReasonsAdminRouter(
-  repo: OrderExtRepository,
+  repo: OrderLifecycleRepository,
   rbac: RbacServiceLike,
 ): Hono<ZayHonoEnv> {
   const router = new Hono<ZayHonoEnv>();
@@ -55,7 +56,7 @@ export function createReturnReasonsAdminRouter(
 }
 
 export function createRefundReasonsAdminRouter(
-  repo: OrderExtRepository,
+  repo: OrderLifecycleRepository,
   rbac: RbacServiceLike,
 ): Hono<ZayHonoEnv> {
   const router = new Hono<ZayHonoEnv>();
@@ -82,7 +83,7 @@ export function createRefundReasonsAdminRouter(
 }
 
 export function createDraftOrdersAdminRouter(deps: {
-  orderExtRepo: OrderExtRepository;
+  orderLifecycleRepo: OrderLifecycleRepository;
   orderService: OrderService;
   paymentService: PaymentService;
   linkRegistry: LinkRegistry;
@@ -92,25 +93,25 @@ export function createDraftOrdersAdminRouter(deps: {
   const router = new Hono<ZayHonoEnv>();
 
   router.get("/", requirePermission(deps.rbac, "orders:read"), async (c) => {
-    const draft_orders = await deps.orderExtRepo.listDraftOrders();
+    const draft_orders = await deps.orderLifecycleRepo.listDraftOrders();
     return respond.ok(c, { draft_orders, count: draft_orders.length });
   });
 
   router.get("/:id", requirePermission(deps.rbac, "orders:read"), async (c) => {
-    const draft_order = await deps.orderExtRepo.findDraftOrderById(c.req.param("id"));
+    const draft_order = await deps.orderLifecycleRepo.findDraftOrderById(c.req.param("id"));
     if (!draft_order) throw new ZayHttpError(404, "NOT_FOUND", "Draft order not found");
     return respond.ok(c, { draft_order });
   });
 
   router.post("/", requirePermission(deps.rbac, "orders:write"), async (c) => {
     const body = await parseJsonBody(c, createDraftOrderSchema);
-    const draft_order = await deps.orderExtRepo.createDraftOrder(body);
+    const draft_order = await deps.orderLifecycleRepo.createDraftOrder(body);
     return respond.created(c, { draft_order });
   });
 
   router.post("/:id/convert", requirePermission(deps.rbac, "orders:write"), async (c) => {
     const draftId = c.req.param("id");
-    const draft = await deps.orderExtRepo.findDraftOrderById(draftId);
+    const draft = await deps.orderLifecycleRepo.findDraftOrderById(draftId);
     if (!draft) throw new ZayHttpError(404, "NOT_FOUND", "Draft order not found");
     if (draft.status !== "open") {
       throw new ZayHttpError(400, "INVALID_DRAFT_STATUS", `Draft order is already ${draft.status}`);
@@ -149,7 +150,7 @@ export function createDraftOrdersAdminRouter(deps: {
     });
 
     await deps.linkRegistry.createLink(orderPaymentCollectionLink, order.id, collection.id);
-    const updatedDraft = await deps.orderExtRepo.markDraftOrderCompleted(draft.id, order.id);
+    const updatedDraft = await deps.orderLifecycleRepo.markDraftOrderCompleted(draft.id, order.id);
 
     await deps.events.emit("order.placed", {
       orderId: order.id,
@@ -161,14 +162,14 @@ export function createDraftOrdersAdminRouter(deps: {
   });
 
   router.post("/:id/cancel", requirePermission(deps.rbac, "orders:write"), async (c) => {
-    const draft = await deps.orderExtRepo.cancelDraftOrder(c.req.param("id"));
+    const draft = await deps.orderLifecycleRepo.cancelDraftOrder(c.req.param("id"));
     if (!draft) throw new ZayHttpError(404, "NOT_FOUND", "Draft order not found");
     return respond.ok(c, { draft_order: draft });
   });
 
   router.delete("/:id", requirePermission(deps.rbac, "orders:write"), async (c) => {
     const id = c.req.param("id");
-    const deleted = await deps.orderExtRepo.deleteDraftOrder(id);
+    const deleted = await deps.orderLifecycleRepo.deleteDraftOrder(id);
     if (!deleted) throw new ZayHttpError(404, "NOT_FOUND", "Draft order not found");
     return respond.ok(c, { id, deleted: true });
   });
@@ -177,7 +178,7 @@ export function createDraftOrdersAdminRouter(deps: {
 }
 
 export function createOrderAdvancedRouter(deps: {
-  orderExtRepo: OrderExtRepository;
+  orderLifecycleRepo: OrderLifecycleRepository;
   orderService: OrderService;
   inventoryService: InventoryService;
   fulfillmentService?: FulfillmentService;
@@ -220,12 +221,12 @@ export function createOrderAdvancedRouter(deps: {
           if (invItemId) {
             await deps.inventoryService
               .adjustLevel(invItemId, body.locationId, { delta: retItem.quantity })
-              .catch(() => {});
+              .catch((err) => logNonCriticalError("order:lifecycle-routes", err));
           }
         }
       }
 
-      const received = await deps.orderExtRepo.markReturnReceived(returnId, {
+      const received = await deps.orderLifecycleRepo.markReturnReceived(returnId, {
         locationId: body.locationId ?? null,
         items: itemsToReceive,
       });
@@ -240,7 +241,7 @@ export function createOrderAdvancedRouter(deps: {
             : `Return ${returnId} received`,
           metadata: { returnId, restocked: body.restock, locationId: body.locationId },
         })
-        .catch(() => {});
+        .catch((err) => logNonCriticalError("order:lifecycle-routes", err));
 
       return respond.ok(c, { return: received });
     },
@@ -248,7 +249,7 @@ export function createOrderAdvancedRouter(deps: {
 
   // Order edits / changes
   router.get("/:id/changes", requirePermission(deps.rbac, "orders:read"), async (c) => {
-    const changes = await deps.orderExtRepo.listOrderChanges(c.req.param("id"));
+    const changes = await deps.orderLifecycleRepo.listOrderChanges(c.req.param("id"));
     return respond.ok(c, { order_changes: changes, count: changes.length });
   });
 
@@ -258,7 +259,7 @@ export function createOrderAdvancedRouter(deps: {
     if (!order) throw new ZayHttpError(404, "NOT_FOUND", "Order not found");
     const body = await parseJsonBody(c, createOrderEditSchema);
     const actor = c.get("principal")?.email ?? c.get("principal")?.id ?? null;
-    const change = await deps.orderExtRepo.applyOrderChange(orderId, body.actions, actor);
+    const change = await deps.orderLifecycleRepo.applyOrderChange(orderId, body.actions, actor);
 
     await deps.orderService
       .addEvent(orderId, {
@@ -267,7 +268,7 @@ export function createOrderAdvancedRouter(deps: {
         message: `Order edited (${body.actions.length} change${body.actions.length > 1 ? "s" : ""})`,
         metadata: { changeId: change.id, differenceAmount: change.differenceAmount },
       })
-      .catch(() => {});
+      .catch((err) => logNonCriticalError("order:lifecycle-routes", err));
 
     const updatedOrder = await deps.orderService.retrieve(orderId);
     return respond.created(c, { order_change: change, order: updatedOrder });
@@ -278,7 +279,7 @@ export function createOrderAdvancedRouter(deps: {
     const orderId = c.req.param("id");
     const order = await deps.orderService.retrieve(orderId);
     if (!order) throw new ZayHttpError(404, "NOT_FOUND", "Order not found");
-    const exchanges = await deps.orderExtRepo.listExchanges(orderId);
+    const exchanges = await deps.orderLifecycleRepo.listExchanges(orderId);
     return respond.ok(c, { exchanges, count: exchanges.length });
   });
 
@@ -307,7 +308,7 @@ export function createOrderAdvancedRouter(deps: {
     async (c) => {
       const orderId = c.req.param("id");
       const exchangeId = c.req.param("exchangeId");
-      const existing = await deps.orderExtRepo.findExchangeById(exchangeId);
+      const existing = await deps.orderLifecycleRepo.findExchangeById(exchangeId);
       if (!existing || existing.orderId !== orderId) {
         throw new ZayHttpError(404, "NOT_FOUND", "Exchange not found for this order");
       }
@@ -319,16 +320,20 @@ export function createOrderAdvancedRouter(deps: {
         ? (existing.metadata.reservationIds as string[])
         : [];
       for (const resId of reservationIds) {
-        await deps.inventoryService.deleteReservation(resId).catch(() => {});
+        await deps.inventoryService
+          .deleteReservation(resId)
+          .catch((err) => logNonCriticalError("order:lifecycle-routes", err));
       }
       if (existing.fulfillmentId && deps.fulfillmentService) {
         const ful = await deps.fulfillmentService.retrieve(existing.fulfillmentId);
         if (ful && ful.status === "created") {
-          await deps.fulfillmentService.cancelFulfillment(ful.id, orderId).catch(() => {});
+          await deps.fulfillmentService
+            .cancelFulfillment(ful.id, orderId)
+            .catch((err) => logNonCriticalError("order:lifecycle-routes", err));
         }
       }
 
-      const canceled = await deps.orderExtRepo.updateExchange(exchangeId, {
+      const canceled = await deps.orderLifecycleRepo.updateExchange(exchangeId, {
         status: "canceled",
       });
       const actor = c.get("principal")?.email ?? c.get("principal")?.id ?? null;
@@ -339,7 +344,7 @@ export function createOrderAdvancedRouter(deps: {
           message: `Exchange ${exchangeId} canceled`,
           metadata: { exchangeId },
         })
-        .catch(() => {});
+        .catch((err) => logNonCriticalError("order:lifecycle-routes", err));
       await deps.events.emit("order.exchange_canceled", { orderId, exchangeId });
       return respond.ok(c, { exchange: canceled });
     },
@@ -350,7 +355,7 @@ export function createOrderAdvancedRouter(deps: {
     const orderId = c.req.param("id");
     const order = await deps.orderService.retrieve(orderId);
     if (!order) throw new ZayHttpError(404, "NOT_FOUND", "Order not found");
-    const claims = await deps.orderExtRepo.listClaims(orderId);
+    const claims = await deps.orderLifecycleRepo.listClaims(orderId);
     return respond.ok(c, { claims, count: claims.length });
   });
 
@@ -379,12 +384,12 @@ export function createOrderAdvancedRouter(deps: {
     async (c) => {
       const orderId = c.req.param("id");
       const claimId = c.req.param("claimId");
-      const existing = await deps.orderExtRepo.findClaimById(claimId);
+      const existing = await deps.orderLifecycleRepo.findClaimById(claimId);
       if (!existing || existing.orderId !== orderId) {
         throw new ZayHttpError(404, "NOT_FOUND", "Claim not found for this order");
       }
       const body = await parseJsonBody(c, resolveOrderClaimSchema, { allowEmpty: true });
-      const resolved = await deps.orderExtRepo.updateClaim(claimId, {
+      const resolved = await deps.orderLifecycleRepo.updateClaim(claimId, {
         status: "resolved",
         ...(body.note !== undefined ? { note: body.note } : {}),
       });
@@ -396,7 +401,7 @@ export function createOrderAdvancedRouter(deps: {
           message: `Claim ${claimId} resolved`,
           metadata: { claimId },
         })
-        .catch(() => {});
+        .catch((err) => logNonCriticalError("order:lifecycle-routes", err));
       await deps.events.emit("order.claim_resolved", { orderId, claimId });
       return respond.ok(c, { claim: resolved });
     },

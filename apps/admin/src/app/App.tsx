@@ -1,8 +1,8 @@
+import { discoveredAdminExtensions } from "virtual:zay-admin-extensions";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter } from "react-router-dom";
 import { PluginRegistryProvider } from "@zay/admin-sdk";
 import { ToastProvider } from "@zay/ui";
-import { discoveredAdminExtensions } from "virtual:zay-admin-extensions";
+import { BrowserRouter } from "react-router-dom";
 import { AuthProvider } from "@/features/auth/context/AuthProvider";
 import { queryClient } from "./query-client";
 import { AdminRouter } from "./router";

@@ -4,8 +4,10 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   createPlugin,
+  InvalidPluginArgumentsError,
   NonEmptyTargetDirectoryError,
   parsePluginArgs,
+  toCamel,
   toSlug,
 } from "../src/runner.js";
 import { renderPluginFiles } from "../src/templates.js";
@@ -148,5 +150,29 @@ describe("createPlugin", () => {
     const manifest = JSON.parse(await readFile(join(targetDir, "package.json"), "utf8"));
     expect(manifest.name).toBe("@acme/zay-plugin-stripe");
     expect(await readFile(join(targetDir, "keep.txt"), "utf8")).toBe("user content");
+  });
+
+  it("prefixes numeric-leading identifiers so generated TypeScript compiles cleanly", () => {
+    expect(toCamel("2fa")).toBe("plugin2fa");
+    const files = renderPluginFiles({
+      packageName: "zay-plugin-2fa",
+      slug: "2fa",
+      camelName: toCamel("2fa"),
+    });
+    expect(files["src/index.ts"]).toContain("export function plugin2faPlugin");
+  });
+
+  it("rejects unknown CLI flags, extra positional args, and invalid plugin names", async () => {
+    expect(() => parsePluginArgs(["zay-plugin-s3", "--unknown"])).toThrow(
+      InvalidPluginArgumentsError,
+    );
+    expect(() => parsePluginArgs(["zay-plugin-s3", "dir", "extra"])).toThrow(
+      InvalidPluginArgumentsError,
+    );
+
+    const root = await makeTempDir();
+    await expect(createPlugin({ name: "   ", targetDir: join(root, "empty") })).rejects.toThrow(
+      InvalidPluginArgumentsError,
+    );
   });
 });

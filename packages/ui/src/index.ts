@@ -1,4 +1,4 @@
-export { StatusBadge } from "./commerce/index.js";
+export { StatusBadge, type StatusBadgeProps } from "./commerce/index.js";
 export * from "./data-display/index.js";
 export * from "./feedback/index.js";
 export * from "./forms/index.js";

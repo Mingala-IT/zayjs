@@ -1,10 +1,10 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Badge, Button, Card, Field, Input, Skeleton, ZayLogo } from "@zay/ui";
 import { AlertCircle, ShieldCheck } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { Link, useSearchParams } from "react-router-dom";
-import { Badge, Button, Card, Field, Input, Skeleton, ZayLogo } from "@zay/ui";
 import { useAcceptInvite, useInvitePreview } from "../hooks/useInvite";
-import { acceptInviteSchema, type AcceptInviteFormValues } from "../schemas/auth.schema";
+import { type AcceptInviteFormValues, acceptInviteSchema } from "../schemas/auth.schema";
 
 export function AcceptInvitePage() {
   const [searchParams] = useSearchParams();
@@ -66,7 +66,7 @@ export function AcceptInvitePage() {
 
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
               <Field label="Full Name" required error={errors.name?.message}>
-                <Input {...register("name")} placeholder="Alex Rivera" autoComplete="name" />
+                <Input {...register("name")} placeholder="Su Su" autoComplete="name" />
               </Field>
               <Field label="Password" required error={errors.password?.message}>
                 <Input

@@ -1,6 +1,6 @@
 import { Clock } from "lucide-react";
 import { cn } from "#utils";
-import { normalizeHours, pad2 } from "./date-value.js";
+import { normalizeHours, padTwoDigits } from "./date-value.js";
 
 const HOURS_12 = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] as const;
 const MINUTES = Array.from({ length: 60 }, (_, minute) => minute);
@@ -51,7 +51,7 @@ export function TimeControls({ hours, minutes, onChange, className }: TimeContro
         >
           {HOURS_12.map((hour) => (
             <option key={hour} value={hour}>
-              {pad2(hour)}
+              {padTwoDigits(hour)}
             </option>
           ))}
         </select>
@@ -64,7 +64,7 @@ export function TimeControls({ hours, minutes, onChange, className }: TimeContro
         >
           {MINUTES.map((minute) => (
             <option key={minute} value={minute}>
-              {pad2(minute)}
+              {padTwoDigits(minute)}
             </option>
           ))}
         </select>

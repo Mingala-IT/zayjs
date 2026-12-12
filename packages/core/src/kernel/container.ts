@@ -3,22 +3,22 @@ import type { LinkStore, ZayDbClient } from "@zay/db";
 import {
   allCoreTables,
   type CampaignRepository,
-  type CatalogExtRepository,
+  type CatalogTaxonomyRepository,
   coreLinks,
   createRemoteQuery,
   type IdempotencyRepository,
   LinkRegistry,
-  type OrderExtRepository,
+  type OrderLifecycleRepository,
   type OutboxRepository,
   PostgresCampaignRepository,
   PostgresCartRepository,
-  PostgresCatalogExtRepository,
+  PostgresCatalogTaxonomyRepository,
   PostgresCustomerRepository,
   PostgresFulfillmentRepository,
   PostgresIdempotencyRepository,
   PostgresInventoryRepository,
   PostgresLinkStore,
-  PostgresOrderExtRepository,
+  PostgresOrderLifecycleRepository,
   PostgresOrderRepository,
   PostgresOutboxRepository,
   PostgresPaymentRepository,
@@ -165,9 +165,9 @@ export interface KernelContainer {
   outboxRepo: OutboxRepository;
   webhookRepo: WebhookRepository;
   rbacRepo: RbacRepository;
-  catalogExtRepo: CatalogExtRepository;
+  catalogTaxonomyRepo: CatalogTaxonomyRepository;
   campaignRepo: CampaignRepository;
-  orderExtRepo: OrderExtRepository;
+  orderLifecycleRepo: OrderLifecycleRepository;
 }
 
 export function createKernelContainer(
@@ -182,9 +182,9 @@ export function createKernelContainer(
   const outboxRepo: OutboxRepository = new PostgresOutboxRepository(db);
   const webhookRepo: WebhookRepository = new PostgresWebhookRepository(db);
   const rbacRepo: RbacRepository = options.rbacRepo ?? new PostgresRbacRepository(db);
-  const catalogExtRepo: CatalogExtRepository = new PostgresCatalogExtRepository(db);
+  const catalogTaxonomyRepo: CatalogTaxonomyRepository = new PostgresCatalogTaxonomyRepository(db);
   const campaignRepo: CampaignRepository = new PostgresCampaignRepository(db);
-  const orderExtRepo: OrderExtRepository = new PostgresOrderExtRepository(db);
+  const orderLifecycleRepo: OrderLifecycleRepository = new PostgresOrderLifecycleRepository(db);
 
   const workerMode: WorkerMode = options.workerMode ?? "all";
   const runWorker = workerMode !== "web";
@@ -348,7 +348,7 @@ export function createKernelContainer(
     }),
     createOrderExchange: buildCreateOrderExchangeWorkflow({
       orderService,
-      orderExtRepo,
+      orderLifecycleRepo,
       productService,
       pricingService,
       regionService,
@@ -361,7 +361,7 @@ export function createKernelContainer(
     }),
     createOrderClaim: buildCreateOrderClaimWorkflow({
       orderService,
-      orderExtRepo,
+      orderLifecycleRepo,
       productService,
       pricingService,
       regionService,
@@ -408,8 +408,8 @@ export function createKernelContainer(
     outboxRepo,
     webhookRepo,
     rbacRepo,
-    catalogExtRepo,
+    catalogTaxonomyRepo,
     campaignRepo,
-    orderExtRepo,
+    orderLifecycleRepo,
   };
 }

@@ -89,7 +89,7 @@ export function AuthPanel({ auth }: { auth: AuthPanelState }) {
           >
             {mode === "signup" && (
               <Field label="Name" error={authForm.formState.errors.name?.message}>
-                <Input {...authForm.register("name")} placeholder="Your full name" />
+                <Input {...authForm.register("name")} placeholder="Kyaw Kyaw" />
               </Field>
             )}
             <Field label="Email" required error={authForm.formState.errors.email?.message}>

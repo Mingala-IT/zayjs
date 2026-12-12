@@ -36,7 +36,7 @@ function toHttpErrorStatus(value: unknown, fallback: HttpErrorStatus = 500): Htt
 }
 
 /**
- * Extracts `requestId` attached by `requestContextMiddleware` on the Hono context.
+ * Extracts `requestId` attached by `createRequestContextMiddleware` on the Hono context.
  */
 export function extractRequestId(c: ResponseContextLike): string | undefined {
   if (typeof c.get !== "function") return undefined;

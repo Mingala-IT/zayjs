@@ -1,8 +1,4 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Boxes, Minus, Plus, Trash2, Warehouse } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
-import { Controller, useForm } from "react-hook-form";
-import { Link } from "react-router-dom";
 import { PermissionGate } from "@zay/admin-sdk";
 import type { InventoryItemDTO, ReservationItemDTO } from "@zay/types";
 import {
@@ -17,6 +13,10 @@ import {
   PageHeader,
   Select,
 } from "@zay/ui";
+import { Boxes, Minus, Plus, Trash2, Warehouse } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Controller, useForm } from "react-hook-form";
+import { Link } from "react-router-dom";
 import { useProductsList } from "@/features/products/hooks/useProducts";
 import { DataTable, type DataTableColumn } from "@/shared/components/DataTable";
 import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
@@ -29,12 +29,12 @@ import {
   useReservationsList,
 } from "../hooks/useInventory";
 import {
-  createInventoryItemFormSchema,
-  reservationFormSchema,
-  stockLevelFormSchema,
   type CreateInventoryItemFormValues,
+  createInventoryItemFormSchema,
   type ReservationFormValues,
+  reservationFormSchema,
   type StockLevelFormValues,
+  stockLevelFormSchema,
 } from "../schemas/inventory.schema";
 
 export function InventoryPage() {

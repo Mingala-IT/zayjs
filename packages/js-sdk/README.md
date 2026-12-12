@@ -4,7 +4,7 @@ Typed HTTP client SDK for ZayJS Storefront, Admin Console, React Native, and ser
 
 ## Overview
 
-`@zay/js-sdk` wraps ZayJS HTTP endpoints with typed `.store`, `.admin`, and `.auth` namespaces, automatic `{ data }` envelope unwrapping, `Idempotency-Key` support on mutating requests, and pluggable authentication strategies.
+`@zay/js-sdk` wraps ZayJS HTTP endpoints with typed `.store`, `.admin`, and `.auth` namespaces, automatic `{ data }` envelope extraction, `Idempotency-Key` support on mutating requests, and pluggable authentication strategies.
 
 ## Responsibilities
 

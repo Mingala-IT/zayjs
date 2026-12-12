@@ -1,7 +1,4 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Globe, MapPin, Plus, Trash2, Truck } from "lucide-react";
-import { useState } from "react";
-import { Controller, useForm } from "react-hook-form";
 import { PermissionGate } from "@zay/admin-sdk";
 import { ADMIN_DEFAULTS } from "@zay/config/client";
 import type { FulfillmentSetDTO, ServiceZoneDTO } from "@zay/types";
@@ -17,8 +14,11 @@ import {
   Select,
   Skeleton,
 } from "@zay/ui";
-import { formatMinorAmount } from "@/shared/lib/format";
+import { Globe, MapPin, Plus, Trash2, Truck } from "lucide-react";
+import { useState } from "react";
+import { Controller, useForm } from "react-hook-form";
 import { CountryChipSelect, CurrencyCombobox } from "@/shared/components/CurrencyCountryPickers";
+import { formatMinorAmount } from "@/shared/lib/format";
 import {
   useFulfillmentSets,
   useShippingMutations,
@@ -26,14 +26,14 @@ import {
 } from "../hooks/useOperations";
 import { useStockLocationsList } from "../hooks/useSettings";
 import {
-  shippingProfileFormSchema,
-  type ShippingProfileFormValues,
-  fulfillmentSetFormSchema,
   type FulfillmentSetFormValues,
-  serviceZoneFormSchema,
+  fulfillmentSetFormSchema,
   type ServiceZoneFormValues,
-  shippingOptionFormSchema,
   type ShippingOptionFormValues,
+  type ShippingProfileFormValues,
+  serviceZoneFormSchema,
+  shippingOptionFormSchema,
+  shippingProfileFormSchema,
 } from "../schemas/settings.schema";
 
 export function ShippingSettingsPage() {

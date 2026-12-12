@@ -1,7 +1,4 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Blocks, Check, Copy, KeyRound, Link2, Plus, Shield, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
-import { Controller, useForm } from "react-hook-form";
 import { PermissionGate } from "@zay/admin-sdk";
 import { ADMIN_DEFAULTS } from "@zay/config/client";
 import type { RoleDefinition } from "@zay/types";
@@ -19,6 +16,9 @@ import {
   StatusBadge,
   useToast,
 } from "@zay/ui";
+import { Blocks, Check, Copy, KeyRound, Link2, Plus, Shield, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Controller, useForm } from "react-hook-form";
 import { DataTable, type DataTableColumn } from "@/shared/components/DataTable";
 import { QueryErrorCard } from "@/shared/components/QueryState";
 import { formatDateTime } from "@/shared/lib/format";
@@ -33,10 +33,10 @@ import {
   useSalesChannelsList,
 } from "../hooks/useSettings";
 import {
-  apiKeyFormSchema,
-  roleFormSchema,
   type ApiKeyFormValues,
+  apiKeyFormSchema,
   type RoleFormValues,
+  roleFormSchema,
 } from "../schemas/settings.schema";
 
 const KEY_TYPE_OPTIONS = [

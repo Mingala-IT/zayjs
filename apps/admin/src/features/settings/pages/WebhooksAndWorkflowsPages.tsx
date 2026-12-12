@@ -1,18 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  Activity,
-  Check,
-  Copy,
-  Pause,
-  Play,
-  Plus,
-  RefreshCw,
-  Send,
-  Trash2,
-  Webhook,
-} from "lucide-react";
-import { useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
+import { PermissionGate } from "@zay/admin-sdk";
 import type { OutboxEventDTO, WebhookEndpointDTO, WorkflowExecutionDTO } from "@zay/types";
 import {
   Badge,
@@ -27,7 +14,20 @@ import {
   StatusBadge,
   useToast,
 } from "@zay/ui";
-import { PermissionGate } from "@zay/admin-sdk";
+import {
+  Activity,
+  Check,
+  Copy,
+  Pause,
+  Play,
+  Plus,
+  RefreshCw,
+  Send,
+  Trash2,
+  Webhook,
+} from "lucide-react";
+import { useEffect, useState } from "react";
+import { useForm } from "react-hook-form";
 import { DataTable, type DataTableColumn } from "@/shared/components/DataTable";
 import { formatDateTime } from "@/shared/lib/format";
 import type { PublicWebhookDTO } from "../api/settings.api";
@@ -38,7 +38,7 @@ import {
   useWebhooksList,
   useWorkflowExecutions,
 } from "../hooks/useSettings";
-import { createWebhookFormSchema, type CreateWebhookFormValues } from "../schemas/settings.schema";
+import { type CreateWebhookFormValues, createWebhookFormSchema } from "../schemas/settings.schema";
 
 const WEBHOOK_EVENT_PRESETS = [
   "order.*",

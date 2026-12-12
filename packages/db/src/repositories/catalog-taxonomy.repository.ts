@@ -17,7 +17,7 @@ import {
   productTypes,
 } from "../schemas/product.js";
 
-export interface CatalogExtRepository {
+export interface CatalogTaxonomyRepository {
   listTypes(): Promise<ProductTypeDTO[]>;
   createType(input: CreateProductTypeInput): Promise<ProductTypeDTO>;
   deleteType(id: string): Promise<boolean>;
@@ -33,7 +33,7 @@ export interface CatalogExtRepository {
   deleteImage(imageId: string): Promise<boolean>;
 }
 
-export class PostgresCatalogExtRepository implements CatalogExtRepository {
+export class PostgresCatalogTaxonomyRepository implements CatalogTaxonomyRepository {
   constructor(private readonly db: NodePgDatabase<Record<string, unknown>>) {}
 
   async listTypes(): Promise<ProductTypeDTO[]> {

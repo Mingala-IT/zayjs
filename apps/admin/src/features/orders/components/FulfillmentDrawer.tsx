@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
 import type { OrderItemDTO } from "@zay/types";
 import { Button, Drawer, Field, Input, Select } from "@zay/ui";
+import { useEffect, useState } from "react";
 import { useOrderStockLocations } from "../hooks/useOrders";
 
 export function FulfillmentDrawer({

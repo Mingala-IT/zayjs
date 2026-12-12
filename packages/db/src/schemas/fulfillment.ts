@@ -1,5 +1,5 @@
-import { boolean, index, integer, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 import type { CheckoutAddressDTO, FulfillmentItemSnapshot, GeoZoneDTO } from "@zay/types";
+import { boolean, index, integer, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
 export const fulfillments = pgTable("fulfillment", {
   id: text("id").primaryKey(),

@@ -35,7 +35,7 @@ import {
   returnReasons,
 } from "../schemas/order.js";
 
-export interface OrderExtRepository {
+export interface OrderLifecycleRepository {
   listReturnReasons(): Promise<ReturnReasonDTO[]>;
   createReturnReason(input: CreateReturnReasonInput): Promise<ReturnReasonDTO>;
   deleteReturnReason(id: string): Promise<boolean>;
@@ -120,7 +120,7 @@ export interface OrderExtRepository {
   ): Promise<OrderClaimDTO | null>;
 }
 
-export class PostgresOrderExtRepository implements OrderExtRepository {
+export class PostgresOrderLifecycleRepository implements OrderLifecycleRepository {
   constructor(private readonly db: NodePgDatabase<Record<string, unknown>>) {}
 
   private toDraftDTO(row: typeof draftOrders.$inferSelect): DraftOrderDTO {

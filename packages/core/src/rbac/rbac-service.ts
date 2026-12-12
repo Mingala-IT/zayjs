@@ -6,6 +6,9 @@ import type {
   RbacServiceLike,
   RoleDefinition,
 } from "@zay/types";
+import { hasPermissionMatch, matchPermission } from "@zay/utils";
+
+export { matchPermission };
 
 export const CORE_PERMISSIONS: PermissionDefinition[] = [
   { key: "orders:read", description: "View orders and order details", module: "order" },
@@ -85,19 +88,6 @@ export const DEFAULT_ROLES: RoleDefinition[] = [
     isSystem: true,
   },
 ];
-
-export function matchPermission(granted: PermissionString, required: PermissionString): boolean {
-  if (granted === "*") return true;
-  if (granted === required) return true;
-
-  const [grantedRes, grantedAct] = granted.split(":");
-  const [reqRes, reqAct] = required.split(":");
-  if (!grantedRes || !reqRes) return false;
-
-  const resourceMatch = grantedRes === "*" || grantedRes === reqRes;
-  const actionMatch = grantedAct === "*" || grantedAct === reqAct;
-  return resourceMatch && actionMatch;
-}
 
 export class RbacService implements RbacServiceLike {
   private readonly permissions = new Map<PermissionString, PermissionDefinition>();
@@ -187,6 +177,6 @@ export class RbacService implements RbacServiceLike {
   hasPermission(principal: RbacPrincipal | null | undefined, required: PermissionString): boolean {
     if (!principal) return false;
     const effective = this.resolvePermissions(principal);
-    return effective.some((granted) => matchPermission(granted, required));
+    return hasPermissionMatch(effective, required);
   }
 }

@@ -1,9 +1,9 @@
-import { describe, expect, it } from "vitest";
 import type { RemoteQueryAdapter } from "@zay/types";
+import { describe, expect, it } from "vitest";
 import {
   AmbiguousLinkError,
-  defineLink,
   DuplicateLinkRegistrationError,
+  defineLink,
   generateEntityId,
   getLinkTableName,
   RemoteQueryLimitError,

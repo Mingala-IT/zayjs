@@ -45,8 +45,8 @@ Import from a subpath to keep bundles small and dependencies explicit. Every sub
 
 | Subpath                | Folder             | Contents                                                                                                          |
 | ---------------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| `@zay/ui`              | `src/index.ts`     | Barrel re-export of every area below, plus `cn` and `ZayLogo`                                                     |
-| `@zay/ui/primitives`   | `src/primitives`   | `Button`, `Input`, `Select`, `Checkbox`, `Switch`, `RadioGroup`, `Label`, `Separator`, `Skeleton`, `Spinner`      |
+| `@zay/ui`              | `src/index.ts`     | Core UI barrel (primitives, overlays, forms, data-display, layout, feedback, `StatusBadge`, `cn`, `ZayLogo`)      |
+| `@zay/ui/primitives`   | `src/primitives`   | `Button`, `IconButton`, `Input`, `Textarea`, `Select`, `Checkbox`, `Switch`, `RadioGroup`, `Label`, `Separator`   |
 | `@zay/ui/overlays`     | `src/overlays`     | `DialogModal`, `Drawer`, `Popover`, `DropdownMenu`, tooltips                                                      |
 | `@zay/ui/forms`        | `src/forms`        | `Field`, `Form`, `Combobox`, `NumberInput`, `DatePicker`, `DateTimePicker`, `DateRangePicker`                     |
 | `@zay/ui/data-display` | `src/data-display` | `Badge`, `Avatar`, `DataTable`, `Pagination`, `Progress`, `Skeleton`, `Table`                                     |

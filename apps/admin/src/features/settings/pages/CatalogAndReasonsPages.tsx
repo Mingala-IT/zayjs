@@ -1,10 +1,10 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Megaphone, Plus, Tag, Trash2 } from "lucide-react";
-import { useState } from "react";
-import { Controller, useForm } from "react-hook-form";
 import { PermissionGate } from "@zay/admin-sdk";
 import type { CampaignDTO } from "@zay/types";
 import { Badge, Button, Card, Drawer, Field, Input, PageHeader, Select } from "@zay/ui";
+import { Megaphone, Plus, Tag, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { Controller, useForm } from "react-hook-form";
 import {
   useCampaignMutations,
   useCampaigns,
@@ -12,10 +12,10 @@ import {
   useProductTypesAndTags,
   useReasonMutations,
   useReturnAndRefundReasons,
-} from "@/features/settings/hooks/useParity";
+} from "@/features/settings/hooks/useCatalogAndOperations";
 import { DataTable, type DataTableColumn } from "@/shared/components/DataTable";
 import { formatDateTime } from "@/shared/lib/format";
-import { campaignFormSchema, type CampaignFormValues } from "../schemas/settings.schema";
+import { type CampaignFormValues, campaignFormSchema } from "../schemas/settings.schema";
 
 export function CampaignsPage() {
   const [drawerOpen, setDrawerOpen] = useState(false);

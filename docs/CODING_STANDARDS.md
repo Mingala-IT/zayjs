@@ -1,961 +1,311 @@
+# ZayJS Coding Standards
 
-# ZayJS Engineering Standards
+Authoritative TypeScript engineering standards for the ZayJS monorepo (`packages/`, `plugins/`, `apps/`, and custom business modules).
 
-These standards define how ZayJS is designed, implemented, tested, and maintained.
-
-They apply to the entire ZayJS monorepo:
-
-- `packages/` — Framework packages and shared libraries
-- `plugins/` — Official and third-party plugins
-- `apps/` — Admin, Storefront, and other applications
-- Custom modules — Project-specific and reusable business extensions
-
-The objective is to maintain a framework that is predictable, modular, extensible, type-safe, and suitable for long-term production use.
-
-These standards prioritize correctness and maintainability over short-term implementation speed.
+**Stack**: Node.js 22+ · TypeScript 5.7 (`strict: true`, ESM) · pnpm 8+ · Hono · Drizzle ORM · PostgreSQL 18 / PGlite · Better Auth · Zod · React 19 · TanStack Query · Vite · Next.js 15 · Base UI · Tailwind CSS v4 · Vitest · Biome.
 
 ---
 
 ## 1. Core Engineering Principles
 
-Every implementation should follow these principles.
-
-### 1.1 Explicit over implicit
-
-- Prefer explicit contracts over hidden conventions.
-- Make dependencies and side effects visible.
-- Avoid surprising behavior in public APIs.
-- Do not rely on undocumented execution order.
-- Make configuration behavior predictable.
-
-### 1.2 Reuse without overengineering
-
-- Reuse existing framework capabilities when appropriate.
-- Extract shared logic when multiple consumers genuinely need it.
-- Avoid creating abstractions for hypothetical future requirements.
-- Do not introduce additional layers without a clear responsibility.
-- Prefer simple implementations that are easy to extend.
-
-### 1.3 Stable public contracts
-
-- Treat exported APIs as long-term compatibility commitments.
-- Avoid breaking changes for stylistic improvements.
-- Introduce deprecation paths before removing public functionality.
-- Keep database, configuration, HTTP, and plugin contracts consistent.
-- Document migration requirements for incompatible changes.
-
-### 1.4 Production correctness
-
-- Handle failure cases deliberately.
-- Preserve transaction boundaries.
-- Avoid silently losing data or events.
-- Validate untrusted input at system boundaries.
-- Test real behavior rather than only implementation details.
+1. **Explicit over clever**: Favor clear, readable execution flow over compressed expressions or hidden conventions.
+2. **Descriptive over brief**: Use accurate, domain-grounded names rather than cryptic abbreviations.
+3. **Pragmatic abstraction**: Extract shared code when multiple consumers genuinely share a responsibility—never to satisfy arbitrary line-count limits or hypothetical future needs.
+4. **Judgment over dogma**: Legitimate language features (ternaries, generics, memoization, helper abstractions) are evaluated by clarity and context, not banned categorically.
+5. **Minimal unnecessary defensive code**: Validate untrusted data at system boundaries; trust internal TypeScript contracts inside the boundary rather than repeating redundant runtime guards everywhere.
+6. **Production correctness**: Preserve transaction boundaries, handle failures deliberately, and optimize for maintainability and debugging over fewer lines of code.
 
 ---
 
-## 2. Naming Conventions
+## 2. File and Directory Organization
 
-Use consistent, descriptive names throughout the repository.
+Respect the monorepo ownership layout:
+
+| Directory | Ownership | Entry Points |
+|---|---|---|
+| `packages/*` | Shared framework libraries (`@zay/types`, `@zay/config`, `@zay/utils`, `@zay/db`, `@zay/core`, `@zay/module-sdk`, `@zay/admin-sdk`, `@zay/js-sdk`, `@zay/ui`, `create-zay-*`) | `src/index.ts` (public), `src/internal.ts` (framework-internal only where applicable) |
+| `plugins/*` | Official infrastructure plugins (`@zay/queue-bullmq`, etc.) | `src/index.ts` (and optional `src/admin.tsx`) |
+| `apps/*` | Runtime hosts & UIs (`@zay/server`, `@zay/admin`, `@zay/storefront`, `@zay/docs`) | Feature-based folders (`src/features/<domain>/{api,hooks,components,pages}`) + `src/shared/` |
+| Custom modules | Private or public business domains built on `@zay/module-sdk` | `src/{index,schema,service,routes}.ts`, optional `src/admin.tsx`, `tests/` |
+
+File naming conventions:
+
+- Non-component TypeScript modules and directories: `kebab-case` (`module-loader.ts`, `catalog-taxonomy.repository.ts`).
+- React component files in apps: `PascalCase.tsx` (`ProductDetailPage.tsx`); UI library files in `@zay/ui`: `kebab-case.tsx` (`data-table.tsx`).
+- Tests: `*.test.ts(x)` (unit), `*.integration.test.ts` (integration), `*.workflow.test.ts` (Saga workflows).
+- Name files after their **domain responsibility**, never after temporary project milestones (e.g., avoid `parity.ts`, `ext.ts`, `misc.ts`).
+
+---
+
+## 3. Naming Conventions and Semantic Accuracy
 
 | Element | Convention | Example |
 |---|---|---|
-| Variables | camelCase | `moduleRegistry` |
-| Functions | camelCase, verb-first | `resolveModule()` |
-| Classes | PascalCase | `ModuleLoader` |
-| Types and interfaces | PascalCase | `ModuleOptions` |
-| Constants | UPPER_SNAKE_CASE | `DEFAULT_TIMEOUT` |
-| Files and directories | kebab-case | `module-loader.ts` |
-| React components | PascalCase | `ProductForm.tsx` |
-| Boolean values | is / has / can / should | `isEnabled` |
-| Collections | Plural nouns | `registeredModules` |
-| Generic parameters | Descriptive names | `TInput`, `TOutput` |
+| Variables & functions | `camelCase` (verb-first for functions) | `registeredModules`, `resolveModule()` |
+| Classes, types, interfaces | `PascalCase` | `ModuleLoader`, `ZayKernelOptions` |
+| Constants | `UPPER_SNAKE_CASE` | `DEFAULT_TIMEOUT_MS` |
+| Booleans | `is`, `has`, `can`, `should` | `isInitialized`, `hasPermission` |
+| Collections | Plural nouns | `loadedPlugins`, `shippingOptions` |
+| Generic parameters | Descriptive `T*` names | `TInput`, `TOutput`, `TRouter` |
 
-Avoid unclear abbreviations outside short callback scopes.
+### 3.1 Standard Function Vocabulary
 
-Prefer:
+| Concern | Prefix / Verb | Example |
+|---|---|---|
+| Boolean check | `is`, `has`, `can`, `should` | `isValidHandle`, `hasPermissionMatch` |
+| Assertion | `assert` | `assertKernelState` |
+| Validation | `validate` | `validateModuleManifest` |
+| Conversion | `to`, `from` | `toMinorUnits`, `toPersistenceError` |
+| Extraction / lookup | `get`, `extract`, `find`, `list` | `getErrorMessage`, `extractResponsePayload`, `findById`, `listOrders` |
+| Parsing / normalization | `parse`, `normalize` | `parseJsonBody`, `normalizeRoutePath` |
+| Creation / declaration | `create`, `define`, `build` | `createZayKernel`, `defineModule`, `buildOpenApiSpec` |
+| Initialization | `initialize` | `initializeProviders` |
+| Registration | `register`, `unregister` | `registerModule`, `unregisterProvider` |
+| Resolution / loading | `resolve`, `load`, `unload` | `resolveProvider`, `loadModule` |
+| Execution | `execute` | `executeWorkflow` |
+| Logging | `log` | `logNonCriticalError` |
+| Cleanup | `cleanup`, `dispose` | `cleanupPartialBoot`, `disposeResources` |
+| Lifecycle | `start`, `stop`, `destroy` | `startKernel`, `stopWorker` |
 
-```ts
-const registeredModules = [];
-const resolvedDependencies = [];
-const exportedModule = factory();
-```
+### 3.2 Three-Tier Naming Discipline
 
-Avoid:
+Distinguish deliberately between naming tiers instead of performing mechanical renames:
 
-```ts
-const mods = [];
-const deps = [];
-const exp = factory();
-```
+- **Public API names** (`@zay/*` root exports): Stable, intuitive, domain-focused. Avoid unnecessary `Zay` prefixes on generic utilities. Preserve backward compatibility unless a breaking change is approved.
+- **Internal implementation names** (`@zay/*/internal`, private helpers, locals): Precise and responsibility-oriented.
+- **Domain terminology**: Consistent across packages, plugins, apps, tests, and docs.
 
-### 2.1 Standard function vocabulary
+Review and tighten vague or misleading internal identifiers:
 
-Use consistent verbs to communicate intent.
+- `bestEffort` → `nonCritical` when describing failure impact (`logNonCriticalError`).
+- `unwrapped` → `extractedPayload` / `extractedData` or a domain-specific name.
+- Generic `data`, `handler`, `manager`, `process` → specify actual responsibility (`registry`, `resolver`, `loader`, `parse`, `validate`, `transform`, `execute`), while preserving `{ data, meta }` HTTP envelopes and idiomatic React `handle*` UI callbacks.
+- Keep `options` when it genuinely represents configuration options.
 
-| Verb | Responsibility |
-|---|---|
-| `create` | Construct a resource or instance |
-| `define` | Declare a configuration or contract |
-| `register` | Add an item to a registry |
-| `unregister` | Remove an item from a registry |
-| `resolve` | Resolve a dependency or reference |
-| `load` | Load a module or resource |
-| `unload` | Release a loaded resource |
-| `get` | Retrieve an expected value |
-| `find` | Retrieve a potentially absent value |
-| `list` | Return a collection |
-| `validate` | Validate a contract or input |
-| `normalize` | Convert data into a canonical representation |
-| `parse` | Convert raw input into structured data |
-| `build` | Assemble a composite result |
-| `execute` | Execute an operation or workflow |
-
-### 2.2 Repository method semantics
-
-Keep return behavior consistent.
+### 3.3 Repository Method Semantics
 
 ```ts
-findById(id): Promise<T | null>
-getById(id): Promise<T>
-list(): Promise<T[]>
-create(input): Promise<T>
-update(id, input): Promise<T | null>
-delete(id): Promise<boolean>
+findById(id: string): Promise<T | null>; // null when absent
+getById(id: string): Promise<T>;         // returns T or throws documented error
+list(filters?: F): Promise<T[]>;         // returns array (never null/undefined)
+create(input: CreateInput): Promise<T>;  // returns created entity
+update(id: string, input: UpdateInput): Promise<T | null>;
+delete(id: string): Promise<boolean>;    // documents missing-resource behavior
 ```
+
+---
+
+## 4. Clean Code, Functions, and Conditional Logic
+
+### 4.1 Function and Service Design
+
+- Give each function and service one cohesive responsibility; do not split simple, readable functions merely to satisfy a line-count target.
+- Keep business rules in domain services and workflows, not in Hono route handlers or React components.
+- Use an options object when a function accepts multiple independent optional parameters.
+- Do not create pass-through wrappers or premature abstractions—extract a helper only when it clarifies domain intent or removes meaningful duplication.
+
+### 4.2 Conditional Logic and Control Flow
+
+1. **Use guard clauses and early returns** to keep the happy path flat and reduce indentation.
+2. **Prefer explicit `if` statements over nested ternaries**, especially in framework infrastructure and lifecycle logic. Simple, single-level ternaries (`const dir = isDesc ? "DESC" : "ASC"`) are acceptable when immediately clear.
+3. **Avoid inline conditional expressions inside error constructors, logging calls, and complex function arguments**—compute the value first or delegate to a named helper.
+4. **Extract repeated conditional logic** into named, reusable helpers (e.g., `getErrorMessage(err)` from `@zay/utils`).
+5. **Do not abstract simple, one-off conditions unnecessarily.**
+
+```ts
+// Prefer: explicit control flow before throwing
+function getKernelStartRejectionMessage(state: Exclude<KernelState, "created">): string {
+  if (state === "starting") return "Kernel startup is already in progress";
+  if (state === "running") return "Kernel is already running";
+  return "Cannot restart a stopped or failed kernel; create a new kernel instance";
+}
+
+if (state !== "created") {
+  throw new KernelLifecycleError(state, "start", getKernelStartRejectionMessage(state));
+}
+```
+
+```ts
+// Avoid: nested ternary inside an error constructor
+if (state !== "created") {
+  throw new KernelLifecycleError(
+    state,
+    "start",
+    state === "starting" ? "Already starting" : state === "running" ? "Already running" : "Stopped",
+  );
+}
+```
+
+---
+
+## 5. TypeScript Type Safety
+
+- Keep `"strict": true` across all `tsconfig.json` files; never weaken compiler flags to silence errors.
+- Avoid `any`. Use `unknown` at untrusted boundaries (JSON parsing, external webhooks, dynamic imports) and narrow with Zod schemas or type guards before use.
+- Avoid unnecessary type assertions (`as Foo`, `as never`, `as unknown as`); prefer discriminated unions, generic helpers, or closures that preserve type narrowing.
+- Use `import type` for type-only imports (`verbatimModuleSyntax`-friendly and safe for ESM bundling).
+- Model optional (`?:`) and nullable (`| null`) fields explicitly and consistently with Drizzle/DTO contracts.
+- Declare explicit return types on exported public functions and keep internal helper types unexported.
+- Use generics only when they express a real relationship between inputs and outputs.
+
+---
+
+## 6. Imports and Dependency Boundaries
+
+| Import Category | Convention | Example |
+|---|---|---|
+| External package | Package specifier | `import { Hono } from "hono";` |
+| Cross-package | Workspace public export | `import { respond } from "@zay/module-sdk";` |
+| Same-package cross-folder | Package-local `#*` import | `import { requirePermission } from "#rbac/middleware";` |
+| Same-app cross-folder | App-local `@/*` alias | `import { adminSdk } from "@/shared/api/client";` |
+| Sibling files | Short relative `.js` import (ESM) | `import { OrderService } from "./service.js";` |
+
+Boundary rules (enforced statically by `pnpm check:imports`):
+
+- Never use deep relative paths (`../../../`).
+- Never import `@zay/core/internal` or `@zay/db/internal` from `apps/*`, `plugins/*`, or custom modules.
+- Never import a package's own root entry from inside that package.
+- Zero circular dependencies across packages, plugins, and apps.
+- Dependency direction flows strictly downward: `apps/*` / `plugins/*` → public SDKs (`@zay/module-sdk`, `@zay/admin-sdk`, `@zay/js-sdk`, `@zay/ui`) & `@zay/core` → `@zay/db` → `@zay/types` / `@zay/utils` / `@zay/config`.
+
+---
+
+## 7. Framework Architecture and Lifecycle Management
+
+### 7.1 Architectural Ownership and Module Isolation
+
+- **Core (`@zay/core`, `@zay/db`)**: Reusable commerce engine, kernel lifecycle, providers, workflows, RBAC, and built-in commerce domains—never project-specific business logic.
+- **Official Plugins (`plugins/*`)**: Infrastructure integrations (`definePlugin`) extending providers, queues, caches, or events through public contracts.
+- **Custom Modules (`@zay/module-sdk`)**: Project-specific or publishable business domains (`defineModule`) owning prefixed tables (`mod_<slug>_*`), services, routes, and `@zay/admin-sdk` UI extensions without modifying Core.
+- **Cross-module communication**: Never join another module's internal Drizzle tables directly. Use `defineLink` + `RemoteQueryEngine`, service contracts, or domain events.
+
+### 7.2 Explicit Lifecycle Transitions
+
+- Model runtime states explicitly (e.g., `KernelState`: `"created" | "starting" | "running" | "stopping" | "stopped" | "failed"`).
+- Make `start()` reject invalid transitions and roll back partially started subsystems in reverse order on failure.
+- Make `shutdown()` / `teardown()` idempotent and safe under concurrent calls.
+- Wrap sync-or-async teardown callbacks in `try { await fn(); } catch (err) { ... }` rather than `Promise.resolve(fn()).catch(...)`, so synchronous throws inside teardown cannot escape rollback or mask the original failure.
+- Never run database migrations automatically during normal HTTP server startup; keep migrations explicit and auditable (`pnpm db:migrate` / `applyModuleMigrations`).
+
+---
+
+## 8. Database, Money Math, and Data Integrity
+
+- **Money & currency**: Store all monetary amounts as integers in minor units (`cents`, whole `MMK`/`JPY`, thousandths for `KWD`/`BHD`). Use `@zay/utils` (`toMinorUnits`, `fromMinorUnits`, `formatCurrency`) rather than floating-point currency math.
+- **Transactions**: Wrap multi-write invariants (e.g., stock reservation + order creation + outbox enqueue) in a single transaction. Never trigger irreversible external calls before a transaction commits.
+- **Persistence errors**: Map driver failures at the repository boundary using `@zay/db` persistence errors (`UniqueConstraintViolationError`, `ForeignKeyViolationError`, `SerializationFailureError`, etc.). Keep domain outcomes like `InsufficientInventoryError` separate.
+- **Migrations**: Never edit already-applied migrations; module migrations are checksum-verified and executed under a PostgreSQL advisory lock.
+- **Query discipline**: Paginate large collections, avoid N+1 queries (batch via `findByIds` / `RemoteQueryEngine`), and never load entire domain tables (products, customers, orders) to populate UI dropdowns.
+
+---
+
+## 9. HTTP API, Security, and Public Interface Design
+
+### 9.1 Route Structure and Envelopes
+
+Route handlers are thin transport adapters: parse → validate (Zod) → authorize → call service/workflow → return via `respond`.
+
+```ts
+return respond.ok(c, payload);
+return respond.created(c, created);
+return respond.noContent(c);
+return respond.list(c, items, { limit, offset, count });
+return respond.error(c, error);
+```
+
+- Always use `respond.*` from `@zay/module-sdk` (or `@zay/core`)—never hand-roll ad-hoc response envelopes.
+- Keep public REST responses and `@zay/js-sdk` types synchronized. Treat public exports, HTTP shapes, env vars, and plugin/module manifests as compatibility contracts.
+
+### 9.2 Security Boundaries
+
+- Validate all untrusted input (bodies, path params, query strings, plugin configs, external webhook payloads) with Zod on the server.
+- Maintain strict Better Auth isolation between Admin (`/auth/admin/*`) and Customer (`/auth/store/*`) sessions.
+- Guard every `/admin/*` endpoint with `requirePermission(rbac, "<resource>:<action>")` or `requireModulePermission(...)`.
+- Never trust client-supplied prices, totals, roles, or actor IDs.
+- Support `Idempotency-Key` on mutation endpoints where duplicate retries could double-charge or double-reserve.
+- Verify webhook signatures (HMAC-SHA256) and never expose secrets, SQL statements, or stack traces in HTTP responses or logs.
+
+---
+
+## 10. Error Handling and Logging
+
+- **Propagate fatal errors**: Never silently swallow failures in database writes, transactions, workflow steps, module/plugin startup, or required external calls.
+- **No silent empty catches**: Avoid `.catch(() => {})` and empty `catch {}` blocks.
+  - For intentionally non-fatal side effects (audit notes, secondary notifications, non-critical cleanup), log via `logNonCriticalError(scope, error, logger)` from `#kernel/logger` (or equivalent structured logger) so failures stay visible without breaking the main flow.
+- **Convert errors at boundaries**: Map database/domain errors into structured HTTP errors at the transport boundary rather than re-wrapping at every call layer.
+- **Structured logging**: Use `ZayLogger` (`info`, `warn`, `error`) with actionable context (`requestId`, module/plugin name, resource ID, `getErrorMessage(err)`). Never log passwords, tokens, API keys, or secrets.
+- **User-facing messages**: Sanitize errors shown in UIs using `getUserErrorMessage` / `formatActionError` from `@zay/utils`.
+
+---
+
+## 11. Async Operations, Workflows, and Resource Management
+
+- Never leave floating promises; `await` async calls or explicitly handle rejections.
+- Always release acquired resources (dedicated DB clients, advisory locks, timers, event listeners, AbortControllers) in `finally` blocks.
+- **Saga workflows (`WorkflowEngine`)**:
+  - Keep steps deterministic and independently testable with explicit input/output types.
+  - Define reverse-order (LIFO) compensations for reversible steps and preserve the original cause error when compensation runs.
+  - Configure timeouts and bounded retries deliberately.
+- **Durable events & webhooks**:
+  - Enqueue critical domain events transactionally in the outbox alongside the domain write.
+  - Design subscribers and webhook consumers for at-least-once delivery (idempotent handling).
+
+---
+
+## 12. React and Application Development (`apps/admin`, `apps/storefront`, `@zay/ui`)
+
+- **Shared UI foundation**: Build on `@zay/ui` primitives, overlays, forms, data-display, layout, feedback (`useToast`), and `@zay/ui/commerce` components with `--zay-*` theme tokens. Keep domain logic out of `@zay/ui`.
+- **State & data fetching**:
+  - Use TanStack Query with centralized query keys (`queryKeys`) for server state; avoid copying server data into redundant `useState` + `useEffect` mirrors.
+  - Derive computed values during render rather than syncing them in `useEffect`.
+  - Apply `useMemo` / `useCallback` when stabilizing props for memoized children, context values, or expensive calculations—not mechanically on every expression.
+- **Forms & selection UX**:
+  - Associate labels with inputs, show inline field validation alongside server validation, prevent double-submit while mutations are pending, and render explicit loading/empty/error states.
+  - Use client-side filtering only for bounded configuration lists (countries, currencies, roles); use server-side search and pagination (`Combobox filterMode="server"`) for unbounded domain entities (products, variants, customers, orders).
+- **Accessibility**: Use semantic HTML, keyboard navigation, visible focus states, and ARIA attributes when native semantics are insufficient; never rely on color alone to communicate state.
+
+---
+
+## 13. Testing and Maintainability
+
+Tests verify observable behavior and failure paths rather than private implementation details.
+
+| Suite | Filename Pattern | Purpose |
+|---|---|---|
+| Unit | `*.test.ts(x)` | Pure utilities, validation, dependency sorting, RBAC matching, UI components (jsdom + Testing Library) |
+| Integration | `*.integration.test.ts` | Real DB repositories (PGlite / PostgreSQL), HTTP routes, auth isolation, links, `RemoteQueryEngine`, plugin/module loading |
+| Workflow | `*.workflow.test.ts` | End-to-end Saga execution, retries, timeouts, LIFO compensation, crash recovery |
 
 Rules:
 
-- `find` returns `null` when no result exists.
-- `get` returns a value or throws a documented error.
-- `list` returns an array, including an empty array.
-- `create` returns the created resource.
-- `update` must have documented missing-resource behavior.
-- `delete` must have documented success and missing-resource behavior.
-
-Do not mix these semantics between repositories without a strong reason.
-
-### 2.3 Public API naming
-
-Names exposed to framework consumers must be intuitive and consistent.
-
-- Prefer domain terminology over implementation terminology.
-- Avoid exposing internal implementation details.
-- Avoid unnecessary `Zay` prefixes on generic utilities.
-- Use `define` for declarative extension contracts.
-- Use `create` for runtime construction.
-- Use consistent terminology across documentation, types, and runtime APIs.
+- Verify real database behavior (constraints, transactions, rollbacks, concurrency) against PGlite or PostgreSQL—mocked repositories do not replace integration tests.
+- Keep tests deterministic: avoid arbitrary wall-clock sleeps, clean up timers/temp dirs/kernels in `afterEach`/`finally`, and include unauthorized (`401`/`403`) and invalid-input (`400`) assertions for security-sensitive routes.
+- Never weaken assertions or skip tests to hide regressions.
 
 ---
 
-## 3. Architecture and Module Boundaries
+## 14. Performance and Avoiding Unnecessary Complexity
 
-ZayJS is a modular framework. Code must respect package and module ownership.
-
-### 3.1 Architectural ownership
-
-Organize framework functionality into clear ownership categories.
-
-**Core**
-
-- Fundamental framework capabilities.
-- Shared runtime infrastructure.
-- Module loading and dependency resolution.
-- Database and link infrastructure.
-- Common execution and extension contracts.
-
-Core should contain capabilities that are fundamental to the framework, not project-specific business logic.
-
-**Official Modules and Plugins**
-
-- Framework-maintained integrations and optional capabilities.
-- Reusable functionality that is not required by every installation.
-- Features with a clear integration contract.
-
-Official extensions should depend on public framework APIs rather than reaching into unrelated internal implementations.
-
-**Custom Modules**
-
-- Private modules belong to a specific project.
-- Public modules are reusable extensions that can be distributed to other ZayJS projects.
-
-Custom modules should use supported extension points. Project-specific requirements should not require editing framework internals.
-
-### 3.2 Dependency direction
-
-Dependencies should flow toward stable abstractions.
-
-- Core must not depend on individual application implementations.
-- Core must not depend on project-specific custom modules.
-- Official plugins should depend on public framework contracts.
-- Custom modules should use supported SDK and extension APIs.
-- Applications should consume framework capabilities rather than reimplementing them.
-
-Avoid circular dependencies between packages, modules, and applications.
-
-### 3.3 Module isolation
-
-A module should own its domain behavior.
-
-A module should generally contain:
-
-- Domain types and schemas
-- Services and business logic
-- Data access
-- HTTP routes, when applicable
-- Module registration and lifecycle integration
-- Tests
-- Documentation
-
-Do not access another module's private implementation directly.
-
-When modules need to communicate, use supported contracts such as links, services, events, or remote queries.
-
-### 3.4 Cross-module communication
-
-Prefer explicit communication mechanisms.
-
-- Use links for declared relationships between independent domains.
-- Use service contracts for intentional operations across domains.
-- Use events for asynchronous reactions.
-- Use remote queries for supported cross-module data access.
-
-Avoid directly joining another module's internal tables or importing its private files.
-
-Do not introduce a new communication abstraction when an existing supported mechanism already solves the problem.
-
-### 3.5 Extension safety
-
-An extension must not require consumers to modify framework-owned source files.
-
-Prefer:
-
-- Public module registration APIs
-- Documented configuration
-- Supported lifecycle hooks
-- Provider registration
-- Module-owned routes and services
-- Explicit extension contracts
-
-An extension should be independently understandable, testable, and removable.
+- Prevent structural bottlenecks during design: paginate large lists, eliminate N+1 queries, bound query depth/fan-out (`RemoteQueryLimitError`), and release handles on shutdown.
+- Introduce caching only with a documented invalidation or TTL strategy.
+- Avoid premature micro-optimizations that hurt readability without measured profiling evidence.
 
 ---
 
-## 4. TypeScript Standards
-
-All packages and applications must use strict TypeScript.
-
-### 4.1 Type safety
-
-- Keep `strict: true`.
-- Avoid explicit `any`.
-- Use `unknown` at untrusted boundaries and narrow it before use.
-- Avoid unnecessary type assertions.
-- Avoid `as unknown as`.
-- Prefer generics and discriminated unions for reusable contracts.
-- Model optional and nullable values explicitly.
-- Use `import type` for type-only imports.
-
-Avoid weakening compiler settings to accommodate an implementation.
-
-### 4.2 Public API types
-
-Exported APIs must have intentional types.
-
-- Declare explicit return types for important public functions.
-- Export only types that consumers need.
-- Keep internal types private.
-- Avoid exposing internal database or runtime structures unnecessarily.
-- Keep generic constraints meaningful.
-- Document complex public types with TSDoc.
-
-### 4.3 Error types
-
-Use structured errors for meaningful failure categories.
-
-Errors should:
-
-- Have descriptive names and messages.
-- Preserve the original cause when wrapping another error.
-- Include relevant context without leaking secrets.
-- Be distinguishable by callers.
-- Have documented behavior when exposed through public APIs.
-
-Do not use generic errors for every domain failure.
-
----
-
-## 5. Import Path Standards
-
-Imports must work consistently across TypeScript, Node.js ESM, build tooling, and tests.
-
-| Import category | Convention |
-|---|---|
-| External dependencies | Package name |
-| Cross-package imports | Workspace package exports |
-| Same-package cross-directory imports | Package-local `#` imports |
-| Same-app cross-directory imports | App-local `@/*` aliases |
-| Nearby files | Short relative imports |
-| Type-only imports | `import type` |
-
-Examples:
-
-```ts
-// External dependency
-import { Hono } from "hono";
-
-// Cross-package
-import { respond } from "@zay/module-sdk";
-
-// Same-package internal import
-import { requirePermission } from "#rbac/middleware";
-
-// Nearby file
-import { ProductService } from "./service.js";
-
-// Type-only import
-import type { ZayHonoEnv } from "#rbac/middleware";
-```
-
-Rules:
-
-- Do not use deep relative imports such as `../../../../`.
-- Do not import a package's own public root entry from inside that package.
-- Use package exports for cross-package dependencies.
-- Use `#` aliases for internal package structure when configured.
-- Use `@/*` for application-local imports where configured.
-- Keep small, flat packages simple; do not add aliases without a practical need.
-- Avoid aliases that resolve through root barrels and introduce circular dependencies.
-- Keep import paths compatible with the actual runtime and build configuration.
-
-Validate import boundaries using:
-
-```bash
-pnpm check:imports
-```
-
-Do not introduce an alias unless TypeScript, the runtime, the bundler, and tests can all resolve it correctly.
-
----
-
-## 6. Function and Service Design
-
-Functions should be focused, predictable, and easy to test.
-
-### 6.1 Function responsibilities
-
-- One function should have one primary responsibility.
-- Prefer early returns over deeply nested conditions.
-- Keep side effects visible.
-- Avoid excessive parameters.
-- Use an options object when a function needs several independent options.
-- Avoid unnecessary mutation.
-- Keep business rules outside transport-specific handlers.
-
-### 6.2 Service responsibilities
-
-Services should represent meaningful domain operations.
-
-A service should not become:
-
-- A generic collection of unrelated helpers.
-- A second repository layer without a clear purpose.
-- A place for HTTP response formatting.
-- A wrapper that only forwards arguments.
-- A location for unrelated business rules.
-
-Keep domain logic in the appropriate module and use shared infrastructure only for genuinely shared behavior.
-
-### 6.3 Avoid unnecessary abstractions
-
-Before introducing an abstraction, establish:
-
-1. Which responsibility does it own?
-2. Which current consumers need it?
-3. Does it remove meaningful duplication?
-4. Does it simplify the public contract?
-5. Can it be tested independently?
-
-Do not add abstractions solely because they might be useful later.
-
----
-
-## 7. Database and Data Integrity
-
-Database behavior is part of the framework's public reliability contract.
-
-### 7.1 Data ownership
-
-- Each module owns its domain data.
-- Respect module boundaries when accessing data.
-- Use declared links for cross-domain relationships.
-- Avoid undocumented cross-module table dependencies.
-- Keep schema ownership explicit.
-
-### 7.2 Transactions
-
-Use transactions when multiple database operations must succeed or fail together.
-
-- Keep related writes inside the same transaction.
-- Do not perform irreversible external side effects before transaction completion.
-- Propagate transaction failures.
-- Avoid accidentally mixing transactional and non-transactional database clients.
-- Document behavior when a transaction cannot cover an external operation.
-
-### 7.3 Migrations
-
-- Every schema change must have an intentional migration.
-- Migrations must be deterministic and reviewable.
-- Never silently modify an existing migration that may have been applied.
-- Preserve migration history.
-- Consider existing production data before changing constraints or column types.
-- Provide a migration path for incompatible changes.
-
-### 7.4 Query performance
-
-- Avoid loading entire domain tables for dropdowns or search interfaces.
-- Apply pagination to potentially large collections.
-- Use server-side filtering for unbounded datasets.
-- Avoid N+1 query patterns.
-- Select only the data required by the operation.
-- Add indexes based on actual query patterns.
-- Do not add indexes without considering write and storage costs.
-
-### 7.5 Data correctness
-
-- Validate inputs before persistence.
-- Enforce important invariants at the appropriate domain and database boundaries.
-- Handle uniqueness and concurrency conflicts deliberately.
-- Avoid relying exclusively on frontend validation.
-- Never swallow persistence errors.
-
----
-
-## 8. HTTP API Standards
-
-HTTP handlers are transport boundaries, not the home of business logic.
-
-### 8.1 Route responsibilities
-
-A route should generally:
-
-1. Parse the request.
-2. Validate input.
-3. Apply authentication and authorization.
-4. Call the appropriate domain operation.
-5. Return a standardized response.
-
-Avoid putting complex business workflows directly inside route handlers.
-
-### 8.2 Standardized responses
-
-For new routes, use the shared `respond` API from the appropriate public package.
-
-Expected response helpers include:
-
-```ts
-respond.ok(c, data);
-respond.created(c, data);
-respond.accepted(c, data);
-respond.noContent(c);
-respond.list(c, items, pagination);
-respond.error(c, error);
-```
-
-The response contract must consistently define:
-
-- HTTP status codes
-- Success payload structure
-- Error payload structure
-- Pagination metadata
-- Request identifiers
-- Safe error messages
-
-Do not manually reproduce response envelopes in every route.
-
-Use the actual helper signatures and types exported by the current package. Do not invent new helper methods or assume undocumented arguments.
-
-### 8.3 API compatibility
-
-- Treat existing public endpoints as compatibility-sensitive.
-- Do not change response shapes without considering SDK consumers.
-- Introduce versioned changes where necessary.
-- Maintain a migration path for consumers.
-- Document breaking changes.
-
-### 8.4 Validation and security
-
-- Validate request bodies, parameters, and query strings.
-- Never trust client-provided identifiers or permissions.
-- Enforce authorization on the server.
-- Avoid returning internal errors, SQL messages, or stack traces.
-- Do not expose secrets in logs or responses.
-
----
-
-## 9. Error Handling and Logging
-
-Errors must be handled intentionally.
-
-### 9.1 Error propagation
-
-Never silently swallow failures involving:
-
-- Database writes
-- Transactions
-- Workflow execution
-- Module initialization
-- Plugin lifecycle
-- Persistence
-- Required external operations
-
-If an operation fails, its caller must be able to understand that failure.
-
-### 9.2 Catch blocks
-
-Avoid empty catch blocks.
-
-If an error is intentionally non-fatal:
-
-- Explain why ignoring it is safe.
-- Preserve useful diagnostic information when appropriate.
-- Do not hide a failure that changes the correctness of the operation.
-
-### 9.3 Error boundaries
-
-Separate:
-
-- Domain errors
-- Validation errors
-- Authorization errors
-- Infrastructure errors
-- Workflow errors
-- HTTP errors
-
-Convert errors at the appropriate boundary rather than repeatedly wrapping them at every layer.
-
-### 9.4 User-facing messages
-
-Use the shared error utilities from `@zay/utils` where appropriate.
-
-- Do not expose stack traces.
-- Do not expose SQL statements.
-- Do not expose internal filesystem paths.
-- Keep user-facing messages actionable.
-- Preserve detailed errors for internal diagnostics.
-
-### 9.5 Logging
-
-Logs should be useful for diagnosing production issues.
-
-Include relevant context such as:
-
-- Request or correlation ID
-- Operation name
-- Module or plugin identity
-- Error category
-- Relevant resource identifiers
-
-Never log passwords, access tokens, private keys, or other secrets.
-
----
-
-## 10. Frontend and UI Standards
-
-Applications should use shared UI foundations rather than building inconsistent components independently.
-
-### 10.1 Component design
-
-- Prefer small, composable components.
-- Keep domain-specific behavior outside generic UI primitives.
-- Use accessible HTML and component semantics.
-- Keep component props explicit.
-- Avoid unnecessary component wrappers.
-- Reuse `@zay/ui` where appropriate.
-
-### 10.2 Forms
-
-- Associate labels with inputs.
-- Provide useful validation messages.
-- Preserve field values when appropriate.
-- Prevent duplicate submissions.
-- Represent loading, success, empty, and error states.
-- Keep validation close to the relevant field.
-
-### 10.3 Data selection
-
-For bounded configuration data, client-side filtering may be appropriate.
-
-Examples:
-
-- Countries
-- Currencies
-- Roles
-- Tax regions
-
-For unbounded domain data, use server-side search and pagination.
-
-Examples:
-
-- Products
-- Customers
-- Orders
-- Variants
-
-Do not load an entire domain table just to populate a dropdown.
-
-### 10.4 Notifications
-
-Use the shared notification system from `@zay/ui`.
-
-- Success notifications should describe completed actions.
-- Error notifications should explain what failed.
-- Warning notifications should describe important conditions.
-- Loading notifications should describe ongoing work.
-- Field validation should remain inline where possible.
-
-Use shared error utilities to prevent internal implementation details from reaching users.
-
-### 10.5 Accessibility
-
-- Use semantic elements.
-- Support keyboard navigation.
-- Provide accessible labels.
-- Maintain visible focus states.
-- Use appropriate ARIA attributes when native semantics are insufficient.
-- Do not use color as the only indicator of state.
-
----
-
-## 11. Workflow and Asynchronous Operations
-
-Workflows and asynchronous processes must be reliable under failure.
-
-### 11.1 Workflow design
-
-- Keep steps focused and independently understandable.
-- Define inputs and outputs explicitly.
-- Make step execution deterministic where possible.
-- Handle retries deliberately.
-- Preserve execution context.
-- Avoid hidden dependencies between steps.
-
-### 11.2 Compensation
-
-For operations that require compensation:
-
-- Define what must be reversed.
-- Make compensation behavior explicit.
-- Preserve the original failure.
-- Handle compensation failures separately.
-- Do not assume external side effects can always be reversed.
-
-### 11.3 Events and background work
-
-- Define event payload contracts.
-- Make event handlers resilient to duplicate delivery where required.
-- Avoid assuming exactly-once delivery.
-- Track failed processing.
-- Make retries observable.
-- Do not silently discard failed events.
-
-When using an outbox pattern, ensure event persistence is consistent with the domain transaction.
-
----
-
-## 12. Provider and Plugin Standards
-
-Providers and plugins are framework extension points.
-
-### 12.1 Provider contracts
-
-A provider should implement a clearly defined capability contract.
-
-- Keep provider interfaces focused.
-- Validate provider configuration.
-- Make lifecycle behavior explicit.
-- Avoid exposing provider-specific implementation details through generic APIs.
-- Handle missing or unsupported capabilities deliberately.
-
-### 12.2 Provider registration
-
-Use the framework's existing registration and resolution mechanisms.
-
-Do not create separate registries for the same capability without a clear architectural reason.
-
-### 12.3 Plugin isolation
-
-Plugins should:
-
-- Declare their dependencies.
-- Declare their configuration requirements.
-- Use public framework contracts.
-- Avoid modifying core internals.
-- Clean up resources during teardown.
-- Handle initialization failures safely.
-
-A plugin should be independently testable and removable.
-
-### 12.4 Public plugin compatibility
-
-Treat plugin manifests and exported contracts as public APIs.
-
-Changes to them require compatibility consideration and documented migration paths.
-
----
-
-## 13. Testing Standards
-
-Tests must verify behavior, not merely execute code.
-
-### 13.1 Unit tests
-
-Use unit tests for isolated logic.
-
-Examples:
-
-- Utility functions
-- Validation
-- Normalization
-- Dependency resolution
-- Permission evaluation
-- Domain calculations
-
-Suggested naming:
-
-```text
-*.test.ts
-```
-
-### 13.2 Integration tests
-
-Use integration tests for interactions between real components.
-
-Examples:
-
-- Database repositories
-- Module registration
-- HTTP routes
-- Authentication and authorization
-- Provider integration
-- Link and remote query behavior
-
-Use isolated PGlite or real PostgreSQL where appropriate.
-
-Do not mock away the database behavior that the integration test is supposed to verify.
-
-Suggested naming:
-
-```text
-*.integration.test.ts
-```
-
-### 13.3 Workflow tests
-
-Test complete workflow behavior.
-
-Verify:
-
-- Successful execution
-- Failed steps
-- Retry behavior
-- Compensation
-- Persistence
-- Execution state
-- Failure recovery
-
-Suggested naming:
-
-```text
-*.workflow.test.ts
-```
-
-### 13.4 Test quality
-
-- Test observable behavior.
-- Include important failure cases.
-- Test boundary conditions.
-- Avoid brittle implementation-detail assertions.
-- Keep tests deterministic.
-- Avoid arbitrary sleeps.
-- Clean up test resources.
-- Do not weaken assertions simply to make tests pass.
-
-### 13.5 Database testing
-
-Integration tests should verify actual persistence behavior.
-
-Test relevant cases such as:
-
-- Create, read, update, and delete
-- Constraints
-- Relationships
-- Transactions
-- Rollbacks
-- Concurrent operations where relevant
-- Migration compatibility
-
-A mocked repository test is not a substitute for a database integration test.
-
----
-
-## 14. Documentation Standards
-
-Documentation is part of the public developer experience.
-
-Every application, package, and plugin should have a concise README.
-
-A package README should explain:
-
-- What the package does
-- When it should be used
-- Installation or workspace usage
-- Public exports
-- Basic usage
-- Dependencies or requirements
-
-A plugin README should additionally explain:
-
-- Installation
-- Configuration
-- Registration
-- Required providers or services
-- Supported capabilities
-- Limitations
-
-A module README should explain:
-
-- Domain responsibility
-- Public services and contracts
-- Routes, if applicable
-- Data ownership
-- Extension points
-- Usage examples
-
-Documentation must reflect actual implementation. Do not document APIs that do not exist.
-
----
-
-## 15. Performance and Resource Management
-
-Performance should be considered during design, not only after production problems occur.
-
-- Avoid unnecessary database queries.
-- Avoid unbounded collection loading.
-- Use pagination for large datasets.
-- Avoid repeated expensive computations.
-- Release resources during teardown.
-- Avoid memory leaks in long-running processes.
-- Use caching only with a clear invalidation strategy.
-- Avoid premature optimization without evidence.
-
-Performance improvements must preserve correctness.
-
----
-
-## 16. Security Standards
-
-Security must be enforced at system boundaries.
-
-- Validate all untrusted input.
-- Enforce authorization on the server.
-- Apply least-privilege access.
-- Never expose credentials or secrets.
-- Avoid unsafe dynamic execution.
-- Prevent sensitive data from entering logs.
-- Treat plugin configuration and external provider responses as untrusted.
-- Keep dependencies updated.
-- Avoid bypassing permission checks for convenience.
-
-Security-sensitive changes should include tests for unauthorized and invalid requests.
-
----
-
-## 17. Compatibility and Change Management
-
-Before changing a public contract, determine its compatibility impact.
-
-### Internal implementation
-
-Internal functions, private types, and unexported helpers can be refactored when behavior remains correct.
-
-### Public package APIs
-
-Changes to exported functions, types, classes, and package entry points require compatibility review.
-
-Prefer deprecation and migration paths over immediate removal.
-
-### Persistent and external contracts
-
-Treat these as compatibility-sensitive:
-
-- Database schemas
-- Migration history
-- Configuration keys
-- Environment variables
-- HTTP response formats
-- Plugin manifests
-- Provider interfaces
-- Event payloads
-
-Breaking changes require an explicit migration strategy and documentation.
-
----
-
-## 18. Code Review Expectations
-
-A change should be reviewed for more than whether it works locally.
-
-Reviewers should consider:
-
-1. Does it solve the actual requirement?
-2. Does it respect module and package boundaries?
-3. Does it reuse existing framework capabilities appropriately?
-4. Is the public API intuitive and stable?
-5. Are errors handled correctly?
-6. Are database and transaction boundaries correct?
-7. Are security and authorization preserved?
-8. Are tests meaningful?
-9. Is documentation updated?
-10. Does the change introduce unnecessary complexity?
-
-Avoid unrelated refactoring inside feature changes unless it is necessary for correctness.
-
----
-
-## 19. Automated Quality Gates
-
-Run the repository's configured quality checks before considering a change complete.
+## 15. Documentation Consistency and Automated Quality Gates
+
+- Keep package/plugin/app `README.md` files and `apps/docs/` accurate to the actual implementation—never document unimplemented APIs.
+- Whenever a public `@zay/*` root export is added, changed, or removed, update `apps/docs/content/docs/concepts/stability-policy.mdx` and the package reference doc so `apps/docs/scripts/verify-docs.mjs` passes.
+- Run the repository CI gates before completing a change:
 
 ```bash
 pnpm format:check
 pnpm lint
 pnpm check:imports
+pnpm check:tests
+pnpm build
 pnpm typecheck
 pnpm test:all
-pnpm build
 ```
 
-The exact scripts and their behavior are defined by the monorepo configuration.
-
-Do not bypass failing checks by weakening TypeScript settings, removing meaningful tests, or adding unexplained lint suppressions.
-
----
-
-## 20. Definition of Done
-
-A change is complete when:
-
-- The requested behavior is implemented.
-- Existing architecture and ownership boundaries are respected.
-- Public contracts are intentional.
-- Errors and edge cases are handled.
-- Database integrity is preserved.
-- Appropriate tests are added or updated.
-- Documentation is updated when necessary.
-- Relevant quality checks pass.
-- No unrelated breaking changes are introduced.
-
-The goal is not simply to make the current feature work.
-
-The goal is to make ZayJS easier to extend, maintain, test, and operate as the framework grows.
+Do not bypass failing gates by weakening TypeScript config, disabling Biome rules without explanation, or deleting meaningful tests.

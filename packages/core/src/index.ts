@@ -6,6 +6,9 @@
  * Framework internals (loaders, route factories, Better Auth setup, internal
  * registries, and raw domain services) live under `@zay/core/internal`.
  */
+
+export { verifyWebhookSignature } from "./events/durable-event-bus.js";
+export { respond } from "./http/response/index.js";
 export {
   createZayKernel,
   KernelLifecycleError,
@@ -14,21 +17,17 @@ export {
   type ZayKernel,
   type ZayKernelOptions,
 } from "./kernel/create-kernel.js";
-export type { LoadedPluginSummary } from "./kernel/plugin-loader.js";
+export type { ZayLogger } from "./kernel/logger.js";
 export { ModuleDatabaseIsolationError } from "./kernel/module-db-guard.js";
-export { DuplicateProviderRegistrationError } from "./providers/registry.js";
-
+export type { LoadedPluginSummary } from "./kernel/plugin-loader.js";
 // Built-in default provider implementations
 export { ConsoleNotificationProvider } from "./providers/defaults/console-notification.provider.js";
 export { FlatRateFulfillmentProvider } from "./providers/defaults/flat-rate-fulfillment.provider.js";
 export { FlatRateTaxProvider } from "./providers/defaults/flat-rate-tax.provider.js";
 export { LocalDiskStorageProvider } from "./providers/defaults/local-disk-storage.provider.js";
 export { ManualPaymentProvider } from "./providers/defaults/manual-payment.provider.js";
-
-// Public HTTP, RBAC, and webhook helpers
-export { respond } from "./http/response/index.js";
+export { DuplicateProviderRegistrationError } from "./providers/registry.js";
 export { requirePermission, type ZayHonoEnv } from "./rbac/middleware.js";
-export { verifyWebhookSignature } from "./events/durable-event-bus.js";
 
 // Public workflow authoring helpers
 export { createStep, createWorkflow, stepResponse } from "./workflow/engine.js";

@@ -1,6 +1,6 @@
+import { Button, Card } from "@zay/ui";
 import { AlertTriangle, RotateCcw } from "lucide-react";
 import { Component, type ErrorInfo, type ReactNode } from "react";
-import { Button, Card } from "@zay/ui";
 
 interface ErrorBoundaryProps {
   children: ReactNode;

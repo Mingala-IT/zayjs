@@ -20,6 +20,13 @@ export interface CreateModuleResult {
   files: string[];
 }
 
+export class InvalidModuleArgumentsError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "InvalidModuleArgumentsError";
+  }
+}
+
 export class NonEmptyTargetDirectoryError extends Error {
   readonly targetDir: string;
 
@@ -43,17 +50,21 @@ export function toSlug(name: string): string {
 }
 
 export function toPascal(slug: string): string {
-  return slug
+  const joined = slug
     .split("-")
     .filter(Boolean)
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join("");
+  if (!joined) return "Custom";
+  return /^[0-9]/.test(joined) ? `Mod${joined}` : joined;
 }
 
 export function toCamel(slug: string): string {
   const pascal = toPascal(slug);
   return pascal.charAt(0).toLowerCase() + pascal.slice(1);
 }
+
+const KNOWN_FLAGS = new Set(["--public", "--private", "--force", "--help", "-h"]);
 
 export interface ParsedModuleArgs {
   name?: string;
@@ -65,8 +76,29 @@ export interface ParsedModuleArgs {
 
 /** Parses raw CLI arguments without touching the filesystem. */
 export function parseModuleArgs(argv: readonly string[]): ParsedModuleArgs {
-  const flags = new Set(argv.filter((arg) => arg.startsWith("-")));
-  const positional = argv.filter((arg) => !arg.startsWith("-"));
+  const flags = new Set<string>();
+  const positional: string[] = [];
+
+  for (const arg of argv) {
+    if (arg.startsWith("-")) {
+      if (!KNOWN_FLAGS.has(arg)) {
+        throw new InvalidModuleArgumentsError(`Unknown flag "${arg}".`);
+      }
+      flags.add(arg);
+    } else {
+      positional.push(arg);
+    }
+  }
+
+  if (flags.has("--public") && flags.has("--private")) {
+    throw new InvalidModuleArgumentsError("Cannot specify both --public and --private.");
+  }
+
+  if (positional.length > 2) {
+    throw new InvalidModuleArgumentsError(
+      `Unexpected extra positional argument "${positional[2]}".`,
+    );
+  }
 
   return {
     name: positional[0],
@@ -91,7 +123,13 @@ async function isDirectoryNonEmpty(targetDir: string): Promise<boolean> {
 
 /** Scaffolds a ZayJS custom business module on disk. */
 export async function createModule(options: CreateModuleOptions): Promise<CreateModuleResult> {
-  const slug = toSlug(options.name) || "custom";
+  const trimmedName = options.name.trim();
+  const slug = toSlug(trimmedName);
+  if (!trimmedName || !slug) {
+    throw new InvalidModuleArgumentsError(
+      `Invalid module name "${options.name}". Provide an alphanumeric module or package name.`,
+    );
+  }
   const distribution = options.distribution ?? "private";
   const targetDir = resolve(options.targetDir ?? slug);
 
@@ -100,11 +138,11 @@ export async function createModule(options: CreateModuleOptions): Promise<Create
   }
 
   const files = renderModuleFiles({
-    packageName: options.name,
+    packageName: trimmedName,
     slug,
     snake: slug.replace(/-/g, "_"),
-    pascalName: toPascal(slug) || "Custom",
-    camelName: toCamel(slug) || "custom",
+    pascalName: toPascal(slug),
+    camelName: toCamel(slug),
     distribution,
   });
 

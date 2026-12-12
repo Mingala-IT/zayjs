@@ -1,6 +1,6 @@
+import { Button, Card, cn, EmptyState, Skeleton } from "@zay/ui";
 import { AlertCircle, ChevronLeft, ChevronRight, RefreshCw, Search } from "lucide-react";
 import type { ReactNode } from "react";
-import { Button, Card, cn, EmptyState, Skeleton } from "@zay/ui";
 import { getErrorMessage } from "@/shared/lib/format";
 
 export interface DataTableColumn<T> {

@@ -1,6 +1,5 @@
 import { z } from "zod";
-import { UNICODE_HANDLE_REGEX } from "./commerce.js";
-import { priceInputSchema } from "./commerce.js";
+import { priceInputSchema, UNICODE_HANDLE_REGEX } from "./commerce.js";
 
 // ============================================================================
 // Pagination & List Filtering

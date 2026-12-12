@@ -132,10 +132,10 @@ export function AddressesTab({
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="First name">
-              <Input {...addressForm.register("firstName")} />
+              <Input {...addressForm.register("firstName")} placeholder="Kyaw" />
             </Field>
             <Field label="Last name">
-              <Input {...addressForm.register("lastName")} />
+              <Input {...addressForm.register("lastName")} placeholder="Kyaw" />
             </Field>
           </div>
 

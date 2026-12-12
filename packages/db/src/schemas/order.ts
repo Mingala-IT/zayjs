@@ -1,4 +1,3 @@
-import { index, integer, jsonb, pgTable, serial, text, timestamp } from "drizzle-orm/pg-core";
 import type {
   CheckoutAddressDTO,
   DraftOrderItemDTO,
@@ -7,6 +6,7 @@ import type {
   OrderExchangeAdditionalItemDTO,
   OrderExchangeReturnItemDTO,
 } from "@zay/types";
+import { index, integer, jsonb, pgTable, serial, text, timestamp } from "drizzle-orm/pg-core";
 
 export const orders = pgTable(
   "order",

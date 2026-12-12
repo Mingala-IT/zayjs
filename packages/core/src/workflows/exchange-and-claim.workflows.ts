@@ -1,6 +1,6 @@
 import {
   type LinkRegistry,
-  type OrderExtRepository,
+  type OrderLifecycleRepository,
   orderFulfillmentLink,
   orderPaymentCollectionLink,
 } from "@zay/db/internal";
@@ -16,6 +16,7 @@ import type {
   OrderReturnDTO,
   PaymentCollectionDTO,
 } from "@zay/types";
+import { logNonCriticalError } from "#kernel/logger";
 import type { FulfillmentService } from "../modules/fulfillment/service.js";
 import {
   buildAtomicAllocationRequests,
@@ -35,7 +36,7 @@ import { createStep, createWorkflow, stepResponse } from "../workflow/engine.js"
 
 export interface ExchangeClaimWorkflowDeps {
   orderService: OrderService;
-  orderExtRepo: OrderExtRepository;
+  orderLifecycleRepo: OrderLifecycleRepository;
   productService: ProductService;
   pricingService: PricingService;
   regionService: RegionService;
@@ -149,7 +150,9 @@ export function buildCreateOrderExchangeWorkflow(deps: ExchangeClaimWorkflowDeps
       });
     },
     async (comp) => {
-      await deps.orderService.cancelReturn(comp.orderId, comp.returnId).catch(() => {});
+      await deps.orderService
+        .cancelReturn(comp.orderId, comp.returnId)
+        .catch((err) => logNonCriticalError("workflow:exchange-claim", err));
     },
   );
 
@@ -183,10 +186,10 @@ export function buildCreateOrderExchangeWorkflow(deps: ExchangeClaimWorkflowDeps
     async (comp) => {
       await deps.linkRegistry
         .dismissLink(orderFulfillmentLink, comp.orderId, comp.fulfillmentId)
-        .catch(() => {});
+        .catch((err) => logNonCriticalError("workflow:exchange-claim", err));
       await deps.fulfillmentService
         .cancelFulfillment(comp.fulfillmentId, comp.orderId)
-        .catch(() => {});
+        .catch((err) => logNonCriticalError("workflow:exchange-claim", err));
     },
   );
 
@@ -252,10 +255,10 @@ export function buildCreateOrderExchangeWorkflow(deps: ExchangeClaimWorkflowDeps
       if (comp.collectionId) {
         await deps.linkRegistry
           .dismissLink(orderPaymentCollectionLink, comp.orderId, comp.collectionId)
-          .catch(() => {});
+          .catch((err) => logNonCriticalError("workflow:exchange-claim", err));
         await deps.paymentService
           .cancelCollection(comp.collectionId, comp.providerId, comp.externalTxId)
-          .catch(() => {});
+          .catch((err) => logNonCriticalError("workflow:exchange-claim", err));
       }
     },
   );
@@ -275,7 +278,7 @@ export function buildCreateOrderExchangeWorkflow(deps: ExchangeClaimWorkflowDeps
       note: string | null;
       reservationIds: string[];
     }) => {
-      const exchange = await deps.orderExtRepo.createExchange({
+      const exchange = await deps.orderLifecycleRepo.createExchange({
         orderId: input.orderId,
         status: input.status,
         returnId: input.returnId,
@@ -293,9 +296,9 @@ export function buildCreateOrderExchangeWorkflow(deps: ExchangeClaimWorkflowDeps
       return stepResponse(exchange, { exchangeId: exchange.id });
     },
     async (comp) => {
-      await deps.orderExtRepo
+      await deps.orderLifecycleRepo
         .updateExchange(comp.exchangeId, { status: "canceled" })
-        .catch(() => {});
+        .catch((err) => logNonCriticalError("workflow:exchange-claim", err));
     },
   );
 
@@ -406,7 +409,7 @@ export function buildCreateOrderExchangeWorkflow(deps: ExchangeClaimWorkflowDeps
             differenceAmount,
           },
         })
-        .catch(() => {});
+        .catch((err) => logNonCriticalError("workflow:exchange-claim", err));
 
       await deps.events.emit("order.exchange_created", {
         orderId: order.id,
@@ -458,10 +461,10 @@ export function buildCreateOrderClaimWorkflow(deps: ExchangeClaimWorkflowDeps) {
     async (comp) => {
       await deps.linkRegistry
         .dismissLink(orderFulfillmentLink, comp.orderId, comp.fulfillmentId)
-        .catch(() => {});
+        .catch((err) => logNonCriticalError("workflow:exchange-claim", err));
       await deps.fulfillmentService
         .cancelFulfillment(comp.fulfillmentId, comp.orderId)
-        .catch(() => {});
+        .catch((err) => logNonCriticalError("workflow:exchange-claim", err));
     },
   );
 
@@ -580,7 +583,7 @@ export function buildCreateOrderClaimWorkflow(deps: ExchangeClaimWorkflowDeps) {
           ? "resolved"
           : "open";
 
-      const claim = await deps.orderExtRepo.createClaim({
+      const claim = await deps.orderLifecycleRepo.createClaim({
         orderId: order.id,
         type: input.type,
         status,
@@ -611,7 +614,7 @@ export function buildCreateOrderClaimWorkflow(deps: ExchangeClaimWorkflowDeps) {
             fulfillmentId: fulfillment?.id ?? null,
           },
         })
-        .catch(() => {});
+        .catch((err) => logNonCriticalError("workflow:exchange-claim", err));
 
       await deps.events.emit("order.claim_created", {
         orderId: order.id,

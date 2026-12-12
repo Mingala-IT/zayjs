@@ -1,5 +1,3 @@
-import { desc, eq, inArray } from "drizzle-orm";
-import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type {
   CreateTaxRateInput,
   CreateTaxRegionInput,
@@ -10,6 +8,8 @@ import type {
   UpdateTaxRateInput,
   UpdateTaxRegionInput,
 } from "@zay/types";
+import { desc, eq, inArray } from "drizzle-orm";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { generateEntityId } from "../id.js";
 import { taxRateRules, taxRates, taxRegions } from "../schemas/tax.js";
 

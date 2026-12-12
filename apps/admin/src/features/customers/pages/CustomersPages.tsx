@@ -1,8 +1,4 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, MapPin, Plus, Trash2, UserPlus, Users } from "lucide-react";
-import { useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
-import { Link, useNavigate, useParams } from "react-router-dom";
 import { PermissionGate } from "@zay/admin-sdk";
 import type { CustomerDTO, CustomerGroupDTO } from "@zay/types";
 import {
@@ -16,6 +12,10 @@ import {
   Input,
   PageHeader,
 } from "@zay/ui";
+import { ArrowLeft, MapPin, Plus, Trash2, UserPlus, Users } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useForm } from "react-hook-form";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { DataTable, type DataTableColumn } from "@/shared/components/DataTable";
 import {
   DetailLoadingSkeleton,
@@ -33,14 +33,14 @@ import {
   useCustomersList,
 } from "../hooks/useCustomers";
 import {
-  createCustomerFormSchema,
-  customerAddressFormSchema,
-  customerGroupFormSchema,
-  editCustomerFormSchema,
   type CreateCustomerFormValues,
   type CustomerAddressFormValues,
   type CustomerGroupFormValues,
+  createCustomerFormSchema,
+  customerAddressFormSchema,
+  customerGroupFormSchema,
   type EditCustomerFormValues,
+  editCustomerFormSchema,
 } from "../schemas/customer.schema";
 
 const CUSTOMER_COLUMNS: DataTableColumn<CustomerDTO>[] = [
@@ -193,14 +193,14 @@ export function CustomersPage() {
           noValidate
         >
           <Field label="Email" required error={form.formState.errors.email?.message}>
-            <Input type="email" {...form.register("email")} placeholder="alex@example.com" />
+            <Input type="email" {...form.register("email")} placeholder="kyawkyaw@example.com" />
           </Field>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="First Name">
-              <Input {...form.register("firstName")} />
+              <Input {...form.register("firstName")} placeholder="Kyaw" />
             </Field>
             <Field label="Last Name">
-              <Input {...form.register("lastName")} />
+              <Input {...form.register("lastName")} placeholder="Kyaw" />
             </Field>
           </div>
           <Field label="Phone">

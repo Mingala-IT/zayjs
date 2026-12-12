@@ -6,7 +6,7 @@ import type {
 } from "@zay/types";
 import { adminSdk } from "@/shared/api/client";
 
-export const catalogExtApi = {
+export const catalogAndOperationsApi = {
   // Product Types & Tags
   listProductTypes() {
     return adminSdk.admin.productTypes.list();

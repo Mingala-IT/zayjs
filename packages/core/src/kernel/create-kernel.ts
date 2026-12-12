@@ -22,6 +22,7 @@ import type {
   RemoteQueryEngineLike,
   ZayConfig,
 } from "@zay/module-sdk";
+import { getErrorMessage } from "@zay/utils";
 import type { Hono, MiddlewareHandler } from "hono";
 import {
   createAdminAuth,
@@ -38,6 +39,7 @@ import type { RbacService } from "../rbac/rbac-service.js";
 import type { WorkflowEngine } from "../workflow/engine.js";
 import type { buildCreateProductsWorkflow } from "../workflows/create-products.workflow.js";
 import { createKernelContainer, type ZayCoreModules, type ZayCoreWorkflows } from "./container.js";
+import { defaultLogger, type ZayLogger } from "./logger.js";
 import { ModuleLoader, type ModuleServiceRegistry } from "./module-loader.js";
 import type { ModuleRegistry } from "./module-registry.js";
 import { type LoadedPluginSummary, PluginLoader } from "./plugin-loader.js";
@@ -60,9 +62,20 @@ export interface ZayKernelOptions {
   rateLimitStore?: RateLimitStore;
   cacheStore?: CacheStore;
   moduleBaseDir?: string;
+  logger?: ZayLogger;
 }
 
 export type KernelState = "created" | "starting" | "running" | "stopping" | "stopped" | "failed";
+
+function getKernelStartRejectionMessage(state: Exclude<KernelState, "created">): string {
+  if (state === "starting") {
+    return "Kernel startup is already in progress";
+  }
+  if (state === "running") {
+    return "Kernel is already running";
+  }
+  return "Cannot restart a stopped or failed kernel; create a new kernel instance";
+}
 
 export class KernelLifecycleError extends Error {
   readonly currentState: KernelState;
@@ -142,6 +155,8 @@ export async function createZayKernel(
     );
   }
 
+  const logger = options.logger ?? defaultLogger;
+
   const container = createKernelContainer(config, {
     dbClient: options.dbClient,
     linkStore: options.linkStore,
@@ -216,6 +231,7 @@ export async function createZayKernel(
         container.runtimeShutdownHooks.push(adapters.shutdown);
       }
     },
+    logger,
   });
 
   registerProductSearchSubscribers(
@@ -228,12 +244,28 @@ export async function createZayKernel(
   let loadedModules: LoadedModuleSummary[] = [];
 
   const cleanupPartialBoot = async (): Promise<void> => {
-    await moduleLoader.teardownAll().catch(() => {});
-    for (const hook of [...container.runtimeShutdownHooks].reverse()) {
-      await hook().catch(() => {});
+    try {
+      await moduleLoader.teardownAll();
+    } catch (err) {
+      logger.warn("[zay:kernel] Module teardown failed during partial boot cleanup:", err);
     }
-    await loader.teardownAll().catch(() => {});
-    await container.providers.shutdownAll().catch(() => {});
+    for (const hook of [...container.runtimeShutdownHooks].reverse()) {
+      try {
+        await hook();
+      } catch (err) {
+        logger.warn("[zay:kernel] Runtime hook failed during partial boot cleanup:", err);
+      }
+    }
+    try {
+      await loader.teardownAll();
+    } catch (err) {
+      logger.warn("[zay:kernel] Plugin teardown failed during partial boot cleanup:", err);
+    }
+    try {
+      await container.providers.shutdownAll();
+    } catch (err) {
+      logger.warn("[zay:kernel] Provider shutdown failed during partial boot cleanup:", err);
+    }
   };
 
   const moduleLoader = new ModuleLoader({
@@ -255,6 +287,7 @@ export async function createZayKernel(
     moduleRegistry: container.moduleRegistry,
     moduleServices: container.moduleServices,
     adminExtensions: container.adminExtensions,
+    logger,
   });
 
   try {
@@ -347,15 +380,7 @@ export async function createZayKernel(
     },
     async start() {
       if (state !== "created") {
-        throw new KernelLifecycleError(
-          state,
-          "start",
-          state === "starting"
-            ? "Kernel startup is already in progress"
-            : state === "running"
-              ? "Kernel is already running"
-              : "Cannot restart a stopped or failed kernel; create a new kernel instance",
-        );
+        throw new KernelLifecycleError(state, "start", getKernelStartRejectionMessage(state));
       }
 
       state = "starting";
@@ -383,7 +408,7 @@ export async function createZayKernel(
           try {
             await fn();
           } catch (rollbackErr) {
-            console.error(`[zay:kernel] Startup rollback failed during "${label}":`, rollbackErr);
+            logger.error(`[zay:kernel] Startup rollback failed during "${label}":`, rollbackErr);
           }
         };
 
@@ -416,7 +441,7 @@ export async function createZayKernel(
           try {
             await fn();
           } catch (err) {
-            errors.push(`${label}: ${err instanceof Error ? err.message : String(err)}`);
+            errors.push(`${label}: ${getErrorMessage(err)}`);
           }
         };
 

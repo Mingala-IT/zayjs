@@ -1,18 +1,21 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { PermissionGate } from "@zay/admin-sdk";
+import { ADMIN_DEFAULTS } from "@zay/config/client";
+import type { DraftOrderDTO } from "@zay/types";
+import { Badge, Button, Drawer, Field, Input, PageHeader, Select, StatusBadge } from "@zay/ui";
+import { formatOrderNumber } from "@zay/utils";
 import { ArrowRight, CheckCircle2, FileText, Plus, XCircle } from "lucide-react";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { Link, useNavigate } from "react-router-dom";
-import { PermissionGate } from "@zay/admin-sdk";
-import { ADMIN_DEFAULTS } from "@zay/config/client";
-import type { DraftOrderDTO } from "@zay/types";
-import { formatOrderNumber } from "@zay/utils";
-import { Badge, Button, Drawer, Field, Input, PageHeader, Select, StatusBadge } from "@zay/ui";
-import { useDraftOrderMutations, useDraftOrders } from "@/features/settings/hooks/useParity";
+import {
+  useDraftOrderMutations,
+  useDraftOrders,
+} from "@/features/settings/hooks/useCatalogAndOperations";
 import { useRegionsList } from "@/features/settings/hooks/useSettings";
 import { DataTable, type DataTableColumn } from "@/shared/components/DataTable";
 import { formatDateTime, formatMinorAmount } from "@/shared/lib/format";
-import { draftOrderFormSchema, type DraftOrderFormValues } from "../schemas/order.schema";
+import { type DraftOrderFormValues, draftOrderFormSchema } from "../schemas/order.schema";
 
 export function DraftOrdersPage() {
   const navigate = useNavigate();

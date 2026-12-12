@@ -1,6 +1,6 @@
+import { Button, Card, Skeleton } from "@zay/ui";
 import { AlertCircle, RefreshCw, ShieldAlert } from "lucide-react";
 import { Link } from "react-router-dom";
-import { Button, Card, Skeleton } from "@zay/ui";
 import { ZayApiError } from "@/shared/api/client";
 import { getErrorMessage } from "@/shared/lib/format";
 

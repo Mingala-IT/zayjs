@@ -62,7 +62,7 @@ try {
 return withPersistenceErrors(async () => db.insert(...).returning());
 ```
 
-`createDbClient().pool.query`, `pool.exec`, and `pool.connect` normalise driver failures automatically. Drizzle `db` calls still surface raw driver errors, so conflict-prone writes are wrapped at the repository boundary in the promotion, product, catalog-ext, inventory, customer, user-invite, campaign, order-ext, and platform repositories. Domain rules such as `InsufficientInventoryError` stay outside this hierarchy because they are business outcomes, not driver failures.
+`createDbClient().pool.query`, `pool.exec`, and `pool.connect` normalise driver failures automatically. Drizzle `db` calls still surface raw driver errors, so conflict-prone writes are wrapped at the repository boundary in the promotion, product, catalog-taxonomy, inventory, customer, user-invite, campaign, order-lifecycle, and platform repositories. Domain rules such as `InsufficientInventoryError` stay outside this hierarchy because they are business outcomes, not driver failures.
 
 Repository errors surface through `@zay/core` as `409 CONFLICT` (`UniqueConstraintViolationError`) and `422 INVALID_REFERENCE` (`ForeignKeyViolationError`) without leaking constraint, table, or SQL detail.
 

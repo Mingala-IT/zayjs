@@ -1,7 +1,7 @@
 import {
   AmbiguousLinkError,
-  defineLink,
   DuplicateLinkRegistrationError,
+  defineLink,
   getLinkTableName,
 } from "@zay/db";
 import {

@@ -10,7 +10,9 @@ export const securityHeadersMiddleware: MiddlewareHandler<ZayHonoEnv> = async (c
   c.header("X-XSS-Protection", "0");
 };
 
-export function bodyLimitMiddleware(maxBytes = 2 * 1024 * 1024): MiddlewareHandler<ZayHonoEnv> {
+export function createBodyLimitMiddleware(
+  maxBytes = 2 * 1024 * 1024,
+): MiddlewareHandler<ZayHonoEnv> {
   return async (c, next) => {
     const contentLength = c.req.header("content-length");
     if (contentLength) {

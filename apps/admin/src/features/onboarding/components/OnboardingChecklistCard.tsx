@@ -1,8 +1,8 @@
 import { ADMIN_DEFAULTS } from "@zay/config/client";
+import { Button, Card } from "@zay/ui";
 import { ArrowRight, CheckCircle2, Circle, Sparkles, X } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Button, Card } from "@zay/ui";
 
 const CHECKLIST_DISMISSED_KEY = ADMIN_DEFAULTS.checklistDismissedKey;
 
