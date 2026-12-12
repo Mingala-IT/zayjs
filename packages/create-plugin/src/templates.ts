@@ -2,9 +2,12 @@ export interface PluginTemplateOptions {
   packageName: string;
   slug: string;
   camelName: string;
+  pascalName?: string;
 }
 
 export function renderPluginFiles(opts: PluginTemplateOptions): Record<string, string> {
+  const pascalName =
+    opts.pascalName ?? opts.camelName.charAt(0).toUpperCase() + opts.camelName.slice(1);
   return {
     "AGENTS.md": `# ${opts.packageName} Plugin Guide
 
@@ -23,7 +26,7 @@ pnpm build
 pnpm typecheck
 \`\`\`
 `,
-    "package.json": JSON.stringify(
+    "package.json": `${JSON.stringify(
       {
         name: opts.packageName,
         version: "0.1.0",
@@ -64,8 +67,8 @@ pnpm typecheck
       },
       null,
       2,
-    ),
-    "tsconfig.json": JSON.stringify(
+    )}\n`,
+    "tsconfig.json": `${JSON.stringify(
       {
         compilerOptions: {
           target: "ES2022",
@@ -81,7 +84,7 @@ pnpm typecheck
       },
       null,
       2,
-    ),
+    )}\n`,
     "tsup.config.ts": `import { defineConfig } from "tsup";
 
 export default defineConfig({
@@ -102,11 +105,11 @@ type PluginHonoEnv = {
   };
 };
 
-export interface ${opts.camelName}Options {
+export interface ${pascalName}Options {
   enabled?: boolean;
 }
 
-export function ${opts.camelName}Plugin(options: ${opts.camelName}Options = {}) {
+export function ${opts.camelName}Plugin(options: ${pascalName}Options = {}) {
   return definePlugin<Hono<PluginHonoEnv>>({
     name: "${opts.packageName}",
     version: "0.1.0",

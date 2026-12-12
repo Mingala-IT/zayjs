@@ -7,7 +7,9 @@ import {
   InvalidPluginArgumentsError,
   NonEmptyTargetDirectoryError,
   parsePluginArgs,
+  runPluginCli,
   toCamel,
+  toPascal,
   toSlug,
 } from "../src/runner.js";
 import { renderPluginFiles } from "../src/templates.js";
@@ -41,6 +43,8 @@ describe("create-zay-plugin templates", () => {
       "tsup.config.ts",
     ]);
 
+    expect(files["package.json"].endsWith("\n")).toBe(true);
+    expect(files["tsconfig.json"].endsWith("\n")).toBe(true);
     const pkg = JSON.parse(files["package.json"]);
     expect(pkg.name).toBe("@acme/zay-plugin-loyalty");
     expect(pkg.exports["."].import).toBe("./dist/index.js");
@@ -62,6 +66,8 @@ describe("create-zay-plugin templates", () => {
       camelName: "s3",
     });
 
+    expect(files["package.json"].endsWith("\n")).toBe(true);
+    expect(files["tsconfig.json"].endsWith("\n")).toBe(true);
     const pkg = JSON.parse(files["package.json"]);
     expect(pkg.devDependencies["@types/react"]).toBeDefined();
     expect(pkg.devDependencies["@types/node"]).toBeDefined();
@@ -77,6 +83,7 @@ describe("create-zay-plugin templates", () => {
       camelName: "giftCard",
     });
 
+    expect(files["src/index.ts"]).toContain("export interface GiftCardOptions");
     expect(files["src/index.ts"]).toContain("export function giftCardPlugin");
     expect(files["src/index.ts"]).toContain('key: "gift-card:read"');
     expect(files["src/index.ts"]).toContain('ctx.mountStoreRouter("/gift-card", storeRouter)');
@@ -153,12 +160,15 @@ describe("createPlugin", () => {
   });
 
   it("prefixes numeric-leading identifiers so generated TypeScript compiles cleanly", () => {
+    expect(toPascal("2fa")).toBe("Plugin2fa");
     expect(toCamel("2fa")).toBe("plugin2fa");
     const files = renderPluginFiles({
       packageName: "zay-plugin-2fa",
       slug: "2fa",
+      pascalName: toPascal("2fa"),
       camelName: toCamel("2fa"),
     });
+    expect(files["src/index.ts"]).toContain("export interface Plugin2faOptions");
     expect(files["src/index.ts"]).toContain("export function plugin2faPlugin");
   });
 
@@ -174,5 +184,41 @@ describe("createPlugin", () => {
     await expect(createPlugin({ name: "   ", targetDir: join(root, "empty") })).rejects.toThrow(
       InvalidPluginArgumentsError,
     );
+    await expect(
+      createPlugin({ name: 'foo"bar', targetDir: join(root, "bad-quote") }),
+    ).rejects.toThrow(InvalidPluginArgumentsError);
+    await expect(
+      createPlugin({ name: "my plugin", targetDir: join(root, "bad-space") }),
+    ).rejects.toThrow(InvalidPluginArgumentsError);
+    await expect(
+      createPlugin({ name: "@acme/a/b", targetDir: join(root, "bad-slash") }),
+    ).rejects.toThrow(InvalidPluginArgumentsError);
+  });
+
+  it("rejects a target path that exists as a regular file", async () => {
+    const root = await makeTempDir();
+    const filePath = join(root, "occupied-file");
+    await writeFile(filePath, "not a directory", "utf8");
+
+    await expect(
+      createPlugin({ name: "zay-plugin-s3", targetDir: filePath, force: true }),
+    ).rejects.toThrow(InvalidPluginArgumentsError);
+  });
+});
+
+describe("runPluginCli", () => {
+  it("exits with code 0 for --help and -h, and code 1 when no plugin name is provided", async () => {
+    const logs: string[] = [];
+    const errors: string[] = [];
+    const io = {
+      log: (msg: string) => logs.push(msg),
+      error: (msg: string) => errors.push(msg),
+    };
+
+    expect(await runPluginCli(["--help"], io)).toBe(0);
+    expect(await runPluginCli(["-h"], io)).toBe(0);
+    expect(await runPluginCli([], io)).toBe(1);
+    expect(logs.length).toBe(3);
+    expect(errors).toHaveLength(0);
   });
 });
