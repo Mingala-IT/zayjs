@@ -21,6 +21,7 @@ import {
   requireModulePermission,
   respond,
   type ModuleRouteContextLike,
+  type RbacPrincipal,
   type RbacServiceLike,
 } from "@zay/module-sdk";
 import type { LoyaltyService } from "./service.js";
@@ -34,7 +35,9 @@ export function createLoyaltyAdminRouter(
   service: LoyaltyService,
   rbac: Pick<RbacServiceLike, "hasPermission">,
 ) {
-  const router = new Hono<ModuleRouteContextLike & { Variables: { principal: any } }>();
+  const router = new Hono<
+    ModuleRouteContextLike & { Variables: { principal?: RbacPrincipal | null } }
+  >();
 
   router.get("/", requireModulePermission(rbac, "loyalty:read"), async (c) => {
     const items = await service.listAccounts();

@@ -1,5 +1,5 @@
-import type { BaseLayoutProps } from "fumadocs-ui/layouts/shared";
 import { ZayLogo } from "@zay/ui";
+import type { BaseLayoutProps } from "fumadocs-ui/layouts/shared";
 
 export const baseOptions: BaseLayoutProps = {
   nav: {
@@ -20,10 +20,12 @@ export const baseOptions: BaseLayoutProps = {
     {
       text: "SDK",
       url: "/docs/sdk",
+      active: "nested-url",
     },
     {
       text: "Plugins",
       url: "/docs/plugins",
+      active: "nested-url",
     },
     {
       text: "API",

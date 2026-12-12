@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 interface MermaidProps {
   chart: string;
@@ -14,7 +14,8 @@ function getIsDarkTheme(): boolean {
 
 export function Mermaid({ chart }: MermaidProps) {
   const reactId = useId();
-  const renderId = `zay-mermaid-${reactId.replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const baseRenderId = `zay-mermaid-${reactId.replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const renderCountRef = useRef(0);
   const [svg, setSvg] = useState<string>("");
   const [error, setError] = useState<string | null>(null);
   const [isDark, setIsDark] = useState<boolean>(false);
@@ -43,7 +44,7 @@ export function Mermaid({ chart }: MermaidProps) {
 
         mermaid.initialize({
           startOnLoad: false,
-          securityLevel: "loose",
+          securityLevel: "strict",
           theme: isDark ? "dark" : "default",
           fontFamily: "var(--font-sans), ui-sans-serif, system-ui, sans-serif",
           flowchart: {
@@ -61,7 +62,8 @@ export function Mermaid({ chart }: MermaidProps) {
           },
         });
 
-        const result = await mermaid.render(renderId, chart);
+        renderCountRef.current += 1;
+        const result = await mermaid.render(`${baseRenderId}-${renderCountRef.current}`, chart);
         if (active) {
           setSvg(result.svg);
           setError(null);
@@ -78,7 +80,7 @@ export function Mermaid({ chart }: MermaidProps) {
     return () => {
       active = false;
     };
-  }, [chart, isDark, renderId]);
+  }, [baseRenderId, chart, isDark]);
 
   if (error) {
     return (

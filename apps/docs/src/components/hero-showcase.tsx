@@ -1,3 +1,4 @@
+import { ZayLogo } from "@zay/ui";
 import {
   Box,
   LayoutDashboard,
@@ -12,7 +13,6 @@ import {
   User,
   Users,
 } from "lucide-react";
-import { ZayLogo } from "@zay/ui";
 
 const KPIS = [
   { label: "Orders", value: "5", sub: "Recent USD: $35.70" },

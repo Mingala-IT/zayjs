@@ -1,5 +1,5 @@
-import { docs } from "@/.source";
 import { loader } from "fumadocs-core/source";
+import { docs } from "@/.source";
 
 const mdxSource = docs.toFumadocsSource();
 
