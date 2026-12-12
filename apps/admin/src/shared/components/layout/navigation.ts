@@ -117,30 +117,134 @@ export const SETTINGS_NAV_ITEMS: NavItemConfig[] = [
   },
 ];
 
-export const COMMAND_PALETTE_ITEMS = [
+export interface CommandPaletteItemConfig {
+  label: string;
+  path: string;
+  group: string;
+  permission?: PermissionString;
+}
+
+export const COMMAND_PALETTE_ITEMS: readonly CommandPaletteItemConfig[] = [
   { label: "Dashboard", path: "/", group: "Core" },
-  { label: "Orders", path: "/orders", group: "Core" },
-  { label: "Draft Orders", path: "/orders/drafts", group: "Core" },
-  { label: "Products", path: "/products", group: "Catalog" },
-  { label: "Collections", path: "/products/collections", group: "Catalog" },
-  { label: "Categories", path: "/products/categories", group: "Catalog" },
-  { label: "Inventory", path: "/inventory", group: "Inventory" },
-  { label: "Reservations", path: "/inventory/reservations", group: "Inventory" },
-  { label: "Customers", path: "/customers", group: "Customers" },
-  { label: "Customer Groups", path: "/customers/groups", group: "Customers" },
-  { label: "Promotions", path: "/promotions", group: "Marketing" },
-  { label: "Campaigns", path: "/promotions/campaigns", group: "Marketing" },
-  { label: "Price Lists", path: "/price-lists", group: "Marketing" },
-  { label: "Settings: Store", path: "/settings/store", group: "Settings" },
-  { label: "Settings: Regions & Currencies", path: "/settings/regions", group: "Settings" },
-  { label: "Settings: Tax Regions & Rates", path: "/settings/taxes", group: "Settings" },
-  { label: "Settings: Sales Channels", path: "/settings/sales-channels", group: "Settings" },
-  { label: "Settings: Stock Locations", path: "/settings/locations", group: "Settings" },
-  { label: "Settings: Shipping & Service Zones", path: "/settings/shipping", group: "Settings" },
-  { label: "Settings: Team & Invites", path: "/settings/users", group: "Settings" },
-  { label: "Settings: Roles & Permissions", path: "/settings/roles", group: "Settings" },
-  { label: "Settings: API Keys", path: "/settings/api-keys", group: "Settings" },
-  { label: "Settings: Webhooks & Outbox", path: "/settings/webhooks", group: "Settings" },
-  { label: "Settings: Workflow Executions", path: "/settings/workflows", group: "Settings" },
-  { label: "Settings: Kernel & Plugins", path: "/settings/plugins", group: "Settings" },
-] as const;
+  { label: "Orders", path: "/orders", group: "Core", permission: "orders:read" },
+  { label: "Draft Orders", path: "/orders/drafts", group: "Core", permission: "orders:read" },
+  { label: "Products", path: "/products", group: "Catalog", permission: "products:read" },
+  {
+    label: "Collections",
+    path: "/products/collections",
+    group: "Catalog",
+    permission: "products:read",
+  },
+  {
+    label: "Categories",
+    path: "/products/categories",
+    group: "Catalog",
+    permission: "products:read",
+  },
+  { label: "Inventory", path: "/inventory", group: "Inventory", permission: "inventory:read" },
+  {
+    label: "Reservations",
+    path: "/inventory/reservations",
+    group: "Inventory",
+    permission: "inventory:read",
+  },
+  { label: "Customers", path: "/customers", group: "Customers", permission: "customers:read" },
+  {
+    label: "Customer Groups",
+    path: "/customers/groups",
+    group: "Customers",
+    permission: "customers:read",
+  },
+  { label: "Promotions", path: "/promotions", group: "Marketing", permission: "products:read" },
+  {
+    label: "Campaigns",
+    path: "/promotions/campaigns",
+    group: "Marketing",
+    permission: "products:read",
+  },
+  { label: "Price Lists", path: "/price-lists", group: "Marketing", permission: "products:read" },
+  {
+    label: "Settings: Store",
+    path: "/settings/store",
+    group: "Settings",
+    permission: "settings:read",
+  },
+  {
+    label: "Settings: Regions & Currencies",
+    path: "/settings/regions",
+    group: "Settings",
+    permission: "settings:read",
+  },
+  {
+    label: "Settings: Tax Regions & Rates",
+    path: "/settings/taxes",
+    group: "Settings",
+    permission: "settings:read",
+  },
+  {
+    label: "Settings: Types & Tags",
+    path: "/settings/product-types",
+    group: "Settings",
+    permission: "products:read",
+  },
+  {
+    label: "Settings: Refund Reasons",
+    path: "/settings/reasons",
+    group: "Settings",
+    permission: "settings:read",
+  },
+  {
+    label: "Settings: Sales Channels",
+    path: "/settings/sales-channels",
+    group: "Settings",
+    permission: "products:read",
+  },
+  {
+    label: "Settings: Stock Locations",
+    path: "/settings/locations",
+    group: "Settings",
+    permission: "inventory:read",
+  },
+  {
+    label: "Settings: Shipping & Service Zones",
+    path: "/settings/shipping",
+    group: "Settings",
+    permission: "inventory:read",
+  },
+  {
+    label: "Settings: Team & Invites",
+    path: "/settings/users",
+    group: "Settings",
+    permission: "settings:read",
+  },
+  {
+    label: "Settings: Roles & Permissions",
+    path: "/settings/roles",
+    group: "Settings",
+    permission: "settings:read",
+  },
+  {
+    label: "Settings: API Keys",
+    path: "/settings/api-keys",
+    group: "Settings",
+    permission: "settings:read",
+  },
+  {
+    label: "Settings: Webhooks & Outbox",
+    path: "/settings/webhooks",
+    group: "Settings",
+    permission: "settings:read",
+  },
+  {
+    label: "Settings: Workflow Executions",
+    path: "/settings/workflows",
+    group: "Settings",
+    permission: "settings:read",
+  },
+  {
+    label: "Settings: Kernel & Plugins",
+    path: "/settings/plugins",
+    group: "Settings",
+    permission: "settings:read",
+  },
+];

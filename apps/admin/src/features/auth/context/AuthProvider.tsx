@@ -27,6 +27,7 @@ export interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+const EMPTY_PERMISSIONS: PermissionString[] = [];
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
@@ -75,7 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     queryClient.clear();
   }, [queryClient]);
 
-  const permissions = session?.permissions ?? [];
+  const permissions = session?.permissions ?? EMPTY_PERMISSIONS;
   const roleLabel = session?.roleLabel ?? "Unauthenticated";
 
   const value = useMemo<AuthContextValue>(

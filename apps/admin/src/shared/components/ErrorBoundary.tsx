@@ -1,6 +1,7 @@
 import { Button, Card } from "@zay/ui";
 import { AlertTriangle, RotateCcw } from "lucide-react";
 import { Component, type ErrorInfo, type ReactNode } from "react";
+import { getErrorMessage } from "@/shared/lib/format";
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -36,7 +37,12 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
             <AlertTriangle className="h-5 w-5" />
           </div>
           <h2 className="mt-4 text-base font-semibold text-slate-900">Something went wrong</h2>
-          <p className="mt-1 text-xs text-slate-500">{this.state.error.message}</p>
+          <p className="mt-1 text-xs text-slate-500">
+            {getErrorMessage(
+              this.state.error,
+              "An unexpected error occurred while rendering this page.",
+            )}
+          </p>
           <div className="mt-5 flex justify-center">
             <Button variant="secondary" onClick={() => this.setState({ error: null })}>
               <RotateCcw className="h-3.5 w-3.5" />

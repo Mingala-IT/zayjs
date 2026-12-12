@@ -1,4 +1,4 @@
-import { useAdminRoutes, useCanPermission } from "@zay/admin-sdk";
+import { hasPermissionMatch, useAdminRoutes, useRbac } from "@zay/admin-sdk";
 import { Badge, Button, cn, DialogModal, ZayLogo } from "@zay/ui";
 import {
   ArrowLeft,
@@ -27,11 +27,8 @@ export function AppShell() {
   const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
-  const canOrders = useCanPermission("orders:read");
-  const canProducts = useCanPermission("products:read");
-  const canInventory = useCanPermission("inventory:read");
-  const canCustomers = useCanPermission("customers:read");
-  const canSettings = useCanPermission("settings:read");
+  const { permissions } = useRbac();
+  const canSettings = hasPermissionMatch(permissions, "settings:read");
   const pluginRoutes = useAdminRoutes();
 
   const isSettingsMode = location.pathname.startsWith("/settings");
@@ -55,16 +52,11 @@ export function AppShell() {
   }, []);
 
   const visibleNavItems = useMemo(() => {
-    const allowed: Record<string, boolean> = {
-      "orders:read": canOrders,
-      "products:read": canProducts,
-      "inventory:read": canInventory,
-      "customers:read": canCustomers,
-      "settings:read": canSettings,
-    };
     const items = isSettingsMode ? SETTINGS_NAV_ITEMS : CORE_NAV_ITEMS;
-    return items.filter((item) => !item.permission || allowed[item.permission]);
-  }, [canCustomers, canInventory, canOrders, canProducts, canSettings, isSettingsMode]);
+    return items.filter(
+      (item) => !item.permission || hasPermissionMatch(permissions, item.permission),
+    );
+  }, [isSettingsMode, permissions]);
 
   const breadcrumbs = useMemo(
     () =>

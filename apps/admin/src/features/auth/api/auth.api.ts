@@ -49,7 +49,11 @@ export const authApi = {
       }
       return me;
     } catch (err) {
-      await adminSdk.auth.admin.signOut().catch(() => {});
+      if (err instanceof ZayApiError && err.status === 403) {
+        await adminSdk.auth.admin.signOut().catch((signOutErr) => {
+          console.warn("[ZayAdmin] Failed to clear non-admin session:", signOutErr);
+        });
+      }
       throw err;
     }
   },
@@ -87,6 +91,8 @@ export const authApi = {
   },
 
   async signOut(): Promise<void> {
-    await adminSdk.auth.admin.signOut().catch(() => {});
+    await adminSdk.auth.admin.signOut().catch((err) => {
+      console.warn("[ZayAdmin] Sign-out request failed:", err);
+    });
   },
 };

@@ -1,3 +1,4 @@
+import { hasPermissionMatch, useRbac } from "@zay/admin-sdk";
 import { DialogModal } from "@zay/ui";
 import { Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -6,22 +7,26 @@ import { COMMAND_PALETTE_ITEMS } from "./layout/navigation";
 
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const navigate = useNavigate();
+  const { permissions } = useRbac();
   const [query, setQuery] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (open) {
       inputRef.current?.focus();
+    } else {
+      setQuery("");
     }
   }, [open]);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return COMMAND_PALETTE_ITEMS;
-    return COMMAND_PALETTE_ITEMS.filter((item) =>
-      `${item.label} ${item.group}`.toLowerCase().includes(q),
+    const allowedItems = COMMAND_PALETTE_ITEMS.filter(
+      (item) => !item.permission || hasPermissionMatch(permissions, item.permission),
     );
-  }, [query]);
+    const q = query.trim().toLowerCase();
+    if (!q) return allowedItems;
+    return allowedItems.filter((item) => `${item.label} ${item.group}`.toLowerCase().includes(q));
+  }, [permissions, query]);
 
   function handleSelect(path: string) {
     navigate(path);
