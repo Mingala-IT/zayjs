@@ -70,8 +70,8 @@ export interface ZayPlugin<TRouter = unknown> {
 }
 
 export const zayPluginMetadataSchema = z.object({
-  name: z.string().min(1, "Plugin name is required"),
-  version: z.string().min(1, "Plugin version is required"),
+  name: z.string().trim().min(1, "Plugin name is required"),
+  version: z.string().trim().min(1, "Plugin version is required"),
   description: z.string().optional(),
   compatibility: z
     .object({

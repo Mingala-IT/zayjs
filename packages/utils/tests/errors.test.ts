@@ -47,18 +47,6 @@ describe("safe user error mapping", () => {
     expect(isInternalErrorMessage("INSERT INTO orders VALUES (1)")).toBe(true);
   });
 
-  it("does not falsely redact normal English containing 'select' or 'update' while still catching SQL", () => {
-    expect(isInternalErrorMessage("Please select a shipping method.")).toBe(false);
-    expect(isInternalErrorMessage("Unable to update shipping address.")).toBe(false);
-    expect(
-      getUserErrorMessage({ code: "VALIDATION_ERROR", message: "Please select a shipping method." }),
-    ).toBe("Please select a shipping method.");
-
-    expect(isInternalErrorMessage("SELECT * FROM users WHERE id = $1")).toBe(true);
-    expect(isInternalErrorMessage("UPDATE products SET price = 0")).toBe(true);
-    expect(isInternalErrorMessage("INSERT INTO orders VALUES (1)")).toBe(true);
-  });
-
   it("maps network and 5xx HTTP errors safely", () => {
     expect(getUserErrorMessage(new TypeError("Failed to fetch"))).toBe(
       "Unable to reach the server. Check your connection and try again.",

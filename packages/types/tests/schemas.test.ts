@@ -87,6 +87,21 @@ describe("@zay/types module, plugin, and product contracts", () => {
 
     const cfg = defineConfig({ modules: [{ resolve: "./src/modules/loyalty" }] });
     expect(cfg.modules).toHaveLength(1);
+
+    expect(() =>
+      definePlugin({
+        name: "   ",
+        version: "0.1.0",
+        setup() {},
+      }),
+    ).toThrow();
+    expect(() =>
+      definePlugin({
+        name: "@acme/storage-s3",
+        version: "   ",
+        setup() {},
+      }),
+    ).toThrow();
   });
 
   it("defaults product status to draft in createProductSchema", () => {

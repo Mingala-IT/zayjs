@@ -220,7 +220,7 @@ export interface ModuleContext<TRouter = unknown, TConfig = Record<string, unkno
 
 export interface ZayModule<TRouter = unknown, TConfig = Record<string, unknown>> {
   readonly manifest: ModuleManifest;
-  readonly configSchema?: z.ZodType<TConfig>;
+  readonly configSchema?: z.ZodType<TConfig, z.ZodTypeDef, unknown>;
   readonly database?: ModuleDatabaseDeclaration;
   readonly links?: ModuleLinkDefinition[];
   readonly permissions?: PermissionDefinition[];
@@ -241,7 +241,7 @@ export interface ZayModuleDeclaration {
 
 export interface AnyZayModule<TRouter = unknown> {
   readonly manifest: ModuleManifest;
-  readonly configSchema?: z.ZodType<unknown>;
+  readonly configSchema?: z.ZodType<unknown, z.ZodTypeDef, unknown>;
   readonly database?: ModuleDatabaseDeclaration;
   readonly admin?: ModuleAdminMetadata;
   register?(ctx: ModuleContext<TRouter, never>): Promise<void> | void;
