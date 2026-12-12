@@ -97,6 +97,21 @@ describe("toPersistenceError SQLSTATE mapping", () => {
     expect(toPersistenceError(original)).toBe(original);
     expect(original.code).toBe("23505");
   });
+
+  it("unwraps Drizzle-style wrapped errors via error.cause", () => {
+    const pgError = driverError("23505", "duplicate key value violates unique constraint");
+    const drizzleWrapper = new Error('Failed query: insert into "promotion" ...', {
+      cause: pgError,
+    });
+
+    const mapped = toPersistenceError(drizzleWrapper);
+
+    expect(mapped).toBeInstanceOf(UniqueConstraintViolationError);
+    expect(mapped.code).toBe("23505");
+    expect(mapped.constraint).toBe("promotion_code_unique");
+    expect(mapped.table).toBe("promotion");
+    expect(mapped.cause).toBe(drizzleWrapper);
+  });
 });
 
 describe("persistence error guards", () => {

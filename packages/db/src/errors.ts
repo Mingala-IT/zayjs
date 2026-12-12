@@ -139,22 +139,44 @@ function readMessage(error: unknown): string {
   return "Unknown persistence failure";
 }
 
+const MAX_CAUSE_DEPTH = 5;
+
+function findDriverErrorSource(error: unknown): unknown {
+  let current: unknown = error;
+  for (let depth = 0; depth < MAX_CAUSE_DEPTH; depth += 1) {
+    if (readStringField(current, "code") !== undefined) {
+      return current;
+    }
+    if (typeof current !== "object" || current === null || !("cause" in current)) {
+      break;
+    }
+    const next = (current as { cause?: unknown }).cause;
+    if (next === undefined || next === null || next === current) {
+      break;
+    }
+    current = next;
+  }
+  return error;
+}
+
 /** Converts any thrown value into a `PersistenceError` (already-typed errors pass through). */
 export function toPersistenceError(error: unknown): PersistenceError {
   if (error instanceof PersistenceError) return error;
 
-  const code = readStringField(error, "code");
+  const source = findDriverErrorSource(error);
+  const code = readStringField(source, "code");
   const options: PersistenceErrorOptions = {
     code,
-    constraint: readStringField(error, "constraint"),
-    table: readStringField(error, "table"),
-    detail: readStringField(error, "detail"),
+    constraint: readStringField(source, "constraint"),
+    table: readStringField(source, "table"),
+    detail: readStringField(source, "detail"),
     cause: error,
   };
 
+  const message = readMessage(source);
   const ErrorClass = code ? ERROR_BY_CODE[code] : undefined;
-  if (ErrorClass) return new ErrorClass(readMessage(error), options);
-  if (code && CONNECTION_CODES.has(code)) return new ConnectionError(readMessage(error), options);
+  if (ErrorClass) return new ErrorClass(message, options);
+  if (code && CONNECTION_CODES.has(code)) return new ConnectionError(message, options);
   return new PersistenceError(readMessage(error), options);
 }
 

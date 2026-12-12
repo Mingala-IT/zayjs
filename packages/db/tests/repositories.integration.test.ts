@@ -8,6 +8,7 @@ import type { ZayDbClient } from "../src/index.js";
 import { UniqueConstraintViolationError } from "../src/index.js";
 import {
   allCoreTables,
+  createDrizzleRemoteQueryAdapter,
   orderEvents,
   orderItems,
   orders,
@@ -18,6 +19,7 @@ import {
   PostgresPromotionRepository,
   PostgresRegionRepository,
   PostgresStockLocationRepository,
+  products,
   stockLocations,
 } from "../src/internal.js";
 
@@ -240,5 +242,48 @@ describe("Postgres repositories integration (PGlite)", () => {
     expect(commitRes.level?.stockedQuantity).toBe(1);
     expect(commitRes.level?.reservedQuantity).toBe(0);
     expect(commitRes.level?.availableQuantity).toBe(1);
+  });
+
+  it("handles empty $in, escaped $contains wildcards, and fractional pagination in DrizzleRemoteQueryAdapter", async () => {
+    const productRepo = new PostgresProductRepository(db);
+    await productRepo.create({
+      title: "50% Off Tee",
+      handle: "fifty-percent-tee",
+      status: "published",
+    });
+    await productRepo.create({
+      title: "500 Cotton Tee",
+      handle: "five-hundred-tee",
+      status: "published",
+    });
+
+    const adapter = createDrizzleRemoteQueryAdapter({
+      db,
+      table: products,
+      module: "product",
+      entity: "product",
+      idColumn: products.id,
+      columns: {
+        id: products.id,
+        title: products.title,
+        handle: products.handle,
+        status: products.status,
+      },
+    });
+
+    // Empty $in must return 0 rows (matching in-memory semantics)
+    expect(await adapter.findAll({ status: { $in: [] } })).toEqual([]);
+    expect(await adapter.count?.({ status: { $in: [] } })).toBe(0);
+
+    // $contains must escape literal % wildcards
+    const percentMatches = await adapter.findAll({ title: { $contains: "50%" } });
+    expect(percentMatches.map((r) => r.handle)).toEqual(["fifty-percent-tee"]);
+
+    // Fractional limit/offset must truncate cleanly without PostgreSQL syntax errors
+    const paged = await adapter.query?.({
+      sort: { handle: "asc" },
+      pagination: { limit: 1.9, offset: 0.7 },
+    });
+    expect(paged).toHaveLength(1);
   });
 });

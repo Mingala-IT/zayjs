@@ -118,24 +118,7 @@ export class PostgresLinkStore<TSchema extends Record<string, unknown> = Record<
       .from(tbl)
       .where(and(inArray(tbl.leftId, leftIds), isNull(tbl.deletedAt)));
 
-    return rows.map((r) => {
-      const row = r as {
-        id: string;
-        leftId: string;
-        rightId: string;
-        metadata: Record<string, unknown> | null;
-        createdAt: Date;
-        deletedAt: Date | null;
-      };
-      return {
-        id: row.id,
-        leftId: row.leftId,
-        rightId: row.rightId,
-        metadata: row.metadata ?? undefined,
-        createdAt: row.createdAt,
-        deletedAt: row.deletedAt,
-      };
-    });
+    return rows.map((r) => toLinkRecord(r as unknown as LinkPivotRow));
   }
 
   async findByRightIds(link: ModuleLinkDefinition, rightIds: string[]): Promise<LinkRecord[]> {
@@ -146,23 +129,6 @@ export class PostgresLinkStore<TSchema extends Record<string, unknown> = Record<
       .from(tbl)
       .where(and(inArray(tbl.rightId, rightIds), isNull(tbl.deletedAt)));
 
-    return rows.map((r) => {
-      const row = r as {
-        id: string;
-        leftId: string;
-        rightId: string;
-        metadata: Record<string, unknown> | null;
-        createdAt: Date;
-        deletedAt: Date | null;
-      };
-      return {
-        id: row.id,
-        leftId: row.leftId,
-        rightId: row.rightId,
-        metadata: row.metadata ?? undefined,
-        createdAt: row.createdAt,
-        deletedAt: row.deletedAt,
-      };
-    });
+    return rows.map((r) => toLinkRecord(r as unknown as LinkPivotRow));
   }
 }

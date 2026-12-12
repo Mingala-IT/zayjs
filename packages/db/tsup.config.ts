@@ -4,7 +4,7 @@ export default defineConfig({
   entry: ["src/index.ts", "src/internal.ts"],
   format: ["esm"],
   dts: true,
-  clean: false,
+  clean: true,
   sourcemap: true,
   external: ["pg", "drizzle-orm"],
 });

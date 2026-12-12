@@ -14,6 +14,7 @@ import {
   ne,
   notInArray,
   type SQL,
+  sql,
 } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
@@ -29,6 +30,10 @@ export interface DrizzleRemoteQueryAdapterOptions<
   columns: Record<string, PgColumn>;
   embeddedRelations?: Record<string, string>;
   mapRow?: (row: Record<string, unknown>) => TRecord;
+}
+
+function escapeLikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, "\\$&");
 }
 
 function buildWhereConditions(
@@ -58,8 +63,12 @@ function buildWhereConditions(
             clauses.push(ne(col, val));
             break;
           case "$in":
-            if (Array.isArray(val) && val.length > 0) {
-              clauses.push(inArray(col, val));
+            if (Array.isArray(val)) {
+              if (val.length > 0) {
+                clauses.push(inArray(col, val));
+              } else {
+                clauses.push(sql`FALSE`);
+              }
             }
             break;
           case "$nin":
@@ -80,7 +89,7 @@ function buildWhereConditions(
             clauses.push(lte(col, val));
             break;
           case "$contains":
-            clauses.push(ilike(col, `%${String(val)}%`));
+            clauses.push(ilike(col, `%${escapeLikePattern(String(val))}%`));
             break;
         }
       }
@@ -141,14 +150,17 @@ export function createDrizzleRemoteQueryAdapter<
       const baseQuery = db.select().from(table).$dynamic();
       const filtered = clauses.length > 0 ? baseQuery.where(and(...clauses)) : baseQuery;
       const ordered = orderByClauses.length > 0 ? filtered.orderBy(...orderByClauses) : filtered;
+      const rawLimit = queryOptions.pagination?.limit;
       const limited =
-        queryOptions.pagination?.limit !== undefined
-          ? ordered.limit(Math.max(0, queryOptions.pagination.limit))
+        rawLimit !== undefined && Number.isFinite(rawLimit)
+          ? ordered.limit(Math.max(0, Math.floor(rawLimit)))
           : ordered;
-      const offset =
-        queryOptions.pagination?.offset !== undefined && queryOptions.pagination.offset > 0
-          ? limited.offset(queryOptions.pagination.offset)
-          : limited;
+      const rawOffset = queryOptions.pagination?.offset;
+      const safeOffset =
+        rawOffset !== undefined && Number.isFinite(rawOffset)
+          ? Math.max(0, Math.floor(rawOffset))
+          : 0;
+      const offset = safeOffset > 0 ? limited.offset(safeOffset) : limited;
 
       const rows = await offset;
       return rows.map((r) => toRecord(r as Record<string, unknown>));
