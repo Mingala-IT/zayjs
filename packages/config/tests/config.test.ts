@@ -139,4 +139,22 @@ describe("@zay/config", () => {
     expect(env.workerMode).toBe("all");
     expect(env.allowLanOrigins).toBe(false);
   });
+
+  it("normalizes NODE_ENV casing/whitespace, trailing slashes on AUTH_URL, and IPv6 client hosts", () => {
+    expect(() => loadEnv({ NODE_ENV: " PRODUCTION " })).toThrow(ConfigValidationError);
+
+    const env = loadEnv({
+      NODE_ENV: " Production ",
+      AUTH_URL: "https://api.example.com///",
+      AUTH_SECRET: "super-secure-production-secret-32chars",
+    });
+    expect(env.isProduction).toBe(true);
+    expect(env.authBaseUrl).toBe("https://api.example.com");
+    expect(env.trustedOrigins).toContain("https://api.example.com");
+
+    (globalThis as { window?: unknown }).window = {
+      location: { protocol: "http:", hostname: "::1" },
+    };
+    expect(resolveClientApiUrl(undefined)).toBe("http://[::1]:9000");
+  });
 });

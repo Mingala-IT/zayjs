@@ -4,7 +4,7 @@ import {
   getDefaultCorsOrigins,
   getDefaultTrustedOrigins,
 } from "./defaults.js";
-import { parseOriginList } from "./origins.js";
+import { normalizeOrigin, parseOriginList } from "./origins.js";
 
 export type NodeEnv = "development" | "production" | "test";
 export type WorkerMode = "all" | "web" | "worker";
@@ -55,7 +55,8 @@ function parseBoolean(value: string | undefined, fallback: boolean): boolean {
 }
 
 function parseNodeEnv(value: string | undefined): NodeEnv {
-  if (value === "production" || value === "test") return value;
+  const normalized = value?.trim().toLowerCase();
+  if (normalized === "production" || normalized === "test") return normalized;
   return "development";
 }
 
@@ -84,7 +85,8 @@ export function loadEnv(rawEnv: Record<string, string | undefined> = process.env
   const persistence = "postgres" as const;
   const storageDir = rawEnv.STORAGE_DIR?.trim() || DEFAULTS.storageDir;
 
-  const authBaseUrl = rawEnv.AUTH_URL?.trim() || buildOriginUrl(port);
+  const normalizedAuthUrl = rawEnv.AUTH_URL ? normalizeOrigin(rawEnv.AUTH_URL) : "";
+  const authBaseUrl = normalizedAuthUrl || buildOriginUrl(port);
   const authSecret = rawEnv.AUTH_SECRET?.trim() || DEFAULTS.authSecret;
 
   if (

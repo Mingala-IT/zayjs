@@ -240,13 +240,22 @@ importers:
       '@zay/types':
         specifier: workspace:*
         version: link:../types
+      '@zay/utils':
+        specifier: workspace:*
+        version: link:../utils
     devDependencies:
       '@types/react':
         specifier: ^19.0.8
         version: 19.3.3
+      '@types/react-dom':
+        specifier: ^19.0.3
+        version: 19.3.0(@types/react@19.3.3)
       react:
         specifier: ^19.0.0
         version: 19.3.1
+      react-dom:
+        specifier: ^19.0.0
+        version: 19.3.1(react@19.3.1)
       vitest:
         specifier: ^3.0.5
         version: 3.2.7(jsdom@26.1.0)(tsx@4.23.15)

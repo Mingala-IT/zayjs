@@ -1,14 +1,28 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { hasPermissionMatch } from "../src/rbac.js";
-import { collectAdminRoutes, collectZoneWidgets, defineAdminExtension } from "../src/registry.js";
+import {
+  collectAdminRoutes,
+  collectZoneWidgets,
+  defineAdminExtension,
+  hasPermissionMatch,
+  ModuleRegistryProvider,
+  ModuleSlot,
+  PermissionGate,
+  RbacProvider,
+} from "../src/index.js";
 
 const DummyWidget = () => null;
+const BannerWidget = ({ zone }: { zone: string }) =>
+  createElement("p", null, `Rendered in ${zone}`);
 
 describe("@zay/admin-sdk", () => {
-  it("matches exact and wildcard RBAC permissions cleanly", () => {
+  it("matches exact and wildcard RBAC permissions consistently with @zay/utils", () => {
     expect(hasPermissionMatch(["*"], "orders:write")).toBe(true);
     expect(hasPermissionMatch(["orders:*"], "orders:read")).toBe(true);
     expect(hasPermissionMatch(["orders:read"], "orders:write")).toBe(false);
+    expect(hasPermissionMatch(["*:read" as "orders:read"], "orders:read")).toBe(false);
+    expect(hasPermissionMatch(["" as "orders:read"], "" as "orders:read")).toBe(false);
   });
 
   it("collects, sorts, and permission-filters zone widgets and routes", () => {
@@ -46,7 +60,7 @@ describe("@zay/admin-sdk", () => {
     expect(routes.map((r) => r.path)).toEqual(["/loyalty"]);
   });
 
-  it("deduplicates widgets by id and routes by path across extensions", () => {
+  it("deduplicates widgets by id and routes by normalized path across extensions", () => {
     const extA = defineAdminExtension({
       pluginName: "@acme/ext-a",
       widgets: [
@@ -57,7 +71,7 @@ describe("@zay/admin-sdk", () => {
     const extB = defineAdminExtension({
       pluginName: "@acme/ext-b",
       widgets: [{ id: "shared-widget", zone: "dashboard.after", order: 5, component: DummyWidget }],
-      routes: [{ id: "r2", path: "/shared", label: "Second", component: DummyWidget }],
+      routes: [{ id: "r2", path: "/shared/", label: "Second", component: DummyWidget }],
     });
 
     const widgets = collectZoneWidgets([extA, extB], "dashboard.after");
@@ -67,5 +81,64 @@ describe("@zay/admin-sdk", () => {
     const routes = collectAdminRoutes([extA, extB]);
     expect(routes).toHaveLength(1);
     expect(routes[0]?.label).toBe("First");
+  });
+
+  it("renders PermissionGate and ModuleSlot respecting granted RBAC permissions", () => {
+    const extension = defineAdminExtension({
+      moduleName: "loyalty",
+      widgets: [
+        {
+          id: "loyalty.banner",
+          zone: "dashboard.after",
+          requiredPermission: "loyalty:read",
+          component: BannerWidget,
+        },
+      ],
+    });
+
+    const deniedHtml = renderToStaticMarkup(
+      createElement(
+        RbacProvider,
+        { permissions: ["orders:read"] },
+        createElement(
+          PermissionGate,
+          {
+            permission: "loyalty:read",
+            fallback: createElement("span", null, "Access Denied"),
+          },
+          createElement("span", null, "Secret"),
+        ),
+        createElement(
+          ModuleRegistryProvider,
+          { extensions: [extension] },
+          createElement(ModuleSlot, { name: "dashboard.after" }),
+        ),
+      ),
+    );
+
+    expect(deniedHtml).toContain("Access Denied");
+    expect(deniedHtml).not.toContain("Secret");
+    expect(deniedHtml).not.toContain("Rendered in dashboard.after");
+
+    const allowedHtml = renderToStaticMarkup(
+      createElement(
+        RbacProvider,
+        { permissions: ["loyalty:*"] },
+        createElement(
+          PermissionGate,
+          { permission: "loyalty:read" },
+          createElement("span", null, "Allowed Content"),
+        ),
+        createElement(
+          ModuleRegistryProvider,
+          { extensions: [extension] },
+          createElement(ModuleSlot, { name: "dashboard.after" }),
+        ),
+      ),
+    );
+
+    expect(allowedHtml).toContain("Allowed Content");
+    expect(allowedHtml).toContain('data-zay-slot="dashboard.after"');
+    expect(allowedHtml).toContain("Rendered in dashboard.after");
   });
 });

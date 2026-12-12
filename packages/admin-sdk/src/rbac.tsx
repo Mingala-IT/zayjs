@@ -1,17 +1,12 @@
 import type { PermissionString } from "@zay/types";
+import { hasPermissionMatch as matchGrantedPermissions } from "@zay/utils";
 import { createContext, type ReactNode, useContext, useMemo } from "react";
 
 export function hasPermissionMatch(
   grantedList: readonly PermissionString[],
   required: PermissionString,
 ): boolean {
-  const [reqRes, reqAct] = required.split(":");
-  return grantedList.some((granted) => {
-    if (granted === "*" || granted === required) return true;
-    const [gRes, gAct] = granted.split(":");
-    if (!gRes || !reqRes) return false;
-    return (gRes === "*" || gRes === reqRes) && (gAct === "*" || gAct === reqAct);
-  });
+  return matchGrantedPermissions(grantedList, required);
 }
 
 export interface RbacContextValue {
@@ -50,7 +45,7 @@ export function useCanPermission(permission?: PermissionString): boolean {
 export interface PermissionGateProps {
   permission: PermissionString;
   fallback?: ReactNode;
-  children: ReactNode;
+  children?: ReactNode;
 }
 
 export function PermissionGate({ permission, fallback = null, children }: PermissionGateProps) {

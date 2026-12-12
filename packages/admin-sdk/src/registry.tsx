@@ -27,6 +27,11 @@ export function defineAdminExtension(extension: ReactAdminExtension): ReactAdmin
   return extension;
 }
 
+function normalizeAdminRoutePath(path: string): string {
+  const trimmed = path.trim().replace(/\/+$/, "");
+  return trimmed.length > 0 ? trimmed : "/";
+}
+
 export function collectZoneWidgets(
   extensions: readonly ReactAdminExtension[],
   zone: AdminZoneName,
@@ -34,8 +39,8 @@ export function collectZoneWidgets(
 ): ReactAdminWidget[] {
   const widgets: ReactAdminWidget[] = [];
   const seenIds = new Set<string>();
-  for (const ext of extensions) {
-    for (const widget of ext.widgets ?? []) {
+  for (const extension of extensions) {
+    for (const widget of extension.widgets ?? []) {
       if (widget.zone !== zone || seenIds.has(widget.id)) continue;
       if (
         grantedPermissions &&
@@ -57,9 +62,10 @@ export function collectAdminRoutes(
 ): ReactAdminRoute[] {
   const routes: ReactAdminRoute[] = [];
   const seenPaths = new Set<string>();
-  for (const ext of extensions) {
-    for (const route of ext.routes ?? []) {
-      if (seenPaths.has(route.path)) continue;
+  for (const extension of extensions) {
+    for (const route of extension.routes ?? []) {
+      const normalizedPath = normalizeAdminRoutePath(route.path);
+      if (seenPaths.has(normalizedPath)) continue;
       if (
         grantedPermissions &&
         route.requiredPermission &&
@@ -67,7 +73,7 @@ export function collectAdminRoutes(
       ) {
         continue;
       }
-      seenPaths.add(route.path);
+      seenPaths.add(normalizedPath);
       routes.push(route);
     }
   }
@@ -136,7 +142,7 @@ class WidgetBoundary extends Component<
             fontSize: "0.875rem",
           }}
         >
-          <span>Plugin widget &ldquo;{this.props.widgetId}&rdquo; failed to render.</span>
+          <span>Widget &ldquo;{this.props.widgetId}&rdquo; failed to render.</span>
           <button
             type="button"
             onClick={this.handleReset}

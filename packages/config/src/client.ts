@@ -63,7 +63,9 @@ export function resolveClientApiUrl(
   const hostname = win?.location?.hostname;
   if (hostname) {
     const protocol = win.location?.protocol === "https:" ? "https:" : "http:";
-    return `${protocol}//${hostname}:${defaultPort}`;
+    const formattedHost =
+      hostname.includes(":") && !hostname.startsWith("[") ? `[${hostname}]` : hostname;
+    return `${protocol}//${formattedHost}:${defaultPort}`;
   }
 
   return `http://localhost:${defaultPort}`;
