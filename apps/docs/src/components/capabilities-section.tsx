@@ -11,7 +11,7 @@ const CAPABILITIES = [
     icon: Blocks,
     title: "Extensible Modules & Plugins",
     description:
-      "Build custom business domains with @zay/module-sdk (defineModule) and @zay/admin-sdk, and wire providers or plugins through zay.config.ts. Extend commerce logic, payment, fulfillment, tax, storage, and notifications without modifying Core.",
+      "Build custom domains with @zay/module-sdk and @zay/admin-sdk, and wire providers or plugins through zay.config.ts. Extend commerce, payment, fulfillment, tax, storage, and notifications without modifying Core.",
   },
   {
     icon: Cpu,
@@ -29,7 +29,7 @@ const CAPABILITIES = [
     icon: Globe,
     title: "Multi-Currency, Tax & Shipping",
     description:
-      "Handle zero-, two-, and three-decimal currencies including MMK, JPY, USD, and KWD. Configure store-wide currencies, regional tax rules, shipping options, stock locations, and destination-based service zones.",
+      "Handle zero-, two-, and three-decimal currencies including MMK, JPY, USD, and KWD. Configure currencies, regional taxes, shipping options, stock locations, and service zones.",
   },
   {
     icon: Smartphone,

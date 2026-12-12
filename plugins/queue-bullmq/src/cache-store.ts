@@ -1,14 +1,25 @@
 import type { CacheStore } from "@zay/types";
 
+const SCAN_BATCH_SIZE = 100;
+const DELETE_CHUNK_SIZE = 100;
+
 export interface RedisLikeClient {
   get(key: string): Promise<string | null>;
   set(key: string, value: string, mode: "PX", ttlMs: number): Promise<unknown>;
   del(...keys: string[]): Promise<unknown>;
-  keys(pattern: string): Promise<string[]>;
+  scan?(
+    cursor: string,
+    matchToken: "MATCH",
+    pattern: string,
+    countToken: "COUNT",
+    count: number,
+  ): Promise<[string, string[]]>;
+  keys?(pattern: string): Promise<string[]>;
 }
 
 /**
  * Distributed Redis CacheStore adapter for multi-instance deployments.
+ * Uses non-blocking cursor-based `SCAN` for prefix invalidation when available.
  */
 export class RedisCacheStore implements CacheStore {
   constructor(
@@ -35,13 +46,40 @@ export class RedisCacheStore implements CacheStore {
   }
 
   async delByPrefix(prefix: string): Promise<void> {
-    const keys = await this.redis.keys(`${this.namespace}${prefix}*`);
-    if (keys.length > 0) {
-      await this.redis.del(...keys);
+    const pattern = `${this.namespace}${prefix}*`;
+
+    if (typeof this.redis.scan === "function") {
+      let cursor = "0";
+      do {
+        const [nextCursor, batch] = await this.redis.scan(
+          cursor,
+          "MATCH",
+          pattern,
+          "COUNT",
+          SCAN_BATCH_SIZE,
+        );
+        await this.deleteInChunks(batch);
+        cursor = nextCursor;
+      } while (cursor !== "0");
+      return;
+    }
+
+    if (typeof this.redis.keys === "function") {
+      const keys = await this.redis.keys(pattern);
+      await this.deleteInChunks(keys);
     }
   }
 
   async clear(): Promise<void> {
     await this.delByPrefix("");
+  }
+
+  private async deleteInChunks(keys: readonly string[]): Promise<void> {
+    for (let offset = 0; offset < keys.length; offset += DELETE_CHUNK_SIZE) {
+      const chunk = keys.slice(offset, offset + DELETE_CHUNK_SIZE);
+      if (chunk.length > 0) {
+        await this.redis.del(...chunk);
+      }
+    }
   }
 }

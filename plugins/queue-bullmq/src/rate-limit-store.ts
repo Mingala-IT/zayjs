@@ -26,7 +26,15 @@ return { count, reset_at }
 `;
 
 export class RedisRateLimitStore implements RateLimitStore {
-  constructor(private readonly redis: RedisEvalLike) {}
+  private readonly keyPrefix: string;
+
+  constructor(
+    private readonly redis: RedisEvalLike,
+    prefix = "zay",
+  ) {
+    const normalized = prefix.trim().replace(/:+$/, "");
+    this.keyPrefix = normalized.length > 0 ? normalized : "zay";
+  }
 
   async consume(key: string, windowMs: number): Promise<RateLimitConsumeResult> {
     const now = Date.now();
@@ -34,7 +42,7 @@ export class RedisRateLimitStore implements RateLimitStore {
     const result = (await this.redis.eval(
       SLIDING_WINDOW_LUA,
       1,
-      `zay:rl:${key}`,
+      `${this.keyPrefix}:rl:${key}`,
       now,
       windowMs,
       member,

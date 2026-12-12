@@ -1,19 +1,28 @@
-import { Queue, Worker, type ConnectionOptions, type Job } from "bullmq";
 import type { CronQueueAdapter, QueueStatsDTO } from "@zay/types";
+import { type ConnectionOptions, type Job, Queue, Worker } from "bullmq";
 import { parseRedisConnectionOptions } from "./connection.js";
 
 export const CRON_QUEUE_NAME = "zay-cron";
 
+export interface BullMQCronAdapterOptions {
+  redisUrl: string;
+  queueName?: string;
+  prefix?: string;
+  concurrency?: number;
+}
+
 export class BullMQCronAdapter implements CronQueueAdapter {
   private readonly queueName: string;
   private readonly prefix: string;
+  private readonly concurrency: number;
   private readonly connection: ConnectionOptions;
   private readonly queue: Queue<{ jobName: string }>;
   private worker: Worker<{ jobName: string }> | null = null;
 
-  constructor(options: { redisUrl: string; queueName?: string; prefix?: string }) {
+  constructor(options: BullMQCronAdapterOptions) {
     this.queueName = options.queueName ?? CRON_QUEUE_NAME;
     this.prefix = options.prefix ?? "zay";
+    this.concurrency = options.concurrency ?? 5;
     this.connection = parseRedisConnectionOptions(options.redisUrl);
     this.queue = new Queue<{ jobName: string }>(this.queueName, {
       connection: this.connection,
@@ -56,7 +65,7 @@ export class BullMQCronAdapter implements CronQueueAdapter {
       {
         connection: this.connection,
         prefix: this.prefix,
-        concurrency: 5,
+        concurrency: this.concurrency,
       },
     );
 
@@ -88,10 +97,14 @@ export class BullMQCronAdapter implements CronQueueAdapter {
   }
 
   async close(): Promise<void> {
-    if (this.worker) {
-      await this.worker.close();
-      this.worker = null;
+    const activeWorker = this.worker;
+    this.worker = null;
+    try {
+      if (activeWorker) {
+        await activeWorker.close();
+      }
+    } finally {
+      await this.queue.close();
     }
-    await this.queue.close();
   }
 }

@@ -8,9 +8,10 @@ Redis and BullMQ horizontal scale plugin for ZayJS.
 
 ## Features
 
-- **Webhook Outbox & DLQ**: `BullMQOutboxQueue` (`zay-webhooks`) with configurable retry attempts, exponential backoff, and concurrency.
+- **Webhook Outbox & DLQ**: `BullMQOutboxQueue` (`zay-webhooks`) with configurable retry attempts, exponential backoff, deduplication, and concurrency.
 - **Distributed Cron**: `BullMQCronAdapter` (`zay-cron`) using BullMQ repeatable job schedulers.
-- **Rate Limiting & Cache**: Atomic Redis Lua sliding-window `RedisRateLimitStore` and `RedisCacheStore`.
+- **Rate Limiting & Cache**: Prefix-scoped atomic Redis Lua sliding-window `RedisRateLimitStore` and cursor-based `SCAN` `RedisCacheStore`.
+- **Lifecycle Safety**: Health check (`client.ping()`) and idempotent shutdown/teardown closing Redis, outbox, and cron resources cleanly.
 
 ## Usage
 
@@ -18,13 +19,36 @@ Register the plugin in `zay.config.ts` when `REDIS_URL` is configured:
 
 ```ts
 import { queueBullMQPlugin } from "@zay/queue-bullmq";
+import { defineConfig } from "@zay/types";
 
-export default {
+export default defineConfig({
   plugins: [
-    ...(process.env.REDIS_URL ? [queueBullMQPlugin({ redisUrl: process.env.REDIS_URL })] : []),
+    ...(process.env.REDIS_URL
+      ? [
+          queueBullMQPlugin({
+            redisUrl: process.env.REDIS_URL,
+            prefix: "zay",
+            attempts: 5,
+            backoffDelayMs: 2_000,
+            concurrency: 10,
+            cronConcurrency: 5,
+          }),
+        ]
+      : []),
   ],
-};
+});
 ```
+
+### Options
+
+| Option            | Type     | Default      | Description                                                 |
+| ----------------- | -------- | ------------ | ----------------------------------------------------------- |
+| `redisUrl`        | `string` | _(required)_ | `redis://` or `rediss://` connection URL                    |
+| `prefix`          | `string` | `"zay"`      | Shared key prefix for BullMQ queues, rate limits, and cache |
+| `attempts`        | `number` | `5`          | Maximum webhook delivery attempts                           |
+| `backoffDelayMs`  | `number` | `2000`       | Initial exponential backoff delay in milliseconds           |
+| `concurrency`     | `number` | `10`         | Webhook worker concurrency                                  |
+| `cronConcurrency` | `number` | `5`          | Cron worker concurrency                                     |
 
 ## Development
 

@@ -1,10 +1,10 @@
-import { Queue, Worker, type ConnectionOptions, type Job } from "bullmq";
 import type {
   DeadLetterJobDTO,
   OutboxQueueAdapter,
   OutboxWebhookJobData,
   QueueStatsDTO,
 } from "@zay/types";
+import { type ConnectionOptions, type Job, Queue, Worker } from "bullmq";
 import { parseRedisConnectionOptions } from "./connection.js";
 
 export const WEBHOOK_QUEUE_NAME = "zay-webhooks";
@@ -104,7 +104,8 @@ export class BullMQOutboxQueue implements OutboxQueueAdapter {
   }
 
   async listFailed(limit = 50): Promise<DeadLetterJobDTO[]> {
-    const safeLimit = Math.min(200, Math.max(1, limit));
+    const normalizedLimit = Number.isFinite(limit) ? Math.floor(limit) : 50;
+    const safeLimit = Math.min(200, Math.max(1, normalizedLimit));
     const jobs = await this.queue.getFailed(0, safeLimit - 1);
     return jobs.map((job) => ({
       jobId: String(job.id ?? ""),
@@ -133,10 +134,14 @@ export class BullMQOutboxQueue implements OutboxQueueAdapter {
   }
 
   async close(): Promise<void> {
-    if (this.worker) {
-      await this.worker.close();
-      this.worker = null;
+    const activeWorker = this.worker;
+    this.worker = null;
+    try {
+      if (activeWorker) {
+        await activeWorker.close();
+      }
+    } finally {
+      await this.queue.close();
     }
-    await this.queue.close();
   }
 }
