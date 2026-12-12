@@ -121,7 +121,8 @@ export const ${camelName}Migrations: ModuleMigrationEntry[] = [
   },
 ];
 `,
-    "src/service.ts": `import type { ModuleDatabaseAccess } from "@zay/module-sdk";
+    "src/service.ts": `import { randomUUID } from "node:crypto";
+import type { ModuleDatabaseAccess } from "@zay/module-sdk";
 
 export interface ${pascalName}Record {
   id: string;
@@ -149,7 +150,7 @@ export class ${pascalName}Service {
   }
 
   async create(input: { name: string }): Promise<${pascalName}Record> {
-    const id = \`${snake}_\${Date.now()}_\${Math.random().toString(36).slice(2, 7)}\`;
+    const id = \`${snake}_\${randomUUID()}\`;
     return this.db.transaction(async (tx) => {
       const res = await tx.query<{
         id: string;

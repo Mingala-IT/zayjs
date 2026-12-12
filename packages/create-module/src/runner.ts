@@ -65,6 +65,14 @@ export function toCamel(slug: string): string {
 }
 
 const KNOWN_FLAGS = new Set(["--public", "--private", "--force", "--help", "-h"]);
+const VALID_PACKAGE_NAME_REGEX = /^(?:@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/;
+
+const USAGE = [
+  "Usage: create-zay-module <module-name> [target-directory] [--public|--private] [--force]",
+  "Example (private local): npx create-zay-module restaurant ./src/modules/restaurant",
+  "Example (public package): npx create-zay-module @acme/zay-module-loyalty --public",
+  "Example (overwrite): npx create-zay-module restaurant --force",
+].join("\n");
 
 export interface ParsedModuleArgs {
   name?: string;
@@ -109,13 +117,24 @@ export function parseModuleArgs(argv: readonly string[]): ParsedModuleArgs {
   };
 }
 
-async function isDirectoryNonEmpty(targetDir: string): Promise<boolean> {
+async function assertTargetDirectoryWritable(targetDir: string, force: boolean): Promise<void> {
   try {
     const entries = await readdir(targetDir);
-    return entries.length > 0;
+    if (!force && entries.length > 0) {
+      throw new NonEmptyTargetDirectoryError(targetDir);
+    }
   } catch (error) {
-    if (error instanceof Error && (error as NodeJS.ErrnoException).code === "ENOENT") {
-      return false;
+    if (error instanceof NonEmptyTargetDirectoryError) {
+      throw error;
+    }
+    const code = error instanceof Error ? (error as NodeJS.ErrnoException).code : undefined;
+    if (code === "ENOENT") {
+      return;
+    }
+    if (code === "ENOTDIR") {
+      throw new InvalidModuleArgumentsError(
+        `Target path "${targetDir}" exists and is not a directory.`,
+      );
     }
     throw error;
   }
@@ -125,17 +144,15 @@ async function isDirectoryNonEmpty(targetDir: string): Promise<boolean> {
 export async function createModule(options: CreateModuleOptions): Promise<CreateModuleResult> {
   const trimmedName = options.name.trim();
   const slug = toSlug(trimmedName);
-  if (!trimmedName || !slug) {
+  if (!trimmedName || !VALID_PACKAGE_NAME_REGEX.test(trimmedName) || !slug) {
     throw new InvalidModuleArgumentsError(
-      `Invalid module name "${options.name}". Provide an alphanumeric module or package name.`,
+      `Invalid module name "${options.name}". Provide a valid lowercase npm package name (e.g. "restaurant" or "@acme/zay-module-loyalty").`,
     );
   }
   const distribution = options.distribution ?? "private";
   const targetDir = resolve(options.targetDir ?? slug);
 
-  if (!options.force && (await isDirectoryNonEmpty(targetDir))) {
-    throw new NonEmptyTargetDirectoryError(targetDir);
-  }
+  await assertTargetDirectoryWritable(targetDir, Boolean(options.force));
 
   const files = renderModuleFiles({
     packageName: trimmedName,
@@ -153,4 +170,53 @@ export async function createModule(options: CreateModuleOptions): Promise<Create
   }
 
   return { targetDir, distribution, files: Object.keys(files).sort() };
+}
+
+export interface ModuleCliLogger {
+  log: (message: string) => void;
+  error: (message: string, ...args: unknown[]) => void;
+}
+
+/** Executes the `create-zay-module` CLI and returns its process exit code. */
+export async function runModuleCli(
+  argv: readonly string[],
+  io: ModuleCliLogger = console,
+): Promise<number> {
+  try {
+    const args = parseModuleArgs(argv);
+
+    if (args.help) {
+      io.log(USAGE);
+      return 0;
+    }
+
+    if (!args.name) {
+      io.log(USAGE);
+      return 1;
+    }
+
+    const result = await createModule({
+      name: args.name,
+      targetDir: args.targetDir,
+      distribution: args.distribution,
+      force: args.force,
+    });
+
+    io.log(`Created ZayJS ${result.distribution} module "${args.name}" at ${result.targetDir}`);
+    io.log("Next steps:");
+    io.log(`  cd ${result.targetDir}`);
+    io.log("  pnpm install && pnpm test && pnpm build");
+    return 0;
+  } catch (error) {
+    if (error instanceof InvalidModuleArgumentsError) {
+      io.error(`[create-zay-module] ${error.message}\n\n${USAGE}`);
+      return 1;
+    }
+    if (error instanceof NonEmptyTargetDirectoryError) {
+      io.error(`[create-zay-module] ${error.message}`);
+      return 1;
+    }
+    io.error("[create-zay-module] Failed:", error);
+    return 1;
+  }
 }

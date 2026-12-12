@@ -7,6 +7,7 @@ import {
   InvalidModuleArgumentsError,
   NonEmptyTargetDirectoryError,
   parseModuleArgs,
+  runModuleCli,
   toCamel,
   toPascal,
   toSlug,
@@ -44,6 +45,8 @@ describe("create-zay-module", () => {
     expect(Object.keys(files)).toContain("tests/restaurant.test.ts");
     expect(files["src/index.ts"]).toContain('distribution: "private"');
     expect(files["src/index.ts"]).toContain("defineModule");
+    expect(files["src/service.ts"]).toContain('import { randomUUID } from "node:crypto"');
+    expect(files["src/service.ts"]).not.toContain("Math.random");
   });
 
   it("renders a public publishable module package when distribution is public", () => {
@@ -176,5 +179,41 @@ describe("createModule", () => {
     await expect(createModule({ name: "---", targetDir: join(root, "bad") })).rejects.toThrow(
       InvalidModuleArgumentsError,
     );
+    await expect(
+      createModule({ name: 'foo"bar', targetDir: join(root, "bad-quote") }),
+    ).rejects.toThrow(InvalidModuleArgumentsError);
+    await expect(
+      createModule({ name: "my module", targetDir: join(root, "bad-space") }),
+    ).rejects.toThrow(InvalidModuleArgumentsError);
+    await expect(
+      createModule({ name: "@acme/a/b", targetDir: join(root, "bad-slash") }),
+    ).rejects.toThrow(InvalidModuleArgumentsError);
+  });
+
+  it("rejects a target path that exists as a regular file", async () => {
+    const root = await makeTempDir();
+    const filePath = join(root, "occupied-file");
+    await writeFile(filePath, "not a directory", "utf8");
+
+    await expect(
+      createModule({ name: "restaurant", targetDir: filePath, force: true }),
+    ).rejects.toThrow(InvalidModuleArgumentsError);
+  });
+});
+
+describe("runModuleCli", () => {
+  it("exits with code 0 for --help and -h, and code 1 when no module name is provided", async () => {
+    const logs: string[] = [];
+    const errors: string[] = [];
+    const io = {
+      log: (msg: string) => logs.push(msg),
+      error: (msg: string) => errors.push(msg),
+    };
+
+    expect(await runModuleCli(["--help"], io)).toBe(0);
+    expect(await runModuleCli(["-h"], io)).toBe(0);
+    expect(await runModuleCli([], io)).toBe(1);
+    expect(logs.length).toBe(3);
+    expect(errors).toHaveLength(0);
   });
 });
