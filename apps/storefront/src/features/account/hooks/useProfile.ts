@@ -2,13 +2,13 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
-import { useForm } from "react-hook-form";
 import type { CustomerDTO } from "@zay/types";
 import { useToast } from "@zay/ui";
+import { useEffect } from "react";
+import { useForm } from "react-hook-form";
 import { getErrorMessage } from "@/shared/lib/format";
 import { accountApi } from "../api/account.api";
-import { profileSchema, type ProfileFormValues } from "../schemas/account.schema";
+import { type ProfileFormValues, profileSchema } from "../schemas/account.schema";
 
 /** Profile form state, hydrated from the loaded customer record. */
 export function useProfileForm(customer: CustomerDTO | null) {

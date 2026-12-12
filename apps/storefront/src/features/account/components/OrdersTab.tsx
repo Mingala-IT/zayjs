@@ -1,10 +1,10 @@
 "use client";
 
-import { ArrowRight, Package } from "lucide-react";
-import Link from "next/link";
 import type { OrderDTO } from "@zay/types";
 import { Button, Card, EmptyState, Skeleton, StatusBadge } from "@zay/ui";
 import { formatOrderNumber } from "@zay/utils";
+import { ArrowRight, Package } from "lucide-react";
+import Link from "next/link";
 import { formatStorePrice } from "@/shared/lib/format";
 
 export function OrdersTab({ orders, isLoading }: { orders: OrderDTO[]; isLoading: boolean }) {

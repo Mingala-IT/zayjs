@@ -1,5 +1,5 @@
-import { Suspense } from "react";
 import { Card, Skeleton } from "@zay/ui";
+import { Suspense } from "react";
 import { ResetPasswordForm } from "@/features/account/components/ResetPasswordForm";
 
 export default function StorefrontResetPasswordPage() {

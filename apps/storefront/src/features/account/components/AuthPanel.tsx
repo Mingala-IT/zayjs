@@ -1,7 +1,7 @@
 "use client";
 
-import { CheckCircle2 } from "lucide-react";
 import { Button, Card, Field, Input } from "@zay/ui";
+import { CheckCircle2 } from "lucide-react";
 import type { AuthPanelState } from "../hooks/useAccountAuth";
 
 export function AuthPanel({ auth }: { auth: AuthPanelState }) {

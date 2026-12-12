@@ -1,3 +1,6 @@
+import type { FulfillmentDTO, OrderDTO } from "@zay/types";
+import { Button, Card, StatusBadge } from "@zay/ui";
+import { formatOrderNumber } from "@zay/utils";
 import {
   ArrowRight,
   Check,
@@ -10,9 +13,6 @@ import {
   XCircle,
 } from "lucide-react";
 import Link from "next/link";
-import type { FulfillmentDTO, OrderDTO } from "@zay/types";
-import { formatOrderNumber } from "@zay/utils";
-import { Button, Card, StatusBadge } from "@zay/ui";
 import { formatStorePrice } from "@/shared/lib/format";
 
 const PROGRESS_STEPS = [

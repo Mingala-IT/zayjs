@@ -1,18 +1,21 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
+import { createIdempotencyKey } from "@zay/js-sdk";
 import { useToast } from "@zay/ui";
 import { formatOrderNumber } from "@zay/utils";
+import { useRouter } from "next/navigation";
+import { useRef } from "react";
 import { accountApi } from "@/features/account/api/account.api";
 import { useCart } from "@/features/cart/hooks/useCart";
+import { storeQueryKeys } from "@/shared/api/query-keys";
 import { getErrorMessage } from "@/shared/lib/format";
 import { checkoutApi, type StoreShippingOptionDTO } from "../api/checkout.api";
 import type { CheckoutFormValues } from "../schemas/checkout.schema";
 
 export function useCheckoutCustomer() {
   return useQuery({
-    queryKey: ["storefront", "customer", "checkout"],
+    queryKey: storeQueryKeys.checkout.customer(),
     queryFn: accountApi.getCustomerProfile,
   });
 }
@@ -24,13 +27,7 @@ export function useShippingOptions(params: {
   enabled: boolean;
 }) {
   return useQuery({
-    queryKey: [
-      "storefront",
-      "shipping-options",
-      params.regionId,
-      params.countryCode,
-      params.subtotal,
-    ],
+    queryKey: storeQueryKeys.checkout.shippingOptions(params),
     queryFn: () =>
       checkoutApi.listShippingOptions({
         regionId: params.regionId ?? undefined,
@@ -43,7 +40,7 @@ export function useShippingOptions(params: {
 
 export function usePaymentProviders() {
   return useQuery({
-    queryKey: ["storefront", "payment-providers"],
+    queryKey: storeQueryKeys.checkout.paymentProviders(),
     queryFn: () => checkoutApi.listPaymentProviders(),
   });
 }
@@ -77,6 +74,7 @@ export function usePlaceOrder() {
   const router = useRouter();
   const { toast } = useToast();
   const { cart, clearCart } = useCart();
+  const pendingKeyRef = useRef<{ cartId: string; key: string } | null>(null);
 
   return useMutation({
     mutationFn: async (vars: {
@@ -85,6 +83,12 @@ export function usePlaceOrder() {
     }) => {
       if (!cart) throw new Error("Your cart is empty");
       const { values, shippingOption } = vars;
+      if (!pendingKeyRef.current || pendingKeyRef.current.cartId !== cart.id) {
+        pendingKeyRef.current = {
+          cartId: cart.id,
+          key: createIdempotencyKey(`checkout_${cart.id}_`),
+        };
+      }
       await checkoutApi.updateCart(cart.id, {
         email: values.email,
         shippingAddress: {
@@ -102,9 +106,10 @@ export function usePlaceOrder() {
       } else if (cart.shippingMethods.length === 0) {
         await checkoutApi.addShippingMethod(cart.id);
       }
-      return checkoutApi.completeCart(cart.id);
+      return checkoutApi.completeCart(cart.id, pendingKeyRef.current.key);
     },
     onSuccess: (completed) => {
+      pendingKeyRef.current = null;
       clearCart();
       toast.success(`Order ${formatOrderNumber(completed.order.displayId)} placed successfully.`);
       router.push(`/orders/${completed.order.id}`);

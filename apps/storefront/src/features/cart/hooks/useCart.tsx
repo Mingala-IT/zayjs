@@ -1,20 +1,21 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { CartDTO } from "@zay/types";
+import { useToast } from "@zay/ui";
 import {
   createContext,
+  type ReactNode,
   useCallback,
   useContext,
   useEffect,
   useMemo,
   useState,
-  type ReactNode,
 } from "react";
-import type { CartDTO } from "@zay/types";
-import { useToast } from "@zay/ui";
+import { ZayApiError } from "@/shared/api/client";
 import { storeQueryKeys } from "@/shared/api/query-keys";
 import { getErrorMessage } from "@/shared/lib/format";
-import { cartApi, CART_STORAGE_KEY, REGION_STORAGE_KEY } from "../api/cart.api";
+import { CART_STORAGE_KEY, cartApi, REGION_STORAGE_KEY } from "../api/cart.api";
 
 interface CartContextValue {
   cart: CartDTO | null;
@@ -51,10 +52,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
       try {
         const res = await cartApi.retrieve(cartId);
         return res.cart;
-      } catch {
-        window.localStorage.removeItem(CART_STORAGE_KEY);
-        setCartId(null);
-        return null;
+      } catch (err) {
+        if (err instanceof ZayApiError && (err.status === 404 || err.status === 410)) {
+          window.localStorage.removeItem(CART_STORAGE_KEY);
+          setCartId(null);
+          return null;
+        }
+        throw err;
       }
     },
     enabled: Boolean(cartId),

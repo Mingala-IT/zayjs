@@ -1,10 +1,10 @@
 "use client";
 
+import type { ProductDTO } from "@zay/types";
+import { Button } from "@zay/ui";
 import { ArrowLeft, Check, Minus, Plus, RotateCcw, ShoppingBag, Truck } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import type { ProductDTO } from "@zay/types";
-import { Button } from "@zay/ui";
 import { useCart } from "@/features/cart/hooks/useCart";
 import { formatStorePrice } from "@/shared/lib/format";
 

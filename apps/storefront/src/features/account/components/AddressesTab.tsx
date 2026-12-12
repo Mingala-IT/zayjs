@@ -1,6 +1,5 @@
 "use client";
 
-import { Edit2, Plus, Trash2 } from "lucide-react";
 import type { CustomerDTO } from "@zay/types";
 import {
   Badge,
@@ -13,6 +12,7 @@ import {
   Input,
   Skeleton,
 } from "@zay/ui";
+import { Edit2, Plus, Trash2 } from "lucide-react";
 import { useAddressEditor, useDeleteAddress } from "../hooks/useAddresses";
 
 export function AddressesTab({

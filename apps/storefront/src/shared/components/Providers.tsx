@@ -1,10 +1,11 @@
 "use client";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
 import { ToastProvider } from "@zay/ui";
+import { type ReactNode, useState } from "react";
 import { CartDrawer } from "@/features/cart/components/CartDrawer";
 import { CartProvider } from "@/features/cart/hooks/useCart";
+import { ZayApiError } from "@/shared/api/client";
 
 export function StorefrontProviders({ children }: { children: ReactNode }) {
   const [queryClient] = useState(
@@ -14,7 +15,12 @@ export function StorefrontProviders({ children }: { children: ReactNode }) {
           queries: {
             staleTime: 15_000,
             refetchOnWindowFocus: false,
-            retry: 1,
+            retry: (failureCount, error) => {
+              if (error instanceof ZayApiError && error.status >= 400 && error.status < 500) {
+                return false;
+              }
+              return failureCount < 1;
+            },
           },
         },
       }),

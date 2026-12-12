@@ -1,8 +1,8 @@
 "use client";
 
+import { Button } from "@zay/ui";
 import { ShoppingBag } from "lucide-react";
 import { useState } from "react";
-import { Button } from "@zay/ui";
 import { useCart } from "../hooks/useCart";
 
 export function AddToCartButton({

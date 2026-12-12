@@ -2,17 +2,17 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useToast } from "@zay/ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { useToast } from "@zay/ui";
 import { getErrorMessage } from "@/shared/lib/format";
 import { accountApi } from "../api/account.api";
 import {
-  authSchema,
-  forgotSchema,
   type AuthFormValues,
+  authSchema,
   type ForgotFormValues,
+  forgotSchema,
 } from "../schemas/account.schema";
 
 export type AuthMode = "signin" | "signup" | "forgot";

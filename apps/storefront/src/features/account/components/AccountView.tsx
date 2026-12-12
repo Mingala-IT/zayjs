@@ -1,8 +1,8 @@
 "use client";
 
+import { Button, Card, DialogModal, Skeleton } from "@zay/ui";
 import { LogOut, MapPin, Package, User } from "lucide-react";
 import { useState } from "react";
-import { Button, Card, DialogModal, Skeleton } from "@zay/ui";
 import { useCustomerOrders, useCustomerProfile, useCustomerSession } from "../hooks/useAccount";
 import { useAuthPanel, useSignOut } from "../hooks/useAccountAuth";
 import { useProfileForm } from "../hooks/useProfile";

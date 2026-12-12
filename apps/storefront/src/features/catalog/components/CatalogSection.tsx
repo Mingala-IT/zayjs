@@ -1,9 +1,9 @@
 "use client";
 
-import { Search, X } from "lucide-react";
-import { useMemo, useState } from "react";
 import type { ProductCategoryDTO, ProductCollectionDTO, ProductDTO } from "@zay/types";
 import { EmptyState } from "@zay/ui";
+import { Search, X } from "lucide-react";
+import { useMemo, useState } from "react";
 import { ProductCard } from "./ProductCard";
 
 export function CatalogSection({

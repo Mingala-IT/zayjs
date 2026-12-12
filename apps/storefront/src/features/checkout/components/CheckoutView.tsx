@@ -1,12 +1,12 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import type { CustomerAddressDTO } from "@zay/types";
+import { Badge, Button, Card, EmptyState, Field, Input, Skeleton } from "@zay/ui";
 import { ArrowLeft, Check, CreditCard, MapPin, Minus, Plus, Tag, Truck } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
-import type { CustomerAddressDTO } from "@zay/types";
-import { Badge, Button, Card, EmptyState, Field, Input, Skeleton } from "@zay/ui";
 import { useCart } from "@/features/cart/hooks/useCart";
 import { formatStorePrice } from "@/shared/lib/format";
 import type { StoreShippingOptionDTO } from "../api/checkout.api";
@@ -18,10 +18,10 @@ import {
   useShippingOptions,
 } from "../hooks/useCheckout";
 import {
-  checkoutFormSchema,
-  promoCodeFormSchema,
   type CheckoutFormValues,
+  checkoutFormSchema,
   type PromoCodeFormValues,
+  promoCodeFormSchema,
 } from "../schemas/checkout.schema";
 
 export function CheckoutView() {

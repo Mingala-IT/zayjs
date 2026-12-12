@@ -1,7 +1,9 @@
 "use client";
 
-import { AlertTriangle, RotateCcw } from "lucide-react";
 import { Button, Card } from "@zay/ui";
+import { AlertTriangle, RotateCcw } from "lucide-react";
+import { useEffect } from "react";
+import { getErrorMessage } from "@/shared/lib/format";
 
 export default function StorefrontError({
   error,
@@ -10,6 +12,10 @@ export default function StorefrontError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  useEffect(() => {
+    console.error("[ZayStorefront] Uncaught route error:", error);
+  }, [error]);
+
   return (
     <main className="mx-auto max-w-lg px-6 py-20">
       <Card className="text-center">
@@ -18,7 +24,7 @@ export default function StorefrontError({
         </div>
         <h1 className="mt-4 text-base font-semibold text-slate-900">Something went wrong</h1>
         <p className="mt-1 text-xs text-slate-500">
-          {error.message || "Unable to load this page right now."}
+          {getErrorMessage(error, "Unable to load this page right now.")}
         </p>
         <div className="mt-5 flex justify-center">
           <Button variant="secondary" onClick={reset}>
