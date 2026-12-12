@@ -47,11 +47,6 @@ import {
 } from "../modules/platform/routes.js";
 import { createPriceListAdminRouter } from "../modules/pricing/routes.js";
 import {
-  createProductExtensionsRouter,
-  createProductTagsAdminRouter,
-  createProductTypesAdminRouter,
-} from "../modules/product/taxonomy-routes.js";
-import {
   createCategoriesAdminRouter,
   createCategoriesStoreRouter,
   createCollectionsAdminRouter,
@@ -60,6 +55,11 @@ import {
   createProductStoreRouter,
   createSearchStoreRouter,
 } from "../modules/product/routes.js";
+import {
+  createProductExtensionsRouter,
+  createProductTagsAdminRouter,
+  createProductTypesAdminRouter,
+} from "../modules/product/taxonomy-routes.js";
 import {
   createCampaignsAdminRouter,
   createPromotionRulesAdminRouter,

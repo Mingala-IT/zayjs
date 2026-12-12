@@ -4,8 +4,10 @@ import type {
   OutboxWebhookJobData,
   QueueStatsDTO,
 } from "@zay/types";
+import { getErrorMessage } from "@zay/utils";
 
 export const LOCAL_WEBHOOK_QUEUE_NAME = "zay-webhooks";
+const DEFAULT_MAX_FAILED_JOBS = 1_000;
 
 /**
  * Lightweight single-node in-process queue adapter for Event Outbox webhook delivery.
@@ -13,6 +15,7 @@ export const LOCAL_WEBHOOK_QUEUE_NAME = "zay-webhooks";
  */
 export class LocalOutboxQueue implements OutboxQueueAdapter {
   private readonly queueName: string;
+  private readonly maxFailedJobs: number;
   private processor: ((job: OutboxWebhookJobData, attempt: number) => Promise<void>) | null = null;
   private readonly pending: OutboxWebhookJobData[] = [];
   private readonly failedJobs = new Map<string, DeadLetterJobDTO>();
@@ -20,8 +23,13 @@ export class LocalOutboxQueue implements OutboxQueueAdapter {
   private completed = 0;
   private closed = false;
 
-  constructor(options: { queueName?: string } = {}) {
+  constructor(options: { queueName?: string; maxFailedJobs?: number } = {}) {
     this.queueName = options.queueName ?? LOCAL_WEBHOOK_QUEUE_NAME;
+    const requestedMax = options.maxFailedJobs ?? DEFAULT_MAX_FAILED_JOBS;
+    this.maxFailedJobs =
+      Number.isFinite(requestedMax) && requestedMax >= 1
+        ? Math.floor(requestedMax)
+        : DEFAULT_MAX_FAILED_JOBS;
   }
 
   async enqueue(job: OutboxWebhookJobData): Promise<void> {
@@ -54,15 +62,23 @@ export class LocalOutboxQueue implements OutboxQueueAdapter {
       this.completed += 1;
       this.failedJobs.delete(job.eventId);
     } catch (err) {
+      if (!this.failedJobs.has(job.eventId) && this.failedJobs.size >= this.maxFailedJobs) {
+        const oldestJobId = this.failedJobs.keys().next().value;
+        if (oldestJobId !== undefined) {
+          this.failedJobs.delete(oldestJobId);
+        }
+      }
+      const failedReason = getErrorMessage(err);
+      const now = Date.now();
       this.failedJobs.set(job.eventId, {
         jobId: job.eventId,
         name: job.eventName,
         data: job,
         attemptsMade: attempt,
         maxAttempts: 1,
-        failedReason: err instanceof Error ? err.message : String(err),
-        timestamp: Date.now(),
-        finishedOn: Date.now(),
+        failedReason,
+        timestamp: now,
+        finishedOn: now,
       });
     } finally {
       this.active = Math.max(0, this.active - 1);
@@ -82,7 +98,8 @@ export class LocalOutboxQueue implements OutboxQueueAdapter {
   }
 
   async listFailed(limit = 50): Promise<DeadLetterJobDTO[]> {
-    const safeLimit = Math.min(200, Math.max(1, limit));
+    const normalizedLimit = Number.isFinite(limit) ? Math.floor(limit) : 50;
+    const safeLimit = Math.min(200, Math.max(1, normalizedLimit));
     return Array.from(this.failedJobs.values()).slice(0, safeLimit);
   }
 

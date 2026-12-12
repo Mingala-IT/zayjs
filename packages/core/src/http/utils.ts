@@ -1,6 +1,10 @@
 import {
+  CheckConstraintViolationError,
+  ConnectionError,
   ForeignKeyViolationError,
   InsufficientInventoryError,
+  NotNullViolationError,
+  SerializationFailureError,
   UniqueConstraintViolationError,
 } from "@zay/db";
 import { type PaginationParams, WorkflowExecutionError } from "@zay/types";
@@ -51,8 +55,8 @@ export function parsePagination(c: Context): PaginationParams {
   const status = c.req.query("status")?.trim() || undefined;
   const rawLimit = Number(c.req.query("limit") ?? "20");
   const rawOffset = Number(c.req.query("offset") ?? "0");
-  const limit = Number.isFinite(rawLimit) ? Math.min(100, Math.max(1, rawLimit)) : 20;
-  const offset = Number.isFinite(rawOffset) ? Math.max(0, rawOffset) : 0;
+  const limit = Number.isFinite(rawLimit) ? Math.min(100, Math.max(1, Math.floor(rawLimit))) : 20;
+  const offset = Number.isFinite(rawOffset) ? Math.max(0, Math.floor(rawOffset)) : 0;
   return { q, status, limit, offset };
 }
 
@@ -111,6 +115,27 @@ export function handleKernelError(err: Error, c: Context): Response {
       status: 422,
       code: "INVALID_REFERENCE",
       message: "A referenced record does not exist or is still in use.",
+    });
+  }
+  if (err instanceof NotNullViolationError || err instanceof CheckConstraintViolationError) {
+    return respond.error(c, {
+      status: 400,
+      code: "VALIDATION_ERROR",
+      message: "A required field is missing or failed a constraint check.",
+    });
+  }
+  if (err instanceof SerializationFailureError) {
+    return respond.error(c, {
+      status: 409,
+      code: "SERIALIZATION_CONFLICT",
+      message: "The operation conflicted with a concurrent transaction. Please retry.",
+    });
+  }
+  if (err instanceof ConnectionError) {
+    return respond.error(c, {
+      status: 503,
+      code: "SERVICE_UNAVAILABLE",
+      message: "Database service is temporarily unavailable.",
     });
   }
   if (err instanceof InsufficientInventoryError) {

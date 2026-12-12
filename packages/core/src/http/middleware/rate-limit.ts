@@ -1,5 +1,6 @@
 import { respond } from "@zay/module-sdk";
 import type { RateLimitConsumeResult, RateLimitStore } from "@zay/types";
+import { getErrorMessage } from "@zay/utils";
 import type { MiddlewareHandler } from "hono";
 import type { ZayHonoEnv } from "#rbac/middleware";
 
@@ -60,10 +61,8 @@ export function createRateLimitMiddleware(
     try {
       result = await activeStore.consume(key, windowMs, maxRequests);
     } catch (err) {
-      console.warn(
-        "[zay:rate-limit] Store error (failing open):",
-        err instanceof Error ? err.message : String(err),
-      );
+      const errorMessage = getErrorMessage(err);
+      console.warn("[zay:rate-limit] Store error (failing open):", errorMessage);
       await next();
       return;
     }

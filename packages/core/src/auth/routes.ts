@@ -3,6 +3,7 @@ import { respond } from "@zay/module-sdk";
 import { Hono, type MiddlewareHandler } from "hono";
 import { z } from "zod";
 import { parseJsonBody, ZayHttpError } from "#http/utils";
+import { logNonCriticalError } from "#kernel/logger";
 import type { UserInviteService } from "#modules/users/service";
 import type { ZayHonoEnv } from "#rbac/middleware";
 import type { RbacService } from "#rbac/rbac-service";
@@ -25,7 +26,10 @@ export async function resolveAdminRoles(
   userId: string,
   fallbackRole?: string | null,
 ): Promise<string[]> {
-  const assigned = await rbacRepo.getUserRoleIds(userId).catch(() => []);
+  const assigned = await rbacRepo.getUserRoleIds(userId).catch((err) => {
+    logNonCriticalError("auth:rbac", err);
+    return [];
+  });
   if (assigned.length > 0) return assigned;
   if (fallbackRole && fallbackRole !== "customer") return [fallbackRole];
   return [];
@@ -53,12 +57,15 @@ function copyForwardHeaders(c: Parameters<MiddlewareHandler<ZayHonoEnv>>[0]): He
 
 function copySetCookies(from: Headers): Headers {
   const outHeaders = new Headers({ "Content-Type": "application/json" });
-  const setCookies =
-    typeof from.getSetCookie === "function"
-      ? from.getSetCookie()
-      : from.get("set-cookie")
-        ? [from.get("set-cookie")!]
-        : [];
+  let setCookies: string[] = [];
+  if (typeof from.getSetCookie === "function") {
+    setCookies = from.getSetCookie();
+  } else {
+    const rawCookie = from.get("set-cookie");
+    if (rawCookie) {
+      setCookies = [rawCookie];
+    }
+  }
   for (const cookie of setCookies) {
     outHeaders.append("set-cookie", cookie);
   }

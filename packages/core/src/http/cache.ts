@@ -7,8 +7,19 @@ interface CacheEntry {
   expiresAt: number;
 }
 
+const DEFAULT_MAX_CACHE_ENTRIES = 10_000;
+
 export class InMemoryCacheStore implements CacheStore {
   private readonly store = new Map<string, CacheEntry>();
+  private readonly maxEntries: number;
+
+  constructor(options: { maxEntries?: number } = {}) {
+    const requestedMax = options.maxEntries ?? DEFAULT_MAX_CACHE_ENTRIES;
+    this.maxEntries =
+      Number.isFinite(requestedMax) && requestedMax >= 1
+        ? Math.floor(requestedMax)
+        : DEFAULT_MAX_CACHE_ENTRIES;
+  }
 
   async get<T>(key: string): Promise<T | null> {
     const entry = this.store.get(key);
@@ -21,7 +32,21 @@ export class InMemoryCacheStore implements CacheStore {
   }
 
   async set<T>(key: string, value: T, ttlMs = 30_000): Promise<void> {
-    this.store.set(key, { value, expiresAt: Date.now() + ttlMs });
+    const now = Date.now();
+    if (!this.store.has(key) && this.store.size >= this.maxEntries) {
+      for (const [entryKey, entry] of this.store.entries()) {
+        if (entry.expiresAt <= now) {
+          this.store.delete(entryKey);
+        }
+      }
+      if (this.store.size >= this.maxEntries) {
+        const oldestKey = this.store.keys().next().value;
+        if (oldestKey !== undefined) {
+          this.store.delete(oldestKey);
+        }
+      }
+    }
+    this.store.set(key, { value, expiresAt: now + ttlMs });
   }
 
   async del(key: string): Promise<void> {
