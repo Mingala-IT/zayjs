@@ -3,10 +3,10 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { serve } from "@hono/node-server";
 import { buildOriginUrl, loadEnv, resolveCorsOrigin } from "@zay/config";
-import { Hono } from "hono";
-import { cors } from "hono/cors";
 import { createZayKernel } from "@zay/core";
 import { createDbClient, type ZayDbClient } from "@zay/db";
+import { Hono } from "hono";
+import { cors } from "hono/cors";
 import zayConfig from "../../../zay.config.js";
 import { createLocalUploadsRouter } from "./uploads.js";
 
@@ -96,12 +96,23 @@ async function bootstrap(): Promise<void> {
     console.info(`[zay:server] Loaded modules: ${kernel.customModules.length}`);
   });
 
+  let shuttingDown = false;
   const shutdown = async () => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+
     console.info("[zay:server] Shutting down...");
-    server.close();
-    await kernel.shutdown();
-    await dbClient?.close();
-    process.exit(0);
+    let exitCode = 0;
+    try {
+      server.close();
+      await kernel.shutdown();
+      await dbClient.close();
+    } catch (err) {
+      exitCode = 1;
+      console.error("[zay:server] Error during shutdown:", err);
+    } finally {
+      process.exit(exitCode);
+    }
   };
 
   process.on("SIGINT", () => void shutdown());
